@@ -588,15 +588,15 @@ internal fun planeDepthConfigurationKey(
  *                                 single-light setup. ARCore's light estimate leaves its color and
  *                                 intensity untouched.
  * @param cameraNode               AR camera node. Use [rememberARCameraNode].
- * @param cameraExposure           Optional **absolute exposure scaling** for the AR camera
- *                                 (Filament's single-`Float` `setExposure` overload: aperture 1.0,
- *                                 shutter 1.2 s — 1.0 ≈ ISO 100 ≈ EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
- *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
- *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
- *                                 EV100 13.8) matches the main and fill lights, on back and front
- *                                 cameras. To darken or brighten by a number of stops, call
- *                                 `setExposure(aperture, shutterSpeed, sensitivity)` on your own
- *                                 [cameraNode].
+ * @param cameraExposure           Leave `null`. Any value draws lit objects at least 1,700 times too
+ *                                 bright, and none changes the camera image. This is Filament's
+ *                                 absolute exposure, neither stops nor a multiplier: it sets f/1.0,
+ *                                 1.2 s and ISO 100 / value, held between 10 and 204,800, so that a
+ *                                 larger value is *less* bright. The default is the exposure of
+ *                                 [ARDefaultCameraNode]: f/12, 1/200 s, ISO 200. To brighten or darken
+ *                                 the objects, call `setExposure(aperture, shutterSpeed, sensitivity)`
+ *                                 on your own [cameraNode]: twice the ISO is one stop brighter. A value
+ *                                 here overrides that call at each recomposition.
  * @param emissiveFollowsLightEstimate Whether the glow of glTF emissive materials follows the room's
  *                                 brightness under `ENVIRONMENTAL_HDR` light estimation (default
  *                                 `true`): proportional to it, never above the authored
@@ -1272,6 +1272,8 @@ fun ARSceneView(
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
+    // True while the scene's detectors hold a stream they have not seen the end of.
+    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
@@ -1286,11 +1288,13 @@ fun ARSceneView(
         // defaults to `false`, leaving every other node on the untouched path below.
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
+        var reachedDetectors = false
         // The raw callback keeps its absolute priority, capture or not.
         if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
+                reachedDetectors = true
                 // A drag that started on an interactive ViewNode may just have been handed back
                 // (#4033): replay the DOWN the detectors never saw. Mirrors SceneView.
                 replayHandedBackDown(
@@ -1300,6 +1304,21 @@ fun ARSceneView(
                 gestureDetector.onTouchEvent(event, hitResult)
                 cameraGestureDetectorRef.get()?.onTouchEvent(event)
             }
+        }
+        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (reachedDetectors) {
+            detectorsMidStreamRef.set(!streamEnds)
+        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
+            detectorsMidStreamRef.getAndSet(false)
+        ) {
+            // The app's callback or a node took the end of a stream the detectors had begun.
+            // They would wait for it for ever: a long press fires with no finger down, an
+            // editable node stays pressed. Tell them it is over. Mirrors SceneView.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            gestureDetector.onTouchEvent(cancel, hitResult)
+            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
+            cancel.recycle()
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> capturedTouchNodeRef.set(hitNode.takeIf { consumedByNode })

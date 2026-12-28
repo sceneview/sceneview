@@ -2,10 +2,13 @@
 # Generated from samples/recipes/procedural-geometry.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/procedural-geometry.md
 title: "Procedural Geometry"
-description: "Create 3D shapes without any model files. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Create 3D shapes without any model files. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Procedural Geometry
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Create 3D shapes without any model files.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 !!! example "Prompt for a coding agent"
     Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A cylinder, a cube and a sphere in the same blue-gray, with their shadows on a light floor](../assets/images/recipes/procedural-geometry.webp){ width=640 height=481 }
+
+Three shapes and a floor, with no model file.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

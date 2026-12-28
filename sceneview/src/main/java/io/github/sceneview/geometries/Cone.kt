@@ -12,6 +12,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -142,6 +143,12 @@ class Cone private constructor(
         val DEFAULT_CENTER = Position(0.0f)
         val DEFAULT_SIDE_COUNT = 24
 
+        // The tip has no normal of its own. A side drawn as one triangle up to it is lit as a flat
+        // facet, so the side climbs in rings, each a little narrower than the one below: the last,
+        // at a twentieth of the radius, leaves only a speck to the tip triangles.
+        private const val RING_SHRINK = 0.75f
+        private const val SIDE_RINGS = 10
+
         fun getVertices(radius: Float, height: Float, center: Position, sideCount: Int) =
             buildList {
                 val halfHeight = height / 2
@@ -151,51 +158,37 @@ class Cone private constructor(
                 val ny = sin(slopeAngle)
                 val nScale = cos(slopeAngle)
 
-                // Tip vertex (repeated per side for correct normals)
-                val tipPosition = center + Size(y = halfHeight)
+                fun sideNormal(theta: Float) = normalize(
+                    Direction(x = nScale * cos(theta), y = ny, z = nScale * sin(theta))
+                )
 
-                // Side vertices
-                for (side in 0..sideCount) {
-                    val theta = thetaIncrement * side
-                    val cosTheta = cos(theta)
-                    val sinTheta = sin(theta)
-
-                    // Base edge vertex
-                    val basePosition = Position(
-                        x = radius * cosTheta,
-                        y = -halfHeight,
-                        z = radius * sinTheta
-                    ) + center
-
-                    val sideNormal = normalize(
-                        Direction(
-                            x = nScale * cosTheta,
-                            y = ny,
-                            z = nScale * sinTheta
-                        )
-                    )
-
-                    // Base vertex (side)
-                    add(
-                        Vertex(
-                            position = basePosition,
-                            normal = sideNormal,
-                            uvCoordinate = UvCoordinate(
-                                x = side.toFloat() / sideCount,
-                                y = 0.0f
+                // Side rings, from the base up
+                for (ring in 0..SIDE_RINGS) {
+                    val ringScale = RING_SHRINK.pow(ring)
+                    val rise = 1.0f - ringScale
+                    for (side in 0..sideCount) {
+                        val theta = thetaIncrement * side
+                        add(
+                            Vertex(
+                                position = Position(
+                                    x = radius * ringScale * cos(theta),
+                                    y = -halfHeight + height * rise,
+                                    z = radius * ringScale * sin(theta)
+                                ) + center,
+                                normal = sideNormal(theta),
+                                uvCoordinate = UvCoordinate(x = side.toFloat() / sideCount, y = rise)
                             )
                         )
-                    )
+                    }
+                }
 
-                    // Tip vertex (side)
+                // Tip vertices, one per side: they share a place, not a normal
+                for (side in 0 until sideCount) {
                     add(
                         Vertex(
-                            position = tipPosition,
-                            normal = sideNormal,
-                            uvCoordinate = UvCoordinate(
-                                x = (side + 0.5f) / sideCount,
-                                y = 1.0f
-                            )
+                            position = center + Size(y = halfHeight),
+                            normal = sideNormal(thetaIncrement * (side + 0.5f)),
+                            uvCoordinate = UvCoordinate(x = (side + 0.5f) / sideCount, y = 1.0f)
                         )
                     )
                 }
@@ -231,15 +224,23 @@ class Cone private constructor(
 
         fun getIndices(sideCount: Int) = buildList {
             val triangleIndices = mutableListOf<Int>()
-            // Side triangles: each side has 2 vertices (base, tip)
+            val ringSize = sideCount + 1
+            // Side quads, ring to ring
+            for (ring in 0 until SIDE_RINGS) {
+                for (side in 0 until sideCount) {
+                    val low = ring * ringSize + side
+                    val high = low + ringSize
+                    triangleIndices.addAll(listOf(low, high, low + 1, low + 1, high, high + 1))
+                }
+            }
+            // Tip triangles
+            val lastRing = SIDE_RINGS * ringSize
+            val tips = lastRing + ringSize
             for (side in 0 until sideCount) {
-                val base = side * 2
-                val tip = base + 1
-                val nextBase = base + 2
-                triangleIndices.addAll(listOf(base, tip, nextBase))
+                triangleIndices.addAll(listOf(lastRing + side, tips + side, lastRing + side + 1))
             }
             // Base cap triangles
-            val capCenter = (sideCount + 1) * 2
+            val capCenter = tips + sideCount
             for (side in 0 until sideCount) {
                 triangleIndices.addAll(
                     listOf(capCenter, capCenter + side + 1, capCenter + side + 2)

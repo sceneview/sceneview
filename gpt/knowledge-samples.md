@@ -348,6 +348,9 @@ keyed on both. It costs two JNI calls per *change* and no per-frame hook: a node
 `onFrame` is a standing request to keep rendering, so it would stop an idle scene from parking.
 
 ```kotlin
+import io.github.sceneview.components.PRIORITY_DEFAULT
+import io.github.sceneview.components.PRIORITY_LAST
+
 val windowManager = rememberViewNodeManager()
 var alwaysOnTop by remember { mutableStateOf(true) }
 var card by remember { mutableStateOf<ViewNode?>(null) }
@@ -544,7 +547,6 @@ fun InteractiveModel() {
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, isEditable = true, apply = {
-                scaleGestureSensitivity = 0.3f
                 editableScaleRange = 0.2f..2.0f
             })
         }
@@ -631,6 +633,17 @@ Draw strokes with `TubeNode`, not `LineNode` / `PathNode`: those use `PrimitiveT
 every mobile backend rasterizes at one device pixel with no width control — invisible on a phone.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.catmullRomSpline
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMaterialLoader
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -759,9 +772,24 @@ Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nos
 bones; +Y goes to the top of the head and +Z out of the nose, in meters.
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.google.ar.core.AugmentedFace
+import com.google.ar.core.Config
 import com.google.ar.core.Pose
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.rotation
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARGlasses() {
@@ -852,6 +880,19 @@ A tenant keeps how the room looked on the day they moved in. `ARRecorder` writes
 today or next year. The file is the record: keep it, and pass it again on any later launch.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
@@ -892,6 +933,17 @@ grows as the user walks, furniture hides floor, and two patches that overlap cou
 ARCore merges them. Never present it as a surveyed figure.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -948,9 +1000,22 @@ meters: draw it, or hand the corners to whatever makes the listing. No plan file
 is exported by the SDK or the demo — the demo exports `.rrd`, `.glb` and `.ply`.
 
 ```kotlin
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -1029,7 +1094,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Chase a drone through a canyon along a keyframed spline.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
-- `picking-collision` — Select objects. Tap objects to select and inspect them.
+- `picking-collision` — Select objects. Tap a sculpted piece to light it up, or drag it into a neighbor.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
 - `product-configurator` — Configurator. Tap any part to change its color or finish.
 
@@ -1064,6 +1129,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `ar-rerun` — 3D Scan. Move around a space and watch it take shape in 3D.
 - `ar-splat-room` — Room model. The room you recorded, standing on your table as a miniature.
+- `ar-plane-node` — Room surfaces. See floors, tables, and walls trace live with a lantern anchored on them.
 - `ar-measure` — Measure your space. Distances, walls rising to their height, whole rooms.
 - `ar-depth-occlusion` — Objects hide objects. Real surfaces hide virtual content.
 - `ar-people-occlusion` — People hide objects. A person walking in front hides the model.
@@ -1077,8 +1143,6 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `model-thumbnails` — Model thumbnails. A model library drawn off screen, with no 3D view.
 - `debug-overlay` — Performance test. Find the node budget for smooth 3D rendering on your device.
-- `ar-plane-node` — Surface lifecycle. Watch surfaces appear and update.
-- `ar-surfaces` — Surface rendering. Dots on floors, dashes on walls, rings on ceilings.
 - `ar-depth-visualization` — Depth map. False-color depth map blended with camera.
 - `ar-point-cloud` — Feature points. See the points your camera tracks.
 - `ar-raw-depth-point-cloud` — Depth points. Explore the shape of your surroundings.
@@ -1136,13 +1200,9 @@ fun MyDemo() {
 }
 ```
 
-**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface). Always show the `slug.author` byline in a Credits sheet — that's the CC-BY 4.0 contract. Never ship a build that depends on the network to render the first frame — the resolver's per-slug fallback path keeps the demo working when `SketchfabConfig.apiKey == null`.
-
-**LRU cache.** `Context.cacheDir/sketchfab/` (250 MB samples-side cap, evicted oldest-first by `lastModified`). `prefetchAll(category)` fans every slug in the category out in parallel.
-
-**Bounds sanity check.** The resolver verifies the `glTF` magic header + file size ≥ 12 B before returning a streamed file; truncated downloads / wrong-format payloads fall back to the bundled asset.
-
-Full recipe + add-a-slug checklist: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with the `DemoScaffold` v2 modal bottom-sheet pattern below.
+**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface), show `slug.author` in Credits (CC-BY 4.0), and keep the bundled fallback path for offline first-frame rendering.
+**LRU cache & check.** `Context.cacheDir/sketchfab/` (250 MB cap, oldest-first); `prefetchAll(category)` runs in parallel. Verifies `glTF` magic and size ≥ 12 B before returning a file.
+Full recipe: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with `DemoScaffold` v2 below.
 
 ---
 
@@ -1165,34 +1225,25 @@ fun DemoScaffold(
 - `controls != null` → FAB + peek chip + sheet. Controls render inside a vertically-scrolling `Column` so v1 side-panel `controls = { ... }` blocks port unchanged.
 - `bottomOverlay != null` → a floating bottom banner / status pill / answer card, laid out **by the scaffold** so it can never be masked by the bottom-end Settings FAB.
 
-**Gestures:** tap FAB or peek chip → opens sheet; long-press peek chip → toggles `DemoSettings.qaMode` (deterministic screenshot mode); drag handle / outside tap / back → dismiss. AR sessions keep tracking underneath while the sheet is open.
+**Gestures:** tap FAB or peek chip to open sheet; long-press peek chip to toggle `DemoSettings.qaMode`. AR keeps tracking while open.
 
-**Bottom overlays go in the slot, never in `scene` at a bare `Alignment.BottomCenter` ([#2779](https://github.com/sceneview/sceneview/issues/2779)).** The FAB is scaffold chrome and its very existence depends on `controls`, so a demo placing its own bottom-center overlay cannot know whether — or by how much — it must get out of the way. Pixel 9 device QA found demos rendering status text straight under the FAB, words masked. The slot's receiver carries the one number that fixes it:
+**Bottom overlays belong in `bottomOverlay`, never at a bare `Alignment.BottomCenter` (#2779):** `settingsFabReservedSpace` gives the measured width of the Settings cluster (`0.dp` when `controls == null`, floored at `SETTINGS_FAB_RESERVED_SPACE` = 104 dp otherwise), so end-padding stays clear of the FAB regardless of font scale or locale without shrinking centered pills:
 
 ```kotlin notest the demo app's own scaffold, not a library API
 DemoScaffold(
     title = stringResource(R.string.demo_my_title),
     onBack = onBack,
-    controls = { /* … */ },              // ← decides whether a FAB exists at all
+    controls = { /* … */ },
     bottomOverlay = {
-        // Full-width card / banner: only its end edge can reach the FAB.
         Surface(modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace)) { /* … */ }
-
-        // Centred content-width pill: STILL end-only, centred inside what is left.
-        // A symmetric inset spends the reserve twice to protect one corner and
-        // starves the pill (73 dp vs 242 dp on a 411 dp screen, #3229).
         Box(
             modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace),
             contentAlignment = Alignment.Center,
         ) { Text(text = status) }
-
-        // Or just use the shared one, which is exactly this idiom:
         DemoStatusBanner(text = status, tone = DemoStatusTone.Progress)
     },
 ) { /* scene */ }
 ```
-
-`settingsFabReservedSpace` resolves to the **measured** width of the Settings cluster, floored at `SETTINGS_FAB_RESERVED_SPACE` (104 dp), when the demo passes `controls`, and to `0.dp` when it does not. It is measured rather than assumed because the widest thing in that corner is the peek chip, and a chip is text — its width follows the font scale, the locale and the demo's own `peekHeader` — computed once, scaffold-side, from the same condition that composes the FAB. A demo whose `controls` is itself conditional (`controls = if (DemoSettings.qaMode) { … } else null`) therefore gets the correct inset with no duplicated condition to drift.
 
 **Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`:
 

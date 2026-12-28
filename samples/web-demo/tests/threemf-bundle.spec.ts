@@ -47,6 +47,37 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
 
+  test('view_3d_model previews a 3MF without Filament or WebAssembly', async ({ page }) => {
+    const { WIDGET_3D_VIEWER_HTML } = await import('../../../mcp/src/widgets');
+    await page.route('https://sceneview.dev/**', route => {
+      switch (new URL(route.request().url()).pathname) {
+        case '/widget': return route.fulfill({
+          contentType: 'text/html', body: WIDGET_3D_VIEWER_HTML,
+          headers: { 'Content-Security-Policy': "script-src 'self' 'unsafe-inline'" },
+        });
+        case '/cube.3mf': return route.fulfill({ path: join(__dirname, '../site/models/two-colour-cube.3mf') });
+        case '/js/sceneview-web.js': return route.fulfill({ path: BUNDLE_PATH });
+        case '/js/widget-fallback.js':
+          return route.fulfill({ path: join(__dirname, '../../../website-static/js/widget-fallback.js') });
+        default: return route.abort();
+      }
+    });
+    await page.goto('https://sceneview.dev/widget');
+    await page.evaluate(() => window.postMessage({
+      jsonrpc: '2.0', method: 'ui/notifications/tool-result',
+      params: { structuredContent: { modelUrl: 'https://sceneview.dev/cube.3mf', ar: false } },
+    }, '*'));
+
+    // The renderer measures the 20 mm cube in the converted GLB.
+    await expect(page.locator('#real-size:visible, #error-detail:visible')).toHaveText('≈ 2 cm tall');
+    await expect(page.locator('html')).toHaveAttribute('data-renderer', 'fallback');
+    await expect(page.locator('#canvas')).toHaveCSS('opacity', '1');
+    expect(await page.evaluate(() => 'Filament' in window)).toBe(false);
+    const message = await page.evaluate(() =>
+      (window as any).sceneview.createViewer('canvas').catch((error: Error) => error.message));
+    expect(message).toBe('Load filament.js before creating a viewer.');
+  });
+
   for (const helper of ['modelViewer', 'modelViewerAutoRotate'] as const) {
     test(`${helper} can retry on the same viewer after an oversized 3MF`, async ({ page }) => {
       const valid = readFileSync(join(__dirname, '../site/models/two-colour-cube.3mf'));
@@ -60,7 +91,7 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       page.on('pageerror', error => pageErrors.push(error.message));
       await page.route('**/factory.html', route => route.fulfill({
         contentType: 'text/html',
-        body: '<canvas id="canvas"></canvas><script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
+        body: '<canvas id="canvas"></canvas><script src="./sceneview-web.js"></script><script src="./filament.js"></script>',
       }));
       let requests = 0;
       await page.route('**/print.3mf', route => route.fulfill({

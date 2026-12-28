@@ -3,7 +3,9 @@ package io.github.sceneview.demo.ar
 import android.media.Image
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
+import com.google.ar.core.Plane
 import com.google.ar.core.SemanticLabel
+import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.replay.ARReplayMetrics
 import io.github.sceneview.ar.replay.ScreenRect
@@ -11,6 +13,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -36,6 +39,7 @@ internal class ReplayModelSight(
     val farMeters: Float,
     val realMeters: FloatArray,
     val person: BooleanArray,
+    val surfaceTapPoints: List<Pair<Float, Float>> = emptyList(),
 ) {
     /**
      * Share of [rect] where the occlusion shader must let the front half of the model through:
@@ -93,26 +97,106 @@ internal class ReplayModelSight(
         }
 
         /** Reads [frame] on the main thread. `null` when the camera or the model is not tracked. */
-        fun read(frame: Frame, nodes: List<Node>): ReplayModelSight? {
+        fun read(frame: Frame, nodes: List<Node>, session: Session? = null): ReplayModelSight? {
             val camera = frame.camera
             if (camera.trackingState != TrackingState.TRACKING) return null
             val model = nodes.firstNotNullOfOrNull(::visibleModel) ?: return null
             val view = FloatArray(16).also { camera.getViewMatrix(it, 0) }
             val projection = FloatArray(16).also { camera.getProjectionMatrix(it, 0, 0.01f, 100f) }
+            val viewProjection = ARReplayMetrics.multiply(projection, view)
             val box = model.worldBoundingBox
             val corners = ARReplayMetrics.boxCorners(box.center, box.halfExtent)
             val distances = (0 until corners.size / 3).map { i ->
                 -(view[2] * corners[i * 3] + view[6] * corners[i * 3 + 1] + view[10] * corners[i * 3 + 2] + view[14])
             }
-            val rect = ARReplayMetrics.projectCoverage(corners, ARReplayMetrics.multiply(projection, view))
+            val rect = ARReplayMetrics.projectCoverage(corners, viewProjection)
                 .rect?.let(::clearOfBars)
             val uv = rect?.let { gridOver(frame, it) }
+            val tapPoints = if (session != null && rect != null) {
+                projectHostPlaneTapPoints(session, model, rect, viewProjection)
+            } else {
+                emptyList()
+            }
             return ReplayModelSight(
                 model, rect, distances.min(), distances.max(),
                 // Both images throw while ARCore has none, or when the session did not ask for them.
                 realMeters = uv?.let { runCatching { depthAt(frame, it) }.getOrNull() } ?: FloatArray(0),
                 person = uv?.let { runCatching { personAt(frame, it) }.getOrNull() } ?: BooleanArray(0),
+                surfaceTapPoints = tapPoints,
             )
+        }
+
+        /**
+         * Projects interior points of the tracked horizontal host plane's polygon onto normalized
+         * screen space (`0..1`), strictly inside [CLEAR_OF_BARS], strictly clear of [modelRect],
+         * and at least 25 cm from [model]'s world position — so `SURFACE_TAP` targets the real
+         * floor on any recording rather than hardcoded screen offsets.
+         */
+        private fun projectHostPlaneTapPoints(
+            session: Session,
+            model: ModelNode,
+            modelRect: ScreenRect,
+            viewProjection: FloatArray,
+        ): List<Pair<Float, Float>> {
+            val modelPos = model.worldPosition
+            val host = session.getAllTrackables(Plane::class.java)
+                .filter {
+                    it.trackingState == TrackingState.TRACKING &&
+                        it.subsumedBy == null &&
+                        it.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
+                        maxOf(it.extentX, it.extentZ) >= 0.35f &&
+                        minOf(it.extentX, it.extentZ) >= 0.25f &&
+                        it.polygon.limit() >= 6
+                }
+                .minByOrNull { abs(it.centerPose.ty() - modelPos.y) }
+                ?: return emptyList()
+            val poly = host.polygon.duplicate()
+            val count = poly.limit() / 2
+            var cx = 0f
+            var cz = 0f
+            val vx = FloatArray(count)
+            val vz = FloatArray(count)
+            for (i in 0 until count) {
+                vx[i] = poly.get(i * 2)
+                vz[i] = poly.get(i * 2 + 1)
+                cx += vx[i]
+                cz += vz[i]
+            }
+            cx /= count
+            cz /= count
+            val localSamples = ArrayList<Pair<Float, Float>>(count + 1)
+            localSamples += cx to cz
+            for (i in 0 until count) {
+                localSamples += (cx + (vx[i] - cx) * 0.65f) to (cz + (vz[i] - cz) * 0.65f)
+            }
+            val avoidLeft = modelRect.left - 0.06f
+            val avoidRight = modelRect.right + 0.06f
+            val avoidTop = modelRect.top - 0.06f
+            val avoidBottom = modelRect.bottom + 0.06f
+            val candidates = ArrayList<Pair<Float, Float>>()
+            for ((lx, lz) in localSamples) {
+                val world = host.centerPose.transformPoint(floatArrayOf(lx, 0f, lz))
+                if (hypot(world[0] - modelPos.x, world[2] - modelPos.z) < 0.25f) continue
+                val m = viewProjection
+                val cw = m[3] * world[0] + m[7] * world[1] + m[11] * world[2] + m[15]
+                if (cw <= 0.1f) continue
+                val nx = (m[0] * world[0] + m[4] * world[1] + m[8] * world[2] + m[12]) / cw
+                val ny = (m[1] * world[0] + m[5] * world[1] + m[9] * world[2] + m[13]) / cw
+                val sx = (nx + 1f) * 0.5f
+                val sy = (1f - ny) * 0.5f
+                if (sx !in 0.08f..0.92f || sy !in 0.24f..0.67f) continue
+                if (sx in avoidLeft..avoidRight && sy in avoidTop..avoidBottom) continue
+                candidates += sx to sy
+            }
+            val sorted = candidates.sortedBy { (sx, sy) -> hypot(sx - 0.5f, sy - 0.55f) }
+            val picked = ArrayList<Pair<Float, Float>>(3)
+            for (pt in sorted) {
+                if (picked.none { hypot(it.first - pt.first, it.second - pt.second) < 0.08f }) {
+                    picked += pt
+                    if (picked.size == 3) break
+                }
+            }
+            return picked
         }
 
         private fun visibleModel(node: Node): ModelNode? =

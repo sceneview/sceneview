@@ -30,20 +30,32 @@
   let viewer, bounds, currentURL = defaultURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
   let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false, lastBaseRadius = 0;
   const sceneCode = document.getElementById('playground-code');
-  // The snippet in playground.html is the template: CI compiles it as a reader pastes it.
+  // The snippets in playground.html are the templates: CI compiles them as a reader pastes them.
   const kotlinCode = document.getElementById('playground-kotlin');
   const kotlinTemplate = kotlinCode?.textContent;
+  const kotlinLitTemplate = document.getElementById('playground-kotlin-lit')?.textContent;
   function updateSceneCode() {
     if (!sceneCode || !sceneLoaded) return;
+    const preset = presets.find(button => button.dataset.environment === stage.dataset.environment);
+    const ibl = 'https://sceneview.dev' + preset.dataset.ibl;
+    const wall = preset.dataset.backdrop || (stage.dataset.environment === 'circuit' && '#060A16');
     const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
     const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
-    if (kotlinCode) kotlinCode.textContent = (converted ? '// Export your model as GLB and save it in app/src/main/assets/models/.\n' : '')
-      + kotlinTemplate.replace(/"https:[^"]*"/, () => converted ? '"models/model.glb"' : source)
-        .replace('autoAnimate = true', `autoAnimate = ${!paused}`);
+    if (kotlinCode) kotlinCode.textContent = (preset.dataset.environment === 'neutral' ? kotlinTemplate : kotlinLitTemplate)
+      .replace('https://sceneview.dev/environments/neutral_ibl.ktx', ibl)
+      .replace('Color.Transparent', wall ? `Color(0xFF${wall.slice(1)})` : 'Color.Transparent')
+      .replace('autoAnimate = true', `autoAnimate = ${!paused}`)
+      .replace(/val url = "https:[^"]*"/, () => converted
+        ? '// Save the exported GLB in app/src/main/assets/models/.\n        val url = "models/model.glb"'
+        : 'val url = ' + source.replaceAll('$', '\\$'));
     const round = value => Number(value.toFixed(3));
     const orbit = fittedOrbit;
     sceneCode.textContent = `// The two scripts to load first: sceneview.dev/docs/quickstart-web
-${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await SceneView.create("canvas", { autoRotate: ${!paused} });
+${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await SceneView.create("canvas", {
+  autoRotate: ${!paused}, transparent: true, fov: 32,
+  iblUrl: "${ibl}",${wall ? `\n  backgroundColor: [${rgba(wall).map(round).join(', ')}],` : ''}
+  iblIntensity: ${IBL_INTENSITY}, lightIntensity: 90000
+});
 await viewer.loadModel(${converted ? '"converted-model.glb"' : source});${orbit ? `
 viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(orbit.height)}, radius: ${round(orbit.radius)}, target: [${orbit.target.map(round).join(', ')}] });` : ''}`;
   }
@@ -264,11 +276,11 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
     observer.observe(target);
   });
   // The two studio presets stand the model in front of the wall color of the SDK's own studio themes.
-  function backdrop(hex) {
+  function rgba(hex) {
     const match = /^#([\da-f]{6})$/i.exec(hex || '');
-    if (!match) { viewer.setBackgroundColor(0, 0, 0, 0); return; }
+    if (!match) return [0, 0, 0, 0];
     const value = parseInt(match[1], 16);
-    viewer.setBackgroundColor((value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, 1);
+    return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, 1];
   }
   try {
     if (window.SVSceneGate) await SVSceneGate.wait(canvas);
@@ -301,7 +313,7 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
           if (disposed || request !== environmentGeneration) return;
           await viewer.loadEnvironment(light, IBL_INTENSITY);
           if (disposed || request !== environmentGeneration) return;
-          backdrop(button.dataset.backdrop);
+          viewer.setBackgroundColor(...rgba(button.dataset.backdrop));
           stage.dataset.environment = button.dataset.environment;
           stage.dataset.relightLoaded = button.dataset.environment;
           presets.forEach(preset => preset.setAttribute('aria-pressed', String(preset === button)));
@@ -329,10 +341,23 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
       button.disabled = false;
       button.addEventListener('click', () => load(button.dataset.heroSrc));
     });
-    document.getElementById('model-form')?.addEventListener('submit', event => {
-      event.preventDefault(); const value = document.getElementById('model-url').value;
-      try { safeURL(value); load(value); } catch (reason) { fail(reason); }
-    });
+    const input = document.getElementById('model-url');
+    const submit = document.getElementById('load-model');
+    if (input && submit) {
+      const refresh = () => { submit.disabled = !input.value.trim(); };
+      input.addEventListener('input', refresh);
+      refresh();
+      input.form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        try {
+          const url = safeURL(input.value);
+          if (/\.splat$/i.test(new URL(url).pathname)) {
+            location.assign('/view.html?url=' + encodeURIComponent(url));
+          } else load(url);
+        } catch (reason) { fail(reason); }
+      });
+    }
     const openFile = file => {
       if (!file) return;
       if (!/\.(glb|3mf)$/i.test(file.name)) { fail(new Error('Choose a local GLB or 3MF file. Use a URL for glTF with external resources.')); return; }
@@ -350,7 +375,7 @@ viewer.setCameraOrbit({ angle: ${round(orbit.angle ?? 0.55)}, height: ${round(or
       const url = new URL('/playground.html', location.origin); url.searchParams.set('url', currentURL);
       try { await navigator.clipboard.writeText(url.href); output.textContent = 'Scene link copied.'; } catch { output.textContent = url.href; }
     });
-    for (const id of ['model-url','model-file','load-model','share-scene']) {
+    for (const id of ['model-url','model-file','share-scene']) {
       const control = document.getElementById(id); if (control) control.disabled = false;
     }
     motion.disabled = false;

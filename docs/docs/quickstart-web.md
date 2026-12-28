@@ -9,7 +9,8 @@ SceneView draws glTF and GLB in the browser with Filament.js, the engine of Scen
 compiled to WebAssembly. It needs WebGL2. The Web target is **Alpha**: test loading, memory use
 and touch on your target browsers before adopting it.
 
-![A KitchenAid stand mixer rendered in the SceneView browser demo](assets/images/web-demo-browser.jpg)
+![A KitchenAid stand mixer rendered in the SceneView browser demo](/assets/demos/web-demo-open-light.webp){ .sv-theme-light width=1270 height=794 }
+![A KitchenAid stand mixer rendered in the SceneView browser demo](/assets/demos/web-demo-open-dark.webp){ .sv-theme-dark width=1270 height=794 }
 
 *The KitchenAid stand mixer in the SceneView web demo.* [Open the Web demo](/web-demo/)
 
@@ -118,7 +119,7 @@ broad browser maturity, or "view in your space" AR from a page, use Google's
 
 Choose SceneView Web when you already ship SceneView on Android and want the same Filament PBR
 engine and lighting, when you need browser rendering of `.3mf` print projects or Gaussian splats
-(`.ply`, `.spz` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
+(`.splat`, `.spz`, `.ply` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
 `setMaterial`, `setStudio` and `hitTest` control.
 
 ## Gaussian splats, 3MF and picking
@@ -142,5 +143,5 @@ with another API. Use it for what the one above does not have: Gaussian splats
 
 It has its own Filament.js ({{ filament_web_version }}): do not mix the scripts of the two
 viewers. Here `loadModel(url)` adds to the scene instead of replacing the model, and nothing sets
-a color, a material or an animation. Splats are drawn as isotropic billboards with degree-zero
-color. See its [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).
+a color, a material or an animation. Splats render as oriented ellipses using the stored base color.
+See its [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).

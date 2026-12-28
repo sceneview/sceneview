@@ -97,16 +97,12 @@ class NodeHandle internal constructor(
     }
 
     /**
-     * Aligns the AABB point selected by a **normalized** origin with the node origin — Android
-     * `ModelNode.centerOrigin(Position)` parity, exported for plain JS (#2763). `0` = bounding-box
-     * center, `±1` = bounding-box faces, per axis; `(0, -1, 0)` bottom-aligns, `(0, 1, 0)` hangs
-     * the model from the origin. Composes additively with the current position — apply it once,
-     * typically right after `sv.addModelNode(url)` resolves.
+     * Makes a point on the model's bounding box the pivot for rotation and scaling.
+     * On each axis `0` selects the center and `±1` a face. Use `(0, -1, 0)` for the bottom
+     * center or `(0, 1, 0)` to hang the model from the top.
      *
-     * A no-op for a handle that does not wrap a
-     * [io.github.sceneview.web.nodes.ModelNode] (e.g. a pivot, geometry, or light node handle) or
-     * whose model hasn't finished loading yet — same "nothing to align against" contract as the
-     * underlying Kotlin `ModelNode.centerOrigin`.
+     * Each call replaces the previous choice and leaves the node's position unchanged.
+     * Other node types ignore this call.
      */
     @JsName("centerOrigin")
     fun centerOrigin(originX: Double, originY: Double, originZ: Double) {

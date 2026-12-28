@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the unified `picking-collision` demo (registered by
-     `PickingAndCollisionFragment.kt`). Consolidates the retired `collision`
-     and `view-node` demos (#2239 Batch 1). Old ids continue to deep-link
-     through `DeepLinkRouter.DEMO_ID_ALIASES`. -->
 <resources>
     <string name="demo_picking_collision_title">Select objects</string>
-    <string name="demo_picking_collision_subtitle">Tap objects to select and inspect them</string>
+    <string name="demo_picking_collision_subtitle">Tap a sculpted piece to light it up, or drag it into a neighbor</string>
+    <string name="demo_picking_collision_loading">Setting up Atelier Totem…</string>
+    <string name="demo_picking_collision_prompt">Tap or push any piece</string>
+    <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
+    <string name="demo_picking_collision_collision_announcement">%1$s bumped %2$s</string>
+    <string name="demo_picking_stage_description">Atelier Totem 3D sculpture. Use actions to select a piece.</string>
+    <string name="demo_picking_action_select_part">Select %1$s</string>
+    <string name="demo_picking_subject_totem">Atelier Totem</string>
+    <string name="demo_picking_part_obsidian_base">Obsidian base</string>
+    <string name="demo_picking_part_terracotta_vessel">Terracotta vessel</string>
+    <string name="demo_picking_part_brass_collar">Brass bowl</string>
+    <string name="demo_picking_part_cobalt_arch">Cobalt arch</string>
+    <string name="demo_picking_part_emerald_lens">Emerald stone</string>
+    <string name="demo_picking_part_ivory_finial">Porcelain flame</string>
 </resources>

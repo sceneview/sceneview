@@ -2,10 +2,13 @@
 # Generated from samples/recipes/product-page.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/product-page.md
 title: "Product Page (3D Hero + View in Your Space AR)"
-description: "Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button."
 ---
 
 # Product Page (3D Hero + View in Your Space AR)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 !!! example "Prompt for a coding agent"
     Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange lounge chair in 3D above its name, a sentence and a View in your space button](../assets/images/recipes/product-page-light.webp){ .sv-theme-light width=640 height=757 }![An orange lounge chair in 3D above its name, a sentence and a View in your space button](../assets/images/recipes/product-page-dark.webp){ .sv-theme-dark width=640 height=757 }
+
+The 3D hero turns as the page scrolls.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

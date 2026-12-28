@@ -195,8 +195,6 @@ val AR_CATEGORIES: Set<String> = setOf(
  */
 private val AR_DEMOS_OUTSIDE_AR_SECTIONS: Set<String> = setOf(
     "meshy-voyage",
-    "ar-plane-node",
-    "ar-surfaces",
     "ar-depth-visualization",
     "ar-point-cloud",
     "ar-raw-depth-point-cloud",

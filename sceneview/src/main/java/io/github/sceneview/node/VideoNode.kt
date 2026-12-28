@@ -19,6 +19,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.safeDestroyStream
 import io.github.sceneview.safeDestroyTexture
+import io.github.sceneview.utils.detachedSurfaceTexture
 import io.github.sceneview.whenBackendIdle
 
 /**
@@ -81,9 +82,7 @@ open class VideoNode(
         updateGeometry(size = size ?: runCatching { player.planeSize() }.getOrNull() ?: return)
     }
 
-    private val surfaceTexture: SurfaceTexture = SurfaceTexture(0).also {
-        it.detachFromGLContext()
-    }
+    private val surfaceTexture: SurfaceTexture = detachedSurfaceTexture()
 
     private val surface: Surface = Surface(surfaceTexture)
 

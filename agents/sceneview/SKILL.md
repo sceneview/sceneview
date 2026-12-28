@@ -118,6 +118,7 @@ passed. **Real size:** omit `scaleToUnits` (or pass `null`), keep the default no
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.rememberEngine
@@ -129,7 +130,12 @@ fun RealSizeStlViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val instance = rememberModelInstance(modelLoader, "models/part.stl", unit = ModelUnit.Millimeters)
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = modelLoader,
+        stage = SceneStage.Studio,
+    ) {
         instance?.let { ModelNode(modelInstance = it, scaleToUnits = null) }
     }
 }
@@ -146,8 +152,9 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
-`SPLAT`. Use `rememberSplatCloud("splats/scan.spz")` and `cloud?.let { SplatNode(splatCloud = it) }`
-in `SceneView` or `ARSceneView`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
+`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
+in `SceneView` or `ARSceneView`. From 4.85 it takes `scaleToUnits` and `centerOrigin`, as
+`ModelNode` does; before, set `scale` and `position`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
 included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
 `SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
 These formats are excluded
@@ -243,6 +250,12 @@ fun ModelViewer() {
 }
 ```
 
+**Let the user tap one part of a model and color it** (4.84): `ModelNode(modelInstance = it, onPartTap = { hit -> selected = hit.part })`,
+then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
+piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is `content`. Before 4.84, a tap
+gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
+the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
+
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
 The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
@@ -260,6 +273,13 @@ A soft contact shadow follows the model past the edge.
 silently. After two seconds or five failed attempts, the model stays in place.
 Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 
+**A phone without ARCore needs no `try`, no `ArCoreApk.requestInstall`.** The AR scenes ask for the camera,
+offer to install or update ARCore, and never open a session on a phone that cannot run it. Pass
+`onARCoreAvailability = { if (it == ARCoreAvailability.Unsupported) … }` and show the model in `SceneView { }`
+there. The app declares `android.hardware.camera.ar` with `android:required="false"`. Complete screen:
+[AR when ARCore is missing](https://sceneview.dev/docs/recipes/ar-without-arcore/).
+
+`AutoPlacementState`: `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property); `state.phase` gives the `PlacementPhase`.
 Use `surface = PlacementSurface.WALL` for walls. The
 [placement recipe](references/recipes.md#place-a-model-in-ar) shows the complete screen.
 
@@ -268,28 +288,44 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | Import from | What |
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
-| `io.github.sceneview` | `SceneView`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
-| `io.github.sceneview.ar` | `ARSceneView`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
-| `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf` |
-| `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; the class behind each node, to name a type |
+| `io.github.sceneview` | `SceneView`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
+| `io.github.sceneview.ar` | `ARSceneView`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
+| `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf`, `toLinearSpace` |
+| `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
 | `io.github.sceneview.model` | `ModelInstance`, to name the type |
+| `io.github.sceneview.loaders` | `ModelLoadProgress`, `UnsupportedGltfExtensionException` |
 | `io.github.sceneview.core.model` | `ModelUnit`, `ModelFormat`, `ModelConverter`, `UnsupportedModelFormat` |
+| `io.github.sceneview.core.splat` | `SplatCloud`, `SplatParser`, `SplatParseException` |
+| `io.github.sceneview.core.threemf` | `ThreeMfLoader`, `ThreeMfModel`, `ThreeMfUnit` |
+| `io.github.sceneview.components` | `PRIORITY_FIRST`, `PRIORITY_DEFAULT`, `PRIORITY_LAST` |
 | `io.github.sceneview.geometries` | `Geometry` |
-| `io.github.sceneview.material` | setters of a model's materials: `setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`; `setColor` for the colors that you create |
+| `io.github.sceneview.material` | setters of a model's materials: `setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`, `materialOrNull`; `setColor` for the colors that you create |
 | `io.github.sceneview.gesture` | `Inertia`, `NodeEditingOverlay`, `rememberNodeEditingFeedback` |
 | `io.github.sceneview.environment` | `rememberHDREnvironment`, `rememberKTXEnvironment` |
-| `io.github.sceneview.capture` | `rememberSceneRecorder`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
-| `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot` |
+| `io.github.sceneview.capture` | `rememberSceneRecorder`, `SceneRecorder`, `SceneRecording`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
+| `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState` |
 | `io.github.sceneview.haptic` | `rememberHapticFeedback`, `ARHapticEvent` |
-| `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
+| `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `awaitAvailability`, `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
 | `io.github.sceneview.ar.scene` | `SceneUnderstanding` |
 | `io.github.sceneview.ar.recording` | `rememberARRecorder`, `ARRecorder` |
 | `io.github.sceneview.compose` | `SceneViewer`, `ModelSource`, `EnvironmentSource`, `Lighting`, `rememberCameraState` |
-| `com.google.ar.core` | `Anchor`, `AugmentedFace`, `AugmentedImage`, `AugmentedImageDatabase`, `Config`, `Frame`, `HitResult`, `Plane`, `Pose`, `Session`, `TrackingFailureReason`, `TrackingState` |
+| `com.google.ar.core` | `Anchor`, `ArCoreApk`, `AugmentedFace`, `AugmentedImage`, `AugmentedImageDatabase`, `Config`, `Frame`, `HitResult`, `Plane`, `Pose`, `Session`, `TrackingFailureReason`, `TrackingState` |
 | `dev.romainguy.kotlin.math` | `Quaternion`, `Float3`. The composables take a rotation in degrees; a quaternion is a property of the node |
 | `com.google.android.filament` | `Engine`, `LightManager`, `MaterialInstance`, `RenderableManager`, `View` |
 
 Every other name: the "Imports" section of `llms.txt`.
+
+**Names that assistants make up.** None of these exists in 4.x:
+
+| Not in 4.x | Write |
+|---|---|
+| `engine` on `SplatNode`, or `scaleToUnits` and `centerOrigin` before 4.85 | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
+| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
+| `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
+| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
 ## Critical rules (verified — do not break)
 

@@ -5,6 +5,7 @@ import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.demo.demos.FingerBrush
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
@@ -662,5 +663,96 @@ class FingerDrawingTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `the room keeps its fine line whatever is painted on the stage`() {
+        val brush = FingerBrush(colorIndex = 0, thicknessesDp = FingerPaint.entries.map { it.defaultThicknessDp })
+        assertEquals(12f, brush.thicknessDp(FingerPaint.Room), 0f)
+        assertEquals(4f..28f, FingerPaint.Room.thicknessDp)
+        brush.setThicknessDp(FingerPaint.Studio, 44f)
+        assertEquals(12f, brush.thicknessDp(FingerPaint.Room), 0f)
+        brush.setThicknessDp(FingerPaint.Room, 5f)
+        assertEquals(44f, brush.thicknessDp(FingerPaint.Studio), 0f)
+        brush.reset()
+        for (paint in FingerPaint.entries) {
+            assertEquals(paint.defaultThicknessDp, brush.thicknessDp(paint), 0f)
+            assertTrue(paint.defaultThicknessDp in paint.thicknessDp)
+        }
+    }
+
+    @Test
+    fun `starter drawing opens with three spatial strokes spanning all axes`() {
+        val starter = FingerDrawing.starterDrawing()
+        assertEquals(3, starter.strokeCount)
+        assertNull(starter.active)
+        val allPoints = starter.strokes.flatMap { FingerDrawing.line(it) }.map { it.position }
+        val spanX = allPoints.maxOf { it.x } - allPoints.minOf { it.x }
+        val spanY = allPoints.maxOf { it.y } - allPoints.minOf { it.y }
+        val spanZ = allPoints.maxOf { it.z } - allPoints.minOf { it.z }
+        assertTrue("starter composition needs depth across X/Y/Z: ($spanX, $spanY, $spanZ)", spanX > 0.5f && spanY > 0.3f && spanZ > 0.4f)
+        assertEquals(2, starter.undo().strokeCount)
+        assertTrue(starter.clear().isEmpty)
+    }
+
+    @Test
+    fun `multi-touch pinch hands off to camera without adding a stroke and recovers on next gesture`() {
+        val session = FingerTouchSession()
+        // Pinch onset: primary down followed immediately by second finger before commit -> ZERO stroke,
+        // and session hands remaining multi-touch events directly to CameraGestureDetector!
+        assertTrue(session.onPrimaryDown())
+        assertEquals(false, session.handedOffToCamera)
+        assertTrue(session.canMove(pointerCount = 1))
+        assertEquals(false, session.onSecondaryDown())
+        assertEquals(true, session.handedOffToCamera)
+        assertEquals(false, session.canMove(pointerCount = 2))
+        assertEquals(false, session.canMove(pointerCount = 1))
+        // Lifting one finger then the last resets handoff cleanly without painting a dot.
+        session.onAllPointersUp()
+        assertEquals(false, session.handedOffToCamera)
+
+        // Committed single-finger stroke interrupted by second finger reports wasCommitted = true
+        // and hands the multi-touch stream to the camera.
+        assertTrue(session.onPrimaryDown())
+        session.onCommitStroke()
+        assertEquals(true, session.onSecondaryDown())
+        assertEquals(true, session.handedOffToCamera)
+        assertEquals(false, session.onPrimaryUp())
+        assertEquals(false, session.handedOffToCamera)
+
+        // cancelActive drops a stub stroke without changing committed strokes.
+        val afterCancel = FingerDrawing.starterDrawing()
+            .penDown(Position(), radius = 0.03f, colorIndex = 0, spacing = 0.01f)
+            .cancelActive()
+        assertEquals(3, afterCancel.strokeCount)
+        assertNull(afterCancel.active)
+
+        // Sculpted 3D depth relief starts at 0 on pen-down and waves smoothly in 3D.
+        assertEquals(0f, FingerDrawing.sculptedDepthOffset(0f), 1e-6f)
+        assertTrue(kotlin.math.abs(FingerDrawing.sculptedDepthOffset(0.20f)) > 0.04f)
+
+        // Next consecutive single-finger gesture recovers cleanly.
+        assertTrue(session.onPrimaryDown())
+        assertEquals(false, session.handedOffToCamera)
+        assertTrue(session.canMove(pointerCount = 1))
+        assertTrue(session.onPrimaryUp())
+    }
+
+    @Test
+    fun `camera turned ninety degrees paints on the perpendicular YZ plane`() {
+        val rotatedEye = Position(-4f, 0f, 0f)
+        val rotatedForward = Direction(x = 1f)
+        val plane = FingerDrawingPlacement.paintPlanePoint(
+            cameraPosition = rotatedEye,
+            forward = rotatedForward,
+            pivot = Position(),
+            minDepth = 0.5f,
+            fallbackDepth = 4f,
+        )
+        val ray = normalize(Direction(1f, 0.15f, -0.25f))
+        val hit = requireNotNull(FingerDrawingPlacement.planeHit(rotatedEye, ray, plane, rotatedForward))
+        assertEquals(0f, hit.x, 1e-5f)
+        assertEquals(0.6f, hit.y, 1e-4f)
+        assertEquals(-1.0f, hit.z, 1e-4f)
     }
 }

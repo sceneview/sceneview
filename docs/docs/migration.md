@@ -29,6 +29,185 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.84.x → 4.85 (Android and Web)
+
+### The pinch follows the fingers
+
+**Breaking change in behavior.** Spreading two fingers by 1.4 now brings the orbit camera 1.4
+times closer, on every screen. That holds for fingers that stop before lifting; a pinch released
+in motion glides on with the speed it had, as before (`inertia`). Until 4.84 the zoom was computed from pixels, event by event: the
+same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
+change nothing.
+
+- **`pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored.** A
+  `DefaultCameraManipulator(…, pinchZoomSpeed = 1f / 30f)` still compiles, with a warning, and
+  gets the pinch that follows the fingers: a value written for the old pixel gain is never read
+  as something else. Remove the two arguments. This also goes for a subclass that passes them to
+  `super(…)`, and for the `speed` and `damping` arguments of `zoomedDistanceForPinch`.
+- **To zoom further or less for the same spread, set `pinchZoomSensitivity`**, a property of
+  `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
+  ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
+  `.apply { pinchZoomSensitivity = 2f }`.
+- **Three calls no longer compile:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), a constructor
+  given `pinchZoomDamping` or `manipulatorZoomSpeed` without `pinchZoomSpeed`, such as
+  `DefaultCameraManipulator(pinchZoomDamping = 1f)`, and `zoomedDistanceForPinch(…, damping = 1f)`
+  without `speed`. Remove the argument.
+- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
+  `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
+  A call with a separation of `0`, such as
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)`, has no ratio: it keeps the
+  pixel step of the default `pinchZoomSpeed` of 4.84, whatever yours was, and logs a warning that
+  gives the new form.
+- **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
+  second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
+  distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
+
+### The camera follows a swipe from its first move
+
+With `rememberCameraManipulator` you change nothing. The camera now follows a finger as soon as it
+is past the touch slop, in however few events Android delivers the swipe.
+
+If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same touch event as
+`grabBegin`: `grabBegin` is on the edge of the touch slop, `grabUpdate` where the finger is. If you
+build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
+instead of the third.
+
+A two-finger pan whose second finger sets off late looks like a pinch at first. Within 0.3 s the camera
+corrects itself: your manipulator receives a `scrollUpdate` back to the first separation, `scrollEnd()`,
+`grabEnd()` and `stopInertia()`, then `grabBegin(…, strafe = true)` in the same touch.
+
+### A pinched node keeps its size between the fingers
+
+**Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
+apart, twice as large, counted from where Android recognizes the pinch: a few millimeters after the
+fingers start, once they are far enough apart. Until 4.84 every touch event applied the whole pinch again, so a slow pinch
+ran to `editableScaleRange` within a few frames. If you only set `isEditable = true`, you change
+nothing.
+
+- **You set `scaleGestureSensitivity`:** remove it, except `0f`, which still turns the pinch off.
+  The old default, `0.5`, and lower values were a
+  brake on that runaway. The default is now `1`, which follows the fingers; a value you keep is a
+  power of their ratio (`0.5`: fingers twice as far apart make the node 1.4 times larger).
+- **You compute the size as `startScale * detector.scaleFactor`:** the factor is now the step since
+  the previous call, no longer the whole pinch. SceneView resizes an editable node itself, also when
+  the finger is on a node inside it: in `rememberOnGestureListener`, write no scale then, or every step
+  counts twice. To size it yourself, answer `false` on the editable node:
+  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. When neither the touched node nor
+  any node above it is editable, nobody else writes the scale: `node.scale *= detector.scaleFactor`.
+- **You read `detector.currentSpan`:** nothing changes. In `Node.onScale` it is `0` while a released
+  pinch glides on, as in 4.84: check `detector.isInProgress` first.
+
+### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
+
+**Change in behavior.** Your code still compiles. When your `onTouchEvent` takes the end of a drag or a
+pinch, the camera now ends it right then. When that end never comes, because a parent view took the
+touch, the camera ends it at the next touch-down, instead of jumping to the new finger. Your own
+`CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()`: let each
+of them do nothing when there is nothing to end.
+
+A camera gesture also ends when its fingers change, and the next one starts from where the fingers
+are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
+
+A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
+the node or on a node inside it, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
+orbit goes on when it crosses an editable node. A gesture that starts on an editable node no longer
+moves the camera once it leaves it.
+
+### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
+
+**Change in behavior.** Your code still compiles. A smooth move now ends 1 mm from its target, and a
+resize 0.1 % from it. Until 4.84 it ended as soon as one frame changed less than `0.001`: about 12 mm away at
+the default speed, and in a single frame for a model at a scale of `0.01`. `onSmoothEnd` therefore
+comes later: 1.4 s after the start of a 1 m move, not 0.9 s. If what follows starts too late, raise
+the speed:
+
+```kotlin
+node.smoothTransformSpeed = 8f // 5f by default
+```
+
+If you call `updateSmoothTransform` of `sceneview-core` yourself, `convergenceDelta` is now what is left
+to the target, and a share of the size for the scale. `0.012f` ends a move where `0.001f` did.
+
+### The shadow of `SceneStage.Studio` has the shape of each object ([#6187](https://github.com/sceneview/sceneview/pull/6187))
+
+Every picture of a staged scene changes: the shadow is no longer one ellipse under the whole
+scene but the silhouette of each object, darker where it touches the ground, and on a dark
+screen the floor around it is lit a little more. Nothing changes in your code. If you compare
+screenshots of a staged scene with reference images, record them again, and take them a second
+after the last thing moved: the silhouette is taken once the object's shape has held for a
+quarter of a second and fades in over the ellipse.
+
+### Turning a glTF part keeps it in place (Android)
+
+`door.rotation = Rotation(y = 90f)` now keeps the door's position and scale from the file or
+the latest animation frame. Remove any workaround that reads `door.transform` first or sets all three components.
+A part the file mirrors reads as mirrored on X, whatever axis the file used: turn it from where it is,
+`part.quaternion *= Quaternion.fromAxisAngle(Direction(y = 1f), 90f)`, rather than to an absolute angle.
+
+### `centerOrigin` makes the point the origin of the node
+
+**Breaking change in behavior.** `ModelNode(…, centerOrigin = Position(0f, 0f, 0f))` now moves the
+model inside its node, so that the chosen point of its bounding box is the node's origin. The
+model turns and is scaled about that point, by `rotation`, `scale` or a gesture, and a model
+whose file has its pivot elsewhere no longer wanders when you turn it. A scene without
+`centerOrigin`, with a model whose pivot is already the chosen point, or with a model you neither
+turn nor scale after it is created, renders as before.
+
+Until 4.84, `centerOrigin` moved the node instead, once, for the scale it had then and no
+rotation. What reads differently:
+
+- **`node.position`, `node.worldPosition` and `node.transform` no longer hold the offset.** After
+  `ModelNode(instance, centerOrigin = Position(0f, -1f, 0f))`, `position` is `Position(0f)`, not
+  `-(center + origin * halfExtent) * scale`, and `node.position = point` puts the chosen point
+  there instead of discarding the alignment. The composable's `position` parameter needs no
+  change. If you subtracted the offset yourself, stop.
+- **A position saved in 4.84 has the offset in it.** A `NodeState`, or a position or transform of
+  your own, saved from a centered model in 4.84 and restored in 4.85 on the same centered model
+  moves it by the offset once more. Subtract the old offset from what you saved,
+  `-(center + origin * halfExtent) * scale` with the scale the model had when it was centered,
+  or save the scene again. The origin itself is not saved: give the model the same
+  `centerOrigin` before you restore its state.
+- **`node.centerOrigin(…)` called twice no longer adds up**: each call says where the origin is.
+- **A model turned, or scaled after it was centered, is drawn elsewhere**: about the chosen
+  point, which is the fix. In 4.84 a `scale` set after `centerOrigin` grew the model from the
+  pivot of its file. If you compensated with a parent `Node` that carried the rotation, it
+  still works; you can also turn the `ModelNode` itself.
+
+On Android, `node.worldTransform` is still the matrix that takes the coordinates of the
+file to the world, so `boundingBox`, `center`, `worldBoundingBox`, the collision box, and the
+child nodes you place in the model's coordinates stay where they are. For a centered model it is
+no longer `parent.worldTransform * node.transform`: the move comes after.
+
+**On the web**, call `handle.centerOrigin(0, -1, 0)` after `await sv.addModelNode(url)` to put
+the bottom center at the node's position. Remove any offset you added to `setPosition` to keep
+the model grounded. `getWorldPosition()` now reports the chosen point. The asset root moves
+inside the node, so picking follows the model while `node.worldTransform` and child nodes
+stay relative to the pivot. In Kotlin/JS, `node.centerOrigin(…)` also works while the model
+loads. The last choice takes effect before `onLoaded`.
+
+### `SplatNode` takes `scaleToUnits` and `centerOrigin`
+
+They follow the rule above: the chosen point of the scan's box is the node's origin. They sit
+before `position` in the composable, as on `ModelNode`, so a call that passes `position` without
+naming it no longer compiles. Name it:
+
+```kotlin
+SplatNode(splatCloud = cloud, position = Position(z = -2f))
+```
+
+The `SplatNode` class, created in code, no longer takes the camera position as a trailing lambda. Name
+that one too:
+
+```kotlin
+SplatNode(materialLoader, cloud, cameraPositionProvider = { eye })
+```
+
+A call that names its parameters needs no change, and a scan without the two new ones renders,
+and is touched, as before.
+
+---
+
 ## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
@@ -290,9 +469,9 @@ fun SceneWithCameraButtons() {
             // your content
         }
         Button(onClick = {
-            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
-            cameraManipulator.scrollBegin(0, 0, 0f)
-            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Two fingers spreading by 1.5: 1.5 times closer. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 100f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
@@ -1212,11 +1391,18 @@ SceneView can now stream an ARCore / ARKit session to the [Rerun](https://rerun.
 Quick wire-up on Android:
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun MyARScreen() {
-    val bridge = rememberRerunBridge(enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(enabled = debuggable)
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         onSessionUpdated = { session, frame ->

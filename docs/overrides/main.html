@@ -41,6 +41,28 @@
    first paint; mkdocs.yml keeps naming the two families for the docs coherence check. #}
 {% block fonts %}{% endblock %}
 
+{% block scripts %}
+  {{ super() }}
+  <script>
+    // Material swaps articles on instant navigation. Measure again when a tab opens.
+    const codeSizes = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const wide = target.scrollWidth > target.clientWidth + 1;
+        target.parentElement.toggleAttribute('data-wide', wide);
+        target.tabIndex = wide ? 0 : -1;
+      }
+    });
+    document$.subscribe(() => {
+      codeSizes.disconnect();
+      document.querySelectorAll('.md-typeset .highlight pre > code').forEach(code => {
+        const language = code.closest('.highlight').className.match(/\blanguage-([\w+-]+)/);
+        code.parentElement.dataset.language = language ? language[1] : 'code';
+        codeSizes.observe(code);
+      });
+    });
+  </script>
+{% endblock %}
+
 {% block extrahead %}
   {{ super() }}
   {#- The latin Inter file every page draws its text with (stylesheets/extra.css). -#}

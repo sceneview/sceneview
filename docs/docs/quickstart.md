@@ -1,30 +1,55 @@
 ---
 title: Android Quickstart — SceneView 3D & AR SDK
-description: "Show a 3D model in a new Android project: one dependency line and one Kotlin file. Orbit, zoom and light work by default. Jetpack Compose, Filament and ARCore."
+description: "Put a 3D or AR chair in your Jetpack Compose screen or existing XML Fragment before tonight. One dependency line, Filament PBR rendering, touch gestures, and ARCore placement."
 ---
 
 # Quickstart
 
-A 3D model you can turn with a finger, in a new Android project: one dependency line and one file.
-CI repeats these steps on Google's current project template, with **SceneView 4.84.0**.
+Show a **3D chair** (`SheenChair.glb`) or your own `.glb` model in an Android screen — in a new Jetpack Compose project or an existing XML layout via `ComposeView` — in minutes. Drag to orbit, pinch to zoom, and switch to AR placement whenever you want the floor under it. CI repeats these steps on Google's current project template, with **SceneView 4.84.0**.
 
-## Step 1: Create a new project
+<div class="sv-chip-row">
+  <span class="sv-chip">Android Stable</span>
+  <span class="sv-chip">Compose &amp; Views</span>
+  <span class="sv-chip">Filament PBR</span>
+  <span class="sv-chip">Apache-2.0</span>
+</div>
 
-In Android Studio, choose **New Project**, then **Empty Activity** (the Compose one), and keep a
-minimum SDK of **API 24** or higher.
+<div class="sv-doc-hero" markdown="1">
+<div class="sv-doc-hero__media" markdown="1">
 
-Or from a terminal, with the [Android CLI](https://developer.android.com/tools/agents/android-cli):
+![Orange upholstered armchair rendered on Android with SceneView in Studio dark theme](assets/images/guides/chair-studio-dark.webp){ .sv-theme-dark width="860" height="484" }
+![Orange upholstered armchair rendered on Android with SceneView in Studio light theme](assets/images/guides/chair-studio-light.webp){ .sv-theme-light width="860" height="484" }
 
-```bash
-android create --name=My3D --output=My3D empty-activity
-```
+<p class="sv-shot-cap">On Android with SceneView (<code>stage = SceneStage.Studio</code>): your screen shows behind the chair, with a soft shadow under it.</p>
 
-Adding SceneView to an existing app? Check the [requirements](#requirements) first:
-`compileSdk` 37 and Kotlin 2.3 or newer.
+</div>
+<div class="sv-doc-hero__panel" markdown="1">
 
-## Step 2: Add the dependency
+<div class="sv-stat-card" markdown="1">
+<span class="sv-stat-card__kicker">1 · 3D viewer in Compose or XML</span>
+<p class="sv-stat-card__title">Module <code>sceneview</code></p>
+<p>Orbit, pinch-zoom, pan, and studio shadow over your UI (via <code>SceneView</code> or <code>ComposeView</code>).</p>
+</div>
 
-In `app/build.gradle.kts`, add one line, then sync:
+<div class="sv-stat-card" markdown="1">
+<span class="sv-stat-card__kicker">2 · Add AR room placement</span>
+<p class="sv-stat-card__title">Module <code>arsceneview</code></p>
+<p>Includes 3D plus ARCore tracking and <code>AutoPlacementScene</code> to place the chair at real size.</p>
+</div>
+
+<div class="sv-action-row">
+  <a class="md-button md-button--primary" href="#step-2-show-the-chair-in-your-app">Copy Compose code</a>
+  <a class="md-button" href="#ar-chair">AR placement</a>
+</div>
+
+</div>
+</div>
+
+---
+
+## Step 1: Add the dependency
+
+Open **`app/build.gradle.kts`** in your existing Android project (or create a fresh **Empty Activity (Compose)** project, `minSdk` 24+) and add one line, then click **Sync Now**:
 
 ```kotlin
 dependencies {
@@ -32,7 +57,7 @@ dependencies {
 }
 ```
 
-For AR, use `arsceneview` instead. It includes the 3D library:
+For AR (`AutoPlacementScene` and `ARSceneView`), use `arsceneview` instead — it includes the 3D library:
 
 ```kotlin
 dependencies {
@@ -40,12 +65,24 @@ dependencies {
 }
 ```
 
-If the build then asks for `compileSdk` 37, your project comes from an older template: see the
-[requirements](#requirements).
+If the build asks for `compileSdk` 37 or Kotlin 2.3+, see the [requirements](#requirements) below.
 
-## Step 3: Add a 3D model
+<details markdown="1">
+<summary>Starting a brand-new project from Android Studio or terminal?</summary>
 
-Open `MainActivity.kt`, keep its first line (`package …`) and replace the rest:
+Choose **New Project → Empty Activity** (Compose) with minimum SDK **API 24**, or run from the [Android CLI](https://developer.android.com/tools/agents/android-cli):
+
+```bash
+android create --name=My3D --output=My3D empty-activity
+```
+
+</details>
+
+---
+
+## Step 2: Show the chair in your app
+
+Open `MainActivity.kt`, keep its first line (`package …`), and replace the rest:
 
 ```kotlin
 import android.os.Bundle
@@ -54,6 +91,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -66,86 +104,134 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f)
         }
     }
 }
 ```
 
-- `SceneView { }` is the 3D view. Its scope provides `modelLoader` and the node composables, so
-  `ModelNode` needs no import.
-- `rememberModelInstance` loads the file and returns `null` until it is ready: keep the `?.let`,
-  never `!!`.
-- `scaleToUnits = 1f` makes the longest side of the model 1 meter.
+- **`SceneView { }`** manages the Filament surface and lifecycle automatically; its scope supplies `modelLoader` and node composables such as `ModelNode`.
+- **`stage = SceneStage.Studio`** shows [your screen behind the model](#stage) and adds a soft contact shadow.
+- **`rememberModelInstance`** returns `null` while loading asynchronously: always keep `?.let`, never `!!`.
+- **`scaleToUnits = 1f`** normalizes the chair's longest side to 1 meter.
 
-## Step 4: Run it
+### Already in an XML layout or Fragment? (`ComposeView`)
 
-Click **Run**. The model is the Khronos Toy Car (CC0, 2 MB), downloaded on first launch. Drag to
-orbit, pinch to zoom, and use two fingers to pan.
+Do not rewrite your Fragment or XML screen to Compose first. Drop a `ComposeView` right inside your existing layout:
 
-![Two captures of the app: the Toy Car seen from the front on a black background, then turned a quarter with a finger](/assets/docs/quickstart-toy-car.webp){ width="720" height="360" }
+```xml
+<!-- res/layout/fragment_product.xml -->
+<androidx.compose.ui.platform.ComposeView
+    android:id="@+id/chair_canvas"
+    android:layout_width="match_parent"
+    android:layout_height="360dp" />
+```
 
-*This page's code, running on an Android 13 emulator: at launch, then after a drag.*
-
-An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCore.
-
----
-
-## Put the model in your app
-
-The scene is black by default, with the model front-on. From 4.84, one argument places it in your
-screen (`import io.github.sceneview.SceneStage`):
+Then mount the chair inside your Activity or Fragment (`composeView = findViewById(R.id.chair_canvas)`):
 
 ```kotlin
-SceneView(
-    modifier = Modifier.fillMaxSize(),
-    stage = SceneStage.Studio
-) {
-    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f)
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+fun bindChairCanvas(chairCanvas: ComposeView) {
+    chairCanvas.setContent {
+        SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
+            }
+        }
     }
 }
 ```
 
-![Two captures: the Toy Car seen from three-quarters above, on a light screen then on a dark one, with a faint shadow under it](/assets/docs/quickstart-stage.webp){ width="720" height="360" }
+### Put the chair on the floor in AR (`AutoPlacementScene`) { #ar-chair }
 
-*The same scene with `SceneStage.Studio`, on an Android emulator: over a light screen, then over a dark one.*
+With `arsceneview` from Step 1, switch `SceneView` to `AutoPlacementScene`. SceneView guides the user to scan a floor, handles camera permission + ARCore checks, places the chair at real-world dimensions, and wires drag, twist, and pinch gestures:
 
-Nothing is drawn behind the model, so your background shows; a soft shadow grounds it and follows
-it when it turns or moves; and the camera starts three-quarters above it, with margins sized to
-the view. A scene that passes its own `environment`, lights or camera is not staged: it renders
-what you set.
+<div class="sv-split" markdown="1">
+<div markdown="1">
 
-The shadow is tuned to the system theme. If your app forces a dark or a light screen, say it:
-`stage = SceneStage(darkBackground = true)`.
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.PlacementSize
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
-For a photographic background and richer light, load an [HDR environment](recipes/environment-lighting.md).
+@Composable
+fun ChairARScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    val state = rememberAutoPlacementState()
 
-## Use your own model
+    AutoPlacementScene(
+        assetReady = chair != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        chair?.let {
+            AutoPlacementModel(placement, state, it, size = PlacementSize.RealWorld)
+        }
+    }
+}
+```
+
+</div>
+<div class="sv-shot-box sv-shot-box--portrait" markdown="1">
+
+![Armchair placed on a real room tiled floor in Android AR with SceneView](assets/images/guides/chair-ar-floor.webp){ width="600" height="820" loading="lazy" }
+
+<p class="sv-shot-cap">Chair placed at real-world scale in AR from the SceneView Android demo app.</p>
+
+</div>
+</div>
+
+---
+
+## Step 3: Run and customize
+
+Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first launch, the sample downloads the Khronos **SheenChair** (CC-BY, ~4 MB — hosted cleanly for prototyping; bundle your own asset before release). Drag with one finger to orbit, pinch to zoom, and drag with two fingers to pan.
+
+### Your screen behind the model { #stage }
+
+`stage = SceneStage.Studio` (from **4.84**) puts the chair straight over your Compose or XML background with no black box:
+
+- Without `stage`, the scene is an opaque black view with the model front-on.
+- **Contact shadow**: a soft procedural shadow grounds the chair and moves with it.
+- **Forced theme override**: shadow intensity tracks the system theme automatically; if your Activity forces dark or light mode regardless of OS setting, pass `stage = SceneStage(darkBackground = true)`.
+- **Custom lighting / camera**: if your `SceneView` passes its own `environment`, `lights`, or `cameraNode`, it renders your setup instead. Keep the transparent background there with `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
+
+### Use your own model
 
 Save a `.glb` file as `app/src/main/assets/models/my_model.glb` and pass its path:
 
 ```kotlin
-SceneView {
+SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
     rememberModelInstance(modelLoader, "models/my_model.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
     }
 }
 ```
 
-`autoAnimate = true` plays the animations of the file. `.gltf`, `.stl` and `.3mf` files load too, and
-so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
+`autoAnimate = true` plays the animations of the file. `.gltf`, `.stl`, `.3mf`, `.obj`, and `.ply` files load too, and so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
 
-## Loading state and errors
+### Loading state and errors
 
-`rememberModelInstance` returns `null` while loading or after a failure; use
-`rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status.
-Incrementing `retry` changes the composition `key` and starts a fresh load of the same path;
-recomposition alone does not retry.
-
-For an optional loading and retry overlay, call this composable from `setContent`:
+`rememberModelInstance` returns `null` while loading or after a failure; use `rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status. Incrementing `retry` changes the composition `key` and starts a fresh load of the same path; recomposition alone does not retry. Call `ModelScreenWithLoading()` from `setContent`:
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -157,6 +243,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
@@ -167,9 +254,11 @@ fun ModelScreenWithLoading() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     var retry by remember { mutableIntStateOf(0) }
-    val state = key(retry) { rememberModelLoadState(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb") }
+    val state = key(retry) {
+        rememberModelLoadState(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader, stage = SceneStage.Studio) {
             if (state is ModelLoadState.Ready) {
                 ModelNode(modelInstance = state.instance, scaleToUnits = 1f, autoAnimate = true)
             }
@@ -183,10 +272,9 @@ fun ModelScreenWithLoading() {
 }
 ```
 
-## Share the engine and the loaders
+### Share the engine and the loaders
 
-`SceneView` creates its own Filament engine and loaders. Create them yourself when two scenes share
-them, or when code outside the scene needs them:
+Each `SceneView` creates its own Filament `Engine` by default. Hoist `rememberEngine()`, `rememberModelLoader(engine)`, and `rememberEnvironmentLoader(engine)` when sharing loaders across tabs, RecyclerView items, or product variants:
 
 ```kotlin
 val engine = rememberEngine()
@@ -197,7 +285,7 @@ SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
-    environmentLoader = environmentLoader
+    environmentLoader = environmentLoader,
 ) {
     rememberModelInstance(modelLoader, "models/my_model.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1f)
@@ -205,8 +293,7 @@ SceneView(
 }
 ```
 
-The camera orbits, pans and zooms by default. Pass `rememberCameraManipulator(…)` as
-`cameraManipulator` to tune it, or `null` to turn the gestures off.
+Pass `rememberCameraManipulator(…)` as `cameraManipulator` to constrain zoom/orbit, or `null` for a non-interactive hero thumbnail.
 
 ---
 
@@ -237,9 +324,7 @@ New code uses the 4.x Compose API. Do not use 2.x or 3.x APIs such as
 
 ### Set Kotlin yourself
 
-AGP 9 has Kotlin built in. To choose its version, set the Kotlin plugin and the matching Compose
-compiler in the root `build.gradle.kts`, following the
-[AGP migration instructions](https://developer.android.com/build/releases/agp-9-0-0-release-notes#runtime-dependency-on-kotlin-gradle-plugin):
+AGP 9 has Kotlin built in. To pin its version explicitly, set the Kotlin plugin and matching Compose compiler in your root `build.gradle.kts` per the [AGP 9 migration notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes#runtime-dependency-on-kotlin-gradle-plugin):
 
 ```kotlin
 buildscript {
@@ -252,28 +337,21 @@ plugins {
 }
 ```
 
-Then apply only the Android application and Compose compiler plugins in the app module, not
-`org.jetbrains.kotlin.android`. The older setup also builds: `android.builtInKotlin=false` and
-`android.newDsl=false`, with the Kotlin Android plugin applied.
+Apply only `com.android.application` and `org.jetbrains.kotlin.plugin.compose` in `:app`, not `org.jetbrains.kotlin.android` (unless opting out with `android.builtInKotlin=false` and `android.newDsl=false`).
 
 ### Which version is the latest?
 
 [Maven Central](https://central.sonatype.com/artifact/io.github.sceneview/sceneview) and
 [`maven-metadata.xml`](https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml)
-are up to date. The search.maven.org index is stale: it still shows an old 2.x release as the latest.
+are always current. Avoid `search.maven.org`, whose stale index stops at 2.x.
 
 ---
 
 ## Permissions and AR manifest
 
-What the SDK adds to your merged manifest, and what an AR app declares.
-
 ### Permissions the SDK adds
 
-The `sceneview` library declares `INTERNET` (to load models from a URL) and `VIBRATE` (for
-haptic feedback); both merge into your app's manifest. They are normal permissions, granted at
-install time with no prompt. An app that does not want one removes it with
-`tools:node="remove"`:
+`sceneview` declares normal install-time permissions `INTERNET` and `VIBRATE`. Strip either with `tools:node="remove"` if your app is strictly offline or needs no haptics:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -282,15 +360,11 @@ install time with no prompt. An app that does not want one removes it with
 </manifest>
 ```
 
-`arsceneview` also declares `CAMERA`, so an AR app does not need to declare it again.
+`arsceneview` also declares `CAMERA` and `com.google.ar.core` as `optional`.
 
 ### AR manifest
 
-`arsceneview` declares `com.google.ar.core` as `optional` in its own manifest. It leaves the
-camera features to the app.
-
-- **AR Optional** (the app also works without AR): declare the AR camera and the camera as
-  optional features. Without them, the `CAMERA` permission implies a required camera.
+- **AR Optional** (default: fall back cleanly on phones without ARCore): keep the camera features optional so Play Store devices without AR can still install your app:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -299,8 +373,9 @@ camera features to the app.
 </manifest>
 ```
 
-- **AR Required** (the app cannot run without ARCore): override the library's value with
-  `tools:replace`. Without it, the manifest merger fails.
+See [AR when ARCore is missing](recipes/ar-without-arcore.md) for the exact Compose fallback.
+
+- **AR Required** (ARCore devices only): override SceneView's optional metadata with `tools:replace`:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -319,13 +394,11 @@ camera features to the app.
 
 ## Next steps
 
-- **Try AR** — Place a model in the real world with [`AutoPlacementScene`](cheatsheet.md#automatic-placement-recommended).
-- **Read a complete app** — The [starter sample](https://github.com/sceneview/sceneview/tree/main/samples/android-starter) is this page as a project. With an AI assistant, SceneView's [MCP server](https://github.com/sceneview/sceneview/tree/main/mcp#readme) writes one for you: `get_setup(type="3d")` or `get_setup(type="ar")`.
-- **Explore a model in your browser** — Open the [Playground](/playground.html), choose a model and inspect the code for the displayed scene.
-- **Try it on a device** — Install the [SceneView Android demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) to explore 3D and AR.
+- **Let users swap fabric or wood finishes** — [3D product configurator](product-configurator.md) (`onPartTap` and `KHR_materials_variants`).
+- **Compare alternatives for your team** — [SceneView vs. Unity, model-viewer, Filament & WebView](comparison.md).
+- **Coming from Sceneform?** — [Sceneform replacement guide](sceneform-replacement.md).
+- **Complete starter project or AI scaffolding** — [Android starter sample](https://github.com/sceneview/sceneview/tree/main/samples/android-starter) or [SceneView MCP](https://github.com/sceneview/sceneview/tree/main/mcp#readme) (`get_setup(type="3d")` / `get_setup(type="ar")`).
+- **Preview on your browser or phone** — [Playground](/playground.html) or [SceneView Android Demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo).
 - **Add HDR lighting** — Download a `.hdr` environment map into `src/main/assets/environments/` and pass `rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?: rememberEnvironment(environmentLoader)` to the `environment` parameter of `SceneView`.
-- **Change Filament objects** — Materials, post-processing and the render loop: [Filament in Jetpack Compose](filament-jetpack-compose.md).
-- **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
-- **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
-- **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the reference written for AI assistants: every node, the loaders and the recipes.
+- **Full API reference for AI assistants** — [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) and [Nodes reference](nodes.md).
 - **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * A tap is not an orbit (#3641).
  *
- * The camera detector used to start an orbit on the third `ACTION_MOVE` of a one-finger stream,
+ * The camera detector once started an orbit on the third `ACTION_MOVE` of a one-finger stream,
  * whatever the distance. `adb shell input tap` emits no move at all, so every scripted check of
  * double-tap-to-zoom passed — while on a device, where a fingertip reports a few moves a pixel
  * apart during any tap, the second tap's own jitter called `grabBegin` and cancelled the zoom it
@@ -72,38 +72,15 @@ class TapVersusOrbitTest {
     /** One finger down, [moves] as `(dx, dy)` offsets from the touch point, finger up. */
     private fun touch(x: Float, y: Float, moves: List<Pair<Float, Float>>, doubleTap: Boolean = false) {
         val down = event(MotionEvent.ACTION_DOWN, x, y)
-        detector.onTouchEvent(down)
         // `SceneView` feeds the platform GestureDetector first: it confirms the double-tap on the
-        // second ACTION_DOWN, before that finger has produced a single move.
+        // second ACTION_DOWN, before this detector sees it.
         if (doubleTap) detector.onDoubleTap(down)
+        detector.onTouchEvent(down)
         moves.forEach { (dx, dy) ->
             detector.onTouchEvent(event(MotionEvent.ACTION_MOVE, x + dx, y + dy))
         }
         detector.onTouchEvent(event(MotionEvent.ACTION_UP, x, y))
     }
-
-    // ── The predicate ────────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `a stream that has not travelled past the slop is not an orbit, however many moves`() {
-        assertFalse(isOrbitDrag(moveCount = 3, travel = 2f, touchSlop = SLOP))
-        assertFalse(isOrbitDrag(moveCount = 60, travel = SLOP - 0.5f, touchSlop = SLOP))
-    }
-
-    @Test
-    fun `a stream past the slop still needs enough moves to have a direction`() {
-        assertFalse(isOrbitDrag(moveCount = 1, travel = 200f, touchSlop = SLOP))
-        assertFalse(isOrbitDrag(moveCount = 2, travel = 200f, touchSlop = SLOP))
-        assertTrue(isOrbitDrag(moveCount = 3, travel = 200f, touchSlop = SLOP))
-    }
-
-    @Test
-    fun `a zero slop leaves the decision to the move count alone`() {
-        assertTrue(isOrbitDrag(moveCount = 3, travel = 0f, touchSlop = 0f))
-        assertFalse(isOrbitDrag(moveCount = 2, travel = 0f, touchSlop = 0f))
-    }
-
-    // ── The detector, fed what a finger produces ─────────────────────────────────────────────────
 
     @Test
     fun `a jittery tap never grabs the camera`() {
@@ -134,39 +111,45 @@ class TapVersusOrbitTest {
     }
 
     @Test
-    fun `a drag past the slop orbits, and grabs where the finger IS so the view cannot jump`() {
-        val down = event(MotionEvent.ACTION_DOWN, 500f, 1000f)
-        detector.onTouchEvent(down)
-        // 6 px steps: the stream crosses the 20 px slop on the fifth move (x = 530, 24 px from
-        // the first move at x = 506).
-        (1..8).forEach { step ->
-            detector.onTouchEvent(event(MotionEvent.ACTION_MOVE, 500f + 6f * step, 1000f))
-        }
-        detector.onTouchEvent(event(MotionEvent.ACTION_UP, 548f, 1000f))
+    fun `jitter on both sides of the landing point stays a tap`() {
+        // 39 px between two moves, and never past 20 px from where the finger landed.
+        touch(100f, 500f, listOf(-19f to 0f, 0f to 0f, SLOP to 0f))
 
-        val flippedY = VIEW_HEIGHT - 1000
+        assertEquals(listOf("grabEnd"), manipulator.calls)
+    }
+
+    @Test
+    fun `a drag moves the camera by what goes past the slop, from its first step`() {
+        // 6 px steps: the fourth one crosses the 20 px slop, by 4 px.
+        touch(500f, 1000f, (1..6).map { 6f * it to 0f })
+
+        val y = VIEW_HEIGHT - 1000
         assertEquals(
             listOf(
-                "grabBegin(530,$flippedY,false)",
-                "grabUpdate(536,$flippedY)",
-                "grabUpdate(542,$flippedY)",
-                "grabUpdate(548,$flippedY)",
-                "grabEnd",
+                "grabBegin(520,$y,false)", "grabUpdate(524,$y)", "grabUpdate(530,$y)",
+                "grabUpdate(536,$y)", "grabEnd",
             ),
             manipulator.calls,
         )
     }
 
     @Test
-    fun `a zero slop restores the orbit on the third move`() {
+    fun `a single move orbits, along its own direction`() {
+        touch(100f, 500f, listOf(120f to 160f))
+
+        assertEquals(
+            listOf("grabBegin(112,1484,false)", "grabUpdate(220,1340)", "grabEnd"),
+            manipulator.calls,
+        )
+    }
+
+    @Test
+    fun `with a zero slop the first move orbits`() {
         detector.orbitTouchSlop = 0f
 
         touch(540f, 1200f, FINGER_JITTER)
 
-        assertTrue(
-            "with the guard off the third move begins the orbit: ${manipulator.calls}",
-            manipulator.calls.first().startsWith("grabBegin"),
-        )
+        assertEquals(listOf("grabBegin(540,800,false)", "grabUpdate(541,800)"), manipulator.calls.take(2))
     }
 
     @Test

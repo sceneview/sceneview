@@ -1,25 +1,35 @@
 package io.github.sceneview.node
 
-import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.FrameDispatchEpoch
+import io.github.sceneview.animation.SmoothTransformTRSState
+import io.github.sceneview.animation.SmoothTransformTRSTarget
+import io.github.sceneview.animation.updateSmoothTransform
 import io.github.sceneview.frameDeltaSeconds
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.equals
-import io.github.sceneview.math.quaternion
-import io.github.sceneview.math.slerp
 
 /** Rounding of a matrix rebuilt from the position, rotation and scale of the node. */
 private const val REACHED_DELTA = 1e-5f
+
+/**
+ * Whether this is [other] but for that rounding, which follows the scale: 1% of a model shown at
+ * `0.001` is a change of `1e-5`.
+ */
+private fun Transform.isRoundingOf(other: Transform): Boolean {
+    fun same(column: Float4, otherColumn: Float4, size: Float) =
+        length(column.xyz - otherColumn.xyz) <= REACHED_DELTA * size
+    return same(w, other.w, 1f) && same(x, other.x, length(other.x.xyz)) &&
+        same(y, other.y, length(other.y.xyz)) && same(z, other.z, length(other.z.xyz))
+}
 
 /**
  * Handles smooth (interpolated) transform animation for a [Node].
  *
  * When [smoothTransform] is set, the delegate interpolates the node's current transform
  * towards the target each frame using spherical-linear interpolation at the given
- * [smoothTransformSpeed]. Once the target is reached (within a tolerance of 0.001),
- * [onSmoothEnd] is invoked and the animation clears itself.
+ * [smoothTransformSpeed]. Once the target is reached (within 0.001 in position units,
+ * radians and relative scale), the animation clears itself and invokes [onSmoothEnd].
  *
  * Typical usage: call [Node.transform] with `smooth = true` which sets [smoothTransform].
  * The per-frame interpolation is driven by [onFrame], which the owning [Node] calls from
@@ -43,6 +53,11 @@ class NodeAnimationDelegate(
     /** Target transform for smooth interpolation, or `null` when no animation is active. */
     var smoothTransform: Transform? = null
         set(value) {
+            // A SideEffect can repeat the target after arrival. Leave an idle node idle,
+            // but let an active glide make its exact final write and fire onSmoothEnd.
+            val wake = value != null && node.attachedScene != null
+            if (wake && field == null && value.isRoundingOf(node.transform)) return
+
             val changed = (field == null) != (value == null)
             field = value
             // Starting or finishing a glide changes whether the scene has to ask this node (#3724).
@@ -55,13 +70,7 @@ class NodeAnimationDelegate(
                 // span the whole pause between the two (capped, but a visibly larger step).
                 if (value == null) lastFrameTimeNanos = null
             }
-            // A node already there has nowhere to glide: a `SideEffect` that repeats its target
-            // must not keep the scene awake.
-            if (value != null && node.attachedScene != null &&
-                !value.equals(node.transform, delta = REACHED_DELTA)
-            ) {
-                node.requestRender()
-            }
+            if (wake) node.requestRender()
         }
 
     /** Invoked when a smooth transform animation reaches its target. */
@@ -91,46 +100,27 @@ class NodeAnimationDelegate(
         // in one frame: a snap, on exactly the call that asked not to.
         val deltaSeconds = frameDeltaSeconds(frameTimeNanos, lastFrameTimeNanos)
         lastFrameTimeNanos = frameTimeNanos
-        // A repeated timestamp advances nothing, and a zero step would look "converged" to the
-        // test below and snap to the target.
         if (deltaSeconds <= 0.0) return
         val target = smoothTransform ?: return
-        // #2265: read node.transform ONCE per frame (was 3 Filament JNI round-trips —
-        // the `target != node.transform` check, the slerp `start`, and the convergence
-        // `equals`). `current` is reused for both exact comparisons so behaviour is
-        // unchanged. (The single-read landed via #2280; this PR additionally feeds slerp
-        // the cached components below.)
-        val current = node.transform
-        if (target == current) {
+        if (target == node.transform) {
             smoothTransform = null
             return
         }
-        // START operand: feed slerp the node's #2187-cached local TRS (Node.position /
-        // quaternion / scale return the pristine `_position` / `_quaternion` / `_scale`
-        // — no extra Mat4 decomposition). TARGET operand: feed slerp the #2324-cached
-        // target TRS ([SmoothTargetTRSCache] decomposes `target` only when its value
-        // changed, not every frame). Both sides are now decomposition-free while target is
-        // stable, taking the per-frame matrix decompositions from 6 (pre-#2289) → 3
-        // (#2289, only target) → 0. The TRS values are byte-identical to decomposing
-        // `current`/`target` each frame, so the trajectory is unchanged.
-        val (targetPosition, targetQuaternion, targetScale) = targetTRSCache.get(target)
-        val (slerpPosition, slerpQuaternion, slerpScale) = slerp(
-            startPosition = node.position,
-            startQuaternion = node.quaternion,
-            startScale = node.scale,
-            endPosition = targetPosition,
-            endQuaternion = targetQuaternion,
-            endScale = targetScale,
-            deltaSeconds = deltaSeconds,
-            speed = smoothTransformSpeed
+        // Use the cached components on both sides, as on web. Only the final write
+        // needs the original target matrix (TRS cannot represent shear).
+        val (next, arrived) = updateSmoothTransform(
+            SmoothTransformTRSState(
+                node.position, node.quaternion, node.scale,
+                targetTRSCache.get(target), smoothTransformSpeed
+            ),
+            deltaSeconds
         )
-        val slerpTransform = Transform(slerpPosition, slerpQuaternion, slerpScale)
-        if (!slerpTransform.equals(current, delta = 0.001f)) {
-            node.transform = slerpTransform
-        } else {
+        if (arrived) {
             node.transform = target
             smoothTransform = null
             onSmoothEnd?.invoke(node)
+        } else {
+            node.transform = Transform(next.position, next.quaternion, next.scale)
         }
     }
 }
@@ -157,13 +147,13 @@ class NodeAnimationDelegate(
  */
 internal class SmoothTargetTRSCache {
     private var source: Transform? = null
-    private lateinit var trs: Triple<Position, Quaternion, Scale>
+    private lateinit var trs: SmoothTransformTRSTarget
 
     /**
      * Returns [target]'s decomposed TRS, recomputing (and re-caching) it only when [target]
      * differs structurally from the value last decomposed.
      */
-    fun get(target: Transform): Triple<Position, Quaternion, Scale> {
+    fun get(target: Transform): SmoothTransformTRSTarget {
         if (target != source) {
             // Snapshot a deep *value* copy of the target (fresh columns, not shared
             // references): if the same `Mat4` instance — or one of its `Float4` columns — is
@@ -173,7 +163,7 @@ internal class SmoothTargetTRSCache {
             // independent snapshot, so the structural compare above detects any in-place
             // mutation and recomputes exactly once.
             source = Transform(target)
-            trs = Triple(target.position, target.quaternion, target.scale)
+            trs = target.decomposeLocal(::SmoothTransformTRSTarget)
         }
         return trs
     }

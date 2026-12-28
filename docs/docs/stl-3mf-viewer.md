@@ -1,5 +1,5 @@
 ---
-description: Load .stl, .3mf, .obj, and .ply 3D-printing models in an Android Jetpack Compose or ARCore app with SceneView — millimeters by default, the unit a 3MF declares, and pure-Kotlin converters.
+description: "Open STL, 3MF, OBJ and PLY files in an Android app with one line of Jetpack Compose: real size in millimeters, dimensions, and AR at true scale."
 ---
 
 # How do I preview STL and 3MF files in an Android app?
@@ -19,6 +19,7 @@ A 3MF keeps its declared unit and its `<basematerials>` / `<m:colorgroup>` color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -26,11 +27,11 @@ import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun PrintModelPreview(
-    // Also an asset path ("models/part.stl") or a content:// URI. A URL needs the INTERNET permission.
+    // Also an asset path ("models/part.stl") or a content:// URI. SceneView declares the INTERNET permission.
     fileLocation: String = "https://sceneview.dev/models/printed-icosahedron.3mf",
     overrideUnit: ModelUnit? = null, // null: a 3MF keeps its own unit, STL/OBJ/PLY are read as millimeters
 ) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, fileLocation, unit = overrideUnit)?.let { instance ->
             ModelNode(
                 modelInstance = instance,
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -85,6 +87,7 @@ fun InspectedPrintViewer(fileUri: String, unit: ModelUnit? = null) {
                     modifier = Modifier.fillMaxSize(),
                     engine = engine,
                     modelLoader = modelLoader,
+                    stage = SceneStage.Studio,
                 ) {
                     ModelNode(
                         modelInstance = state.instance,
@@ -168,7 +171,7 @@ import io.github.sceneview.core.model.ModelUnit
 fun convertCadBytesToGlb(fileName: String, rawBytes: ByteArray): ByteArray {
     // Throws UnsupportedModelFormat for a format it does not know.
     val format = ModelFormat.sniff(fileName, rawBytes)
-    // Throws it too for a Gaussian splat (.spz, splat .ply): that loads with SplatNode.
+    // Gaussian splats (.splat, .spz, splat .ply) also throw. Load them with SplatNode.
     return ModelConverter.toGlb(rawBytes, format, ModelUnit.Millimeters)
 }
 

@@ -4,7 +4,8 @@
  *
  * Writes, through `tools/generate-recipes-index.mjs`:
  *   - docs/docs/recipes/<id>.md   one page per recipe
- *   - docs/docs/recipes.md        the table of these pages, between markers
+ *   - docs/docs/recipes.md        the cards of these pages, between markers
+ *   - docs/docs/assets/images/recipes/{diagram,icon}-*.svg   their drawings
  *   - docs/mkdocs.yml             their sidebar entries, between markers
  *
  * A generated page carries `recipe: samples/recipes/<id>.md` in its front
@@ -17,8 +18,9 @@
  * Pure Node, zero dependencies.
  */
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
+import { IMAGES_DIR, renderDiagrams } from './recipe-diagrams.mjs';
 
 export const PAGES_DIR = 'docs/docs/recipes';
 export const APP_RECIPES = 'samples/android-demo/src/main/resources/demo_recipes.json';
@@ -135,6 +137,14 @@ export function navLabel(title) {
 
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+/** What a search engine shows under the title. It cuts near 160 characters, so the version comes when it fits. */
+export function metaDescription(intent) {
+  const version = '{{ sceneview_version }}';
+  const text = sentence(intent).replaceAll('`', '');
+  const long = `${text} Jetpack Compose code for SceneView ${version}, imports included.`;
+  return long.length - version.length + '4.84.0'.length <= 160 ? long : text;
+}
+
 /** The Kotlin file of a recipe, and the SceneView library it needs. */
 function kotlinSample(markdown) {
   const code = markdown.match(/^```kotlin\n([\s\S]*?)^```/m)?.[1] ?? '';
@@ -175,6 +185,185 @@ function renderAppRecipes(repoRoot, recipes, readRecipe) {
   return `${JSON.stringify(entries, null, 2)}\n`;
 }
 
+const IMAGES = 'assets/images';
+const DRAWINGS = renderDiagrams();
+
+/**
+ * The picture of each recipe, on its card and on its page.
+ *
+ * `image` is a capture of the recipe's own Kotlin file running on Android, unless `caption` says
+ * otherwise: never the picture of another screen. `dark` tells that a `-dark` twin exists.
+ * `icon` says what the drawing on the card of the recipe is, `diagram` the one on its page: both come
+ * from tools/recipe-diagrams.mjs. A recipe without an entry gets a card and a page without a picture.
+ */
+export const RECIPE_MEDIA = {
+  'model-viewer': {
+    group: '3D models', file: 'recipes/model-viewer.webp', dark: true, w: 640, h: 480,
+    alt: 'A toy car on a red velvet cloth, standing on a plain studio background',
+    caption: 'A `ToyCar.glb` in `SceneStage.Studio`.',
+  },
+  'multi-model': {
+    group: '3D models', file: 'recipes/multi-model.webp', dark: false, w: 640, h: 480,
+    alt: 'An orange chair, a wooden desk and a floor lamp side by side in one scene',
+    caption: 'Three GLB files in one `SceneView`.',
+  },
+  'animated-model': {
+    group: '3D models', file: 'recipes/animated-model.webp', dark: false, w: 640, h: 825,
+    alt: 'A low-poly fox seen from the front while it walks, above a Pause button',
+    caption: 'The fox plays its walk clip until you tap Pause.',
+  },
+  'procedural-geometry': {
+    group: '3D models', file: 'recipes/procedural-geometry.webp', dark: false, w: 640, h: 481,
+    alt: 'A cylinder, a cube and a sphere in the same blue-gray, with their shadows on a light floor',
+    caption: 'Three shapes and a floor, with no model file.',
+  },
+  'text-labels': {
+    group: '3D models', file: 'recipes/text-labels.webp', dark: false, w: 640, h: 480,
+    alt: 'The word SceneView in cyan italics above the words Hello 3D in white, on black',
+    caption: 'Two `TextNode` labels that face the camera.',
+  },
+  'physics': {
+    group: '3D models', file: 'recipes/physics.webp', dark: false, w: 640, h: 480,
+    alt: 'Red balls bouncing on a gray floor',
+    caption: 'Each tap drops one more ball.',
+  },
+  'product-page': {
+    group: 'Interaction and lighting', file: 'recipes/product-page.webp', dark: true, w: 640, h: 757,
+    alt: 'An orange lounge chair in 3D above its name, a sentence and a View in your space button',
+    caption: 'The 3D hero turns as the page scrolls.',
+  },
+  'product-configurator': {
+    group: 'Interaction and lighting', file: 'recipes/product-configurator.webp', dark: false, w: 640, h: 885,
+    alt: 'A gold and black watch whose face is now blue, above buttons that change its colors',
+    caption: 'After a tap on the watch face, then on Cobalt.',
+  },
+  'model-parts': {
+    group: 'Interaction and lighting', file: 'recipes/model-parts.webp', dark: true, w: 640, h: 480,
+    alt: 'A chair whose fabric has turned blue while its wood keeps its color',
+    caption: 'The fabric after a tap, tinted blue. The wood keeps its color.',
+  },
+  'editable-model': {
+    group: 'Interaction and lighting', file: 'recipes/editable-model.webp', dark: false, w: 640, h: 480,
+    alt: 'An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees',
+    caption: 'During a two-finger twist, with the opt-in feedback shown at the end of this page.',
+  },
+  'environment-lighting': {
+    group: 'Interaction and lighting', file: 'recipes/environment-lighting.webp', dark: false, w: 640, h: 480,
+    alt: 'A toy car on a red cloth in front of a garden photo',
+    caption: 'A garden photo used as the sky and the light.',
+  },
+  'ground-shadow-catcher': {
+    group: 'Interaction and lighting', file: 'recipes/ground-shadow-catcher.webp', dark: false, w: 640, h: 480,
+    alt: 'A brown motorcycle helmet on a white page, with only its shadow under it',
+    caption: 'Compose draws the white page. The floor shows nothing but the shadow.',
+  },
+  'contact-shadow': {
+    group: 'Interaction and lighting', file: 'nodes/contact-shadow-wall.webp', dark: true, w: 600, h: 433,
+    alt: 'Two wall clocks: the left one has a soft shadow on the wall, the right one has none',
+    caption: 'From the Contact Shadow demo of the Android app: with `ContactShadow` on the left, without it on the right.',
+  },
+  // Filmed with the code of ar-furniture-placement-compose.md: the same calls and model, resizing off.
+  'ar-tap-to-place': {
+    group: 'AR', file: 'recipes/ar-tap-to-place.webp', dark: false, w: 640, h: 640,
+    alt: 'An orange chair on the wood floor of a real room, seen through an AR camera',
+    caption: 'The chair on the floor of a real room, placed without a tap.',
+  },
+  'ar-without-arcore': {
+    group: 'AR', file: 'recipes/ar-without-arcore.webp', dark: true, w: 640, h: 480,
+    alt: 'An orange chair in 3D on a plain studio background',
+    caption: 'What a phone without ARCore shows.',
+  },
+  // A frame of the demo's Room surfaces screen, replayed from its bundled recording.
+  'ar-plane-node': {
+    group: 'AR', file: 'recipes/ar-plane-node.webp', dark: false, w: 640, h: 604,
+    alt: 'A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size',
+    caption: 'From the Room surfaces screen of the Android app: the outline grows as ARCore sees more of the floor.',
+  },
+  'ar-wall-placement': {
+    group: 'AR',
+    icon: 'Drawing of a framed picture on a wall',
+    diagram: 'Front view of the framed picture: 0.5 m wide with a 2 cm border, its origin at the bottom center of the back, +Y up and +Z toward the room',
+  },
+  'point-and-ask': {
+    group: 'AR',
+    icon: 'Drawing of a camera view with an answer under it',
+    diagram: 'The user taps, the camera frame becomes a bitmap, Gemini Nano answers on the device, and a Compose card shows the answer',
+  },
+  'ar-face': {
+    group: 'AR',
+    icon: 'Drawing of a face covered by a mesh',
+    diagram: 'Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode',
+  },
+  // Three copies of the last image of the bundled recording, the slider at -1, 0 and +1.
+  'camera-exposure': {
+    group: 'AR', file: 'recipes/camera-exposure.webp', dark: false, w: 1280, h: 477, wide: true,
+    alt: 'The same orange chair in the same room three times: darker, as placed, then brighter, while the room looks the same',
+    caption: 'One stop down, no change, one stop up: the chair changes, the room does not.',
+  },
+};
+
+const GROUPS = ['3D models', 'Interaction and lighting', 'AR'];
+
+/** One Markdown image, or two when the picture has a dark twin; `up` leads to docs/docs/. */
+function picture({ file, dark, w, h, alt }, up, attributes = '') {
+  const image = (suffix, theme) => `![${alt}](${up}${IMAGES}/${file.replace(/(\.\w+)$/, `${suffix}$1`)}){ ${theme}width=${w} height=${h}${attributes} }`;
+  return dark ? image('-light', '.sv-theme-light ') + image('-dark', '.sv-theme-dark ') : image('', '');
+}
+
+function renderRecipeCard(recipe) {
+  const media = RECIPE_MEDIA[recipe.id];
+  const thumbnail = media?.icon ? { file: `recipes/icon-${recipe.id}.svg`, w: 320, h: 240, alt: media.icon } : media;
+  const image = thumbnail ? `${picture(thumbnail, '', ' loading=lazy')} ` : '';
+  return `- [${image}**${navLabel(recipe.title)}**](recipes/${recipe.id}.md) ${sentence(recipe.intent)}`;
+}
+
+function renderRecipesGallery(generated) {
+  const order = Object.keys(RECIPE_MEDIA);
+  const rank = ({ id }) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const sorted = [...generated].sort((a, b) => rank(a) - rank(b));
+  const lines = [''];
+  for (const group of [...GROUPS, undefined]) {
+    const cards = sorted.filter(({ id }) => RECIPE_MEDIA[id]?.group === group).map(renderRecipeCard);
+    if (cards.length) lines.push(group ?? 'More recipes', '{ .sv-gallery-heading }', '', '<div class="sv-recipe-cards" markdown="1">', '', ...cards, '', '</div>', '');
+  }
+  return lines;
+}
+
+function renderRecipeLead(recipe, artifact, demo) {
+  const media = RECIPE_MEDIA[recipe.id];
+  const intro = [
+    sentence(recipe.intent),
+    '',
+    `Add \`implementation("io.github.sceneview:${artifact}:{{ sceneview_version }}")\` to your app, then paste the Kotlin file below.${demo}`,
+    '',
+    '!!! example "Prompt for a coding agent"',
+    `    ${recipe.prompt}`,
+  ];
+  if (!media?.file && !media?.diagram) return intro.join('\n');
+  const caption = media.caption ? ['', media.caption, '{ .sv-shot-cap }'] : [];
+  if (media.diagram) {
+    const [, w, h] = DRAWINGS.get(`diagram-${recipe.id}-light.svg`).match(/width="(\d+)" height="(\d+)"/);
+    const drawing = { file: `recipes/diagram-${recipe.id}.svg`, dark: true, w, h, alt: media.diagram };
+    return [...intro, '', picture(drawing, '../'), '{ .sv-diagram }', ...caption].join('\n');
+  }
+  if (media.wide) return [...intro, '', picture(media, '../'), '{ .sv-shot-wide }', ...caption].join('\n');
+  return [
+    '<div class="sv-recipe-lead" markdown="1">',
+    '<div class="sv-recipe-lead__meta" markdown="1">',
+    '',
+    ...intro,
+    '',
+    '</div>',
+    '<div class="sv-recipe-lead__media" markdown="1">',
+    '',
+    picture(media, '../'),
+    ...caption,
+    '',
+    '</div>',
+    '</div>',
+  ].join('\n');
+}
+
 export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }) {
   const source = markdown.replace(/\r\n/g, '\n');
   const start = source.match(/^\*\*Demo:\*\*.*$/m);
@@ -207,17 +396,12 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
 ${GENERATED} samples/recipes/${recipe.id}.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/${recipe.id}.md
 title: ${JSON.stringify(recipe.title)}
-description: ${JSON.stringify(`${sentence(recipe.intent).replaceAll('`', '')} A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included.`)}
+description: ${JSON.stringify(metaDescription(recipe.intent))}
 ---
 
 # ${recipe.title}
 
-${sentence(recipe.intent)}
-
-Add \`implementation("io.github.sceneview:${artifact}:{{ sceneview_version }}")\` to your app, then paste the Kotlin file below.${demo}
-
-!!! example "Prompt for a coding agent"
-    ${recipe.prompt}
+${renderRecipeLead(recipe, artifact, demo)}
 
 ${body}
 
@@ -270,13 +454,13 @@ export function syncRecipePages({ repoRoot, recipes, check = false }) {
   wanted.set(APP_RECIPES, renderAppRecipes(repoRoot, recipes, (id) => read(`samples/recipes/${id}.md`)));
   wanted.set(
     'docs/docs/recipes.md',
-    replaceBlock(read('docs/docs/recipes.md'), 'recipe-pages', ['<!-- ', ' -->'], [
-      '',
-      '| Recipe | What it does |',
-      '|---|---|',
-      ...generated.map((r) => `| [${r.title}](recipes/${r.id}.md) | ${sentence(r.intent)} |`),
-      '',
-    ], 'docs/docs/recipes.md'),
+    replaceBlock(
+      read('docs/docs/recipes.md'),
+      'recipe-pages',
+      ['<!-- ', ' -->'],
+      renderRecipesGallery(generated),
+      'docs/docs/recipes.md',
+    ),
   );
   wanted.set(
     'docs/mkdocs.yml',
@@ -284,11 +468,22 @@ export function syncRecipePages({ repoRoot, recipes, check = false }) {
       generated.map((r) => `- ${JSON.stringify(navLabel(r.title))}: recipes/${r.id}.md`), 'docs/mkdocs.yml'),
   );
 
+  for (const [name, svg] of DRAWINGS) wanted.set(`${IMAGES_DIR}/${name}`, svg);
+
   const drifted = [];
   for (const [file, next] of wanted) {
     if (existsSync(resolve(repoRoot, file)) && read(file) === next) continue;
     drifted.push(file);
-    if (!check) writeFileSync(resolve(repoRoot, file), next, 'utf8');
+    if (check) continue;
+    mkdirSync(resolve(repoRoot, posix.dirname(file)), { recursive: true });
+    writeFileSync(resolve(repoRoot, file), next, 'utf8');
+  }
+  // A drawing that tools/recipe-diagrams.mjs no longer makes.
+  for (const name of existsSync(resolve(repoRoot, IMAGES_DIR)) ? readdirSync(resolve(repoRoot, IMAGES_DIR)).sort() : []) {
+    const file = `${IMAGES_DIR}/${name}`;
+    if (!/^(?:diagram|icon)-.*\.svg$/.test(name) || wanted.has(file)) continue;
+    drifted.push(file);
+    if (!check) rmSync(resolve(repoRoot, file));
   }
   // The page of a recipe that no longer exists.
   for (const name of readdirSync(resolve(repoRoot, PAGES_DIR)).sort()) {

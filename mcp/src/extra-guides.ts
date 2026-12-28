@@ -211,7 +211,6 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
-// …plus androidx.compose.runtime.* and the io.github.sceneview entry points (ARSceneView, rememberEngine, …)
 
 @Composable
 fun ARTapToPlaceScreen() {
@@ -486,7 +485,7 @@ An \`.hdr\` file does not load here.
 | **Engine** | Filament.js, as on Android | three.js |
 | **Several models** | Yes, \`addModel\` | Yes |
 | **Procedural geometry** | Boxes, spheres, cylinders | No |
-| **Gaussian splats** | Yes (PLY, SPZ), in the main entry of \`sceneview-web\` | No |
+| **Gaussian splats** | Yes (SPLAT, SPZ, PLY), in the main entry of \`sceneview-web\` | No |
 | **AR** | No | Yes (WebXR, Quick Look) |
 | **API** | JavaScript, React component | Web component (\`<model-viewer>\`) |
 

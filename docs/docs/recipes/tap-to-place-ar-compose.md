@@ -1,62 +1,18 @@
 ---
 title: "Tap to place a 3D model with ARCore in Jetpack Compose"
-description: "Use PlacementScene in SceneView {{ sceneview_version }} to hit-test a tap against a detected ARCore plane and display a GLB at the resulting anchor in Jetpack Compose."
+description: "Use ARSceneView and placementHit in SceneView {{ sceneview_version }} to hit-test a tap against a detected ARCore plane and display a GLB at the resulting anchor in Jetpack Compose."
 ---
 
 # Tap to place a 3D model with ARCore in Jetpack Compose
 
 ## Answer
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use the legacy `PlacementScene` for manual tap-to-place. For automatic placement with `AutoPlacementScene`, follow the [placement migration guide](../migration.md#from-placementscene-to-autoplacementscene).
-Set `instantPlacement = false` to wait for a detected plane. In `onPlaced`, put your model inside an `AnchorNode` at the tap.
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `ARSceneView` with `placementHit`.
+Tap a tracked plane to place a model. Each tap creates a separate anchor. For a single model that appears without a tap, use [`AutoPlacementScene`](ar-tap-to-place.md).
 Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play blocks app updates that ship it from 1 February 2027 (16 KB memory pages).
-SceneView 2.x called the underlying composable `ARScene`. In 4.x it is `ARSceneView`, and you declare nodes in its content block.
 
 !!! note "Upgrading from SceneView 2.x?"
     SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares child nodes inside the composable content block. See the [Migration guide](../migration.md).
-
-## Minimal tap-to-place with `PlacementScene`
-
-Move the phone until the reticle finds a surface, then tap it. Each successful tap gets its own anchor and model instance. Leaving `instantPlacement` at its default of `true` also allows approximate placement before ARCore finds a plane.
-
-```kotlin
-package com.example.placement
-
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.PlacementScene
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-
-@Suppress("DEPRECATION")
-@Composable
-fun TapToPlaceArScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    PlacementScene(
-        modifier = Modifier.fillMaxSize(),
-        instantPlacement = false,
-        engine = engine,
-        modelLoader = modelLoader,
-        onPlaced = { anchor ->
-            AnchorNode(anchor = anchor) {
-                rememberModelInstance(modelLoader, "models/model.glb")?.let {
-                    ModelNode(modelInstance = it)
-                }
-            }
-        },
-    )
-}
-```
-
-The center reticle belongs to manual `PlacementScene`. After placement, it hides within
-15 cm of a visible anchor and returns when aimed elsewhere. The plane marks fade and
-return during a drag. With `planeRenderer = true` and no session callback, supported
-devices keep depth active for the marks throughout the session, even while the marks
-are hidden. Set `planeRenderer = false` from the start to disable both the marks and their depth request.
 
 ## Multi-anchor hit-testing with `ARSceneView`
 
@@ -119,6 +75,15 @@ fun RecommendedFurnitureArScreen() {
 }
 ```
 
+## Existing apps using `PlacementScene`
+
+![A white ring lying on a wood floor covered with dots, in an AR camera view](../assets/images/recipes/ar-reticle.webp){ .guide-portrait width=640 height=672 loading=lazy }
+
+The center reticle belongs to the deprecated `PlacementScene`. It hides within 15 cm of
+a visible anchor and returns when aimed elsewhere. To let people choose the exact spot,
+use the tap handler above. To place one model automatically, follow the
+[placement migration guide](../migration.md#from-placementscene-to-autoplacementscene).
+
 ## Android project checklist
 
 ```kotlin
@@ -139,7 +104,7 @@ See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs
 
 | What the app needs | Which API to use |
 |---|---|
-| Compose AR screen with glTF/PBR rendering | `PlacementScene` and `ARSceneView` own the camera background, frame loop, hit tests, session lifecycle, anchor node poses, and Filament glTF PBR rendering. SceneView adds Filament to the APK. |
+| Compose AR screen with glTF/PBR rendering | `ARSceneView` owns the camera background, frame loop, hit tests, session lifecycle, anchor node poses, and Filament glTF PBR rendering. SceneView adds Filament to the APK. |
 | Existing OpenGL or Vulkan renderer | Raw ARCore lets you reuse your own rendering surface, glTF loader, and PBR renderer. Starting from scratch means hosting a `GLSurfaceView` or `SurfaceView`, drawing the camera background, updating the session each frame, converting the anchor pose to a model matrix, and handling pause and resume. |
 
 Reference implementation: [Google's Hello AR Kotlin sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin).

@@ -77,6 +77,12 @@ The snippets in this section run inside a composable that declares the engine an
 loader, as in the [quickstart](quickstart.md):
 `val engine = rememberEngine()` and `val modelLoader = rememberModelLoader(engine)`.
 
+### Why is there a black rectangle around my model?
+
+It is the default background. Ask for the stage: `SceneView(stage = SceneStage.Studio) { … }` shows your
+screen behind the model, lays a soft shadow under it and frames it. If you pass your own `environment`,
+lights or camera, use `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
+
 ### How do I change a model's position at runtime?
 
 Use Compose state:
@@ -93,6 +99,12 @@ SceneView(engine = engine, modelLoader = modelLoader) {
 
 // Update pos from a button, slider, or animation — the node moves automatically.
 ```
+
+### How do I know which part of a model was tapped?
+
+Give `ModelNode` an `onPartTap`: `hit.part` is the part under the finger, and `hit.part.setColor(color)`
+colors only that part. See [3D product configurator](product-configurator.md) and the recipe
+[Tap a part of a model](recipes/model-parts.md).
 
 ### How do I play a specific animation?
 
@@ -152,6 +164,15 @@ It scales the model so its longest dimension equals the given value in meters. `
 ### Does AR work on emulators?
 
 Partially. ARCore has limited emulator support. For reliable AR development, use a [physical device with ARCore support](https://developers.google.com/ar/devices).
+
+### What happens on a phone without ARCore?
+
+The app does not crash. `ARSceneView` and `AutoPlacementScene` never open an ARCore session on a phone that
+cannot run one. When Google Play Services for AR is missing or too old, they show a card with an **Install**
+or **Update** button. When the phone does not support AR at all, `onARCoreAvailability` receives
+`ARCoreAvailability.Unsupported`: show the same model in 3D with `SceneView { }`.
+The recipe [AR when ARCore is missing](recipes/ar-without-arcore.md) is that whole screen, with the two
+manifest lines that let such phones install the app.
 
 ### Should I use SceneView or Jetpack XR on a phone?
 

@@ -121,7 +121,7 @@ function checkPage(file) {
   }
   if (sheets !== 1) report(file, source, 0, 'public pages must load only /assets/v2.css');
   if (!base) report(file, source, 0, 'missing /assets/v2.css stylesheet');
-  for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
+  for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=(?!\s*&quot;)/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
     // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
     // equal): they name the checked third-party app build, not a SceneView version.

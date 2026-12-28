@@ -63,6 +63,7 @@ import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.SplatNode
 import io.github.sceneview.utils.worldToScreen
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -696,6 +697,7 @@ private fun defaultBounds() = Float3(0f) to Float3(DEFAULT_HALF_EXTENT)
 /** The node's own local-space box, read once, or `null` for a node that draws nothing itself. */
 private fun Node.ownBoundingBox(): Box? = when (this) {
     is ModelNode -> boundingBox
+    is SplatNode -> measuredBox
     is RenderableComponent -> axisAlignedBoundingBox
     else -> null
 }
@@ -760,8 +762,8 @@ internal class ContentBoundsScratch {
             if (child.isDestroyed || (child is ModelNode && child.isModelDestroyed)) continue
             if (skipHidden && !child.isVisible) continue
             // `child.transform` is the node's cached matrix: read it, never write it.
-            val childToPivot = toPivot?.let { multiplyInto(slot(depth), it, child.transform) }
-                ?: child.transform
+            val childToPivot = toPivot?.let { multiplyInto(slot(depth), it, child.contentTransform) }
+                ?: child.contentTransform
             val box = if (model != null && child.isGltfNodeOf(model)) null else child.ownBoundingBox()
             if (box != null && box.isNonEmpty()) {
                 // A node's own bounds take precedence over its children's.

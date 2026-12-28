@@ -2,10 +2,13 @@
 # Generated from samples/recipes/editable-model.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/editable-model.md
 title: "Editable Model (Drag, Rotate, Scale)"
-description: "Let the user drag, rotate, and scale a 3D model with gestures. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Let the user drag, rotate, and scale a 3D model with gestures. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Editable Model (Drag, Rotate, Scale)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Let the user drag, rotate, and scale a 3D model with gestures.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 !!! example "Prompt for a coding agent"
     Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](../assets/images/recipes/editable-model.webp){ width=640 height=480 }
+
+During a two-finger twist, with the opt-in feedback shown at the end of this page.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

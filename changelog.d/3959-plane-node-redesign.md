@@ -1,0 +1,3 @@
+<!-- category: Changed -->
+
+- **Android demo — Room surfaces (`ar-plane-node`)**: Rebuilt the Plane Node demo from scratch and consolidated the separate `ar-surfaces` screen into it (`ar-surfaces` and `ar-plane-renderer-v2` deep links now route to `ar-plane-node`). Promotes the screen into **Understand your room**, pairing SDK surface marks (`PlaneRenderer`) with live growing perimeter outlines inside each `PlaneNode`, a live floor/table/wall/m² HUD pill, one grounded Lantern that auto-lands on the main horizontal surface and moves wherever you tap, EN/FR copy, and a one-screen recipe in `samples/recipes/ar-plane-node.md` (#3959).

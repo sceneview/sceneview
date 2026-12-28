@@ -5,12 +5,15 @@
 ## What SceneView opens and does on Android
 
 The current version is `io.github.sceneview:sceneview:4.84.0`, or `io.github.sceneview:arsceneview:4.84.0` for AR, which includes 3D.
-The calls below go inside `SceneView { }`.
+Add nodes inside the `SceneView { }` content block.
 
-- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`. To change the color or the material of one part: [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0, and raw `.splat` files need 4.84.
+- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
 - **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
 ## Read first: code that compiles and still fails on screen (Android)
@@ -20,6 +23,7 @@ The calls below go inside `SceneView { }`.
 - Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
 - An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
 - glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
+- `stage = SceneStage.Studio` does nothing in a call that also passes `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, `null` included. There, a see-through scene takes both `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`.
 - `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
 
 ## Documentation
@@ -28,7 +32,10 @@ The calls below go inside `SceneView { }`.
 - [Android quickstart](https://sceneview.dev/docs/quickstart/) — render a model in Jetpack Compose
 - [Web quickstart](https://sceneview.dev/docs/quickstart-web/) — a model on a web page: script tags, React, any bundler
 - [Model formats](https://sceneview.dev/docs/formats/) — GLB, glTF, STL, OBJ, PLY and 3MF: units, colors, limits
-- [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) — `.ply` and `.spz` scans in Compose and in AR
+- [Product configurator](https://sceneview.dev/docs/product-configurator/) — tap a part of a model, change its color or finish, switch variants
+- [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) — `.splat`, `.spz` and `.ply` scans in Compose and in AR
+- [AR when ARCore is missing](https://sceneview.dev/docs/recipes/ar-without-arcore/) — install it, or show the model in 3D
+- [What's new](https://sceneview.dev/docs/whats-new/) — what the latest release brings, one sentence each
 - [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
 - [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
 - [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/) — SceneView, or Filament's `ModelViewer` in an `AndroidView`
@@ -54,12 +61,13 @@ Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -69,6 +77,7 @@ fun ModelScreen() {
 
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+`stage = SceneStage.Studio` (4.84) shows your screen behind the model, with a soft shadow under it and a three-quarter view. Without it the scene is an opaque black rectangle.
 
 - Use `SceneView` for 3D. To place a model in AR, use `AutoPlacementScene` with `AutoPlacementModel`; use `ARSceneView` for custom AR scenes. Declare nodes inside the content block.
 - Use `rememberModelInstance` instead of calling `modelLoader.createModelInstance` directly.
@@ -92,7 +101,7 @@ A model on any HTML page. The canvas needs a size; the two scripts stay in this 
 </script>
 ```
 
-From `sceneview-web` 4.83 on npm, the same viewer is `import { ModelViewer } from "sceneview-web/react"`
+The `sceneview-web` npm package exports the same viewer via `import { ModelViewer } from "sceneview-web/react"`
 (`<ModelViewer src alt studio style={{ height: 480 }} />`) and `import { modelViewer } from "sceneview-web/viewer"`.
 The viewer replaces the model with `loadModel(url)`, recolors a part with
 `setMaterial(name, { baseColor: "#C2410C" })` and plays animations by name. It has no AR.
@@ -119,7 +128,6 @@ above use the Android artifacts directly.
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
-- **Kotlin:** 2.4.21 (SDK compiler). In 4.80.0 the Android libraries emit Kotlin 2.2 metadata and declare stdlib 2.2.20 and Compose BOM 2026.06.01.
 - **Filament:** 1.77.3 (Google's real-time PBR rendering engine)
 - **ARCore:** 1.57.0 (Google's AR tracking)
 - **Distribution:** Maven Central (`io.github.sceneview`)
@@ -130,8 +138,8 @@ above use the Android artifacts directly.
 ## Setup
 
 Use the Gradle dependency at the top of this file. Set `minSdk` to 24 or higher and run Gradle on JDK 21.
-CI uses AGP 9.4.1, `compileSdk = 37` and Kotlin 2.3.20. Filament 1.76+ requires `compileSdk` 37
-and Kotlin 2.3+ even though SceneView 4.80.0 declares `minCompileSdk` 35.
+For an Android app, use AGP 9.4.1, `compileSdk = 37`, Kotlin 2.3.20 and Compose BOM 2026.09.00.
+Filament requires `compileSdk` 37 and Kotlin 2.3+.
 Target JVM 21 for Java and Kotlin if you call Filament's inline math. From 4.80.0,
 JVM 11 also works for SceneView's inline functions and `Position` arithmetic.
 
@@ -451,7 +459,7 @@ custom-geometry, spatial-audio, ar-placement, ar-image, ar-cloud-anchor, ar-poin
 
 Client-side utilities on sceneview.dev run strictly inside browser memory (dropped files never leave the visitor's device):
 
-- https://sceneview.dev/view — Open, inspect, measure, and convert `.stl`, `.3mf`, `.obj` (+ `.mtl`), `.ply`, `.glb`, `.gltf`, and `.zip` files (or load CORS-enabled `?url=`).
+- https://sceneview.dev/view — View a `.splat` scan or inspect, measure, and convert `.stl`, `.3mf`, `.obj` (+ `.mtl`), `.ply`, `.glb`, `.gltf`, and `.zip` files. Drop a file or pass a CORS-enabled `?url=`.
 - https://sceneview.dev/3mf-viewer/ — 3MF viewer for phones and computers: Bambu Studio, OrcaSlicer and PrusaSlicer projects plate by plate, in their filament and painted colors, with the size of each part, and any part saved as millimeter `.stl` or `.glb`.
 - https://sceneview.dev/stl-viewer/ — Free online STL viewer and 3D print checker (3MF, OBJ and PLY too): dimensions in mm/cm/m/in, closed volume, surface area, open-edge check, and overall size against the build volume of Bambu Lab, Creality and Prusa printers.
 - https://sceneview.dev/convert/ — Browser converter with `%` scaler: STL/3MF/OBJ/PLY → `.glb` (meters, optionally floor-centered), glTF → `.glb`, and uncompressed GLB/glTF/3MF/OBJ/PLY → millimeter Z-up binary `.stl`.

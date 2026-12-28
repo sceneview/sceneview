@@ -19,6 +19,7 @@ object SpatialAudioFragment : DemoFragment {
         icon = Icons.Filled.VolumeUp,
         order = 13,
         addedIn = "4.12.0",
+        updatedIn = "4.85.0",
         tags = setOf("audio", "sound", "spatial", "3d-audio", "orbit"),
     )
 

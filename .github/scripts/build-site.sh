@@ -18,6 +18,9 @@ gradle :sceneview-web:copyToWebsite
 
 rm -rf site
 cp -r website-static site
+# The Kotlin/JS splat renderer needs its own matching Filament runtime.
+mkdir -p site/js/filament-web
+cp build/js/node_modules/filament/filament.{js,wasm} site/js/filament-web/
 rm -rf site/docs site/llms.txt site/llms-full.txt site/.well-known/README.md site/.well-known/llms.txt
 touch site/.nojekyll # without it, Pages drops /.well-known/
 

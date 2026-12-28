@@ -2,10 +2,13 @@
 # Generated from samples/recipes/contact-shadow.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/contact-shadow.md
 title: "Contact Shadow (procedural, works on walls)"
-description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface."
 ---
 
 # Contact Shadow (procedural, works on walls)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 !!! example "Prompt for a coding agent"
     Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 }
+
+From the Contact Shadow demo of the Android app: with `ContactShadow` on the left, without it on the right.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 A model without a shadow reads as floating. On a **floor**, `ShadowReceiverPlane` catches a
 *real* cast shadow — but it needs a light pointing at the floor. Indoors that light comes from

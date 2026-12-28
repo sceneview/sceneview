@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>How do I preview STL and 3MF files in an Android app? — SceneView</title>
-<meta name="description" content="Preview .stl, .3mf, .obj, and .ply files in a native Android Jetpack Compose app in one line with SceneView ({{SCENEVIEW_VERSION}}) and Filament — automatic units, bounding dimensions, and real-size AR.">
+<meta name="description" content="Open STL, 3MF, OBJ and PLY files in an Android app with one line of Jetpack Compose: real size in millimeters, dimensions, and AR at true scale.">
 <link rel="canonical" href="https://sceneview.dev/android-stl-3mf-viewer.html">
 <meta property="og:title" content="How do I preview STL and 3MF files in an Android app? — SceneView">
 <meta property="og:description" content="Load binary or ASCII STL, single-file 3MF, OBJ + MTL, and PLY print models natively in Jetpack Compose and ARCore using rememberModelInstance — no manual Filament buffers or WebView.">
@@ -128,6 +128,7 @@
 <pre tabindex="0"><code>import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -140,7 +141,7 @@ fun PrintModelPreview(
         "https://sceneview.dev/models/printed-icosahedron.3mf",
     unit: ModelUnit? = null, // e.g. ModelUnit.Inches
 ) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(
             modelLoader,
             location,
@@ -164,6 +165,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.model.model
@@ -197,6 +199,7 @@ fun InspectedPrintViewer(
                     modifier = Modifier.fillMaxSize(),
                     engine = engine,
                     modelLoader = loader,
+                    stage = SceneStage.Studio,
                 ) {
                     ModelNode(state.instance, scaleToUnits = 1f)
                 }

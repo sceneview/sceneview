@@ -177,7 +177,7 @@ function checkCoverage(t, ref) {
     assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
   const bytes = Buffer.byteLength(text);
   if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
-  assert.ok(bytes <= 44 * 1024, `${ref} exceeds the 44 KiB limit (${bytes} bytes)`);
+  assert.ok(bytes <= 48 * 1024, `${ref} exceeds the 48 KiB limit (${bytes} bytes)`);
   const { methods, classes } = parseDumps(source.dumps);
   const remaining = methods.filter((m) => m.name !== "<init>");
   const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);

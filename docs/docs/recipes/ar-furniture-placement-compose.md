@@ -19,6 +19,17 @@ Google's Scene Viewer needs no AR code, but it has been [closing as soon as it o
 
 Point the phone toward the floor. Once the chair is loaded and the camera is tracking, `AutoPlacementScene` places it on a usable surface or starts with an estimated floor after 600 ms. `AutoPlacementModel` aligns the bottom of the chair with the surface. Disable resizing to keep the chair at catalog size while users drag or rotate it.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![An orange chair on the wood floor of a real room, near a plant, seen through an AR camera](../assets/images/recipes/ar-furniture.webp){ width=640 height=640 loading=lazy }
+
+This code in a room: the chair stands on the floor at its real size.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 package com.example.furniture
 
@@ -52,6 +63,9 @@ fun PlaceChair() {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Check the model against the catalog dimensions
 

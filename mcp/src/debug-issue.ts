@@ -1,5 +1,6 @@
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 /**
  * debug-issue.ts
  *
@@ -118,9 +119,9 @@ fun DebugModelViewer() {
    - \`permissionHandler = null\` turns that off.
 
 2. **ARCore installed?**
-   - Check: \`ArCoreApk.getInstance().checkAvailability(context)\`
+   - \`ARSceneView\` offers to install or update it. Do not catch ARCore exceptions nor call \`requestInstall\`.
+   - \`onARCoreAvailability\` says why AR cannot start. \`ARCoreAvailability.Unsupported\`: this phone never will, show the model in \`SceneView { }\` (\`get_sample("ar-without-arcore")\`).
    - Emulators need Google Play Services for AR manually installed.
-   - On a real device \`ARSceneView\` offers the installation itself.
 
 3. **Manifest correct?**
    \`arsceneview\` already declares the \`CAMERA\` permission and the \`com.google.ar.core\` meta-data, as "optional". Add only this, so phones without AR can still install the app:
@@ -333,7 +334,7 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws its black background and nothing else. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
 
-2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
+2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass \`stage = SceneStage.Studio\` (4.84). It does nothing beside \`environment\`, \`isOpaque\`, a light, \`cameraNode\` or \`cameraManipulator\`: there, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
 3. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 
@@ -373,6 +374,27 @@ SceneView(
 
 - A directional \`LightNode\` stronger than the default key light takes its place: 100,000 lux is ten times brighter. Set \`mainLightNode\` instead.
 - In AR, \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top.
+- In AR, remove \`cameraExposure\`: every value but \`null\` draws the objects at least 1,700 times too bright.
+
+### In AR: Object Too Dark in the Room, or Camera Image Too Dark
+
+- **The object** — set the exposure of your own camera node, in stops. One stop up is twice the ISO. \`get_sample("camera-exposure")\` has the screen, with a slider:
+  \`\`\`kotlin
+  import kotlin.math.pow
+
+  var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+  val cameraNode = rememberARCameraNode(engine)
+  LaunchedEffect(cameraNode, stops) {
+      cameraNode.setExposure(
+          ARDefaultCameraNode.DEFAULT_APERTURE,
+          ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+          ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
+      )
+  }
+  ARSceneView(engine = engine, cameraNode = cameraNode) { }
+  \`\`\`
+- **The object, only in dark rooms** — the light follows the room. Keep it constant with \`sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }\`.
+- **The camera image** — exposure does not change it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### Flat / No Shadows
 
@@ -630,7 +652,7 @@ export function getDebugGuide(category: DebugCategory): string {
   if (!entry) {
     return `Unknown debug category "${category}". Available: ${DEBUG_CATEGORIES.join(", ")}`;
   }
-  return `# ${entry.title}\n\n${entry.guide}`;
+  return withKotlinImports(`# ${entry.title}\n\n${entry.guide}`);
 }
 
 /**
@@ -736,6 +758,14 @@ export function autoDetectIssue(description: string): DebugCategory | null {
   // false-positives on "the orbit camera in my 3D scene renders a black
   // background" (a 3D-only issue that should route to model-not-showing
   // or material). Caught by the #940 follow-up review.
+  // "Too dark" is a picture to brighten. "The AR feed is dark" may be no picture at all, and
+  // "too dark to track" is a session that needs light.
+  if (
+    /\btoo (?:dark|dim|bright|white)\b|\bover-?exposed\b|\bwashed[ -]out\b/.test(lower) &&
+    !/\b(?:track|detect|plane|surface)/.test(lower)
+  ) {
+    return "lighting";
+  }
   const hasArContext =
     /\b(ar|arscene|arsceneview|arcore|arkit|arcore)\b/.test(lower) ||
     lower.includes("augmented reality");
