@@ -43,7 +43,8 @@ const PACKAGES: Record<string, string> = {
   "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
   "io.github.sceneview.node": "DynamicSkyNode ModelPart",
   "io.github.sceneview.snapshot":
-    "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+    "ModelSnapshot ModelSnapshotOptions ModelThumbnail ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+  "io.github.sceneview.utils": "DebugStats",
   "kotlin.math": "PI abs cos sin",
 };
 

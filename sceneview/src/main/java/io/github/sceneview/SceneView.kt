@@ -19,6 +19,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1145,8 +1146,7 @@ fun SceneView(
     // Keep the caller's onFrame lambda live across recompositions. LaunchedEffect captures its
     // body at launch time and never re-runs while (engine, renderer, view, scene) are stable, so
     // reading `onFrame` directly would pin the lambda from the very first composition — any caller
-    // that reads Compose state inside it (e.g. DebugOverlayDemo's `if (modelInstance != null) 1
-    // else 0`) would see only the initial null state, forever. rememberUpdatedState solves this by
+    // that reads Compose state inside it would see only the initial state. rememberUpdatedState solves this by
     // reading the ref inside the loop.
     val currentOnFrame = rememberUpdatedState(onFrame)
     val currentOnAnimationFrame = rememberUpdatedState(onAnimationFrame)
@@ -1488,47 +1488,51 @@ fun SceneView(
 
     // ── Surface view ──────────────────────────────────────────────────────────────────────────────
 
-    when (surfaceType) {
-        // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
-        // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
-        // drew before the scene is erased. It comes last, so the caller's modifier still draws
-        // outside the bounds.
-        SurfaceType.Surface -> AndroidView(
-            modifier = modifier.clipToBounds(),
-            factory = { ctx ->
-                SurfaceView(ctx).also { sv ->
-                    sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                }
-            },
-            update = {}
-        )
+    // Keep the content and any Compose overlays in the surface's bounds, including when
+    // the caller places this view in a Row or sizes it with a modifier.
+    Box(modifier) {
+        when (surfaceType) {
+            // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+            // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+            // drew before the scene is erased. It comes last, so the caller's modifier still draws
+            // outside the bounds.
+            SurfaceType.Surface -> AndroidView(
+                modifier = Modifier.fillMaxSize().clipToBounds(),
+                factory = { ctx ->
+                    SurfaceView(ctx).also { sv ->
+                        sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
+            )
 
-        SurfaceType.TextureSurface -> AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                TextureView(ctx).also { tv ->
-                    sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                }
-            },
-            update = {}
-        )
-    }
-
-    // ── DSL content ───────────────────────────────────────────────────────────────────────────────
-
-    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
-        if (content == null) return@ProvideViewNodeHost
-        val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
-            SceneScope(
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                _nodes = scopeChildNodes,
-                nodeRemover = nodeManager::removeNode
+            SurfaceType.TextureSurface -> AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    TextureView(ctx).also { tv ->
+                        sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
             )
         }
-        scope.content()
+
+        // ── DSL content ───────────────────────────────────────────────────────────────────────────────
+
+        ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
+            if (content == null) return@ProvideViewNodeHost
+            val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
+                SceneScope(
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    _nodes = scopeChildNodes,
+                    nodeRemover = nodeManager::removeNode
+                )
+            }
+            ProvideSceneStats(frameRateGate, frameActivity) { scope.content() }
+        }
     }
 }
 

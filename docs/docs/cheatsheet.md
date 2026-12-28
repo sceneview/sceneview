@@ -557,14 +557,14 @@ export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ```kotlin
 import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
 // @OptIn(ExperimentalSceneViewApi::class)
-val snapshot = rememberModelSnapshot(engine)                  // one per screen: queue + cache
-val thumb = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
-thumb.bitmapOrNull()?.let { Image(it, contentDescription = null) }   // Loading / Ready / Failed
+ModelThumbnail("models/file.glb", contentDescription = "Chair") // Android 4.88
 
+// To export a bitmap
+val snapshot = rememberModelSnapshot(engine)
 LaunchedEffect(snapshot) {
     val bitmap: Bitmap? = snapshot.snapshot(
         "models/file.glb",
@@ -574,10 +574,15 @@ LaunchedEffect(snapshot) {
 }
 ```
 
-Framed whole on its bounding box, three-quarter view from slightly above, transparent
-background. Requests render one model at a time; each costs the main thread a model load
-(texture upload included), so a grid drops frames while it fills. Results are cached;
-failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Failed(reason)`.
+The image has a transparent background and a three-quarter view from slightly above.
+Cells share a renderer and cache. Pass `loading` and `error` to replace the placeholders.
+Requests render one model at a time. Texture uploads can still drop frames as a grid fills.
+
+### Frame stats (Android 4.88)
+
+With the same opt-in, put [`DebugOverlay()`](recipes/debug-overlay.md) in `SceneView` or
+`ARSceneView`. It counts descendants, shows `idle` when presentations stop and leaves
+your frame callbacks alone.
 
 ---
 
