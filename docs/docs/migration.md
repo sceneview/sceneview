@@ -54,6 +54,12 @@ A trailing lambda still works.
 `setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
 Use `AudioListener()` in a scene to return to its camera.
 
+### The camera orbits by the size of the view
+
+A drag as long as the shorter side of the view is about half a turn. It used to depend on the pixels.
+A 1080 px phone does not change. In a small card the same swipe now turns further, and a manipulator
+of your own keeps its speed.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
