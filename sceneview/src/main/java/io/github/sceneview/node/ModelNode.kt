@@ -286,7 +286,8 @@ open class ModelNode(
      * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. A finger does the same
      * for the other touchable models it may be on, since one can hide another. A tap that comes first
      * is answered once those under the finger are read, or 2 seconds later with the boxes of those that
-     * are not. A new tap takes its place.
+     * are not. A new tap takes its place. The visible meshes and listeners at finger down
+     * determine the pick. Removing this listener or hiding the picked part cancels its tap.
      *
      * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
      * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
@@ -302,22 +303,29 @@ open class ModelNode(
      */
     var onPartTap: ((hit: ModelPartHit) -> Unit)? = null
         set(value) {
+            if (value == null) partTapRegistration = null
+            else if (field == null) partTapRegistration = Any()
             field = value
             if (value != null) PickGeometries.request(model)
         }
 
+    // Recomposition may update the lambda. Removing it ends the registration, even if the
+    // exact same lambda comes back before Android confirms the tap.
+    internal var partTapRegistration: Any? = null
+        private set
+
     /** Where this model is drawn now, for a [pickPart] to come. */
-    internal fun partPose(): Map<Int, FloatArray> = if (isModelDestroyed) emptyMap() else partPicking.pose()
+    internal fun partPose() = partPicking.pose()
 
     /** What [ray] picks of this model, if anything before [maxDistance], where it is now or was in [pose]. */
     internal fun pickPart(
         ray: PickRay,
         maxDistance: Double = PickMesh.MISS,
-        pose: Map<Int, FloatArray> = emptyMap(),
+        pose: ModelPartPicking.Pose? = null,
     ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
 
     internal fun occludes(ray: PickRay, reach: Double): Boolean =
-        !isModelDestroyed && partPicking.pick(ray, reach, emptyMap(), anyHit = true).part != null
+        !isModelDestroyed && partPicking.pick(ray, reach, anyHit = true).part != null
 
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).
@@ -538,7 +546,7 @@ open class ModelNode(
     private val permanentlyValidEntities = mutableSetOf<Entity>()
 
     /** Skins are created with the instance; read once rather than over JNI on every frame. */
-    private val hasSkins: Boolean = modelInstance.skinCount > 0
+    internal val hasSkins: Boolean = modelInstance.skinCount > 0
 
     /**
      * Whether a frame has something to do on this model — what `hasOwnFrameWork` is set to at the

@@ -242,10 +242,10 @@ function checkCoverage(t, ref) {
   if (ref === "HEAD") {
     assert.match(text, /fun AutoPlacementScene\(.*sceneContent:/);
     assert.match(text, /fun SceneView\(.*onTap:\(\(hit:SceneTap\)->Unit\)\?=null,content:/);
-    assert.match(text, /fun ARSceneView\(.*onTap:\(\(hit:ARTap\)->Unit\)\?=null,onTapOnPlane:\(\(hit:ARHitResult,plane:Plane\)->Unit\)\?=null,content:/);
+    assert.match(text, /fun ARSceneView\(.*onTap:\(\(hit:ARTap\)->Unit\)\?=null,onPlaneTap:\(\(hit:ARHitResult,plane:Plane\)->Unit\)\?=null,content:/);
     assert.match(text, /class SceneTap \{[^}]*val node:Node\?[^}]*val worldPosition:Position\?/);
     assert.match(text, /class ARTap : SceneTap \{[^}]*val planeHit:ARHitResult\?[^}]*val plane:Plane\?[^}]*fun createAnchorOrNull\(\):Anchor\?/);
-    assert.doesNotMatch(text, /fun SceneTapEffect/);
+    assert.doesNotMatch(text, /\b(?:SceneTapEffect|rememberTapAction)\(/);
     // Every parameter of a positional bridge is available by name on the corresponding form.
     const placements = items.filter((x) => x.name === "AutoPlacementScene");
     assert.deepEqual(placements.map((x) => x.args[0]).sort(), ["assetReady:Boolean", "fileLocation:String"]);

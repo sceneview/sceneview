@@ -1,8 +1,11 @@
 package io.github.sceneview.ar
 
+import android.hardware.display.DisplayManager
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Display
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
@@ -22,7 +25,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.SessionPausedException
-import io.github.sceneview.SceneTapEffect
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.collision.HitResult as NodeHit
 import io.github.sceneview.collision.Vector3
 import io.github.sceneview.gesture.GestureDetector
@@ -42,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
@@ -50,6 +54,7 @@ import java.time.Duration
     instrumentedPackages = ["com.google.ar.core", "com.google.android.filament"],
     shadows = [
         ARTapTest.Tracked::class,
+        ARSessionResumeFailureTest.ResumeFailingSession::class,
         SessionDependencyShadows.EngineHandles::class,
         SessionDependencyShadows.EntityHandles::class,
     ],
@@ -141,20 +146,40 @@ class ARTapTest {
         assertNull(taps.single().createAnchorOrNull())
     }
 
-    @Test
-    fun `a hidden model lets the tap reach the table for both placement callbacks`() = runTest {
-        val engine = Engine::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
-            .apply { isAccessible = true }.newInstance(1L, null)
-        val group = Node(engine, 1)
-        val model = Node(engine, 2).apply { parent = group }
-        val table = Hit(Floor())
-        val room = Room(table)
-        val gestures = GestureDetector(RuntimeEnvironment.getApplication(), null)
-        val dispatch = arTouchDispatcher(gestures, { listOf(NodeHit(model)) }, { _, _ -> false })
-        val host = object : LifecycleOwner {
-            override val lifecycle = LifecycleRegistry(this)
+    private val gestures = GestureDetector(RuntimeEnvironment.getApplication(), null)
+    private val host = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+    private val table = Hit(Floor())
+    private val room = Room(table)
+    private val session by lazy {
+        val app = RuntimeEnvironment.getApplication()
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val context = app.createWindowContext(display, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        ARSession(context, onResumed = {}, onPaused = {}, onConfigChanged = { _, _ -> }).apply {
+            resume()
+            ReflectionHelpers.setField(this, "frame", room)
         }
-        host.lifecycle.currentState = Lifecycle.State.RESUMED
+    }
+
+    private fun sendTap(model: Node? = null) {
+        val dispatch = arTouchDispatcher(gestures, { listOfNotNull(model?.let(::NodeHit)) }, { _, _ -> false })
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(now, now, action, 120f, 345f, 0)
+            dispatch(event)
+            event.recycle()
+        }
+    }
+
+    private fun confirm() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+
+    private fun Composition.listen(
+        tap: ((ARTap) -> Unit)? = { taps += it },
+        plane: ((HitResult, Plane) -> Unit)? = { result, surface -> planes += result to surface },
+    ) = setContent { ARTapEffect(gestures, host.lifecycle, { session }, tap, plane) }
+
+    private fun withScene(test: Composition.() -> Unit) = runTest {
         val recomposer = Recomposer(backgroundScope.coroutineContext)
         val composition = Composition(object : AbstractApplier<Unit>(Unit) {
             override fun insertTopDown(index: Int, instance: Unit) = Unit
@@ -164,31 +189,81 @@ class ARTapTest {
             override fun onClear() = Unit
         }, recomposer)
         try {
-            composition.setContent {
-                SceneTapEffect(gestures, host.lifecycle) { event, hit ->
-                    dispatchARTap(event, hit, room, { taps += it }, { result, plane -> planes += result to plane })
-                }
-            }
-            for (hidden in listOf(model, group)) {
-                hidden.isVisible = false
-                val now = SystemClock.uptimeMillis()
-                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                    val event = MotionEvent.obtain(now, now, action, 120f, 345f, 0)
-                    dispatch(event)
-                    event.recycle()
-                }
-                hidden.isVisible = true
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-                assertNull(taps.last().node)
-                assertSame(table, taps.last().planeHit)
-                assertSame(table.anchor, taps.last().createAnchorOrNull())
-            }
-            assertEquals(listOf(table, table), planes.map { it.first })
-            assertEquals(listOf(120f to 345f, 120f to 345f), room.pixels)
+            composition.test()
         } finally {
             composition.dispose()
             recomposer.cancel()
+            session.close()
         }
+    }
+
+    @Test
+    fun `a hidden model lets the tap reach the table for both placement callbacks`() = withScene {
+        val engine = Engine::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
+            .apply { isAccessible = true }.newInstance(1L, null)
+        val group = Node(engine, 1)
+        val model = Node(engine, 2).apply { parent = group }
+        listen()
+        for (hidden in listOf(model, group)) {
+            hidden.isVisible = false
+            sendTap(model)
+            hidden.isVisible = true
+            confirm()
+            assertNull(taps.last().node)
+            assertSame(table, taps.last().planeHit)
+            assertSame(table.anchor, taps.last().createAnchorOrNull())
+        }
+        assertEquals(listOf(table, table), planes.map { it.first })
+        assertEquals(listOf(120f to 345f, 120f to 345f), room.pixels)
+    }
+
+    @Test
+    fun `each action must stay registered from finger down to confirmation`() = withScene {
+        listen(plane = null)
+        sendTap()
+        listen()
+        confirm()
+        assertEquals(1, taps.size)
+        assertEquals(0, planes.size)
+        sendTap()
+        listen(tap = null)
+        listen()
+        confirm()
+        assertEquals(1, taps.size)
+        assertEquals(1, planes.size)
+        assertEquals(2, room.pixels.size)
+    }
+
+    @Test
+    fun `a camera handover cancels a tap even if AR resumes before confirmation`() = withScene {
+        listen()
+        sendTap()
+        session.pause()
+        session.resume()
+        confirm()
+        assertEquals(0, taps.size)
+        assertEquals(0, planes.size)
+        session.pause()
+        sendTap()
+        session.resume()
+        confirm()
+        assertEquals(0, taps.size)
+        sendTap()
+        confirm()
+        assertEquals(1, taps.size)
+    }
+
+    @Test
+    fun `pausing inside onTap also cancels the second action`() = withScene {
+        listen(tap = { session.pause() })
+        sendTap()
+        confirm()
+        assertEquals(0, planes.size)
+        session.resume()
+        listen(tap = { host.lifecycle.currentState = Lifecycle.State.STARTED })
+        sendTap()
+        confirm()
+        assertEquals(0, planes.size)
     }
 
     @Test

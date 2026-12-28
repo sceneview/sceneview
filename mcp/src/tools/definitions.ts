@@ -524,7 +524,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_collision_guide",
     description:
-      "Returns a guide for hit testing and physics in SceneView — node tapping (onTap, hit.node and hit.worldPosition), AR tap-to-place (hit.createAnchorOrNull or onTapOnPlane), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
+      "Returns a guide for hit testing and physics in SceneView — node tapping (onTap, hit.node and hit.worldPosition), AR tap-to-place (hit.createAnchorOrNull or onPlaneTap), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
     inputSchema: NO_INPUT,
     annotations: readOnly("Get collision guide"),
   },

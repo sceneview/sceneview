@@ -96,7 +96,6 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
-import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.ar.arcore.imagePixels
@@ -655,10 +654,12 @@ internal fun planeDepthConfigurationKey(
  *                                 of anchors: `onTap = { it.createAnchorOrNull()?.let(anchors::add) }`.
  *                                 A visible, touchable node blocks the plane behind it.
  *                                 Runs after [onGestureListener].
- * @param onTapOnPlane             Only confirmed taps on a tracked plane within five meters and
+ * @param onPlaneTap               Only confirmed taps on a tracked plane within five meters and
  *                                 inside its polygon. Runs after [onTap] with the same ARCore hit.
  *                                 Use `plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING` for floors
  *                                 and tables. Neither callback creates anchors on its own.
+ *                                 Each must stay enabled from finger down to confirmation.
+ *                                 Pausing the AR session cancels pending taps, including part taps.
  * @param onGestureListener        The first finger picks the node for a drag, twist or pinch.
  *                                 An empty-space tap still reports a null node.
  * @param onTouchEvent             The original event and the hit at its current position. Return
@@ -790,7 +791,7 @@ fun ARSceneView(
     planeDepthOcclusion: Boolean = true,
     objectExposure: Float = 0f,
     onTap: ((hit: ARTap) -> Unit)? = null,
-    onTapOnPlane: ((hit: ARHitResult, plane: Plane) -> Unit)? = null,
+    onPlaneTap: ((hit: ARHitResult, plane: Plane) -> Unit)? = null,
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -1282,15 +1283,7 @@ fun ARSceneView(
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    SceneTapEffect(
-        gestureDetector, lifecycle,
-        onTap = if (onTap == null && onTapOnPlane == null) null else { down, hit ->
-            val session = arCore.session
-            if (session != null && !session.isClosed && session.isResumed) {
-                dispatchARTap(down, hit, session.frame, onTap, onTapOnPlane)
-            }
-        },
-    )
+    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, onTap, onPlaneTap)
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }

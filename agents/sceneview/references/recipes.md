@@ -120,7 +120,7 @@ The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/
 
 ### One object per tap
 
-`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onTapOnPlane` as below.
+`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onPlaneTap` as below.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -146,7 +146,7 @@ fun ChairsOnTheFloor() {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
             onSessionFailure = { anchors.clear() },
-            onTapOnPlane = { hit, plane ->
+            onPlaneTap = { hit, plane ->
                 if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
                     hit.createAnchorOrNull()?.let { anchors.add(it) }
                 }

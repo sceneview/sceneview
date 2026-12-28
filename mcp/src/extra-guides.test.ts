@@ -66,7 +66,7 @@ describe("COLLISION_GUIDE", () => {
       COLLISION_GUIDE.indexOf("## Hit-Test from Your Own Code")
     );
     expect(ar).toContain("onTap = { hit -> hit.createAnchorOrNull()");
-    expect(ar).toContain("onTapOnPlane = { hit, plane ->");
+    expect(ar).toContain("onPlaneTap = { hit, plane ->");
     expect(ar).toContain("AnchorNode(anchor = a)");
     expect(ar).toContain("onSessionFailure = { anchor = null }");
     expect(ar).not.toMatch(/latestFrame|onTouchEvent = |onGestureListener = /);

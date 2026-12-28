@@ -282,7 +282,7 @@ underlying classes. Do not import them for these composables: import one only to
 
 **Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
 reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
-places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+places on a tracked plane beside a node. Use `onPlaneTap = { hit, plane -> … }` for the ARCore
 hit and plane. For automatic placement keep `AutoPlacementScene`.
 
 **Names that assistants make up.** These calls still need a different spelling.
@@ -1186,7 +1186,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
 | 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
-| AR scene | `ARSceneView(onTapOnPlane = { hit, plane -> … }) { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
+| AR scene | `ARSceneView(onPlaneTap = { hit, plane -> … }) { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
 | Scale to fit | `ModelNode(scaleToUnits = 1f)` | `.scaleToUnits(1.0)` |
