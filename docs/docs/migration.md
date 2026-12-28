@@ -196,9 +196,10 @@ SceneView(
 ) { ModelNode(instance) }
 ```
 
-- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too:
-  leave `autoFitContent` to `false` while a camera must stay where you placed it. A stage frames only
-  a camera that you have not placed, and `SceneStage(framing = false)` frames none.
+- **With `autoFitContent = true` and no manipulator,** SceneView fits a replacement perspective
+  camera to the content. Leave `autoFitContent` off to keep a pose you chose. A stage frames
+  only an unplaced perspective camera. Use `SceneStage(framing = false)` to disable framing.
+  An orthographic camera keeps its pose. Adjust its projection bounds to change the visible area.
 - **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
   view, and a gesture under way goes on from one to the other. Pass one manipulator per camera to
   keep a view for each.

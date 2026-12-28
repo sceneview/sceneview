@@ -71,9 +71,9 @@ import kotlin.math.sqrt
  *
  * What you pass to `SceneView` replaces its own part of the stage and leaves the others:
  * - **a light** (`mainLightNode`, `fillLightNode`, `null` included) replaces that light;
- * - **a camera you placed**, or a `cameraManipulator`, replaces the framing. A camera left where
- *   `rememberCameraNode(engine)` puts it is framed: pass one to read its pose or to choose its
- *   `focalLength` (37 mm otherwise);
+ * - **a camera you placed**, or a `cameraManipulator`, replaces the framing. The stage frames
+ *   a perspective camera left where `rememberCameraNode(engine)` puts it. Set `focalLength`
+ *   to choose the lens (37 mm by default). An explicit projection keeps its own clipping planes.
  * - **`cameraManipulator = null`** keeps the framing and takes the gestures away. If the app then
  *   moves the camera, the stage gives it back with its own lens;
  * - **an `environment`** lights the content. If it has a sky, a panorama or a color, that sky is
@@ -172,28 +172,22 @@ internal object StageLook {
     val orbitPadding = 0.05f
 }
 
-/**
- * The share of the view the content fills: a full screen wants air, a thumbnail has none to give.
- * [smallestSideDp] is the shorter side of the view.
- */
-internal fun stageFill(smallestSideDp: Float): Float = when {
-    smallestSideDp < 160f -> 0.78f
-    else -> 0.72f
+/** Only crossing a size threshold changes the margins or the room for a horizontal turn. */
+internal enum class StageSize(val boxFill: Float, val shapePadding: Float, val orbitSlack: Float) {
+    Thumbnail(0.78f, 1f / 0.92f - 1f, 0f),
+    Card(0.72f, DEFAULT_FRAMING_PADDING, 0.7f),
+    Large(0.72f, DEFAULT_FRAMING_PADDING, 0.85f);
+
+    companion object {
+        fun forSide(dp: Float) = when {
+            dp < 160f -> Thumbnail
+            dp < 360f -> Card
+            else -> Large
+        }
+    }
 }
 
-/**
- * Share of the distance that holds every side of the content which the camera keeps. Under 1, a
- * long object orbited to its widest side grazes the edge instead of standing small from the
- * front. Small interactive cards fit the opening angle alone.
- */
-internal fun stageOrbitSlack(smallestSideDp: Float): Float = when {
-    smallestSideDp < 160f -> 0f
-    smallestSideDp < 360f -> 0.7f
-    else -> 0.85f
-}
-
-/** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
-internal fun stagePadding(smallestSideDp: Float): Float = 1f / stageFill(smallestSideDp) - 1f
+internal data class StageFraming(val size: StageSize, val fixedCamera: Boolean)
 
 /** Fit the opening angle and keep the stage's share of the distance needed for a turn. */
 internal fun fitStage(
@@ -202,17 +196,16 @@ internal fun fitStage(
     verticalFovDegrees: Double,
     aspect: Double,
     padding: Float,
-    smallestSideDp: Float,
+    stage: StageFraming,
     fitMode: FitMode,
     envelope: AnimationEnvelope?,
-    fixedCamera: Boolean = false,
 ): CameraFit? {
+    val (size, fixedCamera) = stage
     val direction = stageViewDirection(StageLook.cameraAzimuthDegrees, StageLook.cameraElevationDegrees)
     val margin = when {
         padding != DEFAULT_FRAMING_PADDING -> max(0f, padding)
-        points == null -> stagePadding(smallestSideDp)
-        smallestSideDp < 160f -> 1f / 0.92f - 1f
-        else -> DEFAULT_FRAMING_PADDING
+        points == null -> 1f / size.boxFill - 1f
+        else -> size.shapePadding
     }
     val fill = 1f / (1f + margin)
     val tight = if (points != null) {
@@ -222,7 +215,7 @@ internal fun fitStage(
     } ?: return null
     var target = if (points != null) tight.target
         else tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
-    val slack = stageOrbitSlack(smallestSideDp)
+    val slack = size.orbitSlack
     if (slack == 0f && !fixedCamera) return CameraFit(target - direction * tight.distance, target)
 
     val sweep = framingSweep(
@@ -405,8 +398,7 @@ internal class StageState {
     private var restingPose: Transform? = null
 
     /** A camera came since the last [frame], and the content that stays is framed for it. */
-    var attached = false
-        private set
+    private var attached = false
 
     /**
      * The app moves a camera that has no manipulator, from an animation or a button: it is the
@@ -423,18 +415,17 @@ internal class StageState {
     private var checkedRoots: List<Node>? = null
     private var checkedEpoch = 0
 
-    /** Remember only the visible meshes and scans that contributed bounds, never their pivots. */
-    private fun recordSubject(roots: List<Node>) {
+    /** A hidden mesh stays part of the subject. A new one must contribute bounds to join it. */
+    private fun subjectNodes(roots: List<Node>, previous: Set<Node> = emptySet()): Set<Node> {
         val nodes = Collections.newSetFromMap(WeakHashMap<Node, Boolean>())
         fun visit(node: Node) {
-            if (!node.isVisible) return
-            if (node.countedBox() != null) nodes.add(node)
+            if (node in previous || node.isVisible && node.countedBox() != null) nodes.add(node)
             node.childNodes.forEach(::visit)
         }
         roots.forEach(::visit)
-        framedNodes = nodes
         checkedRoots = roots
         checkedEpoch = FrameDispatchEpoch.current
+        return nodes
     }
 
     /** A nested swap leaves the DSL roots alone. Check descendants only after a tree change. */
@@ -442,11 +433,16 @@ internal class StageState {
         val previous = framedNodes ?: return false
         val epoch = FrameDispatchEpoch.current
         if (checkedEpoch == epoch && checkedRoots == roots) return false
-        checkedRoots = roots
-        checkedEpoch = epoch
-        // Hidden is not gone: a product switched off and on again must not cost the person's view.
-        fun kept(node: Node): Boolean = node in previous || node.childNodes.any(::kept)
-        return roots.none(::kept)
+        val next = subjectNodes(roots, previous)
+        // Compare consecutive subjects, even when the person owns the camera. A+B to C+B
+        // to C+D keeps B, then C. An empty loading gap has no replacement to frame yet: look
+        // again on the next frame, a product inserted hidden shows without a tree change.
+        if (next.isEmpty()) {
+            checkedRoots = null
+            return false
+        }
+        framedNodes = next
+        return next.none { it in previous }
     }
 
     /** The cameras that left while [cameraTaken]: they come back as the person left them. */
@@ -516,8 +512,7 @@ internal class StageState {
         if (fromPath) {
             coverReturn(cameraNode, taken.clip)
         } else {
-            cameraNode.near = taken.clip.near
-            cameraNode.far = taken.clip.far
+            cameraNode.setStageClipPlanes(taken.clip.near, taken.clip.far)
         }
         framedNodes = taken.framedNodes
         manipulator = taken.orbit
@@ -536,8 +531,7 @@ internal class StageState {
 
     private fun coverReturn(cameraNode: CameraNode, clip: ClipPlanes) {
         returnClip = clip
-        cameraNode.near = min(cameraNode.near, clip.near)
-        cameraNode.far = max(cameraNode.far, clip.far)
+        cameraNode.setStageClipPlanes(min(cameraNode.near, clip.near), max(cameraNode.far, clip.far))
     }
 
     /** Gives [cameraNode] back as it was, but for where it stands. */
@@ -554,8 +548,7 @@ internal class StageState {
         val clip = callerClip ?: return
         callerClip = null
         cameraNode.stageFocalLength = null
-        cameraNode.near = clip.near
-        cameraNode.far = clip.far
+        cameraNode.setStageClipPlanes(clip.near, clip.far)
     }
 
     private fun setLens(cameraNode: CameraNode) {
@@ -581,20 +574,22 @@ internal class StageState {
      * Frames the content when it arrives or changes — a pass that costs a few comparisons once the
      * framing has settled. Returns whether the camera was moved.
      *
-     * @param framingPadding The caller's `framingPadding`; the container-sized margin replaces
-     * its default only.
+     * The stage adapts the default margin to the size of the view.
      */
     fun frame(
         fitState: SceneAutoFitState,
         cameraNode: CameraNode,
         contentRoots: List<Node>,
         centerState: SceneAutoCenterState?,
-        framingPadding: Float,
-        fitMode: FitMode?,
-        animationEnvelope: AnimationEnvelope?,
-        viewportWidth: Int,
-        viewportHeight: Int,
+        options: FramingOptions,
+        gestureInFlight: Boolean,
+        gestureDetector: CameraGestureDetector?,
     ): Boolean {
+        // Only a new subject can interrupt centering. An explicit return (including a double
+        // tap) or a newly attached camera can also arrive under a resting finger.
+        val replaced = subjectReplaced(contentRoots)
+        val deferForGesture = gestureInFlight && !recenterPending && !attached
+        if (!replaced && (deferForGesture || centerState?.isGliding == true)) return false
         if (attached) {
             attached = false
             fitState.reset()
@@ -613,10 +608,9 @@ internal class StageState {
         if (plan.orbit || swapContinuity.path != null) restingPose = null
         else if (isScripted(cameraNode)) return false
         setLens(cameraNode)
-        if (subjectReplaced(contentRoots)) {
+        if (replaced) {
             // A pivot can survive even a complete replacement. Both passes may still be
             // latched, even if the new model has the same size and a different origin.
-            framedNodes = null
             homeEye = null
             cameraTaken = false
             fitState.reset()
@@ -638,17 +632,17 @@ internal class StageState {
                 swapContinuity.path == null && !swapContinuity.isBlending
             ) {
                 if (!cameraTaken || !touched) {
-                    cameraNode.near = clip.near
-                    cameraNode.far = clip.far
+                    cameraNode.setStageClipPlanes(clip.near, clip.far)
                 }
                 returnClip = null
             }
         }
         if (cameraTaken) return false
+        val viewport = cameraNode.viewport ?: return false
+        val size = StageSize.forSide(min(viewport.width, viewport.height) / density)
         val framed = fitState.maybeFit(
-            cameraNode, contentRoots, framingPadding, fitMode, animationEnvelope,
-            tracksAutomaticCenter = centerState != null, stageSizeDp = min(viewportWidth, viewportHeight) / density,
-            fixedCamera = !plan.orbit,
+            cameraNode, contentRoots, options, tracksAutomaticCenter = centerState != null,
+            stage = StageFraming(size, fixedCamera = !plan.orbit),
         )
         if (!framed) return false
         val fit = fitState.lastFit ?: return false
@@ -657,12 +651,12 @@ internal class StageState {
 
         // A resize during the return can still change its destination. Another subject is framed at
         // once: a touch would stop the glide on its way there.
-        val current = manipulator
-        val glide = (recenter || current?.isRecentering == true) && framedNodes != null
+        val current = manipulator.takeIf { plan.orbit }
+        val glide = !replaced && framedNodes != null && (recenter || current?.isRecentering == true)
         val diagonal = bounds.diagonal
         val near = max(distance * 0.01f, 1e-4f)
         val far = distance * 8f + diagonal * 4f
-        recordSubject(contentRoots)
+        if (!replaced) framedNodes = subjectNodes(contentRoots)
 
         if (glide && current != null) {
             // Keep the orbit under the finger. A transform blend between opposite viewpoints
@@ -681,8 +675,7 @@ internal class StageState {
             } else {
                 // Initial and automatic fits still cut while the content is arriving.
                 returnClip = null
-                cameraNode.near = near
-                cameraNode.far = far
+                cameraNode.setStageClipPlanes(near, far)
                 cameraNode.frame(fit)
             }
             if (plan.orbit) {
@@ -695,8 +688,12 @@ internal class StageState {
                 }
                 if (!fromPath) swapContinuity.cutTo(orbit)
                 manipulator = orbit
+                // Input can arrive before Compose installs the new orbit in its side effect.
+                // End the old grab and use the next move as the new landing point.
+                gestureDetector?.handOver(orbit)
                 homeEye = orbit.getTransform().position
             } else {
+                manipulator = null
                 homeEye = fit.eye
                 restingPose = cameraNode.transform
             }

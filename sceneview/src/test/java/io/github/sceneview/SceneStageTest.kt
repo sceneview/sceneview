@@ -75,13 +75,15 @@ class SceneStageTest {
 
     @Test
     fun `a thumbnail is filled more than a full screen, and framed for the side it shows`() {
-        assertEquals(0.78f, stageFill(72f))
-        assertEquals(0.72f, stageFill(200f))
-        assertEquals(0.72f, stageFill(411f))
-        assertEquals(1f / 0.72f - 1f, stagePadding(411f), 1e-6f)
-        assertEquals(0f, stageOrbitSlack(72f))
-        assertTrue(stageOrbitSlack(200f) < stageOrbitSlack(411f))
-        assertTrue(stageOrbitSlack(411f) <= 1f)
+        val thumbnail = StageSize.forSide(72f)
+        val card = StageSize.forSide(200f)
+        val large = StageSize.forSide(411f)
+        assertEquals(0.78f, thumbnail.boxFill)
+        assertEquals(0.72f, card.boxFill)
+        assertEquals(0.72f, large.boxFill)
+        assertEquals(0f, thumbnail.orbitSlack)
+        assertTrue(card.orbitSlack < large.orbitSlack)
+        assertTrue(large.orbitSlack <= 1f)
     }
 
     @Test

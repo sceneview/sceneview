@@ -1,15 +1,26 @@
 package io.github.sceneview.node
 
+import com.google.android.filament.Box
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.Aabb
+import io.github.sceneview.DEFAULT_FRAMING_PADDING
+import io.github.sceneview.FitMode
+import io.github.sceneview.FramingOptions
+import io.github.sceneview.SceneAutoFitState
 import io.github.sceneview.SceneNodeManager
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SplatNodeSizeTest
+import io.github.sceneview.StageState
 import io.github.sceneview.ViewportPadding
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.frameToBounds
 import io.github.sceneview.math.Position
+import io.github.sceneview.resolveStage
 import io.github.sceneview.testing.ShadowFilamentEngine
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.worldToScreen
@@ -93,10 +104,68 @@ class ModelCameraTest {
         assertEquals(0.5f, node.near, 0f)
         assertEquals(40f, node.far, 0f)
         assertEquals(Double.POSITIVE_INFINITY, node.focalLength, 0.0)
+        assertNull(node.framingFovDegrees)
         node.focalLength = 50.0
         node.updateProjection()
         assertEquals(0.050, node.focalLength, 1e-6)
+        assertEquals(26.99, node.framingFovDegrees!!, 0.01)
         assertEquals(0.5f, node.near, 0f)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class])
+    fun aStageRespectsAnExplicitProjectionAndItsPlanesWhenTheLensChanges() {
+        val node = CameraNode(engine, 7)
+        node.setView(view)
+        val subject = object : RenderableNode(engine, 8) {
+            override var axisAlignedBoundingBox = Box(0f, 0f, 0f, 1f, 1f, 1f)
+        }
+        val state = SceneAutoFitState()
+        val stage = StageState()
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true, orbit = false)
+        fun frame() = stage.frame(
+            state, node, listOf(subject), null, FramingOptions(DEFAULT_FRAMING_PADDING, FitMode.Corners, null),
+            gestureInFlight = false, gestureDetector = null,
+        )
+        assertTrue(frame())
+        assertFalse(frame())
+        node.setProjection(Camera.Projection.ORTHO, -1.0, 1.0, -1.0, 1.0, 0.0, 40.0)
+        assertFalse(frame())
+        assertFalse(state.isFramingPending)
+        assertEquals(Camera.Projection.ORTHO, lens.type)
+        node.setProjection(fovInDegrees = 60.0, near = 0.1f, far = 80f)
+        assertTrue(frame())
+        assertEquals(60.0, node.framingFovDegrees!!, 1e-5)
+        assertFalse(frame())
+        stage.detach(node)
+        assertEquals(80f, node.far, 0f)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class])
+    fun anAppStillStandsItsOwnOrthographicCameraInFrontOfTheContent() {
+        val node = CameraNode(engine, 7)
+        node.setView(view)
+        node.setProjection(Camera.Projection.ORTHO, -1.0, 1.0, -1.0, 1.0, 0.0, 40.0)
+        assertTrue(node.frameToBounds(Aabb(Position(3f, 0f, 0f), Position(1f, 1f, 1f))))
+        assertEquals(3f, node.worldPosition.x, 1e-3f)
+        assertEquals(Camera.Projection.ORTHO, lens.type)
+    }
+
+    @Test
+    fun changingNearPreservesTheAnglesOfAnOffCenterPerspectiveFrustum() {
+        val node = model().cameraNodes.single()
+        node.setView(view)
+        node.setProjection(Camera.Projection.PERSPECTIVE, -0.1, 0.3, -0.2, 0.1, 0.25, 40.0)
+        node.near = 1f
+        node.far = 80f
+        node.updateProjection()
+        assertEquals(1.25, lens.x, 1e-6)
+        assertEquals(0.5 / 0.3, lens.y, 1e-6)
+        assertEquals(0.5, lens.offsetX, 1e-6)
+        node.setProjection(Camera.Projection.ORTHO, -0.1, 0.3, -0.2, 0.1, 0.0, 40.0)
+        node.near = 1f
+        assertEquals(5.0, lens.x, 1e-6)
     }
 
     @Test
@@ -212,6 +281,7 @@ class ModelCameraTest {
         var scaleX = 1.0
         var x = 1.0
         var y = 1.0
+        var offsetX = 0.0
         var ortho = false
         val type get() = if (ortho) Camera.Projection.ORTHO else Camera.Projection.PERSPECTIVE
         private var n = 0.25
@@ -248,6 +318,7 @@ class ModelCameraTest {
             f = far
             x = (if (ortho) 2.0 else 2 * n) / (right - left)
             y = (if (ortho) 2.0 else 2 * n) / (top - bottom)
+            offsetX = (right + left) / (right - left)
         }
         @Implementation fun setLensProjection(mm: Double, aspect: Double, near: Double, far: Double) {
             ortho = false

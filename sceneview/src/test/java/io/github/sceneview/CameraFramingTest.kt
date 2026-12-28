@@ -74,7 +74,10 @@ class CameraFramingTest {
     @Test
     fun automaticEnvelopeRearmsWhenAutoCenterMovesContent() {
         val gate = FramingGate()
-        val first = AutoFitFramingKey(ViewportPadding.Zero, 1.0, null, null, Position(), emptyList())
+        val first = FramingInputs(
+            FramingOptions(DEFAULT_FRAMING_PADDING, null, null), null,
+            ViewportPadding.Zero, 1.0, 46.4, Position(), emptyList()
+        )
         gate.rearmOnChange(first)
         gate.recordFraming(2f)
         gate.recordFraming(2f)
@@ -95,7 +98,10 @@ class CameraFramingTest {
         fun resize(width: Int, height: Int): Boolean {
             val aspect = paddedViewport(width, height, padding).aspect
             return gate.rearmOnChange(
-                AutoFitFramingKey(padding, aspect, FitMode.Corners, null, null, emptyList())
+                FramingInputs(
+                    FramingOptions(DEFAULT_FRAMING_PADDING, FitMode.Corners, null), null,
+                    padding, aspect, 46.4, null, emptyList()
+                )
             )
         }
 

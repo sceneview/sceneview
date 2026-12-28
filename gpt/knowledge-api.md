@@ -6473,6 +6473,16 @@ full screen and 70% when the shorter side is 160–359 dp. Below 160 dp an inter
 stage fits just the opening angle. With gestures disabled, the stage leaves room
 for a full horizontal turn at every size. `ModelThumbnail` fits just the angle it shows.
 
+The stage updates the opening view when the card crosses a size threshold, you enable
+or disable camera gestures, or you set a new focal length. After you move the camera,
+you keep your view until you call `camera.recenter()` or replace the entire subject.
+A new subject gets its own view immediately, even during a drag. Swapping A+B for
+C+B and then C+D keeps your view because each swap leaves one mesh in place.
+
+With an orthographic projection, set the projection bounds to change the visible area.
+The stage and `autoFitContent` leave that camera in place. `frameToContent` and
+`frameToBounds` stand it in front of the content.
+
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
 // fitted with its OWN half-angle (#3426), so a tall subject on a portrait viewport is
