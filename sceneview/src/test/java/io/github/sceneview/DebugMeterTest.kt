@@ -16,6 +16,19 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalSceneViewApi::class)
 class DebugMeterTest {
     @Test
+    fun `the first readings are the mean of the frames so far, not zero`() = runTest {
+        val meter = DebugMeter()
+        val samples = mutableListOf<DebugStats>()
+        backgroundScope.launch { meter.collect({ 1 }, { currentTime }) { samples += it } }
+        repeat(9) {
+            meter.presented(currentTime * 1_000_000L, currentTime)
+            advanceTimeBy(100)
+        }
+        assertEquals(10f, samples.last().fps, 0.001f)
+        assertFalse(samples.last().isIdle)
+    }
+
+    @Test
     fun `presentations wake the overlay, it samples at four Hz and stops even counting nodes at idle`() = runTest {
         val meter = DebugMeter()
         val samples = mutableListOf<DebugStats>()

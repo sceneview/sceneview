@@ -27,7 +27,8 @@ import kotlinx.coroutines.delay
 /**
  * One reading from [io.github.sceneview.SceneScope.DebugOverlay].
  *
- * @property fps Mean of the last completed group of 30 frame rates.
+ * @property fps Mean of the last completed group of 30 frame rates, or of the first frames before
+ * that. 0 until two frames have been presented.
  * @property frameTimeMs Interval between the last two presented frames, in milliseconds.
  * @property nodeCount Content nodes, including descendants. The scene's own camera, lights,
  * centering pivot and stage are outside this count.
@@ -84,7 +85,9 @@ internal class DebugMeter {
     suspend fun collect(nodeCount: () -> Int, now: () -> Long, show: (DebugStats) -> Unit) {
         while (true) {
             val idle = idle(now())
-            show(DebugStats(fps, frameTimeMs, nodeCount(), idle))
+            // Until a first group of 30 is complete, the mean of the frames there are.
+            val mean = if (fps == 0f && frameCount > 0) fpsAccumulator / frameCount else fps
+            show(DebugStats(mean, frameTimeMs, nodeCount(), idle))
             if (idle) {
                 // No timer, polling or requestRender on a parked scene.
                 (wake ?: CompletableDeferred<Unit>().also { wake = it }).await()
@@ -120,9 +123,14 @@ internal fun SceneDebugOverlay(modifier: Modifier, content: (@Composable (DebugS
     val stats = reading
     Column(modifier.background(Color(0xCC000000)).padding(8.dp)) {
         DebugLine(
-            text = if (stats.isIdle) "FPS: idle" else "FPS: %.1f".format(stats.fps),
+            text = when {
+                stats.isIdle -> "FPS: idle"
+                stats.fps == 0f -> "FPS: …"
+                else -> "FPS: %.1f".format(stats.fps)
+            },
             color = when {
                 stats.isIdle -> Color.Cyan
+                stats.fps == 0f -> Color.White
                 stats.fps >= 55f -> Color.Green
                 stats.fps >= 30f -> Color.Yellow
                 else -> Color(0xFFFF8888)
@@ -141,3 +149,23 @@ private fun DebugLine(text: String, color: Color) = BasicText(
     text = text,
     style = TextStyle(color = color, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 )
+
+/** Gone in 4.88: the scene feeds its own overlay. */
+@Deprecated(
+    "Remove it with its onFrame call, and write DebugOverlay() inside SceneView { } or ARSceneView { }.",
+    level = DeprecationLevel.ERROR,
+)
+@ExperimentalSceneViewApi
+@Composable
+fun rememberDebugStats(): DebugStats = error("Write DebugOverlay() inside the scene.")
+
+/** Gone in 4.88: the scene feeds its own overlay. */
+@Suppress("UNUSED_PARAMETER")
+@Deprecated(
+    "Write DebugOverlay(), without stats, inside SceneView { } or ARSceneView { }.",
+    level = DeprecationLevel.ERROR,
+)
+@ExperimentalSceneViewApi
+@Composable
+fun DebugOverlay(stats: DebugStats, modifier: Modifier = Modifier): Unit =
+    error("Write DebugOverlay() inside the scene.")

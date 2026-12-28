@@ -27,7 +27,7 @@ class ModelThumbnailTest {
         advanceTimeBy(10_000)
         assertSame(first, pool.current)
         pool.release()
-        advanceTimeBy(500)
+        advanceTimeBy(20_000) // a detail screen and back
         pool.retain()
         advanceTimeBy(10_000)
         assertSame(first, pool.getOrCreate { error("lost the cache on rotation") })

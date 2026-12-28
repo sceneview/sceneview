@@ -34,6 +34,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 ### Frame stats and model thumbnails
 
 - Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
+- The content of `SceneView { }` and `ARSceneView { }` is laid out over the surface. A `Text` written there, in a scene placed in a `Column`, used to land below the scene: it now shows on top of it.
 - For an image, replace the thumbnail state switch with [`ModelThumbnail(path, contentDescription = name, modifier)`](recipes/model-thumbnails.md). The lower-level snapshot functions remain available.
 
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))

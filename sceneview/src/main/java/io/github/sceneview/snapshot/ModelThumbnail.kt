@@ -41,9 +41,9 @@ import kotlin.math.roundToInt
  * ```
  *
  * Visible thumbnails share one [ModelSnapshot] on the default [io.github.sceneview.rememberEngine]
- * engine. Leaving composition cancels the request. The last cell releases the renderer and its
- * cache after a short gap so a fling or a configuration change can reuse both. The process owns
- * the default engine. In Android Studio previews only [loading] is composed.
+ * engine. Leaving composition cancels the request. The renderer and its cache stay for 30 seconds
+ * after the last cell, for a rotation or a visit to a detail screen. The process owns the default
+ * engine. In Android Studio previews only [loading] is composed.
  *
  * @param fileLocation Model asset path, file, content URI or URL.
  * @param contentDescription Image description for accessibility, or null for a decorative image.
@@ -182,7 +182,9 @@ internal class ThumbnailPool<T : Any>(private val scope: CoroutineScope, private
         check(users > 0)
         if (--users != 0) return
         pending = scope.launch {
-            delay(1_000)
+            // Long enough for a detail screen and back: rebuilding costs the light, the loader and
+            // about 150 ms a model.
+            delay(30_000)
             val old = current
             current = null
             pending = null
