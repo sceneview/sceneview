@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -359,18 +358,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
             ) {
-                // Subtle cool studio rim light in dark mode lifts the far arc of the spline.
-                if (isDark) {
-                    LightNode(
-                        type = LightManager.Type.DIRECTIONAL,
-                        apply = {
-                            color(0.75f, 0.88f, 1.0f)
-                            intensity(14_000f)
-                            direction(-0.4f, -0.5f, 0.75f)
-                            castShadows(false)
-                        },
-                    )
-                }
                 // Just under the ground track. Only the 3D strokes and vertices cast shadows; labels
                 // stay unshadowed so crisp typography never puts dark rectangles onto the floor.
                 ShadowGround(
