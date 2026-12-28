@@ -194,6 +194,23 @@ describe("get_api_surface", () => {
     expect(provider.content[0].text).toContain("val LocalRenderQuality:ProvidableCompositionLocal");
   });
 
+  it("labels the new choice next to the published signatures and both providers", async () => {
+    for (const name of [
+      "RenderQuality",
+      "SceneView",
+      "ARSceneView",
+      "LocalRenderQuality",
+      "LocalAdaptiveSavings",
+      "AdaptiveSavings",
+    ]) {
+      const { content } = await dispatchTool("get_api_surface", { name });
+      expect(content[0].text, name).toContain("4.88");
+      expect(content[0].text, name).toContain("RenderQuality.Adaptive");
+      expect(content[0].text, name).toContain("@OptIn(ExperimentalSceneViewApi::class)");
+      expect(content[0].text, name).toContain("ARSceneView ignores");
+    }
+  });
+
   it("never says that an enum entry does not exist, and lists them for one that does not", async () => {
     const text = async (name: string) =>
       (await dispatchTool("get_api_surface", { name })).content[0].text;
