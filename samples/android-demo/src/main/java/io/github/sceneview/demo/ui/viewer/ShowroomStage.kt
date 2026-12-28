@@ -22,7 +22,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.node.ContactShadowContext
+import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.safeDestroySkybox
 import kotlin.math.abs
 import kotlin.math.exp
@@ -273,16 +273,29 @@ internal object ShowroomMath {
     /** How far the floor sits under the subject's lowest point, so a tyre never z-fights it. */
     const val FLOOR_DROP_RADII = 0.0005f
 
-    /** The broad, soft contact shadow: its fully dark core spans the subject's footprint. */
-    const val FLOOR_SHADOW_SPREAD = 3.33f
-    const val FLOOR_SHADOW_INTENSITY = 0.42f
-
     /**
-     * The tight, dark contact core right under the subject. It is still fading where the broad shadow
-     * starts to: a core that ends there draws a step around the subject.
+     * The two contact shadows share one quad, this many footprints wide, and start to fade together
+     * just inside the footprint: the dark one ends first, the soft one carries the slope on. A shadow
+     * that starts where the other ends draws a ring around the subject.
      */
-    const val CONTACT_SHADOW_SPREAD = 2.7f
+    const val SHADOW_SPREAD = 4.4f
+    private const val SHADOW_CORE = 0.8f
+    private const val CONTACT_SHADOW_END = 1.4f
+    private const val FLOOR_SHADOW_END = 2.05f
+
+    /** The broad, soft contact shadow. */
+    const val FLOOR_SHADOW_INTENSITY = 0.42f
+    val FLOOR_SHADOW = shadowEnding(FLOOR_SHADOW_END)
+
+    /** The tight, dark contact core right under the subject. */
     const val CONTACT_SHADOW_INTENSITY = 0.5f
+    val CONTACT_SHADOW = shadowEnding(CONTACT_SHADOW_END)
+
+    /** A disc on the unit quad, an ellipse once scaled: dark up to [SHADOW_CORE], gone at [end]. */
+    private fun shadowEnding(end: Float): ContactShadowFootprint {
+        val core = SHADOW_CORE / SHADOW_SPREAD
+        return ContactShadowFootprint(core, core, fade = (end - SHADOW_CORE) / SHADOW_SPREAD, cornerRadius = core)
+    }
 
     /** Shadow quad Y scale in radii: lifts it `5 mm × this` off the floor, so tiny subjects fit. */
     const val SHADOW_LIFT_RADII = 0.4f
@@ -716,26 +729,26 @@ internal fun SceneScope.ShowroomFloor(
     val shadowRotation = Rotation(y = yawDegrees)
     ContactShadow(
         size = Size(1f, 0f, 1f),
-        context = ContactShadowContext.Floor,
         intensity = ShowroomMath.FLOOR_SHADOW_INTENSITY * alpha,
+        footprint = ShowroomMath.FLOOR_SHADOW,
         position = shadowPosition,
         rotation = shadowRotation,
         scale = Scale(
-            ShowroomMath.FLOOR_SHADOW_SPREAD * halfWidth,
+            ShowroomMath.SHADOW_SPREAD * halfWidth,
             ShowroomMath.SHADOW_LIFT_RADII * r,
-            ShowroomMath.FLOOR_SHADOW_SPREAD * halfDepth,
+            ShowroomMath.SHADOW_SPREAD * halfDepth,
         ),
     )
     if (contactCore) ContactShadow(
         size = Size(1f, 0f, 1f),
-        context = ContactShadowContext.Floor,
         intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY * alpha,
+        footprint = ShowroomMath.CONTACT_SHADOW,
         position = shadowPosition,
         rotation = shadowRotation,
         scale = Scale(
-            ShowroomMath.CONTACT_SHADOW_SPREAD * halfWidth,
+            ShowroomMath.SHADOW_SPREAD * halfWidth,
             ShowroomMath.SHADOW_LIFT_RADII * r,
-            ShowroomMath.CONTACT_SHADOW_SPREAD * halfDepth,
+            ShowroomMath.SHADOW_SPREAD * halfDepth,
         ),
     )
 }
