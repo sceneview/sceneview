@@ -92,7 +92,7 @@ is now the one of a dark screen, with a faint light around the shadow, in the li
 ### Breaking visual change to the default Android camera
 
 `SceneView { ModelNode(instance) }` keeps the front angle and now adjusts the distance to the
-model before drawing it. This applies to one auto-centred model at its original size or one
+model before drawing it. This applies to one auto-centered model at its original size or one
 sized splat. A floor, another model, a group, `scaleToUnits` or an initial `scale` other than
 `Scale(1f)` keeps the old orbit. An entrance animation from 0.2 to 1 can still grow on screen.
 Placing the camera, supplying an orbit or setting `autoCenterContent = false` also keeps control

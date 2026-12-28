@@ -817,7 +817,7 @@ fun SceneView(
 
 **Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: from 4.88 a model aims for 87% fill, 92% in a thumbnail under 160 dp. An orbit leaves room for a horizontal turn, including sampled animation poses. The box fallback for scenes without models keeps the 72% and 78% targets. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. A replacement keeps the chosen angle and adjusts the distance. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
 
-The default `SceneStage.None` keeps the black background and front view. From 4.88 the default orbit homes on one auto-centred model at its original size or one sized splat before the first visible frame. Adding a floor, setting `scaleToUnits` or starting at a non-unit scale keeps the previous view. Use `stage = SceneStage.Studio` for a three-quarter view on your own background.
+The default `SceneStage.None` keeps the black background and front view. From 4.88 the default orbit homes on one auto-centered model at its original size or one sized splat before the first visible frame. Adding a floor, setting `scaleToUnits` or starting at a non-unit scale keeps the previous view. Use `stage = SceneStage.Studio` for a three-quarter view on your own background.
 
 **From 4.88, what you pass replaces its own part of the stage and nothing else:**
 
@@ -6602,7 +6602,7 @@ fun RecenterableModel() {
   camera glides to the same three-quarter angle. The nodes, animations and orbit stay alive.
   If there is nothing to measure yet, the first content appears in its initial framing
   without a glide.
-- **The default front view** also remeasures a single auto-centred model at its original size or a single sized splat from 4.88.
+- **The default front view** also remeasures a single auto-centered model at its original size or a single sized splat from 4.88.
 - **Without automatic framing**, the default orbit and `cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f)`
   return to their configured eye and target. `DefaultCameraManipulator.resetHome()` makes the
   current pose the new home. It leaves the camera where it is.
@@ -6775,7 +6775,7 @@ they all target the origin (#2873).
 
 ```kotlin
 // WRONG reading: "the camera sits 2.7 m from the row at z = -1.5".
-// The nodes are auto-centred onto the origin first, so this frames from
+// The nodes are auto-centered onto the origin first, so this frames from
 // |(0, 0.2, 1.2)| ≈ 1.22 m — half the intended distance.
 rememberCameraManipulator(
     orbitHomePosition = Position(0f, 0.2f, 1.2f),
@@ -6783,7 +6783,7 @@ rememberCameraManipulator(
 )
 
 // RIGHT: say the distance. `orbitRadius` places the eye that far from the target
-// (the origin, where the auto-centred subject is) along the default 3/4 angle.
+// (the origin, where the auto-centered subject is) along the default 3/4 angle.
 rememberCameraManipulator(orbitRadius = 2.7f)
 
 // Equivalent with an explicit eye: a vector of that LENGTH.
@@ -6903,7 +6903,7 @@ restores the full viewport in either mode.
 import androidx.compose.animation.core.animateDpAsState
 
 var sheetOpen by remember { mutableStateOf(false) }
-// The subject stays centred in what the sheet leaves free, and follows it as it slides.
+// The subject stays centered in what the sheet leaves free, and follows it as it slides.
 val covered by animateDpAsState(if (sheetOpen) 320.dp else 0.dp)
 SceneView(
     modifier = Modifier.fillMaxSize(),
@@ -11592,7 +11592,7 @@ sv.setAutoCenterContent(enabled)   // Boolean — center and frame what loadMode
                                    // the load and resets the distance and the zoom limits: to set your own, pass false first
 sv.fitToModels()                   // frame every loaded model
 sv.fitToModels(0.9)                // optional margin — multiplier on the fit distance (1 = default, <1 tighter, >1 more air; clamped 0.2…10)
-                                   // centred, margin kept through auto-centring, any size from 2 cm to a building (#3880)
+                                   // centered, margin kept through auto-centring, any size from 2 cm to a building (#3880)
 sv.startRendering()
 sv.requestRender()                 // → void, repaint on the next tick of the running render loop
 sv.stopRendering()
@@ -11712,7 +11712,7 @@ View modifiers (chainable):
 .renderQuality(_ preset: RenderQuality) -> SceneView        // v4.2.0+ — .cinematic / .default / .performance
 .autoCenterContent(_ enabled: Bool) -> SceneView            // v4.3.0+ — default true; translates content so its centroid lands on the world origin
 .framingMargin(_ margin: Float) -> SceneView                // v4.26.0+ — padding on the auto-fit distance; 1.15 default, 1.0 = sphere tangent, < 1 = tighter. NO EFFECT when autoCenterContent(false)
-.contentInsets(_ insets: EdgeInsets) -> SceneView            // v4.53.0+ — 3D SceneView only, NOT ARSceneView. How far your own chrome (sheet, side panel) covers each edge, in points. The visible rectangle becomes the camera's viewport: subject re-centred and scaled by visibleHeight / viewHeight, view NOT resized. With autoCenterContent(false) the pose is untouched; with auto-framing on the orbit distance follows the visible rectangle. Orbit / pan / firstPerson only; animates with the transaction; taps stay under the finger. Android twin: SceneView(contentPadding = ...)
+.contentInsets(_ insets: EdgeInsets) -> SceneView            // v4.53.0+ — 3D SceneView only, NOT ARSceneView. How far your own chrome (sheet, side panel) covers each edge, in points. The visible rectangle becomes the camera's viewport: subject re-centered and scaled by visibleHeight / viewHeight, view NOT resized. With autoCenterContent(false) the pose is untouched; with auto-framing on the orbit distance follows the visible rectangle. Orbit / pan / firstPerson only; animates with the transaction; taps stay under the finger. Android twin: SceneView(contentPadding = ...)
 .cameraOrbit(azimuth: Float? = nil, elevation: Float? = nil) -> SceneView  // v4.26.0+ — seeds the INITIAL orbit pose (radians); default elevation 30°
 .contentID(_ id: some Hashable) -> SceneView                // v4.26.0+ — re-runs the content closure IN PLACE when id changes. Use this, NEVER SwiftUI .id(), to swap the model
 .cameraPose(_ pose: SceneCameraPose?) -> SceneView          // v4.27.0+ — drives the orbit camera continuously (radians). Applied only when the VALUE changes, so it coexists with a live drag
@@ -12174,7 +12174,7 @@ import SceneViewSwift
 // A 3D-printing STL — millimetres by default, so this is 21 cm tall in AR.
 let part = try await ModelNode.load(contentsOf: stlURL)
 
-// A photogrammetry OBJ authored in centimetres.
+// A photogrammetry OBJ authored in centimeters.
 let scan = try await ModelNode.load(contentsOf: objURL, unit: .centimeters)
 
 // A PLY from a phone scanner, straight from the app bundle.

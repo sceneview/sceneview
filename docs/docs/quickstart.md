@@ -218,7 +218,7 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 ### Fit the model in the available space
 
 From 4.88 on Android, `SceneView { ModelNode(instance) }` starts the default orbit with the
-model in view, even when the file uses centimetres. Keep the camera and `autoCenterContent`
+model in view, even when the file uses centimeters. Keep the camera and `autoCenterContent`
 at their defaults. For this front view, put a single model in the scene and omit
 `scaleToUnits` and `scale`. Adding a floor or a second model keeps the old camera distance.
 Studio frames the whole scene from three quarters. Once you start dragging or zooming, you
