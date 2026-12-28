@@ -270,8 +270,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *     animationName = if (isWalking) "Walk" else "Idle"
      * )
      * ```
-     * When [animationName] changes the previous animation is stopped and the new one starts.
-     * When it becomes `null` the animation stops: [autoAnimate] does not start the others then.
+     * A name replaces the previous named clip or the clips started by [autoAnimate].
+     * When it becomes `null` the named clip stops without restarting the others.
      *
      * @param modelInstance  The loaded model instance to render.
      * @param autoAnimate    Automatically play all animations in the model when [animationName]
@@ -394,6 +394,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         if (animationName != null) {
             DisposableEffect(node, animationName) {
                 if (!node.isModelDestroyed) {
+                    // The node can have started with every clip playing, before it had a name.
+                    node.playingAnimations.entries.removeAll { it.value.startedAutomatically }
                     node.playAnimation(animationName, speed = animationSpeed, loop = animationLoop)
                 }
                 onDispose { node.stopAnimation(animationName) }

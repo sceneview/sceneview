@@ -14,8 +14,10 @@ import io.github.sceneview.testing.ShadowFilamentEngine
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.worldToScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,21 @@ class ModelCameraTest {
     }
 
     private fun model() = ModelNode(FilamentWithoutJni.modelInstance(engine))
+
+    @Test
+    fun onlyTheActiveCameraKeepsItsHiddenModelAnimating() {
+        val model = model()
+        model.isVisible = false
+        model.playingAnimations[0] = ModelNode.PlayingAnimation(loop = false)
+        assertFalse(model.isFrameActive)
+        model.cameraNodes.single().setView(view)
+        assertTrue(model.isFrameActive)
+        model.onFrame(System.nanoTime())
+        assertTrue(model.playingAnimations.isEmpty())
+        view.camera = null
+        model.playingAnimations[0] = ModelNode.PlayingAnimation()
+        assertFalse(model.isFrameActive)
+    }
 
     @Test
     fun aWideShotKeepsBothEdgesInPortraitAndRecoversItsVerticalFieldOnReturn() {
@@ -190,6 +207,8 @@ class ModelCameraTest {
 
     @Implements(Camera::class)
     class Lens {
+        @Suppress("FunctionOnlyReturningConstant")
+        @Implementation fun getEntity() = 7
         var scaleX = 1.0
         var x = 1.0
         var y = 1.0

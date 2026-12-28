@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.filament.Engine
+import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
@@ -18,12 +19,15 @@ import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 
 /**
  * The [SceneScope.ModelNode] composable over a model the app destroyed.
@@ -76,6 +80,43 @@ class ModelNodeComposableAfterDestroyTest {
     }
 
     @Test
+    @Config(shadows = [TwoClips::class])
+    fun `a name replaces all automatic clips once and null stops the named clip`() = runTest {
+        val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), autoAnimate = true)
+        val node = host.scope._nodes.single() as ModelNode
+        assertEquals(setOf(0, 1), node.playingAnimations.keys)
+        host.animation = "Walk"
+        host.frame()
+        assertEquals(setOf(1), node.playingAnimations.keys)
+        host.animation = "Idle"
+        host.frame()
+        assertEquals(setOf(0), node.playingAnimations.keys)
+        host.animation = null
+        host.frame()
+        assertTrue(node.playingAnimations.isEmpty())
+    }
+
+    @Test
+    @Config(shadows = [TwoClips::class])
+    fun `a name leaves another clip the app started alone`() = runTest {
+        val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), autoAnimate = true)
+        val node = host.scope._nodes.single() as ModelNode
+        node.playAnimation(0, speed = 0.5f)
+        val manual = node.playingAnimations.getValue(0)
+        host.animation = "Walk"
+        host.frame()
+        assertSame(manual, node.playingAnimations[0])
+        assertEquals(setOf(0, 1), node.playingAnimations.keys)
+    }
+
+    @Suppress("FunctionOnlyReturningConstant")
+    @Implements(Animator::class)
+    class TwoClips {
+        @Implementation fun getAnimationCount() = 2
+        @Implementation fun getAnimationName(index: Int) = if (index == 0) "Idle" else "Walk"
+    }
+
+    @Test
     fun `a new animation name on a destroyed model starts nothing`() = runTest {
         val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), animation = "walk")
         val shown = host.scope._nodes.single() as ModelNode
@@ -102,6 +143,7 @@ class ModelNodeComposableAfterDestroyTest {
         engine: Engine,
         instance: ModelInstance,
         animation: String? = null,
+        autoAnimate: Boolean = false,
     ) {
         var instance by mutableStateOf(instance)
         var animation by mutableStateOf(animation)
@@ -116,7 +158,7 @@ class ModelNodeComposableAfterDestroyTest {
         private val composition = HeadlessComposition(test) {
             scope.ModelNode(
                 modelInstance = this.instance,
-                autoAnimate = false,
+                autoAnimate = autoAnimate,
                 animationName = this.animation,
                 scaleToUnits = null,
             )

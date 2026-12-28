@@ -32,7 +32,7 @@ import io.github.sceneview.utils.viewTransform
 import kotlinx.coroutines.awaitCancellation
 import kotlin.math.roundToInt
 
-private val LocalHotspots = compositionLocalOf<HotspotLayer> {
+private val LocalHotspots = compositionLocalOf<Lazy<HotspotLayer>> {
     error("Declare Hotspot inside a ModelNode in SceneView or ARSceneView")
 }
 
@@ -41,10 +41,8 @@ private val LocalHotspots = compositionLocalOf<HotspotLayer> {
 @Composable
 fun SceneRenderer.ProvideHotspots(content: @Composable () -> Unit) {
     val host = LocalViewNodeHost.current
-    val layer = remember(this, host.camera) { HotspotLayer(host.camera, host.trackedSession) }
-    DisposableEffect(this, layer) {
-        hotspots = layer
-        onDispose { hotspots = null }
+    val layer = remember(this, host.camera) {
+        lazy(LazyThreadSafetyMode.NONE) { HotspotLayer(this, host.camera, host.trackedSession) }
     }
     CompositionLocalProvider(LocalHotspots provides layer, content = content)
 }
@@ -58,7 +56,7 @@ internal fun ModelHotspot(
     part: String?,
     onOpenChange: (Boolean) -> Unit,
 ) {
-    val layer = LocalHotspots.current
+    val layer = LocalHotspots.current.value
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
     val anchor = remember(layer, parent, part, position.x, position.y, position.z, size) {
         val target = if (part == null) parent else parent.nodes.singleOrNull { it.name == part }
@@ -79,8 +77,8 @@ internal fun ModelHotspot(
         if (geometry == null || geometry.byteCount == 0L) {
             Log.w("Hotspot", "\"$text\" stays in front of the model, even from behind: its triangles cannot be read. See onPartTap.")
         }
-        layer.add(anchor)
         try {
+            layer.add(anchor)
             awaitCancellation()
         } finally {
             layer.remove(anchor)
@@ -97,7 +95,11 @@ internal fun ModelHotspot(
 }
 
 /** Capture the pose while rendering it. A later surface notification must never sample live nodes. */
-internal class HotspotLayer(private val camera: CameraNode, private val trackedSession: (() -> Any?)?) {
+internal class HotspotLayer(
+    private val scene: SceneRenderer,
+    private val camera: CameraNode,
+    private val trackedSession: (() -> Any?)?,
+) {
     private class Projection(val time: Long, val bounds: IntRect) {
         val points = mutableMapOf<HotspotState, HotspotPoint?>()
 
@@ -106,15 +108,14 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
 
     private val anchors = mutableListOf<HotspotAnchor>()
     private val pending = ArrayDeque<Projection>()
-    private var lastView: View? = null
-    val active get() = anchors.isNotEmpty()
     val waiting get() = pending.isNotEmpty()
     val selection = mutableStateOf<HotspotState?>(null)
 
     fun add(anchor: HotspotAnchor) {
+        if (anchors.isEmpty()) scene.hotspots = this
         anchors.add(anchor)
         // Loading the triangles can finish after the last submission, even after the loop parks.
-        anchor.update(frame(lastView ?: return), pending.lastOrNull())
+        anchor.update(frame(scene.submittedView ?: return), pending.lastOrNull())
     }
 
     private fun HotspotAnchor.update(frame: HotspotFrame?, projection: Projection?) {
@@ -129,12 +130,11 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     fun remove(anchor: HotspotAnchor) {
         anchors.remove(anchor)
         pending.forEach { it.points.remove(anchor.state) }
-        if (!active) pending.clear()
+        if (anchors.isEmpty() && scene.hotspots === this) scene.hotspots = null
         anchor.state.close()
     }
 
     fun discardPending() {
-        lastView = null
         pending.clear()
     }
 
@@ -150,10 +150,8 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
      * queued. With N-1 still in flight, it tends to reach the screen with the buttons drawn now. A
      * driver can order the two differently, for an error of a frame either way. N-2 always trails.
      */
-    fun submitted(view: View, time: Long, surfaceRenderer: Renderer?) {
-        lastView = view
-        if (!active) return
-        val frame = frame(view)
+    fun submitted(time: Long, surfaceRenderer: Renderer?) {
+        val frame = frame(scene.view)
         when {
             surfaceRenderer == null -> {
                 // A TextureView can skip buffers or stop consuming them while offscreen.

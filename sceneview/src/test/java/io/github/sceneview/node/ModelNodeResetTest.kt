@@ -201,6 +201,17 @@ class ModelNodeResetTest {
     }
 
     @Test
+    fun `an embedded light still moves when the model is hidden`() {
+        val model = ModelNode(FilamentWithoutJni.modelInstance(engine))
+        assertEquals(1, model.lightNodes.size)
+        model.isVisible = false
+        model.playingAnimations[0] = ModelNode.PlayingAnimation(loop = false)
+        assertTrue(model.isFrameActive)
+        model.onFrame(System.nanoTime())
+        assertTrue(model.playingAnimations.isEmpty())
+    }
+
+    @Test
     fun `a model camera wrapper leaves its component to the asset owner`() {
         val model = ModelNode(FilamentWithoutJni.modelInstance(engine))
         val camera = model.CameraNode(model.modelInstance, 10).apply {
