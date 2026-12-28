@@ -435,7 +435,7 @@ SceneView(
 1. Use \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\`. A raw \`ACTION_UP\` also fires at the end of a drag or pinch.
 2. Keep the default \`planeFindingMode\` or choose the orientation you need.
 3. Display the grid with \`planeRenderer = true\` to see detected planes.
-4. Check \`hit.planeHit\`. The camera and plane must be tracking, the tap inside the polygon and the plane within five metres.
+4. Check \`hit.planeHit\`. The camera and plane must be tracking, the tap inside the polygon and the plane within five meters.
 5. A reticle or other decoration under the finger makes \`node\` non-null: set \`isTouchable = false\` on it.
 
 ### Camera Orbit Not Working

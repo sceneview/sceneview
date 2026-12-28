@@ -79,6 +79,7 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
+import io.github.sceneview.ProvideHotspots
 import io.github.sceneview.ProvideSceneAudio
 import io.github.sceneview.ProvideSceneStats
 import io.github.sceneview.ProvideViewNodeHost
@@ -1699,8 +1700,12 @@ fun ARSceneView(
                     groundContacts = groundContacts,
                 )
             }
-            ProvideSceneStats(frameRateGate, frameActivity) {
-                sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
+            Box(Modifier.matchParentSize()) {
+                ProvideSceneStats(frameRateGate, frameActivity) {
+                    sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) {
+                        sceneRenderer.ProvideHotspots { scope.content() }
+                    }
+                }
             }
         }
 

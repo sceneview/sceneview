@@ -56,6 +56,7 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "environment-lighting": ["environment", "lighting", "model"],
   "finger-drawing": ["drawing", "gestures", "geometry", "tube"],
   "ground-shadow-catcher": ["model", "shadow"],
+  hotspots: ["model", "annotations", "hotspot", "points-of-interest", "accessibility", "compose"],
   "model-parts": ["model", "gestures"],
   "model-thumbnails": ["model", "thumbnail", "snapshot", "grid"],
   "model-viewer": ["model", "environment", "camera", "animation"],

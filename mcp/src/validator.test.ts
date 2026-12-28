@@ -2382,13 +2382,37 @@ describe("migration/old-api — SceneView held as an Android View", () => {
 });
 
 describe("Android taps and frequently guessed calls", () => {
-  it("accepts confirmed taps and both narrow imports", () => {
-    const code = `import io.github.sceneview.ar.rememberOnGestureListener
-import io.github.sceneview.splat.rememberSplatCloud
-SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
-ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })`;
+  it("accepts confirmed taps", () => {
+    const code = `SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
+ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })
+ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })
+ARSceneView(onTap = { place(it.x, it.y); val done: (Int) -> Unit = {} })
+ARSceneView(onTapOnPlane = { hit, _ -> anchor = hit.createAnchor() })`;
     expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
   });
+
+  it("corrects the two other spellings of a tap", () => {
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.rule === "api/on-tap")
+        .map((issue) => issue.message)
+        .join();
+    expect(said("ARSceneView(onTap = { hitResult, _ -> place(hitResult) })")).toContain(
+      "onTapOnPlane = { hit, plane -> … }"
+    );
+    expect(said("SceneView(onTap = { event, node -> select(node) })")).toContain("one `SceneTap`");
+    expect(said("ARSceneView(onTap = { hit -> anchor = hit.createAnchor() })")).toContain(
+      "createAnchorOrNull"
+    );
+  });
+
+  it.each(["ar.rememberOnGestureListener", "splat.rememberSplatCloud"])(
+    "points a guessed import of %s at the real one",
+    (path) => {
+      const [issue] = validateCode(`import io.github.sceneview.${path}`);
+      expect(issue.message).toContain(`import io.github.sceneview.${path.split(".")[1]}`);
+    }
+  );
 
   it("explains how to configure a composable returning Unit", () => {
     const [issue] = validateCode(`SceneView {

@@ -269,12 +269,12 @@ export function callExample({ owner, name }: AskedName): string | undefined {
       "// Android 4.88. A confirmed single tap, including a miss. x and y are pixels at finger down.",
       "SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })",
       "ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })",
-      "// A touchable node blocks a plane behind it. For a floor or table ask for onTapOnPlane.",
+      "// A touchable node blocks a plane behind it. hit.plane?.type tells a floor from a wall. For no wall at all: planeFindingMode = Config.PlaneFindingMode.HORIZONTAL.",
     ].join("\n");
   }
   if (name === "onTapOnPlane" && (!owner || owner === "ARSceneView")) {
     return [
-      "// Android 4.88. A tracked plane inside its polygon within five metres, on a confirmed tap beside a node.",
+      "// Android 4.88. A tracked plane inside its polygon within five meters, on a confirmed tap beside a node.",
       "import com.google.ar.core.Plane",
       "import io.github.sceneview.ar.arcore.createAnchorOrNull",
       "ARSceneView(onTapOnPlane = { hit, plane ->",

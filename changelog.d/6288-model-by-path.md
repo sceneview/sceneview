@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **One line shows a model or a scan from its path (Android) ([#6288](https://github.com/sceneview/sceneview/pull/6288)).** Use `SceneView { ModelNode("models/chair.glb") }` for 3D, `AutoPlacementScene("models/chair.glb")` for AR or `SplatNode("scan.spz")` for a scan. Pass an asset path, file or URL. The last successful load stays visible during a switch. Use `onState` to show progress or handle a failure.

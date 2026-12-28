@@ -39,7 +39,7 @@ See [one object per tap](recipes/tap-to-place-ar-compose.md) for the anchor list
 In both scenes, existing listeners still work. If the last argument was a positional content
 lambda inside the parentheses, name it `content =` or move it outside the parentheses.
 Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
-For a custom ray, a centre reticle or depth-only placement, keep your own hit test.
+For a custom ray, a center reticle or depth-only placement, keep your own hit test.
 
 ### Frame stats and model thumbnails
 

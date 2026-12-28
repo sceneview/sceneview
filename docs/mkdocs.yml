@@ -99,6 +99,7 @@ nav:
         - "Environment Lighting": recipes/environment-lighting.md
         - "Finger Drawing in 3D": recipes/finger-drawing.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
+        - "Hotspots on a 3D Model": recipes/hotspots.md
         - "Tap a Part of a Model": recipes/model-parts.md
         - "Model Thumbnails": recipes/model-thumbnails.md
         - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md

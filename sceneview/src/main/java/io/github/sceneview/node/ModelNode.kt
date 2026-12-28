@@ -304,6 +304,9 @@ open class ModelNode(
         pose: Map<Int, FloatArray> = emptyMap(),
     ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
 
+    internal fun occludes(ray: PickRay, reach: Double): Boolean =
+        !isModelDestroyed && partPicking.pick(ray, reach, emptyMap(), anyHit = true).part != null
+
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).
      *

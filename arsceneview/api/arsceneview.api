@@ -184,10 +184,6 @@ public final class io/github/sceneview/ar/ARFactoriesKt {
 	public static synthetic fun createAREnvironment$default (Lcom/google/android/filament/Engine;Ljava/nio/Buffer;ILjava/lang/Object;)Lio/github/sceneview/environment/Environment;
 }
 
-public final class io/github/sceneview/ar/ARGesturesKt {
-	public static final fun rememberOnGestureListener (Ljava/util/function/BiConsumer;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;
-}
-
 public final class io/github/sceneview/ar/ARHapticFeedbackKt {
 	public static final fun ARHapticFeedback (Lio/github/sceneview/ar/AutoPlacementState;Lio/github/sceneview/haptic/SceneViewHaptic;ZLandroidx/compose/runtime/Composer;II)V
 }
@@ -652,6 +648,7 @@ public final class io/github/sceneview/ar/ARSessionFailure$UserDeclinedInstall :
 public final class io/github/sceneview/ar/ARTap : io/github/sceneview/SceneTap {
 	public static final field $stable I
 	public final fun createAnchorOrNull ()Lcom/google/ar/core/Anchor;
+	public final fun getPlane ()Lcom/google/ar/core/Plane;
 	public final fun getPlaneHit ()Lcom/google/ar/core/HitResult;
 }
 

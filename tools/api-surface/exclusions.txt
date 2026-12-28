@@ -14,10 +14,6 @@ animation.Transition.animateRotation/4
 animation.Transition.animateScale/5
 animation.Transition.animateScale/4
 
-# Narrow imports forward to the root helpers. Show all calls under the canonical imports once.
-ar.ARGesturesKt.rememberOnGestureListener/1
-splat.SplatCloudKt.rememberSplatCloud/1
-
 # AutoPlacementScene's two positional bridges add no named argument to the full overload.
 ar.AutoPlacementSceneKt.AutoPlacementScene/16
 ar.AutoPlacementSceneKt.AutoPlacementScene/17

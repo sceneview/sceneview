@@ -28,6 +28,7 @@ Add nodes inside the `SceneView { }` content block.
 - **Shapes and lights from 4.88** use `SphereNode(color = Color.Red)` and `LightNode(color = Color.Red)` with `import androidx.compose.ui.graphics.Color`.
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
 - **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
@@ -281,13 +282,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 | `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
-Android 4.88 also accepts these narrower imports. Use one import per name. The original
-`io.github.sceneview` imports below cover every overload.
-
-```kotlin
-import io.github.sceneview.splat.rememberSplatCloud   // file, asset or URL
-import io.github.sceneview.ar.rememberOnGestureListener   // onSingleTapConfirmed only
-```
+`rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.
 
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
 or `io.github.sceneview.ar` (AR):

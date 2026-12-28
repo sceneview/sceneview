@@ -1680,15 +1680,9 @@ const RULES: Rule[] = [
         if (isScopeMember(name) || manualPlacementReplacement(name)) continue;
         const candidates =
           isKnownTopLevelFunction(name) || VECTORS.has(name) ? importsOf(name) : [];
-        if (candidates.some((path) => packages.has(path.slice(0, path.lastIndexOf("."))))) continue;
-        // The narrow AR and splat imports cover one call each. Recommend the full overload set.
-        const preferred =
-          candidates.length === 1
-            ? candidates[0]
-            : ["rememberOnGestureListener", "rememberSplatCloud"].includes(name)
-              ? candidates.find((path) => path === "io.github.sceneview." + name)
-              : undefined;
-        if (preferred) missing.set(preferred, lineOf(code, match.index ?? 0));
+        if (candidates.length !== 1) continue;
+        if (packages.has(candidates[0].slice(0, candidates[0].lastIndexOf(".")))) continue;
+        missing.set(candidates[0], lineOf(code, match.index ?? 0));
       }
       if (!missing.size) return [];
       const list = [...missing.keys()].sort().map((fqn) => `\`import ${fqn}\``);
@@ -1957,6 +1951,38 @@ const RULES: Rule[] = [
         });
       }
       return issues;
+    },
+  },
+
+  {
+    // Two spellings that assistants give to a tap in AR.
+    id: "api/on-tap",
+    severity: "error",
+    check(code) {
+      if (!code.includes("onTap")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      return ["SceneView", "ARSceneView"].flatMap((name) =>
+        findCalls(blanked, name).flatMap((call) => {
+          const lambda = argumentOf(blanked, call, "onTap") ?? "";
+          const messages: string[] = [];
+          if (/^\s*\{\s*(?:\w+|\(.*?\))(?:\s*:[^,{}>]+)?\s*,[^{}>]*->/.test(lambda))
+            messages.push(
+              name === "ARSceneView"
+                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onTapOnPlane = { hit, plane -> … }`."
+                : "`onTap` receives one `SceneTap`: `onTap = { hit -> … }`, with `hit.x`, `hit.y`, `hit.node` and `hit.worldPosition`."
+            );
+          if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda))
+            messages.push(
+              "Call `hit.createAnchorOrNull()?.let { … }`. An `ARTap` has no `createAnchor()`, and the one of an ARCore hit throws when tracking stops."
+            );
+          return messages.map((message) => ({
+            severity: "error" as const,
+            rule: "api/on-tap",
+            message,
+            line: lineOf(code, call.start),
+          }));
+        })
+      );
     },
   },
 

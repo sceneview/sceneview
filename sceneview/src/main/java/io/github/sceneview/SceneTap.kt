@@ -22,13 +22,16 @@ import io.github.sceneview.node.Node
  * [worldPosition] is the point on that collision shape in world coordinates. A model's shape is
  * usually a box. For the mesh surface use [SceneScope.ModelNode] with `onPartTap`. In AR, a tap
  * beside a node can also have a world position on a detected plane. A miss has no position.
+ * A node destroyed before the tap is confirmed, about 300 ms later, cancels it.
  */
 open class SceneTap @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constructor(
     val x: Float,
     val y: Float,
     val node: Node?,
     val worldPosition: Position?,
-)
+) {
+    override fun toString() = "${javaClass.simpleName}(x=$x, y=$y, node=${node?.name ?: node}, worldPosition=$worldPosition)"
+}
 
 /** Keep the detector and pending taps across callback changes, but never across a pause. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)

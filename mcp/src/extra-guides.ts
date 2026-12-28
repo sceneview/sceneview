@@ -192,12 +192,13 @@ fun TappableModelScreen() {
 
 ## AR Hit Testing (Tap to Place)
 
-With Android 4.88, \`ARSceneView\` checks the current ARCore frame only when a confirmed tap misses all touchable nodes. It skips depth and feature points and looks for a tracked plane inside its polygon within five metres. A miss or lost tracking leaves the current anchor in place. A drag, pinch or long press never places a model.
+With Android 4.88, \`ARSceneView\` checks the current ARCore frame only when a confirmed tap misses all touchable nodes. It skips depth and feature points and looks for a tracked plane inside its polygon within five meters. A miss or lost tracking leaves the current anchor in place. A drag, pinch or long press never places a model.
 
-For an upward-facing plane use \`onTapOnPlane = { hit, plane -> … }\` and check \`plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING\`. For that ARCore hit import \`io.github.sceneview.ar.arcore.createAnchorOrNull\`. The \`ARTap\` below already has this method. If both callbacks are set they share a single hit test. Create the anchor in just one.
+Detection covers walls too: an object anchored on a wall lies along it. Set \`planeFindingMode = Config.PlaneFindingMode.HORIZONTAL\`, or check \`hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING\` in \`onTap\`. \`onTapOnPlane = { hit, plane -> … }\` runs on a plane only, with the ARCore hit: import \`io.github.sceneview.ar.arcore.createAnchorOrNull\` for that one. If both callbacks are set they share a single hit test. Create the anchor in just one.
 
 \`\`\`kotlin
 import com.google.ar.core.Anchor
+import com.google.ar.core.Config
 
 @Composable
 fun ARTapToPlaceScreen() {
@@ -209,6 +210,7 @@ fun ARTapToPlaceScreen() {
     ARSceneView(
         engine = engine,
         modelLoader = modelLoader,
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
         onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
         onSessionFailure = { anchor = null }
     ) {
