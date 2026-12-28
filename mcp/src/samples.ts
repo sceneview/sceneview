@@ -311,7 +311,8 @@ fun GltfCameraScreen() {
 
   "camera-manipulator": {
     title: "Camera Manipulator",
-    description: "Orbit, pan, and zoom camera with customizable sensitivity and bounds.",
+    description:
+      "Orbit, pan, and zoom with adjustable bounds. From 4.88, a drag across the short side of the view makes about half a turn.",
     tags: ["3d", "camera", "gestures"],
     prompt:
       "Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom.",
@@ -842,6 +843,7 @@ fun NodeHierarchyScreen() {
         )
     ) {
         // Sun (center)
+        // Omit stacks and slices so each planet gets detail according to its size on screen.
         SphereNode(radius = 0.5f, color = Color.Yellow, roughness = 1f)
 
         // Earth orbit group — parent node rotates, child offset creates orbit

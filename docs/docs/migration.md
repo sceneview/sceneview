@@ -64,6 +64,12 @@ A trailing lambda still works.
 `setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
 Use `AudioListener()` in a scene to return to its camera.
 
+### The camera orbits by the size of the view
+
+A drag as long as the shorter side of the view is about half a turn. It used to depend on the pixels.
+A 1080 px phone does not change. In a small card the same swipe now turns further, and a manipulator
+of your own keeps its speed.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
@@ -104,6 +110,27 @@ whose capture fails keeps the ellipse.
 For screenshots, wait for the blend to finish. Capture can take seconds on a slow GPU.
 A missing texture delays only its own object's capture. A theme change in the same scene
 reuses the captured heights. A new scene starts with the ellipse again.
+
+### Text labels
+
+Replace `TextNode("Hi", fontSize = 48f, textColor = argb, heightMeters = 0.2f, widthMeters = 0.6f)`
+with `TextNode("Hi", color = Color(argb), height = 0.2f, maxWidth = 0.6f)`. Convert `backgroundColor`
+to Compose `Color` too. Omit `maxWidth` to fit the line at full height. Labels now face the camera
+by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. A library compiled
+against the old call keeps working.
+The low-level bitmap constructor stays unchanged.
+
+### Round shapes
+
+For the previous fixed grids, set `stacks = 24, slices = 24` on spheres, `sideCount = 24`
+on cylinders and cones, or `majorSegments = 32, minorSegments = 16` on tori.
+Omit the counts to let Compose choose the detail level.
+
+### Directional shadows
+
+Use `ShadowGround(size = Size(10f, 0f, 10f))` for the previous fixed extent at the origin.
+Omit `size` to fit the casters. Both modes fade at the edges. Without a `position`, the ground stays
+under the lowest caster, so it rises with an object that jumps: pass `position = Position(0f)` there.
 
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 

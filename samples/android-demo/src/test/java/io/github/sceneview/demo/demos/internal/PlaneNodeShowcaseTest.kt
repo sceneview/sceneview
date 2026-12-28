@@ -318,13 +318,6 @@ class PlaneNodeShowcaseTest {
     }
 
     @Test
-    fun `badgeFontSizePx keeps fixed bitmap pixels for short badges and shrinks long localized labels`() {
-        assertEquals(40f, PlaneNodeShowcase.badgeFontSizePx("Floor · 4.7 × 1.6 m"), 1e-4f)
-        val longFr = PlaneNodeShowcase.badgeFontSizePx("Plafond · 12.4 × 10.8 m")
-        assertTrue("Long label must shrink below 40 px to stay inside 512 px bitmap, got $longFr", longFr < 40f && longFr >= 24f)
-    }
-
-    @Test
     fun `formatSurfaceBadge and formatAreaSqMeters format cleanly`() {
         assertEquals("Floor · 2.4 × 1.8 m", PlaneNodeShowcase.formatSurfaceBadge("Floor", 1.8f, 2.4f, Locale.US))
         assertEquals("11.2", PlaneNodeShowcase.formatAreaSqMeters(11.24f, Locale.US))

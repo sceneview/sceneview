@@ -461,7 +461,7 @@ Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for cus
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
 | `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
-| `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
+| `TextNode` | `text`, `color`, `height`, `maxWidth`, `backgroundColor`, `typeface`, `rotation`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `color`: a line with a width |
 | `LineNode`, `PathNode` | 1-pixel hairlines, almost invisible on a phone: debugging only |

@@ -96,13 +96,10 @@ private const val LABEL_FACING_DISTANCE = 100f
  * stroke here is labeled directly in 3D so the figure and its callouts read as one diagram:
  *
  * - **Curve & elevation pills** — `TextNode` with a `cameraPositionProvider`, so floating tags turn
- *   toward the viewer. `{ cameraNode.worldPosition }` is enough for a label near the middle of the
- *   view; these sit off to the sides, so they face a point far behind the camera instead, which
- *   keeps them parallel to the screen rather than leaning.
+ *   toward a point far behind the camera. This keeps off-center labels parallel to the screen.
  * - **Waypoint callout** — `BillboardNode` carrying a custom rounded `Bitmap` pin that follows
  *   the marker along the arc without rebuilding its texture on animation frames.
- * - **Ground track caption** — `TextNode` laid flat in the floor plane with **no**
- *   `cameraPositionProvider`, so it foreshortens and turns with the geometry when you orbit.
+ * - **Ground track caption** — `rotation = Rotation(x = -90f)` lays the text flat on the floor.
  *
  * ```kotlin
  * SceneView {
@@ -114,7 +111,6 @@ private const val LABEL_FACING_DISTANCE = 100f
  *     )
  *     TextNode(
  *         text = "Spline · 4.23 m",
- *         cameraPositionProvider = { cameraNode.worldPosition },
  *         apply = { isShadowCaster = false; isShadowReceiver = false },
  *     )
  * }
@@ -317,13 +313,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val stemMaterial = rememberUnlitMaterialInstance(
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
-        val curveFontSize = remember(curveBadgeText) { fittedTextNodeFontSize(curveBadgeText) }
-        val elevationFontSize = remember(elevationBadgeText) {
-            fittedTextNodeFontSize(elevationBadgeText, maxWidthPx = 420f)
-        }
-        val groundFontSize = remember(groundBadgeText) {
-            fittedTextNodeFontSize(groundBadgeText, maxSizePx = 64f)
-        }
         // A far point straight behind the camera: every label gets the same direction, so none leans.
         val labelFacing: (() -> Position)? = if (faceCamera) {
             { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = LABEL_FACING_DISTANCE) }
@@ -479,40 +468,34 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                             }
                         }
 
-                        // Scene-placed ground caption: laid flat in XZ with no cameraPositionProvider
-                        // so perspective foreshortening and world anchoring contrast with the badges.
+                        // Keep the track's yaw and lay its caption flat on the floor.
                         Node(
                             position = LinesPathsScene.groundLabelPosition,
                             rotation = Rotation(y = LinesPathsScene.GROUND_LABEL_YAW_DEGREES),
                         ) {
-                            Node(rotation = Rotation(x = -90f)) {
-                                TextNode(
-                                    text = groundBadgeText,
-                                    fontSize = groundFontSize,
-                                    textColor = if (isDark) GROUND_TEXT_DARK else GROUND_TEXT_LIGHT,
-                                    backgroundColor = android.graphics.Color.TRANSPARENT,
-                                    typeface = Typeface.DEFAULT_BOLD,
-                                    widthMeters = LinesPathsScene.GROUND_LABEL_WIDTH,
-                                    heightMeters = LinesPathsScene.GROUND_LABEL_HEIGHT,
-                                    apply = {
-                                        isShadowCaster = false
-                                        isShadowReceiver = false
-                                        isHittable = false
-                                    },
-                                )
-                            }
+                            TextNode(
+                                text = groundBadgeText,
+                                rotation = Rotation(x = -90f),
+                                color = if (isDark) GROUND_TEXT_DARK else GROUND_TEXT_LIGHT,
+                                backgroundColor = Color.Transparent,
+                                maxWidth = LinesPathsScene.GROUND_LABEL_WIDTH,
+                                height = LinesPathsScene.GROUND_LABEL_HEIGHT,
+                                apply = {
+                                    isShadowCaster = false
+                                    isShadowReceiver = false
+                                    isHittable = false
+                                },
+                            )
                         }
 
                         // Key on `faceCamera` so turning camera-facing off resets world orientation.
                         key(faceCamera) {
                             TextNode(
                                 text = curveBadgeText,
-                                fontSize = curveFontSize,
-                                textColor = if (isDark) CURVE_TEXT_DARK else CURVE_TEXT_LIGHT,
+                                color = if (isDark) CURVE_TEXT_DARK else CURVE_TEXT_LIGHT,
                                 backgroundColor = if (isDark) CURVE_BG_DARK else CURVE_BG_LIGHT,
-                                typeface = Typeface.DEFAULT_BOLD,
-                                widthMeters = LinesPathsScene.CURVE_LABEL_WIDTH,
-                                heightMeters = LinesPathsScene.CURVE_LABEL_HEIGHT,
+                                maxWidth = LinesPathsScene.CURVE_LABEL_WIDTH,
+                                height = LinesPathsScene.CURVE_LABEL_HEIGHT,
                                 position = LinesPathsScene.curveLabelPosition,
                                 cameraPositionProvider = labelFacing,
                                 apply = {
@@ -523,12 +506,10 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                             )
                             TextNode(
                                 text = elevationBadgeText,
-                                fontSize = elevationFontSize,
-                                textColor = if (isDark) ELEVATION_TEXT_DARK else ELEVATION_TEXT_LIGHT,
+                                color = if (isDark) ELEVATION_TEXT_DARK else ELEVATION_TEXT_LIGHT,
                                 backgroundColor = if (isDark) ELEVATION_BG_DARK else ELEVATION_BG_LIGHT,
-                                typeface = Typeface.DEFAULT_BOLD,
-                                widthMeters = LinesPathsScene.ELEVATION_LABEL_WIDTH,
-                                heightMeters = LinesPathsScene.ELEVATION_LABEL_HEIGHT,
+                                maxWidth = LinesPathsScene.ELEVATION_LABEL_WIDTH,
+                                height = LinesPathsScene.ELEVATION_LABEL_HEIGHT,
                                 position = LinesPathsScene.elevationLabelPosition,
                                 cameraPositionProvider = labelFacing,
                                 apply = {
@@ -586,29 +567,6 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
                 onClick = { onSelect(kind) },
             )
         }
-    }
-}
-
-/**
- * The largest text size, in texture pixels, at which [text] fits on one line of a `TextNode`: its
- * texture is 512 px wide, and the default [maxWidthPx] leaves 32 px of margin on each side.
- */
-private fun fittedTextNodeFontSize(
-    text: String,
-    typeface: Typeface = Typeface.DEFAULT_BOLD,
-    maxWidthPx: Float = 448f,
-    maxSizePx: Float = 72f,
-    minSizePx: Float = 32f,
-): Float {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.typeface = typeface
-        textSize = maxSizePx
-    }
-    val measured = paint.measureText(text).coerceAtLeast(1f)
-    return if (measured <= maxWidthPx) {
-        maxSizePx
-    } else {
-        (maxSizePx * (maxWidthPx / measured)).coerceIn(minSizePx, maxSizePx)
     }
 }
 
@@ -689,15 +647,15 @@ private val GROUND_DARK = Color(0xFF8EA8D2)
 private val STEM_LIGHT = Color(0xFF96A3B8)
 private val STEM_DARK = Color(0xFF7690B8)
 
-private const val CURVE_BG_LIGHT = 0xED121722.toInt()
-private const val CURVE_TEXT_LIGHT = android.graphics.Color.WHITE
-private const val CURVE_BG_DARK = 0xF2EEF3FA.toInt()
-private const val CURVE_TEXT_DARK = 0xFF121722.toInt()
+private val CURVE_BG_LIGHT = Color(0xED121722)
+private val CURVE_TEXT_LIGHT = Color.White
+private val CURVE_BG_DARK = Color(0xF2EEF3FA)
+private val CURVE_TEXT_DARK = Color(0xFF121722)
 
-private const val ELEVATION_BG_LIGHT = 0xEB364359.toInt()
-private const val ELEVATION_TEXT_LIGHT = android.graphics.Color.WHITE
-private const val ELEVATION_BG_DARK = 0xEBDBE4F3.toInt()
-private const val ELEVATION_TEXT_DARK = 0xFF121722.toInt()
+private val ELEVATION_BG_LIGHT = Color(0xEB364359)
+private val ELEVATION_TEXT_LIGHT = Color.White
+private val ELEVATION_BG_DARK = Color(0xEBDBE4F3)
+private val ELEVATION_TEXT_DARK = Color(0xFF121722)
 
 private const val PIN_BG_LIGHT = 0xF7FFFFFF.toInt()
 private const val PIN_BORDER_LIGHT = 0x38121722
@@ -706,8 +664,8 @@ private const val PIN_BG_DARK = 0xF0172133.toInt()
 private const val PIN_BORDER_DARK = 0x80FF6A57.toInt()
 private const val PIN_TEXT_DARK = 0xFFF4F7FC.toInt()
 
-private const val GROUND_TEXT_LIGHT = 0xFF2C3950.toInt()
-private const val GROUND_TEXT_DARK = 0xFFE6EEFC.toInt()
+private val GROUND_TEXT_LIGHT = Color(0xFF2C3950)
+private val GROUND_TEXT_DARK = Color(0xFFE6EEFC)
 
 @Preview(name = "Lines & curves (light)", showBackground = true)
 @Composable

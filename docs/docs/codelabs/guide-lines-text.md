@@ -18,7 +18,7 @@ Since 3.2.0, SceneView provides three geometry primitives for annotation and vis
 
 - **`LineNode`** — a single line segment between two points
 - **`PathNode`** — a polyline through multiple points (open or closed)
-- **`TextNode`** — a text label rendered on a quad that faces the camera when given a `cameraPositionProvider`
+- **`TextNode`** — a one-line label that faces the camera by default from 4.88
 
 ---
 
@@ -76,28 +76,16 @@ SceneView(engine = engine, modelLoader = modelLoader) {
 
 ## Text labels
 
-`TextNode` renders text to a bitmap and displays it on a quad that turns toward the camera
-when it is given a `cameraPositionProvider`.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
 
 ```kotlin
-val cameraNode = rememberCameraNode(engine)
-
-SceneView(
-    engine = engine,
-    modelLoader = modelLoader,
-    cameraNode = cameraNode
-) {
-    TextNode(
-        text = "Hello 3D!",
-        fontSize = 48f,
-        textColor = android.graphics.Color.WHITE,
-        backgroundColor = 0xCC000000.toInt(),
-        typeface = Typeface.DEFAULT_BOLD,
-        widthMeters = 0.6f,
-        heightMeters = 0.2f,
-        // Read by the node on each frame — no Compose state, no recomposition.
-        cameraPositionProvider = { cameraNode.worldPosition }
-    )
+SceneView {
+    TextNode("Hello 3D!", color = Color.White, height = 0.2f)
 }
 ```
 
@@ -106,22 +94,6 @@ the eye, which shows it as a parallelogram: see
 [What "facing the camera" means](../nodes.md#what-facing-the-camera-means) for the
 screen-parallel form.
 
-### Parameters
-
-| Parameter | Effect |
-|---|---|
-| `text` | The string to display |
-| `fontSize` | Font size in pixels for the bitmap texture |
-| `textColor` | ARGB text color |
-| `backgroundColor` | ARGB background fill |
-| `typeface` | `android.graphics.Typeface` of the text (default `Typeface.DEFAULT_BOLD`) |
-| `widthMeters` / `heightMeters` | Size of the quad in world space (read once, at creation) |
-| `position` / `scale` | Local transform of the label |
-| `cameraPositionProvider` | Lambda returning camera position — label faces the camera. Without it the label does not turn |
-
-The backing bitmap is 512 × 128 px. `bitmapWidth` / `bitmapHeight` are not parameters of the
-composable: they belong to the constructor of the node class, `io.github.sceneview.node.TextNode`.
-
 ### Positioning labels
 
 Set the label's position like any node:
@@ -129,8 +101,7 @@ Set the label's position like any node:
 ```kotlin
 TextNode(
     text = "Earth",
-    position = Position(x = 0f, y = 2f, z = 0f),
-    cameraPositionProvider = { cameraNode.worldPosition }
+    position = Position(y = 2f)
 )
 ```
 
@@ -151,11 +122,9 @@ SceneView(engine = engine, modelLoader = modelLoader, cameraNode = cameraNode) {
     // Label at midpoint
     TextNode(
         text = "2.0 m",
-        fontSize = 36f,
-        widthMeters = 0.4f,
-        heightMeters = 0.15f,
-        position = Position(0f, 0.2f, 0f),
-        cameraPositionProvider = { cameraNode.worldPosition }
+        height = 0.15f,
+        maxWidth = 0.4f,
+        position = Position(y = 0.2f)
     )
 }
 ```

@@ -3,6 +3,7 @@ package io.github.sceneview.node
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
+import io.github.sceneview.FrameDispatchEpoch
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.geometries.mergedForSinglePrimitive
@@ -40,6 +41,15 @@ open class GeometryNode(
         geometry(geometry, primitivesOffsets)
         apply(builderApply)
     }) {
+
+    /** Only the round Compose shapes with no explicit subdivision counts opt in. */
+    internal var adaptiveDetail = false
+        set(value) {
+            if (field == value) return
+            field = value
+            FrameDispatchEpoch.bump()
+            if (value) requestRender()
+        }
 
     private var currentGeometry = geometry
     open val geometry: Geometry get() = currentGeometry

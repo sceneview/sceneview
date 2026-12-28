@@ -864,11 +864,6 @@ export function generateScene(description: string): GeneratedScene {
       case "text": {
         lines.push(`${indent}TextNode(`);
         lines.push(`${indent}    text = "${elem.properties.text}",`);
-        lines.push(`${indent}    fontSize = 48f,`);
-        lines.push(`${indent}    textColor = android.graphics.Color.WHITE,`);
-        lines.push(`${indent}    backgroundColor = 0xCC000000.toInt(),`);
-        lines.push(`${indent}    widthMeters = 0.6f,`);
-        lines.push(`${indent}    heightMeters = 0.2f,`);
         lines.push(`${indent}    position = ${elem.properties.position}`);
         lines.push(`${indent})`);
         break;
