@@ -839,6 +839,7 @@ fun NodeHierarchyScreen() {
         )
     ) {
         // Sun (center)
+        // Omit stacks and slices so each planet gets detail according to its size on screen.
         SphereNode(radius = 0.5f, color = Color.Yellow, roughness = 1f)
 
         // Earth orbit group — parent node rotates, child offset creates orbit

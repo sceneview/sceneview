@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import androidx.annotation.RestrictTo
 import io.github.sceneview.node.GroundFit
+import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ShadowGroundNode
@@ -82,6 +83,7 @@ class SceneFrameDispatch {
 
     /** Set while [dispatch] runs, so a re-entrant call falls back to the plain walk. */
     private var dispatching = false
+    private val roundShapes = RoundShapeDetail()
 
     /**
      * Same effect as `roots.forEach { it.onFrame(frameTimeNanos) }`, at the cost of the nodes
@@ -105,6 +107,7 @@ class SceneFrameDispatch {
         dispatching = true
         try {
             replay(roots, epoch, frameTimeNanos)
+            roundShapes.update()
             // Measure after every caster has moved, even when ShadowGround() was declared first.
             for (index in grounds.indices) {
                 val fit = grounds[index]
@@ -121,6 +124,7 @@ class SceneFrameDispatch {
         planRoots = null
         steps = emptyList()
         grounds.clear()
+        roundShapes.clear()
     }
 
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
@@ -165,6 +169,7 @@ class SceneFrameDispatch {
 
     private fun build(roots: List<Node>, epoch: Int) {
         grounds.clear()
+        roundShapes.clear()
         steps = buildList { roots.forEach { plan(it, roots) } }
         planRoots = roots
         planEpoch = epoch
@@ -177,6 +182,7 @@ class SceneFrameDispatch {
             add(FRAME_STEP_OVERRIDE to node)
             return
         }
+        if (node is GeometryNode && node.adaptiveDetail) roundShapes.add(node)
         if (node.hasSmoothTransform) add(FRAME_STEP_SMOOTH to node)
         node.childNodes.forEach { plan(it, roots) }
         if (node.hasFrameCallbacks) add(FRAME_STEP_CALLBACKS to node)

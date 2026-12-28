@@ -641,8 +641,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * @param radius           Radius of the sphere in meters.
      * @param center           Center of the sphere in local space.
-     * @param stacks           Number of horizontal subdivisions.
-     * @param slices           Number of vertical subdivisions.
+     * @param stacks           Number of horizontal subdivisions. Leave both counts at zero for screen-size detail.
+     * @param slices           Number of vertical subdivisions. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -655,8 +655,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
-        stacks: Int = Sphere.DEFAULT_STACKS,
-        slices: Int = Sphere.DEFAULT_SLICES,
+        stacks: Int = 0,
+        slices: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -664,18 +664,27 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: SphereNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = stacks == 0 && slices == 0
+        val fixedStacks = if (stacks == 0) Sphere.DEFAULT_STACKS else stacks
+        val fixedSlices = if (slices == 0) Sphere.DEFAULT_SLICES else slices
         val node = remember(engine) {
             SphereNodeImpl(
                 engine = engine,
                 radius = radius,
                 center = center,
-                stacks = stacks,
-                slices = slices,
+                stacks = if (automatic) 12 else fixedStacks,
+                slices = if (automatic) 24 else fixedSlices,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, center, stacks, slices) {
-            node.updateGeometry(radius = radius, center = center, stacks = stacks, slices = slices)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, center = center,
+                stacks = if (keepDetail) node.geometry.stacks else if (automatic) 12 else fixedStacks,
+                slices = if (keepDetail) node.geometry.slices else if (automatic) 24 else fixedSlices,
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
@@ -688,8 +697,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
-        stacks: Int = Sphere.DEFAULT_STACKS,
-        slices: Int = Sphere.DEFAULT_SLICES,
+        stacks: Int = 0,
+        slices: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -716,7 +725,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param radius           Radius of the cylinder in meters.
      * @param height           Height of the cylinder in meters.
      * @param center           Center of the cylinder in local space.
-     * @param sideCount        Number of sides (polygon resolution of the cylinder).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -730,7 +739,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
-        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -738,19 +747,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: CylinderNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             CylinderNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                radius = radius, height = height, center = center, sideCount = sideCount
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
             )
         }
         MaterialEffect(node, materialInstance)
@@ -765,7 +778,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
-        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -792,7 +805,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param radius           Base radius in meters.
      * @param height           Height of the cone in meters.
      * @param center           Center of the cone in local space.
-     * @param sideCount        Number of sides (polygon resolution).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -806,7 +819,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
-        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -814,18 +827,24 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: ConeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             ConeNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
-            node.updateGeometry(radius = radius, height = height, center = center, sideCount = sideCount)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
@@ -839,7 +858,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
-        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -866,8 +885,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param majorRadius      Distance from centre to tube centre in meters.
      * @param minorRadius      Tube radius in meters.
      * @param center           Center of the torus in local space.
-     * @param majorSegments    Segments around the ring.
-     * @param minorSegments    Segments around the tube cross-section.
+     * @param majorSegments    Segments around the ring. Leave both counts at zero for screen-size detail.
+     * @param minorSegments    Segments around the tube cross-section. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -881,8 +900,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
         center: Position = Torus.DEFAULT_CENTER,
-        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
-        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -890,21 +909,27 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: TorusNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = majorSegments == 0 && minorSegments == 0
+        val fixedMajorSegments = if (majorSegments == 0) Torus.DEFAULT_MAJOR_SEGMENTS else majorSegments
+        val fixedMinorSegments = if (minorSegments == 0) Torus.DEFAULT_MINOR_SEGMENTS else minorSegments
         val node = remember(engine) {
             TorusNodeImpl(
                 engine = engine,
                 majorRadius = majorRadius,
                 minorRadius = minorRadius,
                 center = center,
-                majorSegments = majorSegments,
-                minorSegments = minorSegments,
+                majorSegments = if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (automatic) 12 else fixedMinorSegments,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(majorRadius, minorRadius, center, majorSegments, minorSegments) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                majorRadius = majorRadius, minorRadius = minorRadius,
-                center = center, majorSegments = majorSegments, minorSegments = minorSegments
+                majorRadius = majorRadius, minorRadius = minorRadius, center = center,
+                majorSegments = if (keepDetail) node.geometry.majorSegments else if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (keepDetail) node.geometry.minorSegments else if (automatic) 12 else fixedMinorSegments,
             )
         }
         MaterialEffect(node, materialInstance)
@@ -919,8 +944,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
         center: Position = Torus.DEFAULT_CENTER,
-        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
-        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,

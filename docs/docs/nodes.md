@@ -1147,8 +1147,6 @@ A smooth UV sphere centered on `center`.
 ```kotlin
 SphereNode(
     radius = 0.35f,
-    stacks = 24,
-    slices = 24,
     color = Color.LightGray, metallic = 1f, roughness = 0.1f
 )
 ```
@@ -1162,15 +1160,20 @@ SphereNode(
 fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
-    slices: Int = Sphere.DEFAULT_SLICES,   // vertical subdivisions
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
 
-Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes to `stacks` / `slices` rebuild the mesh.
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
 
 ---
 
@@ -1193,7 +1196,6 @@ A cylinder along the Y axis with top and bottom caps.
 CylinderNode(
     radius = 0.25f,
     height = 0.65f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color.Gray, metallic = 0.6f, roughness = 0.35f
 )
@@ -1209,7 +1211,7 @@ fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1237,7 +1239,6 @@ A cone pointing upward along the Y axis with a circular base cap. Useful for arr
 ConeNode(
     radius = 0.35f,
     height = 0.7f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color(0xFFEAECEF), roughness = 0.45f
 )
@@ -1253,7 +1254,7 @@ fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
-    sideCount: Int = 24,                   // polygon resolution
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1296,8 +1297,8 @@ fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
-    majorSegments: Int = 32,               // ring resolution
-    minorSegments: Int = 16,               // tube cross-section resolution
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…

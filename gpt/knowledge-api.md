@@ -1470,12 +1470,20 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
 ```
 
 ### SphereNode — sphere geometry
+
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
+
 ```kotlin
 @Composable fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,  // 1.0f
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,    // 24
-    slices: Int = Sphere.DEFAULT_SLICES,    // 24
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -1492,7 +1500,7 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -1509,7 +1517,7 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     radius: Float = Cone.DEFAULT_RADIUS,           // 1.0f
     height: Float = Cone.DEFAULT_HEIGHT,           // 2.0f
     center: Position = Cone.DEFAULT_CENTER,
-    sideCount: Int = Cone.DEFAULT_SIDE_COUNT,      // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -1526,8 +1534,8 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,   // 1.0f (ring centre)
     minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,   // 0.3f (tube thickness)
     center: Position = Torus.DEFAULT_CENTER,
-    majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,  // 32
-    minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,  // 16
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
