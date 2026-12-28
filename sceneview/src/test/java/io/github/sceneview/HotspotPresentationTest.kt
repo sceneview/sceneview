@@ -10,6 +10,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.google.android.filament.Camera
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
@@ -122,6 +123,22 @@ class HotspotPresentationTest {
         assertNull(button.point)
         assertTrue(button.expanded)
         assertEquals(listOf(10L, 20L, 30L), frames.stamps)
+    }
+
+    @Test
+    fun noteOpensAwayFromTheModelCenterInTheDisplayedBuffer() {
+        attachTexture()
+        layer.add(HotspotAnchor(model, model, Position(y = 0.25f), button))
+        assertTrue(scene.renderFrame(10) { model.position = Position(y = -0.5f) })
+        assertTrue(scene.renderFrame(20) { model.position = Position(y = 0.5f) })
+        show(10)
+        // The point is below the screen center (200) and the next model center (100),
+        // but above the displayed model center (300).
+        val point = checkNotNull(button.point)
+        assertEquals(IntOffset(400, 250), point)
+        button.toggle()
+        val size = IntSize(160, 60)
+        assertEquals(226, button.noteRoom(point, button.bounds, size, size)?.bottom)
     }
 
     @Test

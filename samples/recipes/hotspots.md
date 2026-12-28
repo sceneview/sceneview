@@ -58,7 +58,8 @@ can move a vertex independently of the node.
 
 ## What stays on screen
 
-- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. A note fits inside the scene's `contentPadding` and scrolls if necessary. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open.
+- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open.
+- The note opens next to the button, preferably away from the model's center on screen. It leaves a margin inside `contentPadding` and keeps the same side as you orbit until it runs out of room. Long notes scroll. If even one line cannot fit beside the button, the button stays usable and the note returns when space allows.
 - The model's own triangles, including glass, hide the button and its note, which come back together. It also disappears when its touch target would cross the visible edge. Other objects and AR depth do not hide it.
 - `Hotspot` shares the triangles used by [Tap a Part of a Model](model-parts.md). Without triangles nothing can hide the button: it stays in front, even from behind, and Logcat says so. For a buffer or a file you cannot read twice, set `modelLoader.keepPartTriangles = true` before loading. Draco, meshopt and models over one million triangles have none.
 - The button is part of the screen and needs no render loop. For a panel that grows with the model, see [Interactive Compose UI in 3D](two-d-in-three-d.md).

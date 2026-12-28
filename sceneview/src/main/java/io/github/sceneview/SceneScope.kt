@@ -2944,6 +2944,9 @@ class NodeScope internal constructor(
     /**
      * A Compose button at [position] on this model. Tap to read [text], tap again to close. The
      * button has a 48 dp target at any zoom. TalkBack gets its text.
+     * The note prefers the side away from the model's center on screen. It stays on that side
+     * while it fits, with a margin inside `contentPadding`. Long notes scroll. If there is no
+     * room for a readable line, the button remains available until the note fits again.
      *
      * ```kotlin
      * ModelNode(modelInstance = watch, scaleToUnits = 1f) {

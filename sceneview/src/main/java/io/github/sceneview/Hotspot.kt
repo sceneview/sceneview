@@ -100,11 +100,9 @@ internal fun ModelHotspot(
 /** Capture the pose while rendering it. A later surface notification must never sample live nodes. */
 internal class HotspotLayer(private val camera: CameraNode, private val trackedSession: (() -> Any?)?) {
     private class Projection(val time: Long, val bounds: IntRect) {
-        val points = mutableMapOf<HotspotState, IntOffset?>()
+        val points = mutableMapOf<HotspotState, HotspotPoint?>()
 
-        fun show() = points.forEach { (state, pixel) ->
-            if (pixel == null) state.hide() else state.show(pixel, bounds)
-        }
+        fun show() = points.forEach { (state, point) -> state.present(point, bounds) }
     }
 
     private val anchors = mutableListOf<HotspotAnchor>()
@@ -121,11 +119,11 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     }
 
     private fun HotspotAnchor.update(frame: HotspotFrame?, projection: Projection?) {
-        val pixel = project(frame)
+        val point = project(frame)
         when {
-            projection != null -> projection.points[state] = pixel
-            frame == null || pixel == null -> state.hide()
-            else -> state.show(pixel, frame.bounds)
+            projection != null -> projection.points[state] = point
+            frame == null -> state.hide()
+            else -> state.present(point, frame.bounds)
         }
     }
 
@@ -201,13 +199,22 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     }
 }
 
+internal class HotspotPoint(val pixel: IntOffset, val modelCenter: IntOffset)
+
+private fun HotspotState.present(point: HotspotPoint?, bounds: IntRect) {
+    if (point == null) hide() else show(point.pixel, bounds, point.modelCenter)
+}
+
 internal class HotspotAnchor(
     private val model: ModelNode,
     private val target: Node,
     private val position: Position,
     val state: HotspotState,
 ) {
-    fun project(frame: HotspotFrame?): IntOffset? {
+    // The rest pose is fixed. Read it once, after the lifetime checks below.
+    private val center by lazy(LazyThreadSafetyMode.NONE) { Float4(model.center, 1f) }
+
+    fun project(frame: HotspotFrame?): HotspotPoint? {
         if (frame == null || model.isDestroyed || model.isModelDestroyed || target.isDestroyed ||
             model.attachedScene == null || !model.isVisible || !target.isVisible
         ) return null
@@ -215,7 +222,10 @@ internal class HotspotAnchor(
         // getWorldPosition reads the live glTF transform, including the pose written by the
         // animator this frame, ancestor transforms and any change of pivot from centerOrigin.
         val point = target.getWorldPosition(position)
-        return frame.project(point, length(model.worldSize), model::occludes)
+        val pixel = frame.project(point, length(model.worldSize), model::occludes) ?: return null
+        // worldSize already populated the model's world transform cache. A named part can
+        // have a different transform, and the model's pivot need not be its center.
+        return HotspotPoint(pixel, frame.modelCenter(model.worldTransform * center))
     }
 }
 
@@ -230,6 +240,18 @@ internal class HotspotFrame(
         IntRect(it.left, it.top, it.left + it.width, it.top + it.height)
     }
 
+    private fun pixel(x: Float, y: Float) = IntOffset(
+        viewport.left + ((1f + x) * viewport.width * 0.5f).roundToInt(),
+        viewport.top + ((1f - y) * viewport.height * 0.5f).roundToInt(),
+    )
+
+    /** An offscreen center still gives a direction. It never needs a visibility ray. */
+    fun modelCenter(world: Float4): IntOffset {
+        val p = clipFromWorld * world
+        if (p.w <= 0f || !p.w.isFinite() || !p.x.isFinite() || !p.y.isFinite()) return bounds.center
+        return pixel((p.x / p.w).coerceIn(-1f, 1f), (p.y / p.w).coerceIn(-1f, 1f))
+    }
+
     inline fun project(point: Position, modelSize: Float, blocked: (PickRay, Double) -> Boolean): IntOffset? {
         val p = clipFromWorld * Float4(point, 1f)
         if (!p.w.isFinite() || p.w <= 0f || p.x !in -p.w..p.w || p.y !in -p.w..p.w ||
@@ -237,10 +259,7 @@ internal class HotspotFrame(
         ) return null
         val x = p.x / p.w
         val y = p.y / p.w
-        val pixel = IntOffset(
-            viewport.left + ((1f + x) * viewport.width * 0.5f).roundToInt(),
-            viewport.top + ((1f - y) * viewport.height * 0.5f).roundToInt(),
-        )
+        val pixel = pixel(x, y)
         if (!bounds.contains(pixel)) return null
 
         // Stop short of the anchor, by 0.2 % of the model: a position typed with two decimals lies
