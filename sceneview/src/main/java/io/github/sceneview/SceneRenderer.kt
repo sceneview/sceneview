@@ -16,6 +16,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
+import io.github.sceneview.splat.SplatQa
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
@@ -323,6 +324,8 @@ class SceneRenderer(
             return false
         }
 
+        val qaScene = System.nanoTime()
+        SplatQa.tick()
         onBeforeRender()
         spatialAudio?.updateListener()
 
@@ -335,9 +338,13 @@ class SceneRenderer(
         }
 
         var presented = false
+        val qaBegin = System.nanoTime()
         if (renderer.beginFrame(sc, frameTimeNanos)) {
+            val qaRender = System.nanoTime()
             renderer.renderUnscaled(view)
+            val qaEnd = System.nanoTime()
             renderer.endFrame()
+            SplatQa.accepted(renderer, qaScene, qaBegin, qaRender, qaEnd, System.nanoTime())
             frames.submitted++
             // Observe the pose that actually reached the surface. Never drive the render loop.
             hotspots?.presented(view)
@@ -351,6 +358,7 @@ class SceneRenderer(
             presented = true
         } else {
             frames.refused++
+            SplatQa.refused(System.nanoTime() - qaBegin)
         }
 
         // Destroy GPU resources whose grace period has elapsed, after endFrame on the main (render)

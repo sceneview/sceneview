@@ -239,10 +239,6 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.SceneViewDemo.Starting"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <!--
                 Deep-link entry: scan a QR code on sceneview.dev / README /

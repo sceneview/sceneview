@@ -39,6 +39,7 @@ import io.github.sceneview.splat.SplatLevel
 import io.github.sceneview.splat.SplatLevels
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
+import io.github.sceneview.splat.SplatQa
 import io.github.sceneview.splat.SplatTextures
 import io.github.sceneview.splat.SplatViewpoint
 import io.github.sceneview.splat.isPointInView
@@ -668,11 +669,30 @@ open class SplatNode(
     }
 
     override fun onOwnFrame(frameTimeNanos: Long) {
+        val qa = System.nanoTime()
         ownFrames++
         syncToneMapInverse()
         adaptDetail()
         fitReach()
         maybeResort()
+        SplatQa.nodeTook(System.nanoTime() - qa)
+    }
+
+    /** Trial build only: takes new textures and a new order on the next frame. */
+    @MainThread
+    fun qaReset() {
+        level = null
+        lastSortCameraPosition = null
+    }
+
+    /** Trial build only: what is drawn, for the line of a step. */
+    fun qaState(): DoubleArray {
+        val level = uploadedLevel
+        if (level == null || drawnSplatCount == 0) return doubleArrayOf(0.0, 0.0, 0.0)
+        moveViewpoint(level)
+        fittedLevel = null
+        val pixels = viewpoint.blendedPixels(level.splats, if (level.isWhole) shownSplats else null, reach)
+        return doubleArrayOf(drawnSplatCount.toDouble(), pixels / 1e6, reach.toDouble())
     }
 
     private val isJudgingDetail: Boolean
@@ -701,10 +721,10 @@ open class SplatNode(
         // not while [splatCount] or [shownSplats] ask for fewer, whose frames cost less.
         val limits = drawnSplatCount >= before && isCloudInView()
         val changed = detail.onSample(latency, limits, now, isShort, pixelsBefore)
-        if (Log.isLoggable(DETAIL_LOG_TAG, Log.VERBOSE)) {
-            Log.v(
-                DETAIL_LOG_TAG,
-                "backend ${latency / NANOS_PER_MS} ms behind, drawing $drawnSplatCount, " +
+        run {
+            Log.i(
+                SplatQa.TAG,
+                "REGLAGE backend ${latency / NANOS_PER_MS} ms behind, drawing $drawnSplatCount, " +
                     "budget $before -> ${detail.budget} of ${splatCloud.count}, limits=$limits, " +
                     "${pixelsBefore.toLong()} of ${wantedPixels.toLong()} pixels at $reach sigmas, " +
                     "pixel budget -> ${detail.pixelBudget.toLong()}" +
@@ -804,7 +824,8 @@ open class SplatNode(
             val dz = cameraLocal.z - last.z
             val threshold = max(boundingRadius * 0.01f, 1e-5f)
             if (dx * dx + dy * dy + dz * dz < threshold * threshold) return
-            isSortOwed = submittedFrames == sortedAtFrame
+            if (SplatQa.envoi == SplatQa.Envoi.SANS_TRI) return
+            isSortOwed = submittedFrames == sortedAtFrame && SplatQa.envoi != SplatQa.Envoi.PARTIEL_LIBRE
             if (isSortOwed) return
         }
         lastSortCameraPosition = cameraLocal
@@ -814,7 +835,9 @@ open class SplatNode(
         val wanted = min(splatCount, budget).coerceAtLeast(1)
         val lastLevel = level
         sortJob = coroutineScope.launch {
+            val qaStart = System.nanoTime()
             val next = levels.of(wanted, shown, lastLevel, sortKeys)
+            val qaMerged = System.nanoTime()
             // A merged splat stands for shown ones only: there is nothing left to hide.
             val drawable = if (next.isWhole) shown else null
             val sorted = SplatBuffers.sortBackToFront(
@@ -824,8 +847,11 @@ open class SplatNode(
             )
             // A fresh buffer per sort: Filament owns an upload buffer asynchronously until the
             // GPU copy completes, so re-using one would race. 4 bytes per splat drawn.
+            val qaSorted = System.nanoTime()
             val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
+            val qaPacked = System.nanoTime()
             withContext(Dispatchers.Main) {
+                SplatQa.sorted(sorted, qaMerged - qaStart, qaSorted - qaMerged, qaPacked - qaSorted, System.nanoTime() - qaPacked)
                 level = next
                 orderUploads.submit(
                     SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next)
@@ -916,14 +942,17 @@ open class SplatNode(
             textures = SplatTextures(engine, textureSize, texels.rows).also { it.bindTo(materialInstances) }
         }
         uploadedLevel = level
-        textures.write(texels)
+        SplatQa.upload(engine, "niveau", texels.rows) { textures.write(texels) }
     }
 
     @MainThread
     private fun uploadOrder(value: SplatOrderUpload, onReleased: () -> Unit) {
         // The splats, then the order that numbers them, with no frame in between.
+        val qaLevel = uploadedLevel
         value.level?.let(::uploadLevel)
-        textures.writeOrder(value.order, submittedFrames, materialInstances, orderReleaseHandler, onReleased)
+        if (SplatQa.envoi == SplatQa.Envoi.SANS_ENVOI && qaLevel != null && qaLevel === uploadedLevel) {
+            orderReleaseHandler.post(onReleased)
+        } else textures.writeOrder(value.order, submittedFrames, materialInstances, orderReleaseHandler, onReleased)
         if (value.isSorted) {
             // The order first, then the slots it fills: a pending sort must not expose slots
             // from its count while the texture still contains the previous order.

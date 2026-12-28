@@ -74,6 +74,19 @@
             android:name=".RenderPresetQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <activity
+            android:name=".SplatTempsQaActivity"
+            android:exported="true"
+            android:label="@string/splat_cost_name"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.SceneViewDemo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- Default camera auto-fit on animated and static content (#5032). -->
         <activity
             android:name=".AutoFitQaActivity"

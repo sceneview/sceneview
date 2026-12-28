@@ -60,10 +60,12 @@ internal class SplatTextures(private val engine: Engine, private val width: Int,
         texels: IntBuffer, submitted: Long, materials: List<MaterialInstance>, handler: Any, onReleased: () -> Unit,
     ) {
         val before = order
-        slots.advance(submitted)
-        order.write(
-            texels.capacity() / width, texels, Texture.Format.R_INTEGER, Texture.Type.UINT, handler, onReleased
-        )
+        if (SplatQa.envoi in RING) slots.advance(submitted)
+        SplatQa.upload(engine, "ordre", texels.capacity() / width) {
+            order.write(
+                texels.capacity() / width, texels, Texture.Format.R_INTEGER, Texture.Type.UINT, handler, onReleased
+            )
+        }
         if (order !== before) materials.forEach { it.setSplatTextures("splatOrder" to order) }
     }
 
@@ -73,9 +75,14 @@ internal class SplatTextures(private val engine: Engine, private val width: Int,
         (orders + positionScale + colorOpacity + rotationScale).forEach(queue::enqueueTexture)
     }
 
+    private companion object {
+        val RING = setOf(SplatQa.Envoi.ANNEAU, SplatQa.Envoi.SANS_ENVOI, SplatQa.Envoi.SANS_TRI)
+        val PARTIAL = setOf(SplatQa.Envoi.PARTIEL, SplatQa.Envoi.PARTIEL_LIBRE)
+    }
+
     private fun texture(format: Texture.InternalFormat): Texture = Texture.Builder()
         .width(width)
-        .height(rows)
+        .height(if (SplatQa.envoi in PARTIAL) width else rows)
         .levels(1)
         .sampler(Texture.Sampler.SAMPLER_2D)
         .format(format)

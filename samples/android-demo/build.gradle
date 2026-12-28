@@ -171,6 +171,7 @@ android {
         // icon): the debug APK is then `io.github.sceneview.demo`, "SceneView",
         // store icon.
         debug {
+            debuggable false
             if (!demoPlainDebug) {
                 // Isolate device verification from another worktree's QA installation.
                 applicationIdSuffix providers.gradleProperty("demoApplicationIdSuffix").getOrElse(".qa")

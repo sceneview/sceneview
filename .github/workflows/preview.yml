@@ -1,145 +1,43 @@
 name: Preview
-
-# Builds the demo of a branch, with screenshots, so nobody has to compile it to see it.
-#
-#   gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer     debug APK and captures
-#   gh workflow run preview.yml --ref <branch> -f suffix=.floordrag           an APK that installs next
-#                                                                             to the store one, no capture
-#   gh workflow run preview.yml --ref <branch> -f platform=ios                simulator app and captures
-#   gh workflow run preview.yml --ref <branch> -f screen=landscape -f demos=model-viewer -f gestures=auto
-#                                                                             the screens under a finger, QA
-#                                                                             mode off: a board, a film, and
-#                                                                             a warning for what looks wrong
-#   gh workflow run preview.yml --ref <branch> -f language=fr -f demos=home   either of them on a phone in French
-#
-# The files are in the artifacts of the run for 7 days: gh run download <id>. Captures are drawn by a
-# software GPU: look at them, never make a test reference of them.
-
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        type: choice
-        options: [android, ios]
-        default: android
-      demos:
-        description: Demo ids, comma-separated, and `home` for the first screen
-        default: home,model-viewer
-      suffix:
-        description: "Android: application id suffix for a side-by-side APK, such as .floordrag"
-        default: ''
-      gestures:
-        description: "Android: touch these screens instead. `auto`, or a list such as: tap 50 43, drag 50 43 80 43, pinch 2"
-        default: ''
-      screen:
-        description: "Android stills and films at 952 × 426 dp or 426 × 952 dp"
-        type: choice
-        options: [default, landscape, portrait]
-        default: default
-      language:
-        description: "Android: language of the phone"
-        type: choice
-        options: [en, fr]
-        default: en
-      before:
-        description: "Android: use demo sources from the previous commit on this branch (HEAD^) with the same preview tools"
-        type: boolean
-        default: false
-
-concurrency:
-  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}-${{ inputs.gestures && 'gestures' }}-${{ inputs.screen }}-${{ inputs.language }}-${{ inputs.before }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
-env:
-  DEMOS: ${{ inputs.demos }}
-  SUFFIX: ${{ inputs.suffix }}
-  GESTURES: ${{ inputs.gestures }}
-  PREVIEW_SIZE: ${{ inputs.screen == 'landscape' && '952x426' || inputs.screen == 'portrait' && '426x952' || '' }}
-
 jobs:
   android:
-    if: inputs.platform == 'android'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - if: inputs.suffix
-        run: |
-          # .qa is the app that local builds install, signed with another key.
-          [[ "$SUFFIX" =~ ^\.[a-z][a-z0-9_]{0,30}$ && "$SUFFIX" != .qa ]] || { echo "::error::A suffix looks like .floordrag, and .qa is taken."; exit 1; }
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ inputs.before && 2 || 1 }}
-      - if: inputs.before
-        run: git restore --source=HEAD^ -- samples/android-demo/src
-      - if: inputs.gestures
-        run: python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES"
       - uses: ./.github/actions/fetch-assets
         with:
           scopes: android
       - uses: ./.github/actions/setup-gradle
-      # Anyone can download these artifacts, so the plain build has no key. The side-by-side one has
-      # what the public APK of a release has: its ARCore key and its signature.
       - run: |
-          if [ -n "$SUFFIX" ] && [ -n "$KEYSTORE" ]; then
-            base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/github.jks"
-            export SCENEVIEW_GITHUB_KEYSTORE_FILE="$RUNNER_TEMP/github.jks"
-          fi
-          ./gradlew :samples:android-demo:assembleDebug ${SUFFIX:+-PdemoApplicationIdSuffix="$SUFFIX"}
-          mkdir apk
-          cp samples/android-demo/build/outputs/apk/debug/*.apk "apk/sceneview-android-demo${SUFFIX:-.qa}.apk"
-        env:
-          KEYSTORE: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEYSTORE_BASE64 }}
-          SCENEVIEW_GITHUB_KEYSTORE_PASSWORD: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEYSTORE_PASSWORD }}
-          SCENEVIEW_GITHUB_KEY_ALIAS: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEY_ALIAS }}
-          SCENEVIEW_GITHUB_KEY_PASSWORD: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEY_PASSWORD }}
-          ARCORE_API_KEY: ${{ inputs.suffix && secrets.ARCORE_API_KEY }}
+          ./gradlew :samples:android-demo:assembleDebug -PdemoApplicationIdSuffix=.temps
+          mkdir -p full slim && cp samples/android-demo/build/outputs/apk/debug/*.apk full/app.apk
+          unzip -l full/app.apk | sort -k1 -n -r | head -40
+      - name: Leave out what the measure does not open
+        run: |
+          cp full/app.apk slim.zip
+          zip -q -d slim.zip 'lib/x86*' 'lib/armeabi*' 'assets/models/*' 'assets/audio/*' 'assets/mediapipe/*' 'assets/rerun/*' 'assets/procedural/*' 'assets/augmented_images/*' 'assets/environments/*' 'assets/ar-recordings/*' 'assets/mlkit*' 'assets/CHANGELOG.md' 'lib/*/libmediapipe*' 'lib/*/libmlkit*' 'lib/*/libLiteRt*' 'assets/previews/*' 'assets/*.task' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' -x 'assets/environments/neutral/*' || true
+          rm -rf dex && mkdir dex && (cd dex && unzip -q ../slim.zip '*.dex' && zip -q -9 ../slim.zip *.dex)
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $T/zipalign -f -P 16 4 slim.zip slim/splat-temps.apk
+          ls ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=debug
+          $T/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey slim/splat-temps.apk
+          $T/apksigner verify --print-certs slim/splat-temps.apk
+          $T/aapt2 dump badging slim/splat-temps.apk | grep -E "package:|launchable|native-code|testOnly|sdkVersion"
+          ls -la slim; unzip -l slim/splat-temps.apk | sort -k1 -n -r | head -25
       - uses: actions/upload-artifact@v7
         with:
-          name: apk
-          path: apk/
+          name: slim
+          path: slim/
           retention-days: 7
-      # `swangle_indirect` is the one software GPU that survives the full demo at the size of a phone.
-      - if: ${{ !inputs.suffix && !inputs.gestures }}
-        uses: ./.github/actions/emulator
+      - uses: ./.github/actions/emulator
         with:
-          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '1080x2400' }} -partition-size 4096
-          locale: ${{ inputs.language == 'fr' && 'fr-FR' || '' }}
-          script: >-
-            adb shell wm density ${{ env.PREVIEW_SIZE && '160' || '420' }} &&
-            PREVIEW_SETTLE_SECONDS=60 bash .claude/scripts/ci-preview-android.sh apk/sceneview-android-demo.qa.apk captures "$DEMOS"
-      - if: ${{ !inputs.suffix && inputs.gestures }}
-        uses: ./.github/actions/emulator
-        with:
-          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '360x800' }} -partition-size 4096
-          locale: ${{ inputs.language == 'fr' && 'fr-FR' || '' }}
-          script: >-
-            python3 -m pip install --quiet --user --break-system-packages pillow==13.0.0 &&
-            python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES" apk/sceneview-android-demo.qa.apk captures
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: captures
-          path: captures/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  ios:
-    if: inputs.platform == 'ios'
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/fetch-assets
-        with:
-          scopes: ios
-      - run: |
-          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)"
-          export DEVELOPER_DIR="${xcode:-/Applications/Xcode.app}/Contents/Developer"
-          xcodebuild -version
-          bash .claude/scripts/ci-preview-ios.sh captures "$DEMOS"
+          options: -gpu swangle_indirect -skin 540x1200 -partition-size 4096
+          script: bash .github/scripts/splat-temps.sh temps
       - if: always()
         uses: actions/upload-artifact@v7
         with:
