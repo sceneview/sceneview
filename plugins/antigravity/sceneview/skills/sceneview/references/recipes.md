@@ -38,7 +38,7 @@ patterns name the demo to read before you write code.
 - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
 - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
 - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
-- [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball orbiting a listener. Make a looping mono sound follow the ball, turn the listener with the camera, and pause playback when the app goes into the background. (demo: `spatial-audio`)
+- [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops. (demo: `spatial-audio`)
 - [Gaussian Splat Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/splat-preview.md): Build a Jetpack Compose Gaussian splat viewer with SceneView. Load a PLY, SPZ or SPLAT file, frame the subject, and use a slider to limit the number of splats without decoding the file again. (demo: `splat-preview`)
 - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
 - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
@@ -388,44 +388,34 @@ fun AnimatedFox() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) (Image rig) — `environment = rememberHDREnvironment(environmentLoader, "environments/sky.hdr") ?: rememberEnvironment(environmentLoader)`. It is `null` while the file loads, and lives in `io.github.sceneview.environment`.
 
 ## 9. Procedural geometry
-[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. Each takes `materialInstance` plus its shape parameter (e.g. `radius`, `size`).
+[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. From 4.88, pass a Compose `Color` directly.
 
 ### Shapes and colors
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ShapesOnAFloor() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // There is no `rememberMaterialInstance`: create each material once, in `remember`.
-    val wood = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF8D6E63), roughness = 0.8f) }
-    val redMetal = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, metallic = 1f, roughness = 0.3f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        PlaneNode(size = Size(x = 3f, z = 3f), materialInstance = wood) // x and z: it lies flat
-        CubeNode(size = Size(0.4f), materialInstance = redMetal, position = Position(y = 0.2f)) // from its center
+    SceneView(Modifier.fillMaxSize()) {
+        PlaneNode(size = Size(x = 3f, z = 3f), color = Color(0xFF8D6E63), roughness = 0.8f)
+        CubeNode(size = Size(0.4f), color = Color.Red, metallic = 1f, roughness = 0.3f,
+            position = Position(y = 0.2f))
         SphereNode(radius = 0.15f, position = Position(x = 0.6f, y = 0.15f)) // gray by default
     }
 }
 ```
 
 ## 10. Custom geometry / mesh
-[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, materialInstance = paint)`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
+[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, color = Color.Blue)` (4.88, lit whenever the vertices have normals) or pass a custom `materialInstance`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
 
-For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), materialInstance = …)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
+For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), color = Color.Blue)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
 
 ## 11. Physics (bouncing spheres)
 [`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt) — `PhysicsNode(node, restitution, linearVelocity, floorY, radius)`. Gravity and a flat floor at `floorY`, with bounces. Bodies do not collide with each other: the demo computes its own contacts.

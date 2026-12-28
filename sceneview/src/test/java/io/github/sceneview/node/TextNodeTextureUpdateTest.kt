@@ -15,6 +15,7 @@ import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -26,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.nio.Buffer
 import kotlin.math.floor
 import kotlin.math.ln
 
@@ -201,6 +203,9 @@ class TextNodeTextureUpdateTest {
         val textureBindings = HashMap<Pair<Long, String>, TextureBinding>()
         val renderableBuilders = HashMap<Long, RenderableState>()
         val renderables = HashMap<Int, RenderableState>()
+        val finish = HashMap<Pair<Long, String>, Float>()
+        val colors = HashMap<Long, Color>()
+        val vertexReleases = HashMap<Long, Runnable>()
 
         fun handle() = nextHandle++
         fun sampler() = nextSampler++
@@ -216,6 +221,9 @@ class TextNodeTextureUpdateTest {
             textureBindings.clear()
             renderableBuilders.clear()
             renderables.clear()
+            finish.clear()
+            colors.clear()
+            vertexReleases.clear()
         }
     }
 
@@ -332,6 +340,20 @@ class TextNodeTextureUpdateTest {
         companion object {
             @JvmStatic
             @Implementation
+            fun nSetParameter(materialInstance: Long, name: String, value: Float) {
+                Gpu.finish[materialInstance to name] = value
+            }
+
+            @JvmStatic
+            @Implementation
+            fun nSetParameter(
+                materialInstance: Long, name: String, type: Int, r: Float, g: Float, b: Float, a: Float
+            ) {
+                if (name == "color") Gpu.colors[materialInstance] = Color(r, g, b, a)
+            }
+
+            @JvmStatic
+            @Implementation
             fun nSetParameter(
                 materialInstance: Long,
                 name: String,
@@ -379,6 +401,16 @@ class TextNodeTextureUpdateTest {
             @JvmStatic
             @Implementation
             fun nBuilderBuild(builder: Long, engine: Long): Long = Gpu.handle()
+
+            @JvmStatic
+            @Implementation
+            fun nSetBufferAt(
+                buffer: Long, engine: Long, index: Int, data: Buffer, remaining: Int,
+                offset: Int, count: Int, handler: Any?, released: Runnable?
+            ): Int {
+                if (index == 0 && released != null) Gpu.vertexReleases[buffer] = released
+                return 0
+            }
         }
     }
 
@@ -395,6 +427,11 @@ class TextNodeTextureUpdateTest {
     @Suppress("UnusedParameter")
     @Implements(RenderableManager::class)
     class GpuRenderables {
+        @Implementation
+        fun destroy(entity: Int) {
+            Gpu.renderables.remove(entity)
+        }
+
         companion object {
             @JvmStatic
             @Implementation

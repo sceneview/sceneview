@@ -479,24 +479,26 @@ describe("api/drag-without-surface", () => {
   });
 });
 
-describe("api/light-color-type", () => {
-  const RULE = "api/light-color-type";
-  const COMPOSE = "import androidx.compose.ui.graphics.Color\n";
-  const light = (color: string) =>
-    `SceneView { LightNode(type = LightManager.Type.SUN, color = ${color}) }`;
-
-  it("flags Compose's Color", () => {
-    expect(hasRule(COMPOSE + light("Color.Yellow"), RULE)).toBe(true);
-    expect(hasRule(COMPOSE + light("Color(0xFFFFE0B0)"), RULE)).toBe(true);
+describe("Compose colors in SceneView", () => {
+  it("accepts both Compose and linear light colors", () => {
+    expect(
+      validateCode(`import androidx.compose.ui.graphics.Color
+        SceneView {
+          LightNode(color = Color.Red)
+          LightNode(type = LightManager.Type.SUN, color = Color(0xFFFFE0B0))
+          LightNode(type = LightManager.Type.SUN, color = colorOf(1f, 0.9f, 0.8f))
+        }`)
+    ).toEqual([]);
   });
 
-  it("accepts colorOf, SceneView's Color and another node", () => {
-    expect(hasRule(COMPOSE + light("colorOf(Color.Yellow)"), RULE)).toBe(false);
-    const own = "import io.github.sceneview.math.Color\n";
-    expect(hasRule(own + light("Color(1f, 0.9f, 0.8f, 1f)"), RULE)).toBe(false);
-    expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
-      false
-    );
+  it("explains which color a shape takes and how to migrate vertex data", () => {
+    for (const value of ["colorOf(1f, 0f, 0f)", "android.graphics.Color.RED", "0xFFFF0000"]) {
+      const issues = validateCode(`SceneView { ShapeNode(polygonPath = p, color = ${value}) }`);
+      expect(issues[0]?.message).toContain("androidx.compose.ui.graphics.Color");
+      expect(issues[0]?.message).toContain("vertexColor");
+    }
+    expect(validateCode("SceneView { SphereNode(color = Color(0xFFFF0000)) }")).toEqual([]);
+    expect(validateCode("SceneView { SphereNode(color = tint) }")).toEqual([]);
   });
 });
 
@@ -1128,6 +1130,18 @@ describe("api/fog-node-missing-view", () => {
   });
 });
 
+describe("api/camera-path-clock", () => {
+  const rule = "api/camera-path-clock";
+  it("warns only when a frame callback advances the same attached player", () => {
+    const scene = (callback: string) => `SceneView(cameraPath = flight, ${callback}) { }`;
+    expect(hasRule(scene("onFrame = { flight.advanceFrame(it) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { flight.advance(dt) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { other.advanceFrame(it) }"), rule)).toBe(false);
+    expect(hasRule(scene("onFrame = { log(flight.seconds) }"), rule)).toBe(false);
+    expect(hasRule("SceneView(onFrame = { flight.advanceFrame(it) }) { }", rule)).toBe(false);
+  });
+});
+
 // ─── api/reflection-probe-missing-camera ─────────────────────────────────────
 
 describe("api/reflection-probe-missing-camera", () => {
@@ -1278,6 +1292,51 @@ describe("symbols/deprecated-parameter", () => {
 describe("symbols/unknown-parameter", () => {
   const RULE = "symbols/unknown-parameter";
 
+  it("accepts Compose colors on shapes and still checks the chosen material", () => {
+    for (const shape of [
+      "Cube",
+      "Sphere",
+      "Cylinder",
+      "Cone",
+      "Torus",
+      "Capsule",
+      "Plane",
+      "Tube",
+    ]) {
+      expect(
+        validateCode(
+          `SceneView { ${shape}Node(color = Color.Red, metallic = 1f, roughness = 0.2f) }`
+        )
+      ).toEqual([]);
+    }
+    expect(
+      validateCode(`ARSceneView {
+      ShapeNode(polygonPath = outline, color = Color.Blue)
+      LineNode(color = Color.White)
+      PathNode(points = route, color = tint)
+      GeometryNode(mesh, color = Color.Red)
+      SphereNode(materialInstance = paint)
+    }`)
+    ).toEqual([]);
+    expect(
+      hasRule("SceneView { SphereNode(materialInstance = paint, color = Color.Red) }", RULE)
+    ).toBe(true);
+    expect(hasRule("SceneView { CubeNode(materialInstance = paint, metallic = 1f) }", RULE)).toBe(
+      true
+    );
+    expect(
+      validateCode(
+        "SceneView { ShapeNode(materialInstance = paint, vertexColor = colorOf(1f, 0f, 0f)) }"
+      )
+    ).toEqual([]);
+    expect(hasRule("SceneView { ShapeNode(materialInstance = paint, color = tint) }", RULE)).toBe(
+      true
+    );
+    expect(hasRule("SceneView { SphereNode(reflectance = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { SphereNode(colour = Color.Red) }", RULE)).toBe(true);
+    expect(validateCode("SceneView { SphereNode(roughness = 1f) }")).toEqual([]);
+  });
+
   it("fires on a named argument the composable does not have", () => {
     const issue = validateCode(`SceneView { ModelNode(modelInstance = model, onTap = { }) }`).find(
       (i) => i.rule === RULE
@@ -1317,6 +1376,32 @@ describe("symbols/unknown-parameter", () => {
     expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
     expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
     expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("accepts a player on SceneView and leaves the AR camera to tracking", () => {
+    expect(
+      validateCode(`import io.github.sceneview.camera.rememberCameraPathPlayer
+val player = rememberCameraPathPlayer(path)
+SceneView(cameraPath = player) { }`)
+    ).toEqual([]);
+    expect(hasRule("ARSceneView(cameraPath = player) { }", RULE)).toBe(true);
+    expect(
+      validateCode("SceneView(cameraPaths = player) { }").find((i) => i.rule === RULE)?.message
+    ).toContain("Did you mean `cameraPath`?");
+  });
+
+  it("accepts camera listening by default and the two audio overrides", () => {
+    expect(
+      validateCode(`import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
+import io.github.sceneview.audio.SpatialAudioNode
+ARSceneView {
+    SpatialAudioNode(source = sound, loop = true)
+    AudioListener(AudioListenerSource.Anchor(node))
+    SpatialAudioNode(source = music, pauseOnStop = false)
+}`)
+    ).toEqual([]);
+    expect(hasRule("AudioListener(position = Position())", RULE)).toBe(true);
   });
 
   it("checks the composables the compact surface leaves out", () => {
@@ -1772,6 +1857,23 @@ fun Screen() { DebugOverlay() }`;
 
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
+
+  it("recognizes the same screen projection in 3D and AR", () => {
+    const code =
+      "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y, through = node.worldPosition)";
+    expect(validateCode(code)).toEqual([]);
+    const issues = validateCode("import io.github.sceneview.ar.screenToPlane");
+    expect(issues.find((issue) => issue.rule === RULE)?.message).toContain(
+      "io.github.sceneview.utils.screenToPlane"
+    );
+  });
+
+  it("explains how to choose a plane when the touch has no depth", () => {
+    const project = (args: string) =>
+      validateCode(`import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(${args})`);
+    expect(project("x, y,")[0]?.message).toContain("through = node.worldPosition");
+    expect(project("x, y, Position()")).toEqual([]);
+  });
 
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;

@@ -1,17 +1,20 @@
 # Recipe: Spatial Audio
 
-**Intent:** "Hear a sound move from ear to ear as its source circles you in 3D"
+**Intent:** "Hear a bell cross from left to right with a moving ball"
 
-**Prompt:** "Build a Jetpack Compose scene with a ball orbiting a listener. Make a looping mono sound follow the ball, turn the listener with the camera, and pause playback when the app goes into the background."
+**Prompt:** "Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops."
 
 **Demo:** `spatial-audio`
 
 ## Android (Kotlin + Jetpack Compose)
 
-Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. With headphones on, you sit at the small ball in the center and the bell circles you. Drag to turn the camera and listen for the change in stereo balance.
+Needs SceneView 4.88 or later.
+
+Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. Put on headphones. The bell starts on your left, crosses in front of you and continues to the right, even when the ball moves off screen. Drag to hear it from another angle.
 
 ```kotlin
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -19,64 +22,37 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
-import io.github.sceneview.audio.setSpatialAudioListenerPose
 import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberCameraManipulator
 
 @Composable
-fun OrbitingSound() {
-    val engine = rememberEngine()
-    val camera = rememberCameraNode(engine)
-    val bell = rememberAudioSource("audio/bell.wav")
-    var player by remember { mutableStateOf<AudioController?>(null) }
-    // Without this, the loop rings on after the app leaves the screen.
-    LifecycleStartEffect(player) {
-        player?.play()
-        onStopOrDispose { player?.pause() }
-    }
-
+fun MovingBell() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraNode = camera,
-        stage = SceneStage.Studio,
+        stage = SceneStage(groundShadow = false),
+        cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(z = 1f)),
         autoCenterContent = false,
-        onFrame = {
-            // Your ears stay in the center and turn with the camera.
-            setSpatialAudioListenerPose(Position(), camera.forwardDirection, camera.upDirection)
-        },
     ) {
-        val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
-        val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
-        val angle by rememberInfiniteTransition().animateFloat(
-            initialValue = 0f, targetValue = 2f * PI.toFloat(),
-            animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
+        val x by rememberInfiniteTransition().animateFloat(
+            initialValue = -1f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(5000, easing = LinearEasing), RepeatMode.Reverse),
         )
-        val position = Position(0.4f * cos(angle), 0f, 0.4f * sin(angle))
+        val position = Position(x = x)
 
         CylinderNode(
-            radius = 0.5f, height = 0.02f, sideCount = 96,
-            materialInstance = blue, position = Position(y = -0.1f),
+            radius = 0.01f, height = 2f, rotation = Rotation(z = 90f),
+            color = Color(0xFF1346D1), position = Position(y = -0.1f),
         )
-        SphereNode(radius = 0.05f, materialInstance = gold)
-        SphereNode(radius = 0.09f, materialInstance = gold, position = position)
-        bell?.let {
-            SpatialAudioNode(source = it, position = position, loop = true, apply = { player = this })
+        SphereNode(radius = 0.09f, color = Color(0xFFFFB443), position = position)
+        rememberAudioSource("audio/bell.wav")?.let {
+            SpatialAudioNode(source = it, position = position, loop = true)
         }
     }
 }
@@ -84,7 +60,5 @@ fun OrbitingSound() {
 
 ## What moves the sound
 
-- The stage frames the scene with your camera: from 4.88, you can pass one just to read where it looks.
-- The listener sits in the center of the disc and turns with the camera. A camera that looks at the whole scene stands too far away for the sound to change ears. In a first-person view, listen from the camera: replace `Position()` with `camera.worldPosition`.
-- Give the sphere and the sound the same `position`, in world space. Moving a parent node alone leaves the sound behind.
-- `apply` hands you the `AudioController`: `play`, `pause`, `stop` and `seekTo`.
+- From 4.88, each 3D or AR scene listens from its camera and pauses playback when the screen stops. The camera starts one meter from the middle of the rail.
+- Give the sphere and the sound the same world `position`. Moving a parent node alone leaves the sound behind.

@@ -66,8 +66,8 @@ import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.ar.ARCoachingOverlay
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARHapticFeedback
@@ -432,11 +432,10 @@ private fun PoolPreviewScene(
     QaCameraBackdrop(seed = PREVIEW_BACKDROP_SEED)
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        surfaceType = SurfaceType.TextureSurface,
+        stage = SceneStage(groundShadow = false),
         engine = engine,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
-        isOpaque = false,
         // The water's ripples and caustics move with time.
         frameRatePolicy = FrameRatePolicy.Continuous(),
         autoCenterContent = false,

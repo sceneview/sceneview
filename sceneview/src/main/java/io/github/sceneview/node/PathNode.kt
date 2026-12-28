@@ -20,12 +20,9 @@ import io.github.sceneview.math.Position
  *
  * ```kotlin
  * SceneView {
- *     val material = remember(materialLoader) {
- *         materialLoader.createColorInstance(Color.Green)
- *     }
  *     PathNode(
  *         points = spiralPoints,
- *         materialInstance = material
+ *         color = Color.Green
  *     )
  * }
  * ```

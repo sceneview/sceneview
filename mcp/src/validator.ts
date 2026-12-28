@@ -205,6 +205,8 @@ function currentForm(call: ComposableCall, dropped: string): string {
 const DECLARE_NODES =
   "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
 
+const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
+
 /** Composables whose missing argument has a rule of its own, with a longer answer. */
 const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
 
@@ -979,6 +981,56 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/screen-to-plane-depth",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      if (!/\bimport\s+io\.github\.sceneview\.utils\.(?:screenToPlane\b|\*)/.test(blanked))
+        return [];
+      const issues: ValidationIssue[] = [];
+      for (const match of blanked.matchAll(/\.\s*screenToPlane\s*\(/g)) {
+        const open = match.index + match[0].length - 1;
+        const close = closingBracket(blanked, open);
+        if (close < 0 || splitArguments(blanked, open, close).length !== 2) continue;
+        issues.push({
+          rule: "api/screen-to-plane-depth",
+          severity: "error",
+          message:
+            "Choose a point on the plane. Pass `through = node.worldPosition` for the node's depth or `through = Position()` for a centered 3D sketch.",
+          line: lineOf(code, match.index),
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/camera-path-clock",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const player = argumentOf(blanked, call, "cameraPath")?.trim();
+        if (!player || !/^[A-Za-z_]\w*$/.test(player)) return [];
+        const advance = /(?<![.\w])(\w+)\s*\.\s*advance(?:Frame)?\s*\(/g;
+        for (const name of ["onFrame", "onAnimationFrame"]) {
+          const callback = argumentOf(blanked, call, name);
+          if (!callback || ![...callback.matchAll(advance)].some((m) => m[1] === player)) continue;
+          return [
+            {
+              rule: "api/camera-path-clock",
+              severity: "warning",
+              message: `\`cameraPath = ${player}\` already advances the player. Remove the manual advance in \`${name}\` and read \`${player}.seconds\` to synchronize other animation.`,
+              line: lineOf(code, call.start),
+            },
+          ];
+        }
+        return [];
+      });
+    },
+  },
+
   // ─── ReflectionProbeNode missing cameraPosition ────────────────────────
   {
     id: "api/reflection-probe-missing-camera",
@@ -1128,26 +1180,36 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Compose's Color where a light takes SceneView's ─────────────────────
+  // ─── A shape takes a Compose color, including ShapeNode since 4.88 ───────
   {
-    id: "api/light-color-type",
+    id: "api/shape-color-type",
     severity: "error",
     check(code) {
-      if (!/^\s*import androidx\.compose\.ui\.graphics\.Color\s*$/m.test(code)) return [];
-      const blanked = blankCommentsAndStrings(code);
-      return findCalls(blanked, "LightNode").flatMap((call): ValidationIssue[] =>
-        !/^\s*Color\s*[(.]/.test(argumentOf(blanked, call, "color") ?? "")
-          ? []
-          : [
-              {
-                severity: "error",
-                rule: "api/light-color-type",
-                message:
-                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…)).toLinearSpace()`, with `import io.github.sceneview.math.colorOf` and `import io.github.sceneview.math.toLinearSpace`.",
-                line: lineOf(code, call.start),
-              },
-            ]
-      );
+      if (!/\bcolor\s*=/.test(code)) return [];
+      const wrongImport =
+        /^\s*import (?:android\.graphics|io\.github\.sceneview\.math)\.Color\s*$/m.test(code);
+      const issues: ValidationIssue[] = [];
+      for (const call of composableCalls(code)) {
+        if (!call.names.includes("color") || call.names.includes("materialInstance")) continue;
+        const params = call.overloads.flat().map((p) => p.name);
+        if (!params.includes("materialInstance") || !params.includes("color")) continue;
+        const color = call.args.find((arg) => /^color\s*=/.test(arg))?.replace(/^color\s*=\s*/, "");
+        if (!color) continue;
+        const otherColor =
+          /^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
+          /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
+          /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
+          (wrongImport && /^Color\b/.test(color));
+        if (!otherColor) continue;
+        const migration = params.includes("vertexColor") ? VERTEX_COLOR_HINT : "";
+        issues.push({
+          severity: "error",
+          rule: "api/shape-color-type",
+          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`color = Color.Red\` or \`color = Color(0xFFFF0000)\`.${migration}`,
+          line: call.line,
+        });
+      }
+      return issues;
     },
   },
 
@@ -1891,6 +1953,20 @@ const RULES: Rule[] = [
           report(
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
           );
+        }
+        if (isNode && parameters.has("materialInstance") && parameters.has("color")) {
+          const finish = call.names.find(
+            (name) => ["color", "metallic", "roughness"].includes(name) && parameters.has(name)
+          );
+          if (
+            finish &&
+            (call.names.includes("materialInstance") || call.names.includes("vertexColor"))
+          ) {
+            const migration = parameters.has("vertexColor") ? VERTEX_COLOR_HINT : "";
+            report(
+              `Use \`color = Color.Red\` on \`${call.name}\` or pass a custom \`materialInstance\` without \`${finish}\`.${migration}`
+            );
+          }
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;

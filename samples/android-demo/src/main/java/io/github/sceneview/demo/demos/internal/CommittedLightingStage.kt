@@ -7,10 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.google.android.filament.Engine
-import io.github.sceneview.createEnvironment
+import io.github.sceneview.SceneStage
 import io.github.sceneview.demo.demos.LightingRig
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.EnvironmentLoader
+import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.safeDestroySkybox
 import java.text.DateFormat
 import java.util.Date
@@ -27,7 +28,13 @@ internal data class CommittedLightingStage(
     val environmentFile: String,
     val hour: Float,
     val showSky: Boolean,
-)
+) {
+    val castsShadows get() = rig != LightingRig.Image
+
+    // Fog needs a solid floor. The studio key and the sun cast shadows on ShadowGround.
+    fun sceneStage(fogEnabled: Boolean) =
+        if (fogEnabled || castsShadows) SceneStage(groundShadow = false) else SceneStage.Studio
+}
 
 /** Ready-to-render environment pair produced by [rememberCommittedLightingStage]. */
 internal data class PresentedLightingStage(
@@ -139,10 +146,6 @@ internal fun rememberCommittedLightingStage(
     }
     val skyOnScreen = skyVisible && presented?.file == active.environmentFile
 
-    val fallbackEnvironment = remember(environmentLoader) { createEnvironment(environmentLoader) }
-    DisposableEffect(fallbackEnvironment) {
-        onDispose { environmentLoader.destroyEnvironment(fallbackEnvironment) }
-    }
     val stageBackdropColor = LightingStage.stageBackdropColor(isDark)
     val stageBackdrop = remember(engine, stageBackdropColor) {
         StageFade.stageBackdrop(engine, stageBackdropColor)
@@ -150,20 +153,18 @@ internal fun rememberCommittedLightingStage(
     DisposableEffect(stageBackdrop) {
         onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
-    val loadedEnvironment = presented?.resource
-    val environment = remember(loadedEnvironment, fallbackEnvironment, skyOnScreen, fogEnabled, stageBackdrop) {
-        loadedEnvironment?.let { loaded ->
-            when {
-                skyOnScreen -> loaded
-                fogEnabled -> loaded.copy(skybox = stageBackdrop)
-                else -> loaded.copy(skybox = null)
-            }
-        } ?: fallbackEnvironment.copy(skybox = if (fogEnabled) stageBackdrop else null)
+    val lighting = presented?.resource ?: rememberEnvironment(environmentLoader)
+    val environment = remember(lighting, skyOnScreen, fogEnabled, stageBackdrop) {
+        when {
+            skyOnScreen -> lighting
+            fogEnabled -> lighting.copy(skybox = stageBackdrop)
+            else -> lighting.copy(skybox = null)
+        }
     }
     return PresentedLightingStage(
         committed = active,
         environment = environment,
-        loaded = loadedEnvironment != null,
+        loaded = presented != null,
         skyOnScreen = skyOnScreen,
     )
 }

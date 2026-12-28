@@ -232,6 +232,8 @@ const PREAMBLE_IMPORTS = [
   "java.util.UUID",
   "io.github.sceneview.*",
   "io.github.sceneview.gesture.*",
+  // A parameter of SceneView since 4.88.
+  "io.github.sceneview.camera.CameraPathPlayer",
   "io.github.sceneview.animation.*",
   "io.github.sceneview.ar.*",
   "io.github.sceneview.ar.arcore.*",

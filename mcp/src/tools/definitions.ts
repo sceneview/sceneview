@@ -517,7 +517,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_material_guide",
     description:
-      "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
+      "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic and roughness of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
     inputSchema: NO_INPUT,
     annotations: readOnly("Get material guide"),
   },

@@ -79,6 +79,14 @@ SceneView(
 }
 ```
 
+**[Fly the camera](recipes/camera-path.md) (4.88).** Use `val player = rememberCameraPathPlayer(path)`
+and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws the view.
+Use `cameraPath = player.takeUnless { it.isFinished }` to glide back to orbit controls after an intro.
+
+**[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+`view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
+`null` on a miss in 3D or AR. For a centered 3D sketch use `through = Position()`.
+
 ### Put a model in your screen
 
 ```kotlin
@@ -439,26 +447,29 @@ The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark ca
 
 ## Node types — 3D
 
+From 4.88, `SphereNode(color = Color.Red)` takes `androidx.compose.ui.graphics.Color`.
+Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for custom materials.
+
 | Node | Key Parameters |
 |---|---|
 | `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
-| `CubeNode` | `size: Size`, `materialInstance` |
-| `SphereNode` | `radius: Float`, `materialInstance` |
-| `CylinderNode` | `radius`, `height`, `materialInstance` |
-| `PlaneNode` | `size: Size`, `materialInstance` |
-| `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
+| `CubeNode` | `size: Size`, `color` |
+| `SphereNode` | `radius: Float`, `color` |
+| `CylinderNode` | `radius`, `height`, `color` |
+| `PlaneNode` | `size: Size`, `color` |
+| `LightNode` | `LightNode(color = Color.Red)` (directional from 4.88), `type`, `intensity`, `apply = { castShadows(true) }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
 | `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
 | `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
-| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `materialInstance`: a line with a width |
+| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `color`: a line with a width |
 | `LineNode`, `PathNode` | 1-pixel hairlines, almost invisible on a phone: debugging only |
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
-| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `materialInstance` (from 4.86) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (lit with normals) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
@@ -543,9 +554,6 @@ modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
 val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
 val environment = hdr ?: rememberEnvironment(environmentLoader)
-
-// Material
-materialLoader.createColorInstance(Color.Red)
 ```
 
 ### Custom 3D content
@@ -647,7 +655,7 @@ allows `https://sceneview.dev`.
 
 | Feature | Android | Web (`sceneview-web`) |
 |---|---|---|
-| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Spatial audio** | [`SpatialAudioNode(source = …)`](recipes/spatial-audio.md) listens from the 3D or AR camera and pauses with the screen (4.88) | Not in the npm package: use the browser's Web Audio API |
 | **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---

@@ -8,10 +8,12 @@ import com.google.android.filament.Viewport
 import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Ray
+import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.ClippedViewports
 import io.github.sceneview.surfaceWidth
 import io.github.sceneview.surfaceHeight
 import io.github.sceneview.Entity
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.toFloat3
 import io.github.sceneview.node.Node
@@ -115,6 +117,32 @@ fun View.screenToRay(xPx: Float, yPx: Float): Ray? = camera?.viewToRay(
         y = 1.0f - (yPx / surfaceHeight)
     )
 )
+
+/**
+ * The world point under a finger on a plane facing the current camera, in 3D or AR.
+ * [xPx] and [yPx] are pixels from the top left of the view. [through] is a world point
+ * on the plane. Use `Position()` for a 3D sketch centered at the origin or
+ * `node.worldPosition` to drag at a node's depth in either scene.
+ *
+ * In AR the origin can be behind the phone. To draw 35 cm in front of it, pass
+ * `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f`.
+ *
+ * Returns `null` before the view is ready or when the ray misses the plane.
+ * This is a geometric plane, independent of ARCore surface detection.
+ */
+fun View.screenToPlane(xPx: Float, yPx: Float, through: Position): Position? {
+    if (surfaceWidth <= 0 || surfaceHeight <= 0 || !xPx.isFinite() || !yPx.isFinite()) return null
+    val forward = camera?.forwardDirection ?: return null
+    return screenToRay(xPx, yPx)?.onCameraPlane(through, forward)
+}
+
+internal fun Ray.onCameraPlane(through: Position, forward: Direction): Position? {
+    val denominator = dot(direction, forward)
+    if (denominator < 1e-6f || !denominator.isFinite()) return null
+    val t = dot(through - origin, forward) / denominator
+    if (t < 0f || !t.isFinite()) return null
+    return (origin + direction * t).takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
+}
 
 /**
  * Calculates a ray in world space going from the near-plane of the camera and going through a point

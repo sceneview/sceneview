@@ -136,9 +136,8 @@ fun CameraShot.toPose(): CameraPose = CameraPose(eye, transform().quaternion)
 /**
  * Places this camera at [pose], immediately (no smoothing).
  *
- * Call it from the main thread, typically from `SceneView`'s `onFrame`. While a camera
- * manipulator is installed, the manipulator's own pose overwrites this one on the next frame, so
- * pass `cameraManipulator = null` to `SceneView` while a path owns the camera.
+ * Call on the main thread with `cameraManipulator = null` for manual control. To play or
+ * scrub a timeline, use `SceneView(cameraPath = player)` instead.
  *
  * The node's scale is kept.
  */

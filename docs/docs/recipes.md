@@ -42,7 +42,7 @@ Interaction and lighting
 - [![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-light.webp){ .sv-theme-light width=560 height=420 loading=lazy }![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width=560 height=420 loading=lazy } **Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 - [![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](assets/images/recipes/editable-model.webp){ width=640 height=480 loading=lazy } **Editable Model**](recipes/editable-model.md) Let the user drag, rotate, and scale a 3D model with gestures.
 - [![A toy car on a red cloth in front of a garden photo](assets/images/recipes/environment-lighting.webp){ width=640 height=480 loading=lazy } **Environment Lighting**](recipes/environment-lighting.md) Light a scene with a 360° photo or an HDR file: sky, reflections and sun.
-- [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
+- [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Cast a shadow from a directional light in `SceneView` without showing a floor.
 - [![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 loading=lazy }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 loading=lazy } **Contact Shadow**](recipes/contact-shadow.md) Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
 
 </div>
@@ -72,7 +72,7 @@ More recipes
 - [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
-- [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
+- [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
 - [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
 
 </div>
@@ -1404,30 +1404,11 @@ fun ViewNodeScreen() {
 
 ## Materials
 
-### Create a solid color material
+### Color a shape
 
-Use `materialLoader.createColorInstance()` to create a solid PBR color material
-(or `createUnlitColorInstance()` for a flat, unlit color). Use `colorOf()` to convert from Compose `Color`.
-
-```kotlin
-val engine = rememberEngine()
-val materialLoader = rememberMaterialLoader(engine)
-
-val redMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(colorOf(Color.Red))
-}
-
-val customMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        colorOf(r = 0.2f, g = 0.6f, b = 1.0f, a = 1.0f)
-    )
-}
-```
-
-### Apply a material to geometry nodes
-
-Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
-`CylinderNode`, `PlaneNode`, `LineNode`, or `PathNode`.
+From 4.88, use `SphereNode(color = Color.Red)` in `SceneView` or `ARSceneView`.
+Change the color from state, including its alpha. SceneView updates and releases the material.
+For a polished metal, try `SphereNode(color = Color.LightGray, metallic = 1f, roughness = 0.15f)`.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1438,51 +1419,21 @@ Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
 @Composable
 fun MaterialDemoScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-
-    val redMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Red))
-    }
-    val blueMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Blue))
-    }
-    val greenMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Green))
-    }
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        materialLoader = materialLoader
-    ) {
-        CubeNode(
-            size = Size(0.5f, 0.5f, 0.5f),
-            materialInstance = redMaterial,
-            position = Position(x = -1f, z = -2f)
-        )
-        SphereNode(
-            radius = 0.3f,
-            materialInstance = blueMaterial,
-            position = Position(x = 0f, z = -2f)
-        )
-        CylinderNode(
-            radius = 0.2f,
-            height = 0.8f,
-            materialInstance = greenMaterial,
-            position = Position(x = 1f, z = -2f)
-        )
-        PlaneNode(
-            size = Size(x = 5f, z = 5f),
-            materialInstance = remember(materialLoader) {
-                materialLoader.createColorInstance(colorOf(rgb = 0.3f))
-            },
-            position = Position(y = -0.5f)
-        )
+    SceneView(Modifier.fillMaxSize()) {
+        CubeNode(size = Size(0.5f), color = Color.Red, position = Position(x = -1f, z = -2f))
+        SphereNode(radius = 0.3f, color = Color.Blue, position = Position(z = -2f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Green, position = Position(x = 1f, z = -2f))
+        PlaneNode(size = Size(x = 5f, z = 5f), color = Color.DarkGray, position = Position(y = -0.5f))
     }
 }
 ```

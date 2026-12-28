@@ -931,6 +931,36 @@ class DefaultLookRenderTest {
         }
     }
 
+    /** The camera gets its own lens back with the stage gone: asking for the fit again changes nothing. */
+    @Test
+    fun a_stage_taken_away_leaves_the_content_framed() {
+        StageScreen(dark = false).use { screen ->
+            val staged = mutableStateOf(true)
+            val fit = mutableStateOf(true)
+            screen.shoot("default_look_left_loaded") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = if (staged.value) SceneStage.Studio
+                    else SceneStage(groundShadow = false, framing = false),
+                    autoFitContent = fit.value,
+                    cameraManipulator = null,
+                ) { Cube(loaded) }
+            }
+            staged.value = false
+            Thread.sleep(1_000)
+            val left = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_left") }
+            fit.value = false
+            Thread.sleep(500)
+            fit.value = true
+            Thread.sleep(1_000)
+            val refit = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_left_refit") }
+            assertTrue("the content kept the framing of the stage's lens", StageScreen.same(left, refit))
+        }
+    }
+
     /** Pixels between the app's colour and the dark object, and the rows the object is on. */
     private fun edgePixels(shot: Bitmap): Pair<Int, Int> {
         val light = luminance(APP.toArgb())
