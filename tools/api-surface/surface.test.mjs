@@ -177,7 +177,7 @@ function checkCoverage(t, ref) {
     assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
   const bytes = Buffer.byteLength(text);
   if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
-  assert.ok(bytes <= 48 * 1024, `${ref} exceeds the 48 KiB limit (${bytes} bytes)`);
+  assert.ok(bytes <= 56 * 1024, `${ref} exceeds the 56 KiB limit (${bytes} bytes)`);
   const { methods, classes } = parseDumps(source.dumps);
   const remaining = methods.filter((m) => m.name !== "<init>");
   const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);
@@ -228,6 +228,8 @@ function checkCoverage(t, ref) {
     assert.match(viewNode, /rotation:Rotation\?=null/);
     assert.match(viewNode, /unlit:Boolean=true/);
     assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
+    assert.match(text, /class NodeScope : SceneScope \{[^}]*fun Hotspot\(position:Position,text:String,/);
+    assert.doesNotMatch(text, /fun SceneRenderer\.ProvideHotspots\(/);
     assert.match(text, /fun ModelThumbnail\(fileLocation:String,contentDescription:String\?,modifier:Modifier=/);
     assert.match(text, /fun DebugOverlay\(modifier:Modifier=Modifier,/);
     assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);

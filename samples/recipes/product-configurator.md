@@ -147,6 +147,7 @@ fun ProductConfigurator() {
 
 ## Key Points
 
+- The numbered buttons on the demo watch use [Hotspots on a 3D Model](hotspots.md). Each button can select a part in its `onClick` callback.
 - `onPartTap = { hit -> }` returns `hit.part`, `hit.worldPosition`, and `hit.isExact`; when `hit.isExact` is `false` the pick fell back to part bounding boxes (for example on a `Buffer` model without `modelLoader.keepPartTriangles = true`, a Draco/meshopt mesh, or past the 24 MB triangle cap), so checking `hit.isExact` avoids selecting an enclosing part like the watch case
 - `part.setColor(color)` swaps albedo color while leaving sibling parts and other instances untouched; pass `keepTexture = true` to multiply and keep printed patterns
 - `part.copyMaterialInstance()` clones only the selected primitive's glTF PBR material so `setMetallicFactor`, `setRoughnessFactor`, and `setClearCoatFactor` preserve normal maps (like carbon weave)

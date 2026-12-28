@@ -93,7 +93,7 @@ function publicNames(): Set<string> {
   const names = new Set(
     Object.keys(SYMBOLS.topLevel).filter((name) => /^remember[A-Z]|[a-z](?:Node|View)$/.test(name))
   );
-  for (const scope of ["SceneScope", "ar.ARSceneScope"]) {
+  for (const scope of ["SceneScope", "NodeScope", "ar.ARSceneScope"]) {
     for (const member of SYMBOLS.classes[`io.github.sceneview.${scope}`].members) {
       if (/^[A-Z]/.test(member) && !notPublic.has(member)) names.add(member);
     }
@@ -117,6 +117,13 @@ describe("get_node_reference", () => {
   it("gives the import of a node that is not a scope member, and only then", async () => {
     expect(await ask("FogNode")).toContain("`import io.github.sceneview.node.FogNode`");
     expect(await ask("ModelNode")).not.toContain("`import io.github.sceneview.node.ModelNode`");
+  });
+
+  it("explains how to anchor an annotation on a part", async () => {
+    const answer = await ask("Hotspot");
+    expect(answer).toContain("48 dp");
+    expect(answer).toContain("hit.part.renderableNode.getLocalPosition(hit.worldPosition)");
+    expect(answer).toContain('get_sample("hotspots")');
   });
 
   it("keeps both meanings of PlaneNode", async () => {

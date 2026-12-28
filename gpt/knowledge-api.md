@@ -46,6 +46,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
   - [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Hotspots on a 3D Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/hotspots.md): Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest. (demo: `product-configurator`)
   - [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
   - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
   - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
@@ -1415,6 +1416,47 @@ clearing their handles, so the node guards each of its members that reaches them
   `materialInstances` getter), which throw.
 
 Check `isModelDestroyed` first when the model's lifetime is not yours.
+
+### Hotspot — annotations on a 3D model
+
+Android from 4.88. Call directly inside `ModelNode(…) { }` in `SceneView` or `ARSceneView`.
+No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
+
+```kotlin
+@Composable fun Hotspot(
+    position: Position,
+    text: String,
+    number: Int? = null,                    // a plain dot without it
+    part: String? = null,
+    onOpenChange: (open: Boolean) -> Unit = {},
+)
+```
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+    rememberModelInstance(modelLoader, url)?.let { watch ->
+        ModelNode(watch, scaleToUnits = 1f) {
+            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
+            Hotspot(Position(-0.72f, 1.65f, 1.13335f), "Bezel")
+        }
+    }
+}
+```
+
+- Find the point with `onPartTap` on a stationary model. When `hit.isExact`, copy
+  `hit.part.node.getLocalPosition(hit.worldPosition)` for a model-local position. Scaling,
+  centering, rotating and moving the model preserve it.
+- To follow a moving piece, use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)`
+  and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
+  follows that node's transform. It does not follow individual vertices during skinning or morphs.
+- TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. The button observes
+  presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
+- Only this model's triangles hide the point, including glass. A model without readable triangles
+  (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning
+  in Logcat. [Copy the complete recipe](https://sceneview.dev/docs/recipes/hotspots/) or ask the MCP
+  server for `get_sample("hotspots")`.
 
 ### LightNode — light source
 **CRITICAL: `apply` is a named parameter (`apply = { ... }`), NOT a trailing lambda.**
