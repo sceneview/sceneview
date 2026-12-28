@@ -1379,7 +1379,7 @@ fun SceneView(
                                     } else {
                                         childNodesRef.get()
                                     },
-                                    autoCentered = currentAutoCenterContent.value,
+                                    centerState = autoCenterState.takeIf { currentAutoCenterContent.value },
                                     framingPadding = currentFramingPadding.value,
                                     fitMode = currentFitMode.value,
                                     animationEnvelope = currentAnimationEnvelope.value,
@@ -1538,7 +1538,7 @@ fun SceneView(
                         sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
                     }
                 },
-                update = {}
+                update = { sceneRenderer.updateTextureOpacity(it, isOpaque) }
             )
         }
 

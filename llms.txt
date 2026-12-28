@@ -6890,9 +6890,9 @@ uses sampled centers inside the subject box from 1,000 splats up. Pass
 
 `SceneView(autoFitContent = true, cameraManipulator = null)` leaves room for a full
 horizontal turn. An interactive stage keeps 85% of the padded turning distance on a
-full screen and 70% when the shorter side is 160–359 dp. With gestures disabled,
-the camera also keeps enough distance for the model to turn in place. Below 160 dp
-a stage fits just the opening angle, as `ModelThumbnail` does at every size.
+full screen and 70% when the shorter side is 160–359 dp. Below 160 dp an interactive
+stage fits just the opening angle. With gestures disabled, the stage leaves room
+for a full horizontal turn at every size. `ModelThumbnail` fits just the angle it shows.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is

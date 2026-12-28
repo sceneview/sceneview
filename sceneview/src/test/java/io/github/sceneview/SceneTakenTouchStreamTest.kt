@@ -31,6 +31,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
+import com.google.android.filament.SwapChain
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.collision.CollisionSystem
@@ -62,6 +63,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 import java.time.Duration
 import kotlin.math.abs
 
@@ -112,6 +114,7 @@ class SceneTakenTouchStreamTest {
     private var turns = 0
     private var shown by mutableStateOf(true)
     private var heldLong by mutableStateOf(false)
+    private var stage by mutableStateOf(SceneStage.None)
 
     /**
      * @param editable whether a node to edit stands in the middle, 60 px wide.
@@ -170,7 +173,7 @@ class SceneTakenTouchStreamTest {
             SceneView(
                 modifier = Modifier.size(200.dp).testTag("scene"),
                 surfaceType = SurfaceType.TextureSurface,
-                engine = engine, view = view, renderer = renderer,
+                stage = stage, engine = engine, view = view, renderer = renderer,
                 scene = scene, environment = Environment(), mainLightNode = null,
                 fillLightNode = null, cameraNode = cameraNode,
                 cameraManipulator = controller(),
@@ -377,6 +380,32 @@ class SceneTakenTouchStreamTest {
 
         assertEquals(listOf("doubleTap"), gestures)
         assertEquals(1, manipulator.calls.count { it == "doubleTapZoom" })
+    }
+
+    @Test
+    fun changingStageUpdatesTheTextureAndSwapChainWithoutRecreatingContent() {
+        var created = 0
+        lateinit var backend: SceneRendererResizeTest.WindowEngine
+        setScene {
+            Node(apply = {
+                created++
+                backend = Shadow.extract(engine)
+            })
+        }
+        val texture = checkNotNull(findTextureView(root))
+        fun checkOpacity(opaque: Boolean, connections: Int) = composeRule.runOnIdle {
+            assertSame(texture, findTextureView(root))
+            assertEquals(opaque, texture.isOpaque)
+            assertEquals(!opaque, backend.swapChainFlags and SwapChain.CONFIG_TRANSPARENT != 0L)
+            assertEquals(connections, backend.connections)
+            assertEquals(1, created)
+        }
+        checkOpacity(true, 1)
+        // The shadow needs a GPU. The stage still resolves the same background as Studio.
+        stage = SceneStage(groundShadow = false)
+        checkOpacity(false, 2)
+        stage = SceneStage.None
+        checkOpacity(true, 3)
     }
 
     @Test
