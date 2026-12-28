@@ -160,7 +160,7 @@ const FORMER_NAMES: Record<string, string> = {
   TransformationSystem: "isEditable = true on the node.",
   ViewRenderable: "ViewNode { … }, which holds Compose content in 3D or AR from 4.87.",
   loadModelGlbAsync: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
-  onTapArPlane: `onSingleTapConfirmed in rememberOnGestureListener. ${PLACE_IN_AR}`,
+  onTapArPlane: `ARSceneView(onTapOnPlane = { hit, plane -> … }) on Android 4.88. ${PLACE_IN_AR}`,
 };
 
 /** What replaces a name of an older API, or `undefined`. */
@@ -257,6 +257,41 @@ function memberOf(owner: string, name: string): string | undefined {
       .map((signature) => `import ${pkg}.${name}\n${signature}`)
   );
   return found.length ? [...new Set(found)].join("\n") : undefined;
+}
+
+/** A callback parameter or a guessed spelling has no top-level declaration to look up. */
+export function callExample({ owner, name }: AskedName): string | undefined {
+  if (name === "onTap" && (!owner || owner === "SceneView" || owner === "ARSceneView")) {
+    return [
+      "// Android 4.88. A confirmed single tap, including a miss. x and y are pixels at finger down.",
+      "SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })",
+      "ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })",
+      "// A touchable node blocks a plane behind it. For a floor or table ask for onTapOnPlane.",
+    ].join("\n");
+  }
+  if (name === "onTapOnPlane" && (!owner || owner === "ARSceneView")) {
+    return [
+      "// Android 4.88. A tracked plane inside its polygon within five metres, on a confirmed tap beside a node.",
+      "import com.google.ar.core.Plane",
+      "import io.github.sceneview.ar.arcore.createAnchorOrNull",
+      "ARSceneView(onTapOnPlane = { hit, plane ->",
+      "    if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let { anchors.add(it) }",
+      "})",
+    ].join("\n");
+  }
+  if (name === "planeDetection" && (!owner || owner === "ARSceneView")) {
+    return "// Android detects both orientations by default. For horizontal surfaces use ARSceneView(planeFindingMode = Config.PlaneFindingMode.HORIZONTAL).";
+  }
+  if (
+    ["variantCount", "getVariantName", "applyVariant"].includes(name) &&
+    (!owner || ["ModelInstance", "FilamentInstance", "FilamentAsset"].includes(owner))
+  ) {
+    return "// On the loaded ModelInstance use instance.materialVariantNames.size, instance.materialVariantNames[index] and instance.applyMaterialVariant(index).";
+  }
+  if (owner === "ModelNode" && name === "apply") {
+    return "// In the scene block ModelNode returns Unit. Use ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false }).";
+  }
+  return undefined;
 }
 
 /** The answer for `ModelNode.playAnimation`, `Frame.hitTest`…, or `undefined`. */

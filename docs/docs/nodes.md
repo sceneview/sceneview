@@ -2027,38 +2027,19 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-// Latest ARCore Frame: a plain holder, not state, so it does not recompose every frame.
-val latestFrame = remember { arrayOfNulls<Frame>(1) }
-
+// Android 4.88
+val anchors = remember { mutableStateListOf<Anchor>() }
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
-    onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { motionEvent, node ->
-            if (node == null) { // empty space, not a placed model
-                val hit = latestFrame[0]?.hitTest(motionEvent)?.firstOrNull {
-                    val tr = it.trackable
-                    tr is Plane && tr.isPoseInPolygon(it.hitPose)
-                }
-                hit?.createAnchorOrNull()?.let { newAnchor ->
-                    anchors = anchors + newAnchor
-                }
-            }
-        }
-    ),
-    sessionConfiguration = { _, config ->
-        config.depthMode = Config.DepthMode.AUTOMATIC
-    }
+    onSessionFailure = { anchors.clear() },
+    onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
 ) {
     anchors.forEach { anchor ->
-        AnchorNode(anchor = anchor) {
-            // One ModelInstance per node: two nodes on the same one draw a ghost.
-            rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-                ModelNode(
-                    modelInstance = it,
-                    centerOrigin = Position(y = -1f)
-                )
+        key(anchor) {
+            AnchorNode(anchor) {
+                rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+                    ModelNode(modelInstance = it, centerOrigin = Position(y = -1f))
+                }
             }
         }
     }

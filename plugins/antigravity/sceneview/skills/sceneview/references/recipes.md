@@ -16,7 +16,7 @@ patterns name the demo to read before you write code.
 - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
 - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
 - [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
-- [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+- [AR Placement (automatic or by tap)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
 - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
 - [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
 - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
@@ -117,7 +117,7 @@ The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/
 
 ### One object per tap
 
-`AutoPlacementScene` places one object. For several, keep a list of anchors.
+`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onTapOnPlane` as below.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -131,40 +131,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
+import com.google.ar.core.Plane
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.placementHit
-import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun ChairsOnTheFloor() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val anchors = remember { mutableStateListOf<Anchor>() }
-    val latestFrame = remember { arrayOfNulls<Frame>(1) } // no state: a frame draws nothing by itself
 
     Box(modifier = Modifier.fillMaxSize()) {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
-            onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-            onSessionPaused = { latestFrame[0] = null },
             onSessionFailure = { anchors.clear() },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    val frame = latestFrame[0]
-                    if (node == null && frame != null) { // a node: the tap hit a chair
-                        // The point of a detected plane under the finger, or null.
-                        placementHit(frame, event.x, event.y, instantPlacement = false)
-                            ?.createAnchorOrNull()?.let { anchors.add(it) }
-                    }
+            onTapOnPlane = { hit, plane ->
+                if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                    hit.createAnchorOrNull()?.let { anchors.add(it) }
                 }
-            ),
+            },
         ) {
             anchors.forEach { anchor ->
                 key(anchor) {

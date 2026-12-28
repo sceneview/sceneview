@@ -41,7 +41,6 @@ import com.google.mlkit.genai.prompt.*
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.cameraImage
 import io.github.sceneview.ar.arcore.toArgbBitmap
-import io.github.sceneview.rememberOnGestureListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,9 +77,7 @@ fun PointAndAsk() {
                     }
                 }
             },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true },
-            ),
+            onTap = { if (ready) captureRequested = true },
         )
         answer?.let {
             Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = MaterialTheme.shapes.large) {
@@ -140,12 +137,24 @@ animal in this room?" after placing a virtual dog).
 
 ### World-anchored answers — pin each answer where the user tapped
 
-Instead of stacking answers in a screen-space overlay, pin each one **in the room**
-at the tapped surface: hit-test the tap, anchor the hit, and render the card on a
-`ViewNode` under an `AnchorNode`. From 4.87 the card inherits your theme and turns
+From 4.88, `onTap` can pin each answer **in the room** on a floor or table. Taps on
+virtual objects and misses still ask a question, with the answer on screen. The demo
+also accepts tracked feature points with its own hit test. The card inherits your theme and turns
 toward the camera as you walk around it. The anchor keeps it on the object it describes.
 
 ```kotlin
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Card
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+
 class AnswerPanel(val id: Int, val anchor: Anchor) {
     var text by mutableStateOf("")
 }
@@ -153,33 +162,23 @@ class AnswerPanel(val id: Int, val anchor: Anchor) {
 @Composable
 fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
     val panels = remember { mutableStateListOf<AnswerPanel>() }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var nextId by remember { mutableIntStateOf(0) }
 
     ARSceneView(
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            latestFrame = frame.takeIf { it.camera.trackingState == TrackingState.TRACKING }
-        },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, _ ->
-                // On a horizontal plane, local +Y lifts the card above the hit.
-                val hit = latestFrame?.hitTest(event)?.firstOrNull { result ->
-                    val t = result.trackable
-                    t.trackingState == TrackingState.TRACKING &&
-                        (t is Point || (t is Plane &&
-                            t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                            t.isPoseInPolygon(result.hitPose)))
-                }
-                val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
-                if (panel != null) {
-                    if (panels.size == 4) panels.removeAt(0)
-                    panels += panel
-                }
-                // Stream the answer into panel.text, or show it on screen if panel is null.
-                onAsk(panel)
+        onSessionFailure = { panels.clear() },
+        onTap = { hit ->
+            // The local Y axis lifts a card above a floor or table.
+            val plane = hit.planeHit?.trackable as? Plane
+            val panel = if (plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+            } else null
+            if (panel != null) {
+                if (panels.size == 4) panels.removeAt(0)
+                panels += panel
             }
-        ),
+            // Stream into panel.text, or show the answer on screen on a miss.
+            onAsk(panel)
+        },
     ) {
         panels.forEach { panel ->
             key(panel.id) {
@@ -212,7 +211,7 @@ you want the model to see.
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode { … } }`, which detaches its anchor when it leaves |
+| World-anchored answers | `onTap` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode { … } }`, which detaches its anchor when it leaves |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 

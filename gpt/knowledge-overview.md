@@ -102,7 +102,7 @@ newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few 
 | `AnchorNode(engine = engine, anchor = anchor)` + `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` — children go in the parent's trailing block |
 | `childNodes -= node; node.destroy()`, `childNodes.clear()` | remove the item from the state the block reads; a node that leaves composition is destroyed |
 | `node.apply { isEditable = true; isScaleEditable = false }` on a constructed node | `ModelNode(…, isEditable = true, apply = { isScaleEditable = false })` |
-| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). |
+| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } }) { … }` from 4.88. For automatic placement see [AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
 | `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberHDREnvironment(environmentLoader, "environments/x.hdr") ?: rememberEnvironment(environmentLoader)` (`import io.github.sceneview.environment.rememberHDREnvironment`) |
@@ -284,33 +284,47 @@ underlying classes. Do not import them for these composables: import one only to
 `var chair by remember { mutableStateOf<ModelNode?>(null) }`. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
 
-**Names that assistants make up.** None of these exists in 4.x:
+**Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
+reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
+places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+hit and plane. For automatic placement keep `AutoPlacementScene`.
 
-| Not in 4.x | Write |
+**Names that assistants make up.** These calls still need a different spelling.
+
+| Avoid | Write |
 |---|---|
 | `engine` on `SplatNode`, or `scaleToUnits` and `centerOrigin` before 4.85 | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
-| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
 | `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
-| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `planeDetection` or `childNodes` on `ARSceneView` | Detection defaults to horizontal and vertical. Set `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces. Declare nodes in the trailing block. |
 | `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
-| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
+
+Android 4.88 also accepts these narrower imports. Use one import per name. The original
+`io.github.sceneview` imports below cover every overload.
+
+```kotlin
+import io.github.sceneview.splat.rememberSplatCloud   // file, asset or URL
+import io.github.sceneview.ar.rememberOnGestureListener   // onSingleTapConfirmed only
+```
 
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
 or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneTap
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener   // not .gesture or .ar
+import io.github.sceneview.rememberOnGestureListener   // all gestures
 import io.github.sceneview.rememberSceneCameraState   // Android SceneView, from 4.86
-import io.github.sceneview.rememberSplatCloud   // not .splat
+import io.github.sceneview.rememberSplatCloud   // file and creator overloads
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.ARTap
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
@@ -1182,7 +1196,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
 | 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
-| AR scene | `ARSceneView { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
+| AR scene | `ARSceneView(onTapOnPlane = { hit, plane -> … }) { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
 | Scale to fit | `ModelNode(scaleToUnits = 1f)` | `.scaleToUnits(1.0)` |
@@ -1204,7 +1218,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Anchor | `AnchorNode(anchor) { }` | `AnchorNode.world(position:)` |
 | Material (PBR) | `SphereNode(color = Color.Red)` | `.pbr(color:metallic:roughness:)` |
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
-| Tap | `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
+| Tap | `onTap = { hit -> … }` (4.88) | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | inside a `PlaneNode`: `ModelNode(isEditable = true, apply = { isPositionEditable = true })`; or `rememberOnGestureListener(onMove = { detector, event, node -> … })` | `NodeGesture.onDrag(entity) { translation in }` |
 | Second view | a second `SceneView` | a second `SceneView` |
 | Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode(text = "...", cameraPositionProvider = …)` | `BillboardNode.text(_:fontSize:color:)` |

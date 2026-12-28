@@ -20,6 +20,7 @@ import {
 } from "../artifact.js";
 import {
   type AskedName,
+  callExample,
   formerName,
   memberAnswer,
   otherLibrary,
@@ -199,6 +200,8 @@ function outsideSurface(name: string, pkg: unknown): ToolResult {
 /** A type of ARCore or Filament, an API of 2.x, or a member: names that no composable answers for. */
 function knownElsewhere(asked: AskedName): string | undefined {
   const { name, owner, pkg } = asked;
+  const example = callExample(asked);
+  if (example) return example;
   if (owner) return memberAnswer(asked);
   if (pkg || currentName(name)) return undefined;
   return formerName(name) ?? otherLibrary(name);

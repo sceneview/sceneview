@@ -289,8 +289,8 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | Import from | What |
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
-| `io.github.sceneview` | `SceneView`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
-| `io.github.sceneview.ar` | `ARSceneView`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
+| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
+| `io.github.sceneview.ar` | `ARSceneView`, `ARTap`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
 | `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf`, `toLinearSpace` |
 | `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
 | `io.github.sceneview.model` | `ModelInstance`, to name the type |
@@ -316,17 +316,25 @@ Use `surface = PlacementSurface.WALL` for walls. The
 
 Every other name: the "Imports" section of `llms.txt`.
 
-**Names that assistants make up.** None of these exists in 4.x:
+**Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
+reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
+places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+hit and plane. For automatic placement keep `AutoPlacementScene`.
 
-| Not in 4.x | Write |
+**Names that assistants make up.** These calls still need a different spelling.
+
+| Avoid | Write |
 |---|---|
 | `engine` on `SplatNode`, or `scaleToUnits` and `centerOrigin` before 4.85 | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
-| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
 | `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
-| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `planeDetection` or `childNodes` on `ARSceneView` | Detection defaults to horizontal and vertical. Set `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces. Declare nodes in the trailing block. |
 | `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
-| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
+
+From 4.88 the file loader also accepts `import io.github.sceneview.splat.rememberSplatCloud`
+and a listener with just `onSingleTapConfirmed` accepts `import io.github.sceneview.ar.rememberOnGestureListener`.
+Use the original `io.github.sceneview` imports for all overloads. Pick one import per name.
 
 ## Critical rules (verified — do not break)
 
@@ -358,8 +366,9 @@ Every other name: the "Imports" section of `llms.txt`.
    POINT, FOCUSED_SPOT, SPOT, SUN). From 4.88, `LightNode(color = Color.Red)` is directional.
 
 4. **AR anchors come from ARCore.** Build an `AnchorNode` with a real
-   `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`
-   (`import io.github.sceneview.ar.arcore.createAnchorOrNull`): ARCore's own `createAnchor()`
+   `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`. This is a member of `ARTap`
+   in `onTap`. For an ARCore hit in `onTapOnPlane` add
+   `import io.github.sceneview.ar.arcore.createAnchorOrNull`. ARCore's own `createAnchor()`
    throws when the hit is stale or anchors pile up. There are NO `AnchorNode.image()` /
    `.face()` / `.plane()` factory functions on Android — use the `AugmentedImageNode` and
    `AugmentedFaceNode` composables of `ARSceneView { }`.

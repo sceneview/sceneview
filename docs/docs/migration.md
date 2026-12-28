@@ -31,6 +31,16 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+### Confirmed taps
+
+Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.
+See [one object per tap](recipes/tap-to-place-ar-compose.md) for the anchor list and the floor filter.
+
+In both scenes, existing listeners still work. If the last argument was a positional content
+lambda inside the parentheses, name it `content =` or move it outside the parentheses.
+Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
+For a custom ray, a centre reticle or depth-only placement, keep your own hit test.
+
 ### Play a camera path
 
 Replace manual `advanceFrame` and `applyPose` calls with [`SceneView(cameraPath = player)`](recipes/camera-path.md).

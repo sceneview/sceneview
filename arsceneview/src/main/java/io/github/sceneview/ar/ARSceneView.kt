@@ -70,6 +70,8 @@ import com.google.ar.core.CameraConfig
 import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
+import com.google.ar.core.HitResult as ARHitResult
+import com.google.ar.core.Plane
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Session
 import com.google.ar.core.Trackable
@@ -90,6 +92,7 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
+import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.ar.arcore.imagePixels
@@ -643,6 +646,14 @@ internal fun planeDepthConfigurationKey(
  *                                 and pass it unconditionally: it costs nothing outside
  *                                 [startMirroring][SurfaceMirrorer.startMirroring] /
  *                                 [stopMirroring][SurfaceMirrorer.stopMirroring].
+ * @param onTap                    A confirmed single tap, including a miss. See [ARTap] for the
+ *                                 node, world position and plane. For example, with a state list
+ *                                 of anchors: `onTap = { it.createAnchorOrNull()?.let(anchors::add) }`.
+ *                                 A node blocks the plane behind it. Runs after [onGestureListener].
+ * @param onTapOnPlane             Only confirmed taps on a tracked plane within five metres and
+ *                                 inside its polygon. Runs after [onTap] with the same ARCore hit.
+ *                                 Use `plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING` for floors
+ *                                 and tables. Neither callback creates anchors on its own.
  * @param onGestureListener        The first finger picks the node for a drag, twist or pinch.
  *                                 An empty-space tap still reports a null node.
  * @param onTouchEvent             The original event and the hit at its current position. Return
@@ -773,6 +784,8 @@ fun ARSceneView(
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
     planeDepthOcclusion: Boolean = true,
     objectExposure: Float = 0f,
+    onTap: ((hit: ARTap) -> Unit)? = null,
+    onTapOnPlane: ((hit: ARHitResult, plane: Plane) -> Unit)? = null,
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -1263,6 +1276,14 @@ fun ARSceneView(
     SideEffect {
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
+    }
+    if (onTap != null || onTapOnPlane != null) {
+        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
+            val session = arCore.session
+            if (session != null && !session.isClosed && session.isResumed) {
+                dispatchARTap(down, hit, session.frame, onTap, onTapOnPlane)
+            }
+        }
     }
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
@@ -2324,6 +2345,142 @@ fun ARScene(
     lifecycle = lifecycle,
     planeDepthOcclusion = planeDepthOcclusion,
     content = content
+)
+
+/** Keep the pre-4.88 Compose descriptor and defaults for compiled callers. */
+@Deprecated(
+    "Binary-compatibility overload. Use the ARSceneView overload that takes `onTap`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList", "DEPRECATION")
+@Composable
+fun ARSceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    sessionFeatures: Set<Session.Feature> = setOf(),
+    playbackDataset: File? = null,
+    playbackDatasetUri: android.net.Uri? = null,
+    sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
+    flashMode: Config.FlashMode = Config.FlashMode.OFF,
+    planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    depthMode: Config.DepthMode? = null,
+    instantPlacementMode: Config.InstantPlacementMode = Config.InstantPlacementMode.DISABLED,
+    geospatialMode: Config.GeospatialMode = Config.GeospatialMode.DISABLED,
+    streetscapeGeometryMode: Config.StreetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED,
+    cloudAnchorMode: Config.CloudAnchorMode = Config.CloudAnchorMode.DISABLED,
+    augmentedFaceMode: Config.AugmentedFaceMode = Config.AugmentedFaceMode.DISABLED,
+    imageStabilizationMode: Config.ImageStabilizationMode = Config.ImageStabilizationMode.OFF,
+    semanticMode: Config.SemanticMode = Config.SemanticMode.DISABLED,
+    updateMode: Config.UpdateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE,
+    focusMode: Config.FocusMode = Config.FocusMode.AUTO,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    planeRenderer: Boolean = true,
+    planeRendererVersion: PlaneRendererBase.Version = PlaneRendererBase.Version.V2,
+    sceneUnderstanding: SceneUnderstanding? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    view: View = rememberARView(engine),
+    renderQuality: RenderQuality? = null,
+    isOpaque: Boolean = true,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberAREnvironment(engine),
+    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    cameraNode: ARCameraNode = rememberARCameraNode(engine),
+    emissiveFollowsLightEstimate: Boolean = true,
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    viewNodeWindowManager: WindowManager? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionFailed: ((exception: Exception) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    onPlaybackFailed: ((exception: Exception) -> Unit)? = null,
+    onConfigDowngraded: ((downgrade: ARConfigDowngrade) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onTrackingFailureChanged: ((trackingFailureReason: TrackingFailureReason?) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    cameraPermissionOverlay: (@Composable BoxScope.(ARCameraPermissionState) -> Unit)? = {
+        ARCameraPermissionOverlay(it)
+    },
+    arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = {
+        ARCoreAvailabilityOverlay(it)
+    },
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
+    planeDepthOcclusion: Boolean = true,
+    objectExposure: Float = 0f,
+    content: (@Composable ARSceneScope.() -> Unit)? = null
+) = ARSceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    sessionFeatures = sessionFeatures,
+    playbackDataset = playbackDataset,
+    playbackDatasetUri = playbackDatasetUri,
+    sessionCameraConfig = sessionCameraConfig,
+    flashMode = flashMode,
+    planeFindingMode = planeFindingMode,
+    depthMode = depthMode,
+    instantPlacementMode = instantPlacementMode,
+    geospatialMode = geospatialMode,
+    streetscapeGeometryMode = streetscapeGeometryMode,
+    cloudAnchorMode = cloudAnchorMode,
+    augmentedFaceMode = augmentedFaceMode,
+    imageStabilizationMode = imageStabilizationMode,
+    semanticMode = semanticMode,
+    updateMode = updateMode,
+    focusMode = focusMode,
+    sessionConfiguration = sessionConfiguration,
+    planeRenderer = planeRenderer,
+    planeRendererVersion = planeRendererVersion,
+    sceneUnderstanding = sceneUnderstanding,
+    cameraStream = cameraStream,
+    view = view,
+    renderQuality = renderQuality,
+    isOpaque = isOpaque,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    emissiveFollowsLightEstimate = emissiveFollowsLightEstimate,
+    collisionSystem = collisionSystem,
+    viewNodeWindowManager = viewNodeWindowManager,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionFailed = onSessionFailed,
+    onSessionFailure = onSessionFailure,
+    onPlaybackFailed = onPlaybackFailed,
+    onConfigDowngraded = onConfigDowngraded,
+    onSessionUpdated = onSessionUpdated,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    permissionHandler = permissionHandler,
+    lifecycle = lifecycle,
+    cameraPermissionOverlay = cameraPermissionOverlay,
+    arCoreAvailabilityOverlay = arCoreAvailabilityOverlay,
+    onARCoreAvailability = onARCoreAvailability,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    planeDepthOcclusion = planeDepthOcclusion,
+    objectExposure = objectExposure,
+    onTap = null,
+    content = content,
 )
 
 /**

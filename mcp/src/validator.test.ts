@@ -2329,3 +2329,59 @@ describe("migration/old-api — SceneView held as an Android View", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 });
+
+describe("Android taps and frequently guessed calls", () => {
+  it("accepts confirmed taps and both narrow imports", () => {
+    const code = `import io.github.sceneview.ar.rememberOnGestureListener
+import io.github.sceneview.splat.rememberSplatCloud
+SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
+ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })`;
+    expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
+  });
+
+  it("explains how to configure a composable returning Unit", () => {
+    const [issue] = validateCode(`SceneView {
+      ModelNode(modelInstance = model()). /* configure */ apply { isEditable = true }
+    }`).filter((issue) => issue.rule === "api/model-node-apply");
+    expect(issue.line).toBe(2);
+    expect(issue.message).toContain("isEditable = true, apply = {");
+    expect(
+      hasRule(
+        `SceneView {
+      ModelNode(modelInstance = model, apply = { isScaleEditable = false })
+      remember { ModelNode(model).apply { isEditable = true } }
+      // ModelNode(model).apply {}
+    }`,
+        "api/model-node-apply"
+      )
+    ).toBe(false);
+  });
+
+  it("points long channel names at the actual colorOf parameters", () => {
+    const call = "colorOf(red = 1f, green = 0f, blue = 0f, alpha = 1f)";
+    expect(validateCode("import io.github.sceneview.math.colorOf\n" + call)[0]?.message).toContain(
+      "colorOf(r = 1f, g = 0f, b = 0f, a = 1f)"
+    );
+    expect(hasRule("import own.colors.colorOf\n" + call, "symbols/unknown-parameter")).toBe(false);
+    expect(
+      hasRule("colorOf(Color(red = 1f, green = 0f, blue = 0f))", "symbols/unknown-parameter")
+    ).toBe(false);
+  });
+
+  it("distinguishes plane detection from the grid", () => {
+    const issues = validateCode("ARSceneView(planeDetection = false)");
+    expect(issues.find((issue) => issue.rule === "symbols/unknown-parameter")?.message).toContain(
+      "Config.PlaneFindingMode.DISABLED"
+    );
+  });
+
+  it.each(["SceneViewer", "ModelSource", "model.ModelSource"])(
+    "points %s to the Compose Multiplatform module",
+    (name) => {
+      const issues = validateCode("import io.github.sceneview." + name);
+      expect(issues[0]?.message).toContain(
+        "import io.github.sceneview.compose." + name.split(".").pop()
+      );
+    }
+  );
+});

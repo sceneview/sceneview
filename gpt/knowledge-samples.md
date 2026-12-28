@@ -156,9 +156,7 @@ ARSceneView(
             }
         }
     },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
-    ),
+    onTap = { if (ready) captureRequested = true },
 )
 answer?.let { Text(it) }
 ```
@@ -182,8 +180,8 @@ per emission for a live "typing" card. The reference demo streams, and its
 question is a free-form user field (blank falls back to the default prompt).
 
 World-anchored variant: pin each answer where the user tapped instead of
-stacking them in a screen overlay. Hit-test the tap against the latest frame,
-anchor the hit, and render the card on a `ViewNode` under an `AnchorNode`:
+stacking them in a screen overlay. From 4.88 use `onTap` to anchor the card on an upward-facing
+plane. Other taps keep the screen card.
 
 ```kotlin
 class AnswerPanel(val id: Int, val anchor: Anchor) {
@@ -193,33 +191,23 @@ class AnswerPanel(val id: Int, val anchor: Anchor) {
 @Composable
 fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
     val panels = remember { mutableStateListOf<AnswerPanel>() }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var nextId by remember { mutableIntStateOf(0) }
 
     ARSceneView(
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            latestFrame = frame.takeIf { it.camera.trackingState == TrackingState.TRACKING }
-        },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, _ ->
-                // On a horizontal plane, local +Y lifts the card above the hit.
-                val hit = latestFrame?.hitTest(event)?.firstOrNull { result ->
-                    val t = result.trackable
-                    t.trackingState == TrackingState.TRACKING &&
-                        (t is Point || (t is Plane &&
-                            t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                            t.isPoseInPolygon(result.hitPose)))
-                }
-                val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
-                if (panel != null) {
-                    if (panels.size == 4) panels.removeAt(0)
-                    panels += panel
-                }
-                // Stream the answer into panel.text, or show it on screen if panel is null.
-                onAsk(panel)
+        onSessionFailure = { panels.clear() },
+        onTap = { hit ->
+            // The local Y axis lifts a card above a floor or table.
+            val plane = hit.planeHit?.trackable as? Plane
+            val panel = if (plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+            } else null
+            if (panel != null) {
+                if (panels.size == 4) panels.removeAt(0)
+                panels += panel
             }
-        ),
+            // Stream into panel.text, or show the answer on screen on a miss.
+            onAsk(panel)
+        },
     ) {
         panels.forEach { panel ->
             key(panel.id) {
@@ -490,9 +478,7 @@ fun InteractiveModel() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, node -> selectedNode = node?.name }
-        )
+        onTap = { hit -> selectedNode = hit.node?.name },
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, isEditable = true, apply = {
