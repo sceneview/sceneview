@@ -15,7 +15,7 @@ Models listed here were free to download when this page was written. Check each 
 
 Models for property tech, interior design apps, and architectural visualization.
 
-**Check furniture scale in AR.** Download the [folding café chair from Horrd](https://horrd.com/asset/universal-home-502-collection16-cc0) (CC0, 3.23 MB GLB). At its original scale, the chair measures 440 mm wide, 529 mm deep and 854 mm tall. If it appears a metre tall, check whether your loader normalized the model before placement.
+**Check furniture scale in AR.** Download the [folding café chair from Horrd](https://horrd.com/asset/universal-home-502-collection16-cc0) (CC0, 3.23 MB GLB). At its original scale, the chair measures 440 mm wide, 529 mm deep and 854 mm tall. `ModelNode` keeps that size unless you pass `scaleToUnits`: if the chair stands a meter tall, look there first.
 
 ### Sketchfab
 
