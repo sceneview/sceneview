@@ -24,13 +24,6 @@ import kotlin.math.min
  * cloud, or that draw fewer splats than the budget allows because the caller asked for fewer,
  * say nothing about what the budget costs.
  *
- * **A scene can be slow without its splats.** A sample times the whole frame, and a scene whose
- * other nodes, effects or resolution take a quarter of a second takes it whatever the cloud draws:
- * blurring the scan would cost its detail and give nothing back. So a phone found slow twice at
- * [floor] is not left there. The node draws twice as many splats and looks: while the frame costs
- * no more than half as much again as the scene does ([sceneCost]), it goes on; past that the splats
- * are what is slow, and the budget is cut. Two failures and it stays where it is.
- *
  * Samples only mean something while frames follow one another, so the node keeps its scene
  * rendering while [isJudging]. That lasts a few frames: once the budget holds, the scene is free
  * to park, and the budget is judged again — the camera may have come closer, or moved away —
@@ -85,25 +78,6 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
     private var tooMuch = Int.MAX_VALUE
 
     /**
-     * What a frame of this scene costs with hardly any splat, once it was found slow at [floor]; 0
-     * while the splats are what is judged. A frame never costs less than the scene does, so any
-     * quicker pair of samples lowers it: a cost read while the app was starting up corrects itself.
-     */
-    private var sceneCost = 0L
-    private var isSlowAtFloor = false
-    private var failures = 0
-
-    private val isSceneSlow: Boolean get() = sceneCost > STEADY_NANOS
-
-    /** Two samples at or under this: the budget grows. */
-    private val steady: Long
-        get() = if (budget == floor) STEADY_NANOS else max(STEADY_NANOS, sceneCost + sceneCost / 4)
-
-    /** Over this, the budget is cut. Under what the probe reports for a fence still pending. */
-    private val limit: Long
-        get() = max(LIMIT_NANOS, min(sceneCost + sceneCost / 2, BackendLatencyProbe.OVERDUE_NANOS - 1))
-
-    /**
      * An order sorted for [budget] reached the GPU: the frames from here on draw it, and blend
      * about [pixels] (0 when nobody counted them).
      *
@@ -156,39 +130,22 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         if (drawn != budget || isJudged) return false
         samples++
         if (samples < FIRST_JUDGED_SAMPLE) return false
+        // At the floor there is nothing to cut: a slow sample there only delays growth. It is
+        // usually the first frame, which also compiled the splat shader.
+        if (latencyNanos > LIMIT_NANOS && budget > floor) return cut(latencyNanos)
         val isPair = samples > FIRST_JUDGED_SAMPLE
         val slower = if (isPair) max(latencyNanos, previous) else Long.MAX_VALUE
         val quicker = if (isPair) min(latencyNanos, previous) else 0L
         previous = latencyNanos
-        if (isPair) {
-            sceneCost = min(sceneCost, slower)
-            if (limits && slower < BackendLatencyProbe.OVERDUE_NANOS) {
-                pixelsPerNano = max(pixelsPerNano, drawnPixels / slower)
-            }
-        }
-        // At the floor there is nothing to cut: a slow sample there only delays growth. It is
-        // usually the first frame, which also compiled the splat shader. In a scene slow by
-        // itself one late frame is nothing new either: there it takes two.
-        val isTooSlow = if (isSceneSlow) quicker > limit else latencyNanos > limit
-        if (isTooSlow && budget > floor) return cut(latencyNanos)
         if (!isPair) return false
+        if (limits && slower < BackendLatencyProbe.OVERDUE_NANOS) {
+            pixelsPerNano = max(pixelsPerNano, drawnPixels / slower)
+        }
         val canGrow = budget < total && limits
-        if (canGrow && slower <= steady) return grow(slower)
+        if (canGrow && slower <= STEADY_NANOS) return grow(slower)
         // Nothing to add, or two slow samples in a row: the budget holds. One slow and one calm
         // decide nothing: sample again, though not for ever.
-        if (!canGrow || quicker > steady || samples >= SAMPLES_TO_GIVE_UP) {
-            if (canGrow && budget == floor) {
-                // Slow twice, a second apart: no longer the app starting up. Is it the splats?
-                if (isSlowAtFloor && failures < FAILURES_TO_GIVE_UP) {
-                    if (slower < SCENE_COST_LIMIT_NANOS) {
-                        sceneCost = slower
-                        return grow(slower)
-                    }
-                    // One frame later than the others does not tell what the scene costs.
-                    if (quicker < SCENE_COST_LIMIT_NANOS && samples < SAMPLES_TO_GIVE_UP) return false
-                }
-                isSlowAtFloor = true
-            }
+        if (!canGrow || quicker > STEADY_NANOS || samples >= SAMPLES_TO_GIVE_UP) {
             isJudged = true
             judgedAt = nowNanos
             isHeldBySlowSamples = canGrow
@@ -201,20 +158,14 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         if (budget >= tooMuch) tooMuch = Int.MAX_VALUE
         val factor = when {
             slower <= FAST_NANOS -> FAST_GROWTH
-            slower <= CALM_NANOS || isSceneSlow -> CALM_GROWTH
+            slower <= CALM_NANOS -> CALM_GROWTH
             else -> CAUTIOUS_GROWTH
         }
         var next = (budget * factor).toLong()
         // Close to a known limit, approach it in small steps instead of jumping over it again.
         if (next >= tooMuch) next = min(next, (budget * CAUTIOUS_GROWTH).toLong())
         budget = min(total.toLong(), max(budget + 1L, next)).toInt()
-        if (!isSceneSlow) {
-            sceneCost = 0
-            failures = 0
-            isSlowAtFloor = false
-            // Not in a slow scene, where samples disagree more: it must be left to park.
-            retries = 0
-        }
+        retries = 0
         return true
     }
 
@@ -222,10 +173,9 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         tooMuch = budget
         // Aim inside the band where the budget holds, not at its edge: a sample just over the
         // limit must not cost a sort for a handful of splats, nor leave the next one just over.
-        val target = if (isSceneSlow) (steady + limit) / 2 else CUT_TARGET_NANOS
-        val kept = max(DEEPEST_CUT, target.toDouble() / latencyNanos)
+        val kept = max(DEEPEST_CUT, CUT_TARGET_NANOS.toDouble() / latencyNanos)
         budget = max(floor, (budget * kept).toInt())
-        if (!isSceneSlow) retries = 0 else if (budget == floor) failures++
+        retries = 0
         return true
     }
 
@@ -258,12 +208,6 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         /** At or under this, four times the splats still fit. */
         const val FAST_NANOS = 25_000_000L
 
-        /**
-         * The slowest scene that is tried with more splats. Slower ones leave no room between what
-         * they cost and what the probe can tell ([BackendLatencyProbe.OVERDUE_NANOS]).
-         */
-        const val SCENE_COST_LIMIT_NANOS = 300_000_000L
-
         /** What a cut aims for: between [STEADY_NANOS] and [LIMIT_NANOS], where the budget holds. */
         const val CUT_TARGET_NANOS = 80_000_000L
 
@@ -287,9 +231,6 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
 
         /** The first sample after an order lands may still cover the frames before it. */
         private const val FIRST_JUDGED_SAMPLE = 2
-
-        /** After this many cuts back to the first budget, the splats are what is slow. */
-        private const val FAILURES_TO_GIVE_UP = 2
 
         /** A budget whose samples keep disagreeing is left as it is after this many. */
         private const val SAMPLES_TO_GIVE_UP = 12

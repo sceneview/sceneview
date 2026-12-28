@@ -313,9 +313,7 @@ open class SplatNode(
      * - a phone that keeps up reaches the whole cloud within a few frames, and then draws
      *   exactly what it drew before this existed;
      * - a phone that does not settles on what it sustains: a softer picture of the whole scan,
-     *   each splat standing for a few neighbours it was merged from;
-     * - a scene that is slow whatever the scan draws gets all of its splats: fewer would blur it
-     *   and save nothing.
+     *   each splat standing for a few neighbours it was merged from.
      *
      * The answer is checked again about once a second for as long as the scene renders: splats
      * come back when the load drops (the camera backs away, another node leaves), and go when
