@@ -1400,7 +1400,8 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 )
 ```
 
-From 4.88, `LightNode(color = Color.Red)` adds a directional light. SceneView converts Compose
+From 4.88, `LightNode(color = Color.Red)` adds a directional light of 20,000 lux, twice the default
+`mainLightNode`, and takes its place. SceneView converts Compose
 colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
 takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
@@ -2106,6 +2107,8 @@ Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` f
 @Composable fun GeometryNode(
     geometry: Geometry,
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f,
+    roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),

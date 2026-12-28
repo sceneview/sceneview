@@ -503,7 +503,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A directional light by default, e.g. `LightNode(color = Color.Red)`.
      * Converts [color] to linear RGB. Alpha is ignored and `Color.Unspecified` gives white.
-     * Only the strongest directional light in the scene contributes.
+     * A scene draws only its strongest directional light or sun: this one starts from the side of
+     * the default main light with twice its intensity, 20,000 lux, and takes its place.
      */
     @Composable
     fun LightNode(
@@ -519,7 +520,15 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         val linear = remember(color) {
             colorOf(color.takeOrElse { Color.White }.convert(ColorSpaces.LinearSrgb))
         }
-        LightNode(type, intensity, direction, position, linear, apply, nodeApply, content)
+        // Filament's own default, 100,000 lux straight down, burns the color out.
+        val directional = type == LightManager.Type.DIRECTIONAL || type == LightManager.Type.SUN
+        LightNode(type, intensity, direction, position, linear, {
+            if (directional) {
+                intensity(2 * DEFAULT_MAIN_LIGHT_INTENSITY)
+                DEFAULT_MAIN_LIGHT_DIRECTION.let { direction(it.x, it.y, it.z) }
+            }
+            apply()
+        }, nodeApply, content)
     }
 
     // ── SecondaryCamera (formerly CameraNode) ───────────────────────────────────────────────────
@@ -2130,19 +2139,24 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
-    /** One [color] for all submeshes. Adding or removing normals in [geometry] turns lighting on or off. */
+    /**
+     * One [color] for all submeshes. Adding or removing normals in [geometry] turns lighting on or
+     * off; [metallic] and [roughness] need it on.
+     */
     @Composable
     @NonSkippableComposable
     fun GeometryNode(
         geometry: Geometry,
         color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: GeometryNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, geometry = geometry, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, geometry = geometry, apply = apply) { material, initialize ->
             GeometryNode(geometry, material, position, rotation, scale, initialize, content)
         }
     }

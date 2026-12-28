@@ -149,6 +149,22 @@ class ShapeColorRenderTest {
         }
     }
 
+    @Test
+    fun a_light_that_only_has_a_color_takes_the_place_of_the_main_light() {
+        StageScreen(dark = false).use { screen ->
+            screen.show {
+                SceneView(Modifier.fillMaxSize()) {
+                    LightNode(color = Color.Red)
+                    SphereNode()
+                }
+            }
+            val shot = screen.captureWhenStill { screen.capture().centerIsRed() }
+            images.saveToDisk(shot, "light_bare_red")
+            assertTrue(shot.centerIsRed())
+            assertTrue("the color is not burnt out", green(shot.center()) > 20)
+        }
+    }
+
     private fun Bitmap.center() = getPixel(width / 2, height / 2)
 
     private fun Bitmap.centerIsRed(): Boolean {
