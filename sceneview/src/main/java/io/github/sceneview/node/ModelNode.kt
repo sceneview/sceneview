@@ -8,7 +8,6 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
@@ -40,7 +39,6 @@ import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.utils.intervalSeconds
-import io.github.sceneview.utils.scaling
 import java.util.WeakHashMap
 import kotlin.math.abs
 
@@ -220,10 +218,20 @@ open class ModelNode(
     val lightNodes = modelInstance.lightEntities.map {
         LightNode(modelInstance, it)
     }
+    /**
+     * Embedded cameras. Pass one as `cameraNode` with `cameraManipulator = null` to follow the file.
+     * A resize or [CameraNode.contentPadding] keeps the whole frame without stretching it. A wider
+     * view keeps the vertical field of view and shows more on the sides. A narrower one (often a
+     * portrait phone) keeps the width and shows more above and below. gltfio supplies a square
+     * reference frame when the file omits its aspect ratio. Orthographic cameras stay orthographic.
+     *
+     * Setting a focal length or field of view on the node replaces the file lens. Setting just
+     * `near` or `far` keeps the framing. These choices survive a resize or camera switch.
+     */
     val cameraNodes = modelInstance.camerasEntities.map { entity ->
         CameraNode(modelInstance, entity).apply {
-            fileScaling = fileCameraScalings.getOrPut(modelInstance.asset) { HashMap() }
-                .getOrPut(entity) { camera.scaling }
+            val lenses = fileCameraLenses.getOrPut(modelInstance.asset) { HashMap() }
+            useFileLens(lenses.getOrPut(entity) { GltfCameraLens(camera) })
         }
     }
     val emptyNodes = modelInstance.emptyNodeEntities.map {
@@ -1162,8 +1170,8 @@ internal fun attachToParents(
 
 private val initialModelTransforms = WeakHashMap<FilamentAsset, HashMap<Int, Transform>>()
 
-/** The scaling of each camera as loaded: a later node of the same model finds the one of the app. */
-private val fileCameraScalings = WeakHashMap<FilamentAsset, HashMap<Entity, Float4>>()
+/** A new wrapper of the same instance must not take its last viewport for the original frame. */
+private val fileCameraLenses = WeakHashMap<FilamentAsset, HashMap<Entity, GltfCameraLens>>()
 
 /**
  * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like

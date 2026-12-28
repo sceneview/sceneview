@@ -6,6 +6,7 @@ import io.github.sceneview.node.CylinderNode
 import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.SphereNode
 import io.github.sceneview.node.TorusNode
+import io.github.sceneview.utils.renderedViewMatrix
 import kotlin.math.abs
 
 /**
@@ -66,7 +67,7 @@ internal class RoundShapeDetail {
         camera.getProjectionMatrix(projection)
         camera.getScaling(scaling)
         camera.getShift(shift)
-        camera.getViewMatrix(viewMatrix)
+        camera.renderedViewMatrix(viewMatrix)
         focalPixels = 0.5f * maxOf(
             abs(projection[0] * scaling[0]) * viewport.width,
             abs(projection[5] * scaling[1]) * viewport.height

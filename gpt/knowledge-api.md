@@ -1341,7 +1341,7 @@ ModelNode class properties (available via `apply` block):
 - `parts: List<ModelPart>` — one per glTF mesh primitive, to recolor one or undo it (see above)
 - `renderableNodes: List<RenderableNode>` — submesh nodes
 - `lightNodes: List<LightNode>` — embedded lights, each under its node of the file
-- `cameraNodes: List<CameraNode>` — embedded cameras, each under its node of the file, to pass as `cameraNode`; with `cameraManipulator = null` when the model animates them
+- `cameraNodes: List<CameraNode>` — pass an embedded camera as `cameraNode` with `cameraManipulator = null` to follow its pose. From 4.88 it keeps the file's perspective or orthographic lens and clipping planes. A narrower view shows more above and below to fit the full shot. The reference frame is square when the file omits its aspect ratio.
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
 - A model whose animation moves its parts into place on the first frame (Android, from 4.86):
   `scaleToUnits`, `centerOrigin` and collision read the rest pose. Use the box of the first frame. It is
@@ -6574,7 +6574,11 @@ Rules:
 - **Left at its default, the parameter writes nothing**: a `cameraNode.contentPadding`
   you set by hand is kept. Once the parameter is non-zero it owns the value, follows it
   back down to zero, and resets it when the camera leaves the `SceneView`.
-- **Your own projection is kept across a padding — not across a resize.** A padding
+- **An embedded glTF camera keeps its projection across padding and resize from 4.88.**
+  Set `focalLength` in millimeters or call `setProjection(fovInDegrees = …)` on the node to
+  replace the lens. Read `focalLength` in meters (positive infinity for orthographic).
+  Setting `near` or `far` alone keeps the framing.
+- **On an app camera, padding preserves your projection.** A padding
   rebuilds the default lens only. After `setProjection(fov, …)` the field of view, near,
   far and direction you set are kept (the aspect follows the visible area only if you
   passed the viewport's own); an orthographic, lens or custom projection is left exactly

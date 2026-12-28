@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import com.google.android.filament.Scene
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.Node
 
 /**
@@ -40,6 +41,9 @@ class SceneNodeManager(
     }
 
     fun removeNode(node: Node) {
+        // A camera is registered both as the active camera and through its model. A switch
+        // releases only the former. Removing the parent reaches here after it left the set.
+        if (node is CameraNode && node.parent in managedNodes) return
         if (!managedNodes.remove(node)) return
         SceneRenderInvalidators.forgetMaterials(scene)
         node.collisionSystem = null

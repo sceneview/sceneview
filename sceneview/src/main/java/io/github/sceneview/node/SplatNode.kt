@@ -37,6 +37,7 @@ import io.github.sceneview.splat.SplatDetailGovernor
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
 import io.github.sceneview.splat.isPointInView
+import io.github.sceneview.utils.renderedViewMatrix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -662,7 +663,7 @@ open class SplatNode(
         if (inside) return true
         val worldCentre = world * Float4(centre[0], centre[1], centre[2], 1f)
         return isPointInView(
-            camera.getViewMatrix(viewMatrixScratch),
+            camera.renderedViewMatrix(viewMatrixScratch),
             camera.getProjectionMatrix(projectionMatrixScratch),
             worldCentre.x.toDouble(), worldCentre.y.toDouble(), worldCentre.z.toDouble(),
         )
