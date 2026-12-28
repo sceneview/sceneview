@@ -166,6 +166,7 @@ class ModelCameraTest {
 
     @Implements(FilamentInstance::class)
     class Instance {
+        @Suppress("FunctionOnlyReturningConstant") // Robolectric calls it in place of the real one.
         @Implementation fun getRoot() = 100
         @Implementation fun getEntities() = intArrayOf(7)
     }
