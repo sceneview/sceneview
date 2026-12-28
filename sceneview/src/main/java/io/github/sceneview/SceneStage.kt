@@ -444,8 +444,8 @@ internal class StageState {
         if (checkedEpoch == epoch && checkedRoots == roots) return false
         checkedRoots = roots
         checkedEpoch = epoch
-        fun kept(node: Node): Boolean =
-            (node in previous && node.isVisible) || node.childNodes.any(::kept)
+        // Hidden is not gone: a product switched off and on again must not cost the person's view.
+        fun kept(node: Node): Boolean = node in previous || node.childNodes.any(::kept)
         return roots.none(::kept)
     }
 

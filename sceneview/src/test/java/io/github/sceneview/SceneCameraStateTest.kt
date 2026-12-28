@@ -374,6 +374,27 @@ class SceneCameraStateTest {
     }
 
     @Test
+    fun hidingTheSubjectThenAddingANodeLeavesTheCameraWithThePerson() {
+        val pivot = Node(engine, 3).apply { childNodes = setOf(subject) }
+        val roots = listOf(pivot)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
+        assertTrue(frame(roots))
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame(roots) }
+        assertTrue(stage.cameraTaken)
+        val away = camera.worldPosition
+
+        subject.isVisible = false
+        pivot.addChildNode(object : RenderableNode(engine, 5) {
+            override var axisAlignedBoundingBox = Box(0f, 0f, 0f, 1f, 1f, 1f)
+        })
+        assertFalse(frame(roots))
+        assertTrue(stage.cameraTaken)
+        assertEquals(away, camera.worldPosition)
+    }
+
+    @Test
     fun draggingFromTheSecondDownKeepsTheWidePlanesAndOwnsTheCameraAfterResize() = runTest {
         studio()
         val composition = bind()
