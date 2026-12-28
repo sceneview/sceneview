@@ -123,6 +123,16 @@ SceneView(
   `orbit.recenter()` for example, call `invalidator.requestRender()` after it: a scene at rest only
   sees the moves of the library's own manipulators.
 
+### The cameras and lights of a glTF model follow the nodes above them ([#6275](https://github.com/sceneview/sceneview/pull/6275))
+
+`ModelNode.cameraNodes` and `lightNodes` ignored the nodes the file has above them, so a camera or a
+light under a node that is moved, turned, scaled or animated was somewhere else. They now hang on that
+node, as the meshes do, and their `parent` is no longer the `ModelNode`.
+
+If your code corrected this by writing their `position` or `transform` in the frame of the model, remove
+that code, or write `worldTransform` instead. A camera or a light directly under the scene of the file
+does not change.
+
 ---
 
 ## SceneView 4.86.x → 4.87 (Android)
