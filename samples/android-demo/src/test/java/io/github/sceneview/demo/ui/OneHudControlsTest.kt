@@ -64,9 +64,12 @@ import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.ConfiguratorBottomPanel
 import io.github.sceneview.demo.demos.ConfiguratorTrayTab
+import io.github.sceneview.demo.demos.ContactShadowControls
+import io.github.sceneview.demo.demos.ContactShadowSurfaceMode
 import io.github.sceneview.demo.demos.EnvironmentSwatches
 import io.github.sceneview.demo.demos.LightingRig
 import io.github.sceneview.demo.demos.LightingSettingsControls
+import io.github.sceneview.demo.demos.OnStageRigPill
 import io.github.sceneview.demo.demos.SpatialAudioHudPill
 import io.github.sceneview.demo.demos.SwitchRow
 import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
@@ -620,5 +623,40 @@ class OneHudControlsTest {
         rule.onNodeWithContentDescription("Reflection area").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Fog density", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Fog density").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `OnStageRigPill and ContactShadowControls share StageModePill radio semantics`() {
+        var rig by mutableStateOf(LightingRig.Image)
+        var surface by mutableStateOf(ContactShadowSurfaceMode.Floor)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalStageChrome provides StageChrome.Light) {
+                    Column {
+                        OnStageRigPill(current = rig, onSelect = { rig = it })
+                        ContactShadowControls({ 0f }, {}, surface, { surface = it })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Image")
+            .assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        rule.onNodeWithText("Sun")
+            .assertIsNotSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performClick()
+        rule.waitForIdle()
+        assertEquals(LightingRig.Sun, rig)
+
+        rule.onNodeWithText("Floor")
+            .assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        rule.onNodeWithText("Wall")
+            .assertIsNotSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performClick()
+        rule.waitForIdle()
+        assertEquals(ContactShadowSurfaceMode.Wall, surface)
     }
 }

@@ -87,6 +87,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.Transform
+import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.FloorProvider
 import io.github.sceneview.node.Node as NodeImpl
@@ -288,8 +289,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val view = rememberView(engine)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Soft shadows: the board floats above the transparent ShadowGround, and DPCF widens the
-    // penumbra with height so the tilting tray casts a natural studio shadow onto the backdrop.
+    // Soft shadows (`DPCF`) keep balls grounded on the wood, while an edge-less `ContactShadow`
+    // puddle sits below the tilting tray.
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
         renderInvalidator.requestRender()
@@ -669,10 +670,10 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             ) {
                 // Key light: high and to the front-left, so every ball throws a short shadow
                 // towards the back-right of the board — the cue that tells a ball resting on the
-                // wood from one in the air — and the board a soft one on the ground under it.
+                // wood from one in the air.
                 LightNode(
                     type = LightManager.Type.DIRECTIONAL,
-                    direction = io.github.sceneview.math.Direction(-0.18f, -1f, -0.26f),
+                    direction = io.github.sceneview.math.Direction(-0.35f, -1f, -0.45f),
                     apply = {
                         intensity(PHYSICS_KEY_LIGHT_LUX)
                         castShadows(true)
@@ -685,12 +686,18 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         }
                     },
                 )
-                // `ShadowGround` draws nothing but the shadow it receives, so the board's lands on
-                // the Compose backdrop. It lies lower than any corner of the tipped board reaches.
-                ShadowGround(
-                    size = Size(PHYSICS_STAGE_FLOOR_SIZE, 0f, PHYSICS_STAGE_FLOOR_SIZE),
+                // Edge-less procedural puddle far below the tray so the tilted board reads as
+                // hovering smoothly above the backdrop without a hard-edged trapezoid.
+                ContactShadow(
+                    size = Size(PHYSICS_STAGE_SHADOW_QUAD, 0f, PHYSICS_STAGE_SHADOW_QUAD),
+                    footprint = ContactShadowFootprint(
+                        halfU = PHYSICS_STAGE_SHADOW_CORE_U,
+                        halfV = PHYSICS_STAGE_SHADOW_CORE_V,
+                        fade = PHYSICS_STAGE_SHADOW_FADE,
+                        cornerRadius = PHYSICS_STAGE_SHADOW_CORE_V,
+                    ),
                     position = Position(0f, PHYSICS_STAGE_FLOOR_Y, 0f),
-                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
+                    intensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
 
                 // Tilt pivot (#3621) — the board and every ball hang off this node, so the board
@@ -1201,7 +1208,7 @@ private const val PHYSICS_TAP_MILLIS = 350L
 /** Key light, in lux: the studio HDR does the rest. */
 private const val PHYSICS_KEY_LIGHT_LUX = 6_000f
 private const val PHYSICS_SHADOW_MAP_SIZE = 2048
-private const val PHYSICS_SHADOW_BULB_RADIUS = 0.24f
+private const val PHYSICS_SHADOW_BULB_RADIUS = 0.08f
 
 /** Fresnel at normal incidence of the non-metals: 4 %, Filament's default dielectric. */
 private const val PHYSICS_DIELECTRIC_REFLECTANCE = 0.5f
@@ -1214,10 +1221,13 @@ private const val PHYSICS_GLASS_REFLECTANCE = 0.5f
  */
 internal const val PHYSICS_STAGE_FLOOR_Y = -1.36f
 
-/** Side of that ground. It is invisible where no shadow falls: it only has to outsize the shadow. */
-private const val PHYSICS_STAGE_FLOOR_SIZE = 10f
-private const val SHADOW_INTENSITY_LIGHT = 0.15f
-private const val SHADOW_INTENSITY_DARK = 0.14f
+/** Wide edge-less floating puddle under the tilted board (`core + fade < quad / 2` keeps border 0). */
+private const val PHYSICS_STAGE_SHADOW_QUAD = 4.8f
+private const val PHYSICS_STAGE_SHADOW_CORE_U = 0.28f
+private const val PHYSICS_STAGE_SHADOW_CORE_V = 0.22f
+private const val PHYSICS_STAGE_SHADOW_FADE = 1.65f
+private const val SHADOW_INTENSITY_LIGHT = 0.18f
+private const val SHADOW_INTENSITY_DARK = 0.22f
 
 /** One fixed simulation step, in seconds. */
 private const val PHYSICS_STEP_SECONDS = PHYSICS_STEP_NANOS / 1e9f
