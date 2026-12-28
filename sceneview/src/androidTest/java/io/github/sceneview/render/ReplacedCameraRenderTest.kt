@@ -417,7 +417,8 @@ class ReplacedCameraRenderTest {
         val shot = capture()
         val corner = shot.getPixel(4, 4)
         return (0 until shot.height step 8).any { y ->
-            (0 until shot.width step 8).any { x -> StageScreen.distance(shot.getPixel(x, y), corner) > 24 }
+            // On a stage the bar is 19 levels from the color of the app.
+            (0 until shot.width step 8).any { x -> StageScreen.distance(shot.getPixel(x, y), corner) > 12 }
         }
     }
 
