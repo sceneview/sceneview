@@ -60,6 +60,26 @@ internal class SplatDetailGovernor(
     private val splats = Amount(floor.toDouble(), floor.toDouble(), total.toDouble())
     private val pixels = Amount(startPixels, min(startPixels, LEAST_PIXELS), Double.MAX_VALUE)
 
+    /**
+     * What the splats on screen blend at the shortest reach that leaves surfaces closed
+     * ([SplatViewpoint.closedPixels]). [pixelBudget] does not go under it, since a subject in one
+     * piece on a slower frame is better than specks on a quick one. Unless a GPU needs
+     * [BackendLatencyProbe.OVERDUE_NANOS] for as many: then it has to draw less than half of them.
+     */
+    var closedPixels = 0.0
+        set(value) {
+            field = value
+            setLeastPixels()
+        }
+
+    /** The fewest pixels that took the GPU that long, forgotten once it draws them calmly. */
+    private var overduePixels = Double.MAX_VALUE
+
+    private fun setLeastPixels() {
+        if (pixels.own >= overduePixels) overduePixels = Double.MAX_VALUE
+        pixels.least = if (closedPixels < overduePixels / 2) max(LEAST_PIXELS, closedPixels) else LEAST_PIXELS
+    }
+
     /** Splats the next sort may include, [floor]..[total]. */
     val budget: Int get() = splats.value.toInt()
 
@@ -167,6 +187,10 @@ internal class SplatDetailGovernor(
         previous = latencyNanos
         if (trial != null && latencyNanos > limit) return endTrial(isKept = false)
         if (!isPair) return false
+        if (quicker >= BackendLatencyProbe.OVERDUE_NANOS) {
+            overduePixels = min(overduePixels, drawnPixels)
+            setLeastPixels()
+        }
         if (quicker > limit) {
             val canCut = !splats.isLeast || (!pixels.isLeast && drawnPixels > pixels.least)
             if (canAdapt && canCut) return cut(quicker, drawnPixels)
@@ -272,9 +296,11 @@ internal class SplatDetailGovernor(
     }
 
     /** Splats or pixels: how much of them, and what is known of too much. */
-    private class Amount(start: Double, val least: Double, val most: Double) {
-        var value = start
+    private class Amount(start: Double, var least: Double, val most: Double) {
+        /** What the GPU was found to sustain, which may be less than the [least] to draw now. */
+        var own = start
             private set
+        val value get() = max(own, least)
 
         /** Raised alone, it cost time: [TRIES] of them, and it is not tried again. */
         var failures = 0
@@ -293,22 +319,22 @@ internal class SplatDetailGovernor(
             var next = floor(value * factor)
             // Close to a known limit, approach it in small steps instead of jumping over it again.
             if (next >= tooMuch) next = min(next, floor(value * CAUTIOUS_GROWTH))
-            value = min(most, max(value + 1, next))
+            own = min(most, max(value + 1, next))
         }
 
         fun cut(kept: Double, used: Double) {
             tooMuch = min(value, used)
             // Never deeper than the deepest cut, even when little of it was used.
-            value = max(least, floor(max(value * DEEPEST_CUT, tooMuch * kept)))
+            own = min(own, max(least, floor(max(value * DEEPEST_CUT, tooMuch * kept))))
         }
 
         fun tryMore(factor: Double) {
-            beforeTrial = value
-            value = min(most, floor(value * factor))
+            beforeTrial = own
+            own = min(most, floor(value * factor))
         }
 
         fun undo(failures: Int) {
-            value = beforeTrial
+            own = beforeTrial
             this.failures += failures
         }
     }
@@ -380,8 +406,9 @@ internal class SplatDetailGovernor(
 
 /**
  * Measures how late the backend is, one fence after the other: the time between asking for a
- * fence and finding it reached is what the driver thread and the GPU needed to finish everything
- * queued before it — shader compilation, uploads and the frames themselves.
+ * fence and finding it reached is what the driver thread and the GPU needed to finish what was
+ * queued before it — shader compilation, uploads and the frames themselves. `SplatNode` takes the
+ * frames of its scene for fences: one is reached once the GPU is ready for the next.
  *
  * A fence is armed on a frame-loop tick and checked, without waiting, on the following ones; the
  * next is armed on the very tick that finds one reached, so while frames follow one another

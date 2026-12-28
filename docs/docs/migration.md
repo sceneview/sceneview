@@ -169,8 +169,6 @@ does not change.
 A camera under a scaled node also draws without that scale, as glTF asks: its `near` and `far` are in
 meters, whatever the scale above it.
 
-||||||| parent of 77c9ac6924 (docs(splats): what a modest phone draws, for 4.88)
-
 ### `splatCount` draws the whole cloud, softer ([#6265](https://github.com/sceneview/sceneview/pull/6265))
 
 The code is the same, the picture is not. `SplatNode(splatCount = n)` used to leave out the splats
@@ -195,6 +193,7 @@ SceneView {
 ```
 
 The change shows a frame or two later, once the splats are merged; `0` still hides the scan at once.
+
 ---
 
 ## SceneView 4.86.x → 4.87 (Android)

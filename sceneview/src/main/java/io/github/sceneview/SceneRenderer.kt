@@ -273,8 +273,10 @@ class SceneRenderer(
      * unrelated wakes the loop. `internal` because it is a render-loop implementation detail, not
      * a metric — it adds no public surface and no `.api` entry.
      */
-    internal var presentedFrameCount: Long = 0L
-        private set
+    internal val presentedFrameCount: Long get() = frames.submitted
+
+    /** The same count, for the nodes drawn in [view]. */
+    private val frames = RenderedFrames(renderer).also { RenderedFrames.register(view, it) }
 
     /**
      * The identity this renderer reports its frames under to the engine's [EngineDestroyQueue],
@@ -336,7 +338,7 @@ class SceneRenderer(
         if (renderer.beginFrame(sc, frameTimeNanos)) {
             renderer.renderUnscaled(view)
             renderer.endFrame()
-            presentedFrameCount++
+            frames.submitted++
             // Observe the pose that actually reached the surface. Never drive the render loop.
             hotspots?.presented(view)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
@@ -347,6 +349,8 @@ class SceneRenderer(
             // live view (#3602).
             surfaceMirrorer?.onFrame(engine, view, frameTimeNanos)
             presented = true
+        } else {
+            frames.refused++
         }
 
         // Destroy GPU resources whose grace period has elapsed, after endFrame on the main (render)
@@ -459,6 +463,7 @@ class SceneRenderer(
             displayHelper = null
             display = null
         } finally {
+            RenderedFrames.unregister(view, frames)
             surfaceDetachBudget = null
         }
     }

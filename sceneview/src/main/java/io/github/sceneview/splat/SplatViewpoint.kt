@@ -102,6 +102,10 @@ internal class SplatViewpoint {
         return reach
     }
 
+    /** [blendedPixels] at [CLOSED_REACH], up to [CLOSED_PIXELS]: what it takes to show no hole. */
+    fun closedPixels(cloud: SplatCloud, shown: BooleanArray?): Double =
+        min(CLOSED_PIXELS, blendedPixels(cloud, shown, CLOSED_REACH))
+
     internal companion object {
         /** The whole gaussian: `splat.mat` draws the splats of the file exactly. */
         const val WHOLE_REACH = SplatBuffers.HALF_EXTENT_SIGMA
@@ -111,6 +115,18 @@ internal class SplatViewpoint {
          * past this they blend twice the pixels, and the picture is no closer to the scan.
          */
         const val MERGED_REACH = 2.2f
+
+        /**
+         * The shortest reach that leaves surfaces closed: measured on the demo's scan, from its own
+         * splats to 8 192 merged ones, 96 % of what hides the background still does. 88 % at 1.0.
+         */
+        const val CLOSED_REACH = 1.3f
+
+        /**
+         * No more pixels than that to close them, for a camera in the middle of a scan: twelve screens
+         * of a phone, 60 ms on the Adreno 610 of #6058.
+         */
+        const val CLOSED_PIXELS = 30_000_000.0
 
         /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
         const val LEAST_REACH = 0.3f

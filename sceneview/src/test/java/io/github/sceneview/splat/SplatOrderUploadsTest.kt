@@ -122,9 +122,9 @@ class SplatOrderUploadsTest {
         assertTrue(sort.contains("packedOrder, sorted, detailBudget = budget, level = next)"))
         assertFalse("A pending count must not change the still-displayed order", sort.contains("showDrawSlots("))
         val issue = source.substringAfter("private fun uploadOrder(").substringBefore("private fun floatBufferOf(")
-        assertTrue(source.contains("descriptor.setCallback(orderReleaseHandler, Runnable { onReleased() })"))
         // The splats go up before the order that numbers them, in the same step.
-        assertTrue(issue.indexOf("value.level?.let(::uploadLevel)") in 0 until issue.indexOf("orderTexture.setRows("))
+        assertTrue(issue.indexOf("value.level?.let(::uploadLevel)") in 0 until issue.indexOf("textures.writeOrder("))
+        assertTrue(issue.contains("orderReleaseHandler, onReleased)"))
         assertTrue(issue.contains("sortedCount = value.sortedCount"))
         assertTrue(issue.contains("showDrawSlots(drawnSplatCount)"))
         // Only an issued order tells the governor which budget the frames now draw.
@@ -164,5 +164,18 @@ class SplatOrderUploadsTest {
         val next = order(2)
         backend.orders.submit(next)
         assertSame(next, backend.uploaded.last())
+    }
+
+    @Test
+    fun `an order never goes to a texture that a frame on the GPU reads`() {
+        val random = kotlin.random.Random(3)
+        val slots = OrderSlots()
+        val drawn = mutableListOf<Int>() // the slot each frame read
+        repeat(10_000) {
+            // Any number of frames between two orders, and any number of orders between two frames.
+            repeat(random.nextInt(4)) { drawn += slots.current }
+            slots.advance(drawn.size.toLong())
+            assertFalse("after ${drawn.size} frames", slots.current in drawn.takeLast(2))
+        }
     }
 }

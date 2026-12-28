@@ -114,6 +114,17 @@ class SplatViewpointTest {
     }
 
     @Test
+    fun `closed surfaces have a price, and a limit`() {
+        val cloud = scan(5_000)
+        val camera = camera()
+        assertEquals(camera.pixels(cloud, reach = SplatViewpoint.CLOSED_REACH), camera.closedPixels(cloud, null), 0.0)
+
+        // A hundred times the pixels: the camera is in the middle of them.
+        camera.set(identity, 1f, 1f, 10_000, 10_000)
+        assertEquals(SplatViewpoint.CLOSED_PIXELS, camera.closedPixels(cloud, null), 0.0)
+    }
+
+    @Test
     fun `whatever moves on screen is counted again, and nothing else`() {
         val camera = camera()
         assertFalse("The same frame", camera.set(identity.copyOf(), 1f, 1f, 1000, 1000))

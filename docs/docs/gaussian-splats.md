@@ -106,8 +106,8 @@ fun ARSplatScreen() {
 
 Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. `SplatNode` therefore starts small and grows, on Android and on the web:
 
-- Starts at **8,192 splats**, measures backend latency (GPU fence on Android, WebGL 2 sync object on Web), and scales up while frames stay responsive.
-- On Android, the subject stays whole at any budget. A phone short of vertices draws fewer, larger splats, merged from their neighbors in their mean color: softer, not thinner. A phone short of pixels draws them all, each a little smaller. On the web, the splats over budget are left out.
+- Starts at **8,192 splats**, measures how long the GPU takes to be ready for one more frame (WebGL 2 sync object on Web), and scales up while frames stay responsive.
+- On Android, the subject stays whole at any budget. A phone short of vertices draws fewer, larger splats, merged from their neighbors in their mean color: softer, not thinner. A phone short of pixels draws them all, each a little smaller, but never so small that the background shows through: its frames get slower instead, up to half a second. On the web, the splats over budget are left out.
 - `splatCount` merges to the count you choose. A tenth of the splats blends less than half of the pixels of the whole scan.
 - Reads the active count from `SplatNode.drawnSplatCount` (Android) or `handle.drawnSplatCount` (Web). On Android it grows across frames from 0/8,192, so observe it inside `SceneView(onFrame = { … })` rather than `apply = { … }`.
 - Disable adaptive detail for deterministic screenshot tests or benchmarks:
