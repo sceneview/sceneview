@@ -32,7 +32,7 @@ import org.junit.Test
 import kotlin.reflect.jvm.kotlinFunction
 
 /**
- * Pins the `SceneView` JVM entry points through cameraPath. Exactly one overload resolves from
+ * Pins the `SceneView` JVM entry points through 4.88. Exactly one overload resolves from
  * source. Previous descriptors stay hidden (synthetic) and `Scene` keeps its original signature.
  */
 class SceneComposableCompatibilityTest {
@@ -42,7 +42,7 @@ class SceneComposableCompatibilityTest {
     @Test
     fun everyPublishedSceneViewDescriptorStillLinks() {
         val current = facade.getDeclaredMethod(
-            "SceneView", *sceneViewDescriptor(true, true, withStage = true, withCameraState = true, withCameraPath = true)
+            "SceneView", *sceneViewDescriptor(true, true, withStage = true, withCameraState = true, withCameraPath = true, withTap = true)
         )
         assertFalse("the current overload must stay callable from source", current.isSynthetic)
         for ((label, types) in listOf(
@@ -51,6 +51,7 @@ class SceneComposableCompatibilityTest {
             "pre-disallowParentIntercept" to sceneViewDescriptor(true, false),
             "pre-stage" to sceneViewDescriptor(true, true),
             "pre-cameraState" to sceneViewDescriptor(true, true, withStage = true),
+            "pre-onTap" to sceneViewDescriptor(true, true, withStage = true, withCameraState = true, withCameraPath = true),
         )) {
             val shim = try {
                 facade.getDeclaredMethod("SceneView", *types)
@@ -82,8 +83,8 @@ class SceneComposableCompatibilityTest {
         val names = visible.single().kotlinFunction!!.parameters.map { it.name }
         assertEquals(
             "the options sit after onAnimationFrame, before the trailing content lambda",
-            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "cameraState", "cameraPath", "content"),
-            names.takeLast(7),
+            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "cameraState", "cameraPath", "onTap", "content"),
+            names.takeLast(8),
         )
         val stage = visible.single().kotlinFunction!!.parameters.single { it.name == "stage" }
         assertTrue("existing calls must compile without naming the stage", stage.isOptional)
@@ -91,6 +92,7 @@ class SceneComposableCompatibilityTest {
         assertTrue("existing calls must compile without a camera state", state.isOptional)
         val path = visible.single().kotlinFunction!!.parameters.single { it.name == "cameraPath" }
         assertTrue("existing calls must compile without a camera path", path.isOptional)
+        assertTrue(visible.single().kotlinFunction!!.parameters.single { it.name == "onTap" }.isOptional)
     }
 
     /**
@@ -127,6 +129,7 @@ class SceneComposableCompatibilityTest {
         withStage: Boolean = false,
         withCameraState: Boolean = false,
         withCameraPath: Boolean = false,
+        withTap: Boolean = false,
     ): Array<Class<*>> = buildList {
         add(Modifier::class.java)
         add(SurfaceType::class.java)
@@ -167,6 +170,7 @@ class SceneComposableCompatibilityTest {
         if (withStage) add(SceneStage::class.java)
         if (withCameraState) add(SceneCameraState::class.java)
         if (withCameraPath) add(CameraPathPlayer::class.java)
+        if (withTap) add(Function1::class.java)
         add(Function3::class.java) // content
         add(Composer::class.java)
         repeat(6) { add(java.lang.Integer.TYPE) } // 4 `$changed` + 2 `$default` masks
@@ -183,6 +187,7 @@ private fun sceneOverloadSourceCompatibility() {
     SceneView()
     SceneView {}
     SceneView(content = {})
+    SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) }) {}
     SceneView(Modifier)
     SceneView(Modifier, SurfaceType.TextureSurface) {}
     SceneView(modifier = Modifier, onFrame = {}, onAnimationFrame = null) {}

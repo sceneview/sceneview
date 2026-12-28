@@ -67,8 +67,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
+    onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // 4.88
     onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, node -> },
         onDoubleTap = { event, node -> },
         onLongPress = { event, node -> }
     ),
@@ -357,7 +357,7 @@ ARSceneView(
         }
     },
     // Return true only to consume the event: it then never reaches the nodes' gestures nor
-    // onGestureListener. For a custom tap-driven flow, use onSingleTapConfirmed.
+    // onGestureListener. For tap placement in 4.88 use ARSceneView(onTap = { hit -> … }).
     onTouchEvent = { event, hitResult -> false }
 ) {
     // ARSceneScope — declare AR nodes here

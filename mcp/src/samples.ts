@@ -149,7 +149,6 @@ fun CloudAnchorScreen() {
     val modelLoader = rememberModelLoader(engine)
     val marker = rememberModelInstance(modelLoader, "models/marker.glb")
     var session by remember { mutableStateOf<Session?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var cloudNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
     var request by remember { mutableStateOf<Future?>(null) }
@@ -183,24 +182,27 @@ fun CloudAnchorScreen() {
             modelLoader = modelLoader,
             cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
             onSessionCreated = { session = it },
-            onSessionUpdated = { _, frame -> latestFrame = frame },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, _ ->
-                    if (request == null) {
-                        latestFrame?.hitTest(event)
-                            ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                            ?.createAnchorOrNull()
-                            ?.let {
-                                anchor = it
-                                message = "Look at the marker from several sides, then host it."
-                            }
+            onSessionFailure = {
+                request?.cancel()
+                request = null
+                session = null
+                cloudNode = null
+                anchor = null
+            },
+            onTap = { hit ->
+                if (request == null) {
+                    hit.createAnchorOrNull()?.let {
+                        anchor = it
+                        message = "Look at the marker from several sides, then host it."
                     }
                 }
-            )
+            }
         ) {
-            anchor?.let {
-                CloudAnchorNode(anchor = it, apply = { cloudNode = this }) {
-                    marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+            anchor?.let { a ->
+                key(a) {
+                    CloudAnchorNode(anchor = a, apply = { cloudNode = this }) {
+                        marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+                    }
                 }
             }
         }
@@ -742,10 +744,10 @@ fun GestureInteractionScreen() {
             engine = engine,
             modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(),
+            onTap = { hit ->
+                infoText = hit.node?.let { "Selected: \${it.name} at \${hit.worldPosition}" } ?: "Tap a model to select it"
+            },
             onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    infoText = if (node != null) "Selected: \${node.name}" else "Tap a model to select it"
-                },
                 onDoubleTap = { event, node ->
                     if (node != null) {
                         enlarged = !enlarged

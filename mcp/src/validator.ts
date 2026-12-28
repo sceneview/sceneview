@@ -67,6 +67,7 @@ interface ComposableCall {
   /** The trailing lambda, braces included. */
   lambda?: string;
   passesEngine: boolean;
+  inScene: boolean;
   /** Offsets of the name and of the closing parenthesis, or of the name's end without one. */
   start: number;
   end: number;
@@ -136,6 +137,7 @@ function composableCalls(code: string): ComposableCall[] {
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
       passesEngine,
+      inScene,
       start: call.start,
       end: "close" in call ? call.close : call.start + call.name.length,
       line: lineOf(code, call.start),
@@ -490,7 +492,7 @@ const RULES: Rule[] = [
             severity: "warning",
             rule: "ar/node-not-anchor",
             message:
-              "Manually setting `worldPosition` inside an AR scene causes drift — ARCore remaps coordinates during tracking and plain nodes don't compensate. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `createAnchorOrNull()` on an in-polygon ARCore plane hit (`latestFrame?.hitTest(event)` in `onSingleTapConfirmed`).",
+              "Manually setting `worldPosition` inside an AR scene causes drift — ARCore remaps coordinates during tracking and plain nodes don't compensate. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })`.",
             line,
           });
         });
@@ -894,7 +896,7 @@ const RULES: Rule[] = [
           severity: "error",
           rule: "ar/anchor-node-missing-anchor",
           message:
-            "`AnchorNode` requires an `anchor`. For model placement, use `AutoPlacementScene` with `AutoPlacementModel` to manage the anchor. For an explicit tap-to-place flow, create the anchor on a confirmed tap — `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) latestFrame?.hitTest(event)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()?.let { anchor = it } })` — then declare `anchor?.let { AnchorNode(anchor = it) { … } }`.",
+            "`AnchorNode` requires an `anchor`. For model placement, use `AutoPlacementScene` with `AutoPlacementModel` to manage the anchor. For explicit placement use `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })` and `anchor?.let { a -> key(a) { AnchorNode(anchor = a) { … } } }`.",
           line,
         });
       });
@@ -1621,7 +1623,11 @@ const RULES: Rule[] = [
         const ok = isWildcard ? resolved === "package" : resolved !== null;
         if (ok) return;
         const leaf = path.slice(path.lastIndexOf(".") + 1);
-        const real = isWildcard ? [] : importsOf(leaf);
+        const real = isWildcard
+          ? []
+          : ["SceneViewer", "ModelSource"].includes(leaf)
+            ? [`io.github.sceneview.compose.${leaf}`]
+            : importsOf(leaf);
         const suggestion =
           isScopeMember(leaf) && !isKnownTopLevelFunction(leaf)
             ? ` Remove it: inside \`SceneView { }\`, \`${leaf}\` needs no import.`
@@ -1941,12 +1947,82 @@ const RULES: Rule[] = [
   },
 
   {
+    // Two spellings that assistants give to a tap in AR.
+    id: "api/on-tap",
+    severity: "error",
+    check(code) {
+      if (!code.includes("onTap")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      return ["SceneView", "ARSceneView"].flatMap((name) =>
+        findCalls(blanked, name).flatMap((call) => {
+          const lambda = argumentOf(blanked, call, "onTap") ?? "";
+          const messages: string[] = [];
+          if (/^\s*\{\s*(?:\w+|\(.*?\))(?:\s*:[^,{}>]+)?\s*,[^{}>]*->/.test(lambda))
+            messages.push(
+              name === "ARSceneView"
+                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onTapOnPlane = { hit, plane -> … }`."
+                : "`onTap` receives one `SceneTap`: `onTap = { hit -> … }`, with `hit.x`, `hit.y`, `hit.node` and `hit.worldPosition`."
+            );
+          if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda))
+            messages.push(
+              "Call `hit.createAnchorOrNull()?.let { … }`. An `ARTap` has no `createAnchor()`, and the one of an ARCore hit throws when tracking stops."
+            );
+          return messages.map((message) => ({
+            severity: "error" as const,
+            rule: "api/on-tap",
+            message,
+            line: lineOf(code, call.start),
+          }));
+        })
+      );
+    },
+  },
+
+  {
+    id: "api/model-node-apply",
+    severity: "error",
+    check(code) {
+      if (!code.includes("ModelNode") || !code.includes("apply")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      return composableCalls(code)
+        .filter(
+          (call) =>
+            call.name === "ModelNode" &&
+            call.inScene &&
+            !call.passesEngine &&
+            /^\s*\.\s*apply\s*[{(]/.test(blanked.slice(call.end + 1))
+        )
+        .map((call) => ({
+          severity: "error" as const,
+          rule: "api/model-node-apply",
+          message:
+            "The ModelNode composable returns Unit. Pass properties to the call, for example `ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false })`.",
+          line: call.line,
+        }));
+    },
+  },
+
+  {
     // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has, or
     // that only a deprecated one has.
     id: "symbols/unknown-parameter",
     severity: "error",
     check(code) {
       const issues: ValidationIssue[] = [];
+      if (code.includes("colorOf") && !namesFromElsewhere(code).has("colorOf")) {
+        const blanked = blankCommentsAndStrings(code);
+        for (const call of findCalls(blanked, "colorOf")) {
+          if (!["red", "green", "blue", "alpha"].some((name) => argumentOf(blanked, call, name)))
+            continue;
+          issues.push({
+            severity: "error",
+            rule: "symbols/unknown-parameter",
+            message:
+              "Use `colorOf(r = 1f, g = 0f, b = 0f, a = 1f)` with `import io.github.sceneview.math.colorOf`, or pass a Compose color to `colorOf(Color.Red)`.",
+            line: lineOf(code, call.start),
+          });
+        }
+      }
       for (const call of composableCalls(code)) {
         const parameters = new Set(call.overloads.flat().map(({ name }) => name));
         const list = `Parameters: ${[...parameters].join(", ")}.`;
@@ -2004,7 +2080,12 @@ const RULES: Rule[] = [
             });
             continue;
           }
-          const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
+          const hint =
+            name === "childNodes"
+              ? ` ${DECLARE_NODES}`
+              : name === "planeDetection" && call.name === "ARSceneView"
+                ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
+                : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
       }

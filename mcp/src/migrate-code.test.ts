@@ -246,8 +246,8 @@ view.setBackground(drawable)`;
 
   it("replaces onTapArPlane with comment", () => {
     const result = migrateCode(`fragment.onTapArPlane { hit, _, _ -> place(hit) }`);
-    expect(result.migratedCode).toContain("onSingleTapConfirmed");
-    expect(result.migratedCode).toContain("node == null");
+    expect(result.migratedCode).toContain("onTapOnPlane = { hit, plane ->");
+    expect(result.migratedCode).not.toContain("latestFrame");
     expect(result.migratedCode).toContain("createAnchorOrNull()");
     expect(result.migratedCode).not.toContain("onTouchEvent");
     expect(result.migratedCode).not.toContain("ACTION_UP");

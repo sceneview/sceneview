@@ -147,10 +147,13 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
     }
 
-    private data class PendingSingleTap(val down: MotionEvent, val node: Node?, val part: HeldAim?)
+    /** The scenes share the same confirmation and landing hit as the gesture listener. */
+    internal var onSceneTap: ((down: MotionEvent, hit: HitResult?) -> Unit)? = null
+
+    private data class PendingSingleTap(val down: MotionEvent, val hit: HitResult?, val part: HeldAim?)
 
     private var currentDown: MotionEvent? = null
-    private var currentDownNode: Node? = null
+    private var currentDownHit: HitResult? = null
 
     // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
     private var currentDownPart: HeldAim? = null
@@ -164,11 +167,19 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         pendingSingleTap = null
     }
 
-    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?, part: HeldAim?) {
+    private fun dispatchSingleTapConfirmed(e: MotionEvent, pending: PendingSingleTap?) {
+        val node = if (pending != null) pending.hit?.nodeOrNull else touchedNode
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
+        // Android can confirm on UP after a held tap. Always use DOWN, even in that case.
+        // A node removed during the timeout must never turn into a tap on the plane behind it.
+        onSceneTap?.let { tap ->
+            if (pending != null && (pending.hit == null || node?.isDestroyed == false)) {
+                tap(pending.down, pending.hit)
+            }
+        }
         val tap = ++lastTap
-        part?.whenKnown { hit ->
+        pending?.part?.whenKnown { hit ->
             val model = hit.part.node
             if (tap == lastTap && !model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(hit)
         }
@@ -178,7 +189,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         val pending = pendingSingleTap ?: return
         pendingSingleTap = null
         try {
-            dispatchSingleTapConfirmed(pending.down, pending.node, pending.part)
+            dispatchSingleTapConfirmed(pending.down, pending)
         } finally {
             pending.down.recycle()
         }
@@ -199,7 +210,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             override fun onSingleTapUp(e: MotionEvent) = super.onSingleTapUp(e).also {
                 clearPendingSingleTap()
                 currentDown?.let {
-                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownNode, currentDownPart)
+                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownHit, currentDownPart)
                 }
                 touchedNode?.onSingleTapUp(e)
                 listener?.onSingleTapUp(e, touchedNode)
@@ -234,11 +245,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                 val pending = pendingSingleTap
                 pendingSingleTap = null
                 try {
-                    dispatchSingleTapConfirmed(
-                        e,
-                        if (pending != null) pending.node else touchedNode,
-                        pending?.part,
-                    )
+                    dispatchSingleTapConfirmed(e, pending)
                 } finally {
                     pending?.down?.recycle()
                 }
@@ -454,7 +461,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             editingInertia.stopAll()
             currentDown?.recycle()
             currentDown = MotionEvent.obtain(event)
-            currentDownNode = touchedNode
+            currentDownHit = hitResult
             currentDownPart = collisionSystem?.tappedPart(event)
         }
 
@@ -492,7 +499,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         ) {
             currentDown?.recycle()
             currentDown = null
-            currentDownNode = null
+            currentDownHit = null
             currentDownPart = null
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearPendingSingleTap()
         }

@@ -32,9 +32,7 @@ SceneView(
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
     renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, node -> /* node is null on the background */ }
-    ),
+    onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // Android 4.88
     onFrame = { frameTimeNanos -> /* after each drawn frame; it does not keep the scene drawing */ },
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
 ) { /* SceneScope content */ }

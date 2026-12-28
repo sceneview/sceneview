@@ -98,7 +98,6 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
@@ -373,15 +372,13 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         false
                     }
                 },
-                onGestureListener = rememberOnGestureListener(
-                    onSingleTapConfirmed = { _, node ->
-                        when (node?.name) {
-                            VIDEO_PANEL_TAG -> if (video.phase == StreamPhase.Ready && !qa) playback.toggle()
-                            IMAGE_PANEL_TAG, PEDESTAL_TAG -> pulseRequest++
-                            else -> if (node == null) selectedPart = MixerPart.Body
-                        }
-                    },
-                ),
+                onTap = { hit ->
+                    when (hit.node?.name) {
+                        VIDEO_PANEL_TAG -> if (video.phase == StreamPhase.Ready && !qa) playback.toggle()
+                        IMAGE_PANEL_TAG, PEDESTAL_TAG -> pulseRequest++
+                        else -> if (hit.node == null) selectedPart = MixerPart.Body
+                    }
+                },
             ) {
                 key(recenter.generation) {
                     Node(apply = { isHittable = false }) {
