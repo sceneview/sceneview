@@ -39,6 +39,9 @@ internal object SpatialAudioFocus {
         return current.held
     }
 
+    /** A delayed grant keeps the request. A refusal drops it. */
+    fun isWaiting(player: SpatialAudioPlayer) = player in players
+
     /** Forgets [player]. The last one gives the focus back. */
     @MainThread
     fun release(player: SpatialAudioPlayer) {

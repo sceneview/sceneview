@@ -387,15 +387,15 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.material`: `materialOrNull`, `setBaseColorFactor`, `setColor`, `setEmissiveStrength`, `setExternalTexture`, `setMetallicFactor`, `setParameter`, `setRoughnessFactor`, `setSemanticsOpacity`
 - `io.github.sceneview.capture`: `CaptureOverlay`, `PhotoFormat`, `SceneRecorder`, `SceneRecording`, `VideoSettings`, `rememberSceneRecorder`
 - `io.github.sceneview.snapshot`: `ModelThumbnail`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState`, `rememberModelSnapshot`, `rememberModelThumbnail`
-- `io.github.sceneview.camera`: `CameraAnimator`, `CameraPath`, `CameraPathPlayer`, `CameraPose`, `CameraPosePath`, `CameraShot`, `applyPose`
+- `io.github.sceneview.camera`: `CameraAnimator`, `CameraPath`, `CameraPathPlayer`, `CameraPose`, `CameraPoseKeyframe`, `CameraPosePath`, `CameraShot`, `applyPose`
 - `io.github.sceneview.core.model`: `ModelConverter`, `ModelFormat`, `ModelUnit`, `UnsupportedModelFormat`
 - `io.github.sceneview.core.splat`: `SplatCloud`, `SplatParseException`, `SplatParser`
 - `io.github.sceneview.core.threemf`: `ThreeMfLoader`, `ThreeMfModel`, `ThreeMfUnit`
 - `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
 - `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy` (v4.83+), `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
-- `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
-- `io.github.sceneview.utils`: `FileLoader`, `SurfaceMirrorer`, `readBuffer`, `toByteArray`
+- `io.github.sceneview.audio`: `AudioController`, `AudioFalloff`, `AudioListenerSource`, `setSpatialAudioListenerPose`
+- `io.github.sceneview.utils`: `FileLoader`, `SurfaceMirrorer`, `readBuffer`, `screenToPlane`, `toByteArray`
 - `io.github.sceneview.ar.postprocessing`: `ARDepthOfFieldOptions`, `depthFocusDistance`
 - `io.github.sceneview.ar.recording`: `ARRecorder`
 - `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`

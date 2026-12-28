@@ -37,6 +37,23 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 - The content of `SceneView { }` and `ARSceneView { }` is laid out over the surface. A `Text` written there, in a scene placed in a `Column`, used to land below the scene: it now shows on top of it.
 - For an image, replace the thumbnail state switch with [`ModelThumbnail(path, contentDescription = name, modifier)`](recipes/model-thumbnails.md). The lower-level snapshot functions remain available.
 
+### Play a camera path
+
+Replace manual `advanceFrame` and `applyPose` calls with [`SceneView(cameraPath = player)`](recipes/camera-path.md).
+Keep the player attached to scrub the last frame. For an intro followed by orbit controls, use
+`cameraPath = player.takeUnless { it.isFinished }`. If you passed every argument positionally, name the last one `content = …`.
+
+### Spatial audio follows the screen and camera
+
+Remove the lifecycle effect and the per-frame camera listener update. Sounds now pause when the
+screen stops, even in already compiled callers. Pass `pauseOnStop = false` to manage playback
+yourself. If you passed lambdas by position, name them `apply = …` and `content = …`.
+A trailing lambda still works.
+
+`AudioListener(AudioListenerSource.Anchor(node))` now follows the node's world pose.
+`setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
+Use `AudioListener()` in a scene to return to its camera.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`

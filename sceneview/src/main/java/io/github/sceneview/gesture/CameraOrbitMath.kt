@@ -54,9 +54,12 @@ internal fun orbitPoseTransform(pose: CameraOrbitPose): Transform = lookTowards(
 internal const val MAX_ORBIT_PITCH = 1.5707962f
 
 /** Reconstruct the real pivot even when Filament reports a unit-length look-at target. */
-internal fun orbitPoseFromLookAt(eye: Position, target: Position, distance: Float): CameraOrbitPose {
-    val offset = eye - target
-    val direction = offset / vectorLength(offset)
+internal fun orbitPoseFromLookAt(eye: Position, target: Position, distance: Float): CameraOrbitPose =
+    orbitPoseFromBack(eye, eye - target, distance)
+
+/** A path supplies the camera's +Z axis directly. A unit target can round to the eye far from zero. */
+internal fun orbitPoseFromBack(eye: Position, back: Position, distance: Float): CameraOrbitPose {
+    val direction = back / vectorLength(back)
     // Not asin(y): straight above the target y rounds to 1 and the offset from the axis is lost.
     val pitch = atan2(direction.y, sqrt(direction.x * direction.x + direction.z * direction.z))
     return CameraOrbitPose(

@@ -20,6 +20,7 @@ import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
 import dev.romainguy.kotlin.math.inverse
+import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.Transform
@@ -61,6 +62,8 @@ class SceneRenderer(
     val view: View,
     private val renderer: Renderer
 ) {
+    internal var spatialAudio: SpatialAudioEngine? = null
+
     // ── Surface / SwapChain state ────────────────────────────────────────────────────────────────
 
     /** Current swap chain — set when the surface is ready, cleared when destroyed. */
@@ -317,6 +320,7 @@ class SceneRenderer(
         }
 
         onBeforeRender()
+        spatialAudio?.updateListener()
 
         if (shouldPresent?.invoke() == false) {
             // Still drain: the queue's grace periods are counted in frames of the engine, and a

@@ -77,6 +77,7 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
+import io.github.sceneview.ProvideSceneAudio
 import io.github.sceneview.ProvideSceneStats
 import io.github.sceneview.ProvideViewNodeHost
 import io.github.sceneview.SceneScope
@@ -1677,7 +1678,9 @@ fun ARSceneView(
                     groundContacts = groundContacts,
                 )
             }
-            ProvideSceneStats(frameRateGate, frameActivity) { scope.content() }
+            ProvideSceneStats(frameRateGate, frameActivity) {
+                sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
+            }
         }
 
         // Compose draws above either surface type. Leave translucent/custom-background views
