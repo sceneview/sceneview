@@ -230,13 +230,20 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
         return useful
     }
 
-    /** A splat with a coordinate or a size that is not a number draws nothing, and has no place in a mean. */
+    /**
+     * A splat with a coordinate, a size or a rotation that is not a number draws nothing, and has no
+     * place in a mean.
+     */
     private fun isDrawable(splat: Int): Boolean {
         val i = splat * 3
+        val q = splat * 4
         val positions = cloud.positions
         val scales = cloud.scales
-        return (positions[i] + positions[i + 1] + positions[i + 2] + scales[i] + scales[i + 1] + scales[i + 2])
-            .isFinite()
+        val rotations = cloud.rotations
+        return (
+            positions[i] + positions[i + 1] + positions[i + 2] + scales[i] + scales[i + 1] + scales[i + 2] +
+                rotations[q] + rotations[q + 1] + rotations[q + 2] + rotations[q + 3]
+            ).isFinite()
     }
 
     /** What a splat counts for: the light it hides, its opacity over the face it shows. */

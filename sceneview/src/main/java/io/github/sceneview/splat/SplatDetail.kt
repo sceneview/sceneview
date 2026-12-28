@@ -1,67 +1,78 @@
 package io.github.sceneview.splat
 
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * How many splats a `SplatNode` may draw, decided from how far behind the GPU is (#6058).
+ * How much a `SplatNode` may draw in a frame, decided from how far behind the GPU is (#6058).
  *
  * A splat costs the GPU for its four vertices and for every pixel it blends, on every frame, and
  * nothing in a file says how many a phone sustains: the 233 808 splats of the demo's scan kept an
  * Adreno 610 busy for more than two seconds on one frame, which its driver treats as a hang and
- * answers by ending the process. So the node starts with [START_BUDGET] splats, asks the backend
- * how late it is ([BackendLatencyProbe]), and draws more only while the answer stays short:
+ * answers by ending the process. So the node starts with [START_BUDGET] splats over [START_PIXELS]
+ * pixels, asks the backend how late it is ([BackendLatencyProbe]), and draws more only while the
+ * answer stays short.
  *
- * - two samples in a row at or under [STEADY_NANOS] (one lucky frame is not enough): the budget
- *   grows — fourfold at or under [FAST_NANOS], twofold at or under [CALM_NANOS], by a quarter
- *   above, and by a quarter too when more would reach a budget that was just cut;
- * - a sample over [LIMIT_NANOS]: the budget is cut in proportion, to a quarter at most;
- * - in between it holds.
+ * One clock governs both, the splats ([budget], fewer merged ones) and the pixels ([pixelBudget],
+ * the same splats with a shorter reach), up and down alike:
  *
- * A budget is judged only on frames that drew it: samples are ignored while an order sorted for
+ * - two samples in a row at or under [STEADY_NANOS] (one lucky frame is not enough): what limits
+ *   the picture grows — fourfold at or under [FAST_NANOS], twofold at or under [CALM_NANOS], by a
+ *   quarter above, and by a quarter too when more would reach an amount that was just cut;
+ * - a sample over [LIMIT_NANOS]: both are cut in proportion, to a quarter at most, since one
+ *   duration does not tell which of the two is slow;
+ * - in between they hold, and that is when it is told: [budget] is doubled alone, then
+ *   [pixelBudget] raised alone, and the raise kept only if the frames take no longer. A GPU slowed
+ *   by pixels ends up with every splat of the scan, each shorter; one slowed by vertices with
+ *   fewer splats and all their pixels.
+ *
+ * An amount is judged only on frames that drew it: samples are ignored while an order sorted for
  * another budget is on its way, and so is the first one after it lands, which may still cover
  * the frames before it. And it grows only on frames it limits: frames that do not show the
  * cloud, or that draw fewer splats than the budget allows because the caller asked for fewer,
  * say nothing about what the budget costs.
  *
  * Samples only mean something while frames follow one another, so the node keeps its scene
- * rendering while [isJudging]. That lasts a few frames: once the budget holds, the scene is free
- * to park, and the budget is judged again — the camera may have come closer, or moved away —
- * every [WATCH_INTERVAL_NANOS] for as long as something else makes the scene render. A budget
+ * rendering while [isJudging]. That lasts a few frames: once the picture holds, the scene is free
+ * to park, and it is judged again — the camera may have come closer, or moved away —
+ * every [WATCH_INTERVAL_NANOS] for as long as something else makes the scene render. A picture
  * held under the whole cloud by slow samples is the one case where the node asks for frames
  * itself, [SLOW_HOLD_RETRIES] times ([takeRetryDelayNanos]): the slowness may have been the app
  * starting up, not the splats.
  *
  * Filament-free, and without a clock of its own, so the rule is tested on the JVM.
+ *
+ * @param startPixels What the first frames may blend: less than [START_PIXELS] when other nodes of
+ *                    the same engine are adapting too.
  */
-internal class SplatDetailGovernor(private val total: Int, start: Int = START_BUDGET) {
+internal class SplatDetailGovernor(
+    private val total: Int,
+    start: Int = START_BUDGET,
+    startPixels: Double = START_PIXELS,
+) {
 
     /** The budget never goes under this: something is always drawn. */
     val floor: Int = min(total, start)
 
+    private val splats = Amount(floor.toDouble(), floor.toDouble(), total.toDouble())
+    private val pixels = Amount(startPixels, min(startPixels, LEAST_PIXELS), Double.MAX_VALUE)
+
     /** Splats the next sort may include, [floor]..[total]. */
-    var budget: Int = floor
-        private set
+    val budget: Int get() = splats.value.toInt()
 
     /**
-     * Pixels the splats of the next sort may blend. Merged splats are fewer but not smaller, so a
-     * budget in splats alone would let a camera close to a scan, or inside it, hold the GPU for
-     * seconds. It is [FIRST_PIXELS] until frames came back in time, then what the GPU blends in
-     * [LONGEST_FRAME_NANOS] at the best speed they showed.
+     * Pixels the splats of a frame may blend, wherever its camera is: from the frame it changes on,
+     * without a sort.
      */
-    val pixelBudget: Double
-        get() = if (budget == total) Double.MAX_VALUE else max(FIRST_PIXELS, pixelsPerNano * LONGEST_FRAME_NANOS)
-
-    /** The best speed seen, the rest of the frame included: less than what the GPU can do. */
-    private var pixelsPerNano = 0.0
-    private var drawnPixels = 0.0
+    val pixelBudget: Double get() = pixels.value
 
     /** A cloud no larger than [floor] is drawn whole from the first frame: nothing to adapt. */
     val canAdapt: Boolean get() = total > floor
 
     /**
-     * Whether the budget is being decided: an order is on its way, or the one on screen has not
-     * been judged yet. The scene must keep rendering meanwhile; `false` once the budget holds.
+     * Whether the picture is being decided: an order is on its way, or the one on screen has not
+     * been judged yet. The scene must keep rendering meanwhile; `false` once it holds.
      */
     val isJudging: Boolean
         get() = drawn != budget || !isJudged
@@ -71,38 +82,40 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
     private var previous = 0L
     private var isJudged = false
     private var judgedAt = 0L
+    private var wasLimitedByPixels = false
     private var isHeldBySlowSamples = false
     private var retries = 0
 
-    /** The budget the last cut started from: known to be too much, until it is drawn calmly. */
-    private var tooMuch = Int.MAX_VALUE
+    /** The amount being raised alone, and the latency before that. */
+    private var trial: Amount? = null
+    private var latencyBeforeTrial = 0L
+    private var hasGainedByTrial = false
 
     /**
-     * An order sorted for [budget] reached the GPU: the frames from here on draw it, and blend
-     * about [pixels] (0 when nobody counted them).
+     * An order sorted for [budget] reached the GPU: the frames from here on draw it.
      *
      * @return `true` when that is another budget than the one drawn so far, and the samples
      * start again.
      */
-    fun onDrawn(budget: Int, pixels: Double = 0.0): Boolean {
-        drawnPixels = pixels
+    fun onDrawn(budget: Int): Boolean {
         if (drawn == budget) return false
         drawn = budget
-        samples = 0
-        isJudged = false
+        judgeAgain()
         return true
     }
 
     /**
      * Call on each frame-loop tick: whether the backend should be sampled on this one. Opens a
-     * new judgement when the last one is [WATCH_INTERVAL_NANOS] old.
+     * new judgement when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
+     * [pixelBudget] starts to shorten the splats: the camera came closer, and a phone that can
+     * should not wait for its picture.
      */
-    fun wantsSample(nowNanos: Long): Boolean {
+    fun wantsSample(nowNanos: Long, isLimitedByPixels: Boolean = false): Boolean {
         if (drawn != budget) return false
         if (isJudged) {
-            if (nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
-            samples = 0
-            isJudged = false
+            val isNews = isLimitedByPixels && !wasLimitedByPixels
+            if (!isNews && nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
+            judgeAgain()
         }
         return true
     }
@@ -121,62 +134,164 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
     }
 
     /**
-     * One [BackendLatencyProbe] sample. [limits] is whether the budget is what limited the
-     * frames it covers: they showed the cloud, with as many splats as the budget allows.
+     * One [BackendLatencyProbe] sample. [limits] is whether [budget] is what limited the frames it
+     * covers: they showed the cloud, with as many splats as the budget allows.
+     * [isLimitedByPixels] is whether [pixelBudget] did, by shortening them, and [drawnPixels]
+     * about how many they blended.
      *
-     * @return `true` when [budget] changed, and a sort for the new one is owed.
+     * @return `true` when [budget] or [pixelBudget] changed. A sort is owed for the first only.
      */
-    fun onSample(latencyNanos: Long, limits: Boolean, nowNanos: Long): Boolean {
+    fun onSample(
+        latencyNanos: Long,
+        limits: Boolean,
+        nowNanos: Long,
+        isLimitedByPixels: Boolean = false,
+        drawnPixels: Double = 0.0,
+    ): Boolean {
         if (drawn != budget || isJudged) return false
         samples++
         if (samples < FIRST_JUDGED_SAMPLE) return false
-        // At the floor there is nothing to cut: a slow sample there only delays growth. It is
-        // usually the first frame, which also compiled the splat shader.
-        if (latencyNanos > LIMIT_NANOS && budget > floor) return cut(latencyNanos)
         val isPair = samples > FIRST_JUDGED_SAMPLE
         val slower = if (isPair) max(latencyNanos, previous) else Long.MAX_VALUE
         val quicker = if (isPair) min(latencyNanos, previous) else 0L
         previous = latencyNanos
-        if (!isPair) return false
-        if (limits && slower < BackendLatencyProbe.OVERDUE_NANOS) {
-            pixelsPerNano = max(pixelsPerNano, drawnPixels / slower)
+        if (latencyNanos > LIMIT_NANOS) {
+            if (trial != null) return endTrial(isKept = false)
+            // What the first frames draw is cut on two slow samples, not one: the first is
+            // usually the frame that compiled the splat shader.
+            val isStart = splats.isLeast && pixels.value == pixels.start
+            val canCut = !splats.isLeast || (!pixels.isLeast && drawnPixels > pixels.least)
+            if (canAdapt && canCut && (!isStart || quicker > LIMIT_NANOS)) {
+                return cut(latencyNanos, drawnPixels)
+            }
         }
-        val canGrow = budget < total && limits
-        if (canGrow && slower <= STEADY_NANOS) return grow(slower)
-        // Nothing to add, or two slow samples in a row: the budget holds. One slow and one calm
+        if (!isPair) return false
+        if (trial != null && quicker > STEADY_NANOS) {
+            val isFree = slower <= latencyBeforeTrial ||
+                slower <= min(latencyBeforeTrial + FREE_NANOS, LIMIT_NANOS - FREE_NANOS)
+            return endTrial(isFree)
+        }
+        val canGrow = (limits && !splats.isMost) || isLimitedByPixels
+        if (canGrow && slower <= STEADY_NANOS) return grow(slower, limits, isLimitedByPixels, drawnPixels)
+        // Nothing to add, or two slow samples in a row: the picture holds. One slow and one calm
         // decide nothing: sample again, though not for ever.
         if (!canGrow || quicker > STEADY_NANOS || samples >= SAMPLES_TO_GIVE_UP) {
+            val isSteady = quicker > STEADY_NANOS && slower <= LIMIT_NANOS
+            if (canGrow && isSteady && tryMore(slower, limits, isLimitedByPixels)) return true
             isJudged = true
             judgedAt = nowNanos
+            wasLimitedByPixels = isLimitedByPixels
             isHeldBySlowSamples = canGrow
+            trial = null
         }
         return false
     }
 
-    private fun grow(slower: Long): Boolean {
-        // Drawn calmly at what was too much: the load has changed, the old limit no longer holds.
-        if (budget >= tooMuch) tooMuch = Int.MAX_VALUE
+    private fun judgeAgain() {
+        samples = 0
+        isJudged = false
+    }
+
+    private fun grow(slower: Long, limits: Boolean, isLimitedByPixels: Boolean, drawnPixels: Double): Boolean {
         val factor = when {
             slower <= FAST_NANOS -> FAST_GROWTH
             slower <= CALM_NANOS -> CALM_GROWTH
             else -> CAUTIOUS_GROWTH
         }
-        var next = (budget * factor).toLong()
-        // Close to a known limit, approach it in small steps instead of jumping over it again.
-        if (next >= tooMuch) next = min(next, (budget * CAUTIOUS_GROWTH).toLong())
-        budget = min(total.toLong(), max(budget + 1L, next)).toInt()
+        if (limits) splats.grow(factor)
+        // More splats blend a little more: the pixels grow with them, once half of them are used.
+        if (isLimitedByPixels || drawnPixels >= pixels.value / 2) pixels.grow(factor)
+        splats.isTried = false
+        pixels.isTried = false
+        hasGainedByTrial = false
+        trial = null
         retries = 0
+        judgeAgain()
         return true
     }
 
-    private fun cut(latencyNanos: Long): Boolean {
-        tooMuch = budget
+    private fun cut(latencyNanos: Long, drawnPixels: Double): Boolean {
         // Aim inside the band where the budget holds, not at its edge: a sample just over the
         // limit must not cost a sort for a handful of splats, nor leave the next one just over.
         val kept = max(DEEPEST_CUT, CUT_TARGET_NANOS.toDouble() / latencyNanos)
-        budget = max(floor, (budget * kept).toInt())
+        splats.cut(kept, splats.value)
+        // Frames that blend next to nothing are not slow for their pixels.
+        if (drawnPixels > pixels.least) pixels.cut(kept, drawnPixels)
+        // Too much again after a raise that seemed free: leave it there until the load drops.
+        if (hasGainedByTrial) {
+            splats.isTried = true
+            pixels.isTried = true
+        }
         retries = 0
+        judgeAgain()
         return true
+    }
+
+    /** Raises alone the first amount that limits the picture and has not been tried yet. */
+    private fun tryMore(slower: Long, limits: Boolean, isLimitedByPixels: Boolean): Boolean {
+        val next = when {
+            limits && !splats.isMost && !splats.isTried -> splats
+            isLimitedByPixels && !pixels.isTried -> pixels
+            else -> return false
+        }
+        trial = next
+        latencyBeforeTrial = slower
+        next.tryMore(if (next === splats) CALM_GROWTH else TRIED_PIXELS)
+        judgeAgain()
+        return true
+    }
+
+    private fun endTrial(isKept: Boolean): Boolean {
+        val tried = trial ?: return false
+        trial = null
+        if (isKept) {
+            hasGainedByTrial = true
+        } else {
+            tried.undo()
+        }
+        judgeAgain()
+        return true
+    }
+
+    /** Splats or pixels: how much of them, and what is known of too much. */
+    private class Amount(val start: Double, val least: Double, val most: Double) {
+        var value = start
+            private set
+
+        /** Raised alone, and it cost time. */
+        var isTried = false
+
+        /** What the last cut started from: known to be too much, until it is drawn calmly. */
+        private var tooMuch = Double.MAX_VALUE
+        private var beforeTrial = start
+
+        val isLeast get() = value <= least
+        val isMost get() = value >= most
+
+        fun grow(factor: Double) {
+            // Drawn calmly at what was too much: the load has changed, the old limit no longer holds.
+            if (value >= tooMuch) tooMuch = Double.MAX_VALUE
+            var next = floor(value * factor)
+            // Close to a known limit, approach it in small steps instead of jumping over it again.
+            if (next >= tooMuch) next = min(next, floor(value * CAUTIOUS_GROWTH))
+            value = min(most, max(value + 1, next))
+        }
+
+        fun cut(kept: Double, used: Double) {
+            tooMuch = min(value, used)
+            // Never deeper than the deepest cut, even when little of it was used.
+            value = max(least, floor(max(value * DEEPEST_CUT, tooMuch * kept)))
+        }
+
+        fun tryMore(factor: Double) {
+            beforeTrial = value
+            value = min(most, floor(value * factor))
+        }
+
+        fun undo() {
+            value = beforeTrial
+            isTried = true
+        }
     }
 
     companion object {
@@ -188,13 +303,13 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         const val START_BUDGET = 8192
 
         /**
-         * Nine screens of 1080 x 2400: a scan that fills the frame, and under half of the pixels
-         * of the frame that took the phone of #6058 up to 2.5 s.
+         * Pixels of the first frames: about one screen of 1080 x 2400, where the whole scan of
+         * #6058 blends eight or more.
          */
-        const val FIRST_PIXELS = 24_000_000.0
+        const val START_PIXELS = 3_000_000.0
 
-        /** Half of what the Adreno driver takes for a hang: better a slow frame than no process. */
-        const val LONGEST_FRAME_NANOS = 1_000_000_000.0
+        /** The pixels never go under this: what [START_BUDGET] splats of that scan blended unmerged. */
+        const val LEAST_PIXELS = 1_000_000.0
 
         /** Over this, the scene no longer answers a finger: the budget is cut. */
         const val LIMIT_NANOS = 100_000_000L
@@ -211,6 +326,9 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         /** What a cut aims for: between [STEADY_NANOS] and [LIMIT_NANOS], where the budget holds. */
         const val CUT_TARGET_NANOS = 80_000_000L
 
+        /** A raise that adds no more than this is free: about a tick, which is what a sample is worth. */
+        const val FREE_NANOS = 12_000_000L
+
         /**
          * How long a budget that holds is left alone before it is judged again. Longer than the
          * settle frames a render-on-demand scene draws after its last activity plus the longest
@@ -225,6 +343,7 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         private const val FAST_GROWTH = 4.0
         private const val CALM_GROWTH = 2.0
         private const val CAUTIOUS_GROWTH = 1.25
+        private const val TRIED_PIXELS = 1.5
 
         /** One sample never takes away more than three quarters. */
         private const val DEEPEST_CUT = 0.25

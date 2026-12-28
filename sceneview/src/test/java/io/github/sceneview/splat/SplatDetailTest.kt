@@ -19,17 +19,36 @@ class SplatDetailTest {
     /** The clock of the governor tests: one 16 ms tick per sample. */
     private var now = 0L
 
-    /** Feeds [latenciesMs] to the governor, one tick apart; the answer is the last sample's. */
-    private fun SplatDetailGovernor.sample(vararg latenciesMs: Long, limits: Boolean = true): Boolean {
+    /**
+     * Feeds [latenciesMs] to the governor, one tick apart; the answer is the last sample's.
+     *
+     * @param wantedPixels what the splats on screen blend when nothing shortens them.
+     */
+    private fun SplatDetailGovernor.sample(
+        vararg latenciesMs: Long, limits: Boolean = true, wantedPixels: Double = 0.0,
+    ): Boolean {
         var changed = false
         latenciesMs.forEach {
             now += 16 * ms
-            changed = onSample(it * ms, limits, now)
+            changed = onSample(it * ms, limits, now, wantedPixels > pixelBudget, minOf(wantedPixels, pixelBudget))
         }
         return changed
     }
 
     private fun SplatDetailGovernor.draw() = onDrawn(budget)
+
+    /** Samples with no room left, after which twice the splats take longer: the budget holds. */
+    private fun SplatDetailGovernor.hold() {
+        val held = budget
+        assertTrue("Twice the splats, to see", sample(16, 70, 80))
+        draw()
+        assertTrue(sample(16, 120))
+        assertEquals(held, budget)
+        draw()
+        assertFalse(sample(16, 70, 80))
+        assertEquals(held, budget)
+        assertFalse(isJudging)
+    }
 
     // ── SplatDetailGovernor ─────────────────────────────────────────────────────────────────
 
@@ -160,10 +179,9 @@ class SplatDetailTest {
         val governor = SplatDetailGovernor(scan)
         governor.draw()
 
-        assertFalse(governor.sample(16, 70, 80))
+        governor.hold()
 
         assertEquals(8_192, governor.budget)
-        assertFalse(governor.isJudging)
     }
 
     @Test
@@ -290,8 +308,7 @@ class SplatDetailTest {
         governor.draw()
         governor.sample(16, 16, 16)
         governor.draw()
-        assertFalse(governor.sample(16, 70, 80))
-        assertFalse(governor.isJudging)
+        governor.hold()
         val held = now
 
         assertFalse(governor.wantsSample(held + 100 * ms))
@@ -366,49 +383,118 @@ class SplatDetailTest {
         assertTrue(governor.sample(16, 16, 16))
         assertEquals(32_768, governor.budget)
         governor.draw()
-        assertFalse(governor.sample(16, 70, 80))
+        governor.hold()
 
         assertEquals(SplatDetailGovernor.WATCH_INTERVAL_NANOS, governor.takeRetryDelayNanos())
     }
 
+    // ── The pixels, by the same clock ───────────────────────────────────────────────────────
+
+    private val startPixels = SplatDetailGovernor.START_PIXELS
+
     @Test
-    fun `the pixels follow the speed the GPU showed`() {
-        val first = SplatDetailGovernor.FIRST_PIXELS
+    fun `the pixels grow with the splats while the GPU keeps up`() {
         val governor = SplatDetailGovernor(scan)
-        governor.onDrawn(governor.budget, pixels = 20e6)
-        assertEquals("Nothing measured yet", first, governor.pixelBudget, 0.0)
-        assertFalse(governor.sample(16, 2_000, 2_000))
-        assertEquals("Late, by an unknown time", first, governor.pixelBudget, 0.0)
+        governor.draw()
 
-        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
-        governor.wantsSample(now)
-        governor.sample(16, 350, 390)
-        assertEquals("20 million in 390 ms at worst, so in a second", 20e6 / 0.39, governor.pixelBudget, 1.0)
-
-        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
-        governor.wantsSample(now)
-        governor.onDrawn(governor.budget, pixels = 1e6)
-        governor.sample(16, 350, 390)
-        assertEquals("A distant cloud proves nothing against it", 20e6 / 0.39, governor.pixelBudget, 1.0)
+        assertTrue(governor.sample(16, 16, 16, wantedPixels = 10e6))
+        assertEquals(32_768, governor.budget)
+        assertEquals(4 * startPixels, governor.pixelBudget, 0.0)
+        governor.draw()
+        assertTrue("12 million allowed, 11 used", governor.sample(16, 16, 16, wantedPixels = 11e6))
+        assertEquals(16 * startPixels, governor.pixelBudget, 0.0)
     }
 
     @Test
-    fun `frames that do not show the cloud say nothing about its pixels`() {
+    fun `the pixels come down with the splats, from what was drawn and not from what was allowed`() {
         val governor = SplatDetailGovernor(scan)
-        governor.onDrawn(governor.budget, pixels = 20e6)
+        repeat(2) {
+            governor.draw()
+            governor.sample(16, 16, 16, wantedPixels = 11e6)
+        }
+        assertEquals(16 * startPixels, governor.pixelBudget, 0.0)
+        governor.draw()
 
-        governor.sample(16, 20, 20, limits = false)
+        assertTrue(governor.sample(16, 110, wantedPixels = 20e6))
 
-        assertEquals(SplatDetailGovernor.FIRST_PIXELS, governor.pixelBudget, 0.0)
+        assertEquals("80 ms out of 110", 20e6 * 80 / 110, governor.pixelBudget, 1.0)
+        assertEquals(131_072 * 80 / 110, governor.budget)
     }
 
     @Test
-    fun `the whole cloud was measured on the way, and has no bound`() {
+    fun `the pixels come down under the first frames' too, on two slow samples`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertFalse("One may be the shader compiling", governor.sample(16, 160, wantedPixels = 10e6))
+        assertTrue(governor.sample(160, wantedPixels = 10e6))
+        assertEquals(startPixels / 2, governor.pixelBudget, 0.0)
+        assertEquals("Fewer splats would not help the picture", 8_192, governor.budget)
+        assertTrue(governor.sample(16, 400, wantedPixels = 10e6))
+        assertEquals(SplatDetailGovernor.LEAST_PIXELS, governor.pixelBudget, 0.0)
+        assertFalse("Something is always drawn", governor.sample(16, 400, 400, wantedPixels = 10e6))
+        assertFalse(governor.isJudging)
+    }
+
+    @Test
+    fun `a view of almost nothing says nothing about the pixels`() {
+        // Inside a room, facing the empty side: the vertices are all paid for, the pixels are not.
+        val governor = SplatDetailGovernor(scan)
+        while (governor.budget < scan) {
+            governor.draw()
+            assertTrue(governor.sample(16, 16, 16, wantedPixels = 0.2e6))
+        }
+
+        assertEquals("What the first frame towards the wall may blend", startPixels, governor.pixelBudget, 0.0)
+    }
+
+    @Test
+    fun `a camera that comes closer does not wait a second for its picture`() {
         val governor = SplatDetailGovernor(10_000)
-        governor.onDrawn(governor.budget, pixels = 20e6)
-        governor.sample(16, 16, 16)
-        assertEquals(10_000, governor.budget)
-        assertEquals(Double.MAX_VALUE, governor.pixelBudget, 0.0)
+        governor.draw()
+        governor.sample(16, 16, 16, wantedPixels = 1e6)
+        governor.draw()
+        assertFalse(governor.sample(16, 16, 16, wantedPixels = 1e6))
+        assertFalse(governor.isJudging)
+
+        assertFalse(governor.wantsSample(now + 16 * ms, isLimitedByPixels = false))
+        assertTrue(governor.wantsSample(now + 16 * ms, isLimitedByPixels = true))
+
+        assertTrue(governor.sample(16, 16, 16, wantedPixels = 24e6))
+        assertEquals(4 * startPixels, governor.pixelBudget, 0.0)
+    }
+
+    @Test
+    fun `where the picture holds, splats that cost no time are added, then pixels`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 72, 72, wantedPixels = 10e6))
+        assertEquals("Twice the splats", 16_384, governor.budget)
+        assertEquals("over the same pixels", startPixels, governor.pixelBudget, 0.0)
+        governor.draw()
+        assertTrue("They took no longer: kept, and tried again", governor.sample(16, 72, 80, wantedPixels = 10e6))
+        governor.sample(16, 80, 80, wantedPixels = 10e6)
+        assertEquals(32_768, governor.budget)
+        governor.draw()
+        assertTrue("These did", governor.sample(16, 95, 95, wantedPixels = 10e6))
+        assertEquals(16_384, governor.budget)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 80, 80, wantedPixels = 10e6))
+        assertEquals("The splats were tried: now the pixels", 1.5 * startPixels, governor.pixelBudget, 0.0)
+        assertEquals(16_384, governor.budget)
+        assertTrue("Slow once is enough to give them up", governor.sample(16, 130, wantedPixels = 10e6))
+        assertEquals(startPixels, governor.pixelBudget, 0.0)
+
+        assertFalse(governor.sample(16, 80, 80, wantedPixels = 10e6))
+        assertFalse("Both tried: the picture holds", governor.isJudging)
+    }
+
+    @Test
+    fun `nodes that start together may be given less`() {
+        assertEquals(1e6, SplatDetailGovernor(scan, startPixels = 1e6).pixelBudget, 0.0)
+        assertEquals(0.3e6, SplatDetailGovernor(scan, startPixels = 0.3e6).pixelBudget, 0.0)
     }
 
     @Test
@@ -552,9 +638,12 @@ class SplatDetailTest {
      * ticks after it is asked for. The node side is what `SplatNode` does on each tick: poll the
      * probe while the governor wants a sample, hand it over, re-sort when the budget changed.
      *
-     * @param frameMs what the backend needs for one frame drawing that many splats.
+     * @param frameMs what the backend needs for one frame drawing that many splats over that many
+     * millions of pixels.
      */
-    private class Phone(val total: Int, val tickMs: Long, val frameMs: (splats: Int) -> Double) {
+    private class Phone(
+        val total: Int, val tickMs: Long, val frameMs: (splats: Int, megapixels: Double) -> Double,
+    ) {
         val ms = 1_000_000L
         val governor = SplatDetailGovernor(total)
         var now = 0L
@@ -563,6 +652,20 @@ class SplatDetailTest {
         var cap = total
         var sorted = 0
         val drawn get() = minOf(cap, sorted)
+        /** How much larger than in the demo the scan is on screen, in pixels. 0 looks away from it. */
+        var zoom = 1.0
+        /** What the splats on screen blend at their longest, as counted on the demo's scan. */
+        private val wantedPixels
+            get() = zoom * when (drawn) {
+                0 -> 0.0
+                total -> 24.8e6
+                else -> 10e6 + 2.5e6 * drawn / total
+            }
+        val pixels get() = minOf(wantedPixels, governor.pixelBudget)
+        val isShort get() = wantedPixels > governor.pixelBudget
+        val frame get() = frameMs(drawn, pixels / 1e6)
+        /** Changes of either budget: a picture that settled no longer has any. */
+        var changes = 0
         var slowestFrameMs = 0.0
         var framesDrawn = 0
         private val fences = mutableMapOf<Int, Long>() // fence → when the backend reaches it
@@ -584,10 +687,11 @@ class SplatDetailTest {
                 if (governor.onDrawn(sortBudget)) probe.restart()
             }
             // onOwnFrame: adaptDetail(), then maybeResort().
-            if (governor.wantsSample(now)) {
+            if (governor.wantsSample(now, isShort)) {
                 val sample = probe.poll(now)
                 if (sample != BackendLatencyProbe.NO_SAMPLE) {
-                    val changed = governor.onSample(sample, limits = drawn >= governor.budget, nowNanos = now)
+                    val changed = governor.onSample(sample, drawn >= governor.budget, now, isShort, pixels)
+                    if (changed) changes++
                     if (changed || !governor.isJudging) probe.restart()
                 }
             }
@@ -597,7 +701,7 @@ class SplatDetailTest {
             }
             // Filament skips a frame while the backend is two frames behind.
             if (backendFreeAt > now + tickMs * ms) return
-            val cost = frameMs(drawn)
+            val cost = frame
             slowestFrameMs = maxOf(slowestFrameMs, cost)
             backendFreeAt = maxOf(backendFreeAt, now) + (cost * ms).toLong()
             framesDrawn++
@@ -610,8 +714,8 @@ class SplatDetailTest {
     fun `the phone of the report never gets a frame near two seconds`() {
         // Galaxy A05s, 90 Hz: about 37 ms for a scene without the scan, and up to 2.5 s for one
         // frame of the whole scan, which is what its driver ended the process for.
-        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 2_500.0 * splats / scan }
-        assertTrue("What the node did before: the whole scan in one frame", a05s.frameMs(scan) > 2_000)
+        val a05s = Phone(scan, tickMs = 11) { splats, _ -> 37.0 + 2_500.0 * splats / scan }
+        assertTrue("What the node did before: the whole scan in one frame", a05s.frameMs(scan, 24.8) > 2_000)
 
         a05s.run(seconds = 10)
 
@@ -622,18 +726,18 @@ class SplatDetailTest {
     @Test
     fun `the same phone on a good day settles on what it sustains`() {
         // The quickest frames of the report: a third of a second for the whole scan.
-        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 330.0 * splats / scan }
+        val a05s = Phone(scan, tickMs = 11) { splats, _ -> 37.0 + 330.0 * splats / scan }
 
         a05s.run(seconds = 10)
 
         assertTrue("slowest frame ${a05s.slowestFrameMs} ms", a05s.slowestFrameMs < 250)
         assertTrue("drawn ${a05s.drawn}", a05s.drawn in 16_384 until scan)
-        assertTrue("frame ${a05s.frameMs(a05s.drawn)} ms", a05s.frameMs(a05s.drawn) < 130)
+        assertTrue("frame ${a05s.frame} ms", a05s.frame < 130)
     }
 
     @Test
     fun `lowering splatCount does not teach the node that the whole scan is affordable`() {
-        val a05s = Phone(scan, tickMs = 11) { splats -> 37.0 + 2_500.0 * splats / scan }
+        val a05s = Phone(scan, tickMs = 11) { splats, _ -> 37.0 + 2_500.0 * splats / scan }
         a05s.cap = 2_000
 
         // Five seconds of cheap frames: the demo's slider at 1 %.
@@ -649,12 +753,12 @@ class SplatDetailTest {
 
     @Test
     fun `a phone that keeps up draws the whole scan within a third of a second`() {
-        val flagship = Phone(scan, tickMs = 16) { splats -> 3.0 + 8.0 * splats / scan }
+        val flagship = Phone(scan, tickMs = 16) { splats, _ -> 3.0 + 8.0 * splats / scan }
 
         flagship.run(seconds = 1)
 
         assertEquals(scan, flagship.drawn)
-        val ticksToWhole = Phone(scan, tickMs = 16) { splats -> 3.0 + 8.0 * splats / scan }
+        val ticksToWhole = Phone(scan, tickMs = 16) { splats, _ -> 3.0 + 8.0 * splats / scan }
             .let { phone -> generateSequence { phone.tick(); phone.drawn }.takeWhile { it < scan }.count() + 1 }
         assertTrue("ticks to the whole scan: $ticksToWhole", ticksToWhole <= 20)
     }
@@ -662,12 +766,120 @@ class SplatDetailTest {
     @Test
     fun `a scan too large for a good phone is drawn in part rather than at four frames a second`() {
         val twoMillion = 2_000_000
-        val phone = Phone(twoMillion, tickMs = 16) { splats -> 5.0 + 250.0 * splats / twoMillion }
+        val phone = Phone(twoMillion, tickMs = 16) { splats, _ -> 5.0 + 250.0 * splats / twoMillion }
 
         phone.run(seconds = 10)
 
         assertTrue("drawn ${phone.drawn}", phone.drawn in 400_000 until twoMillion)
-        assertTrue("frame ${phone.frameMs(phone.drawn)} ms", phone.frameMs(phone.drawn) < 130)
+        assertTrue("frame ${phone.frame} ms", phone.frame < 130)
+    }
+
+    /** The same phone, if what it lacks is pixels: the whole scan in [ms], and any number of splats. */
+    private fun phoneShortOfPixels(ms: Double) = Phone(scan, tickMs = 11) { _, megapixels -> 37.0 + ms * megapixels / 24.8 }
+
+    /** Runs until the picture settles, and checks that it did: nothing changes any more. */
+    private fun Phone.settle() {
+        run(seconds = 10)
+        val before = changes
+        run(seconds = 20)
+        assertEquals("still changing: ${governor.budget} splats, ${governor.pixelBudget} pixels", before, changes)
+    }
+
+    @Test
+    fun `a phone short of pixels draws every splat, shorter, and stays fluid`() {
+        val phone = phoneShortOfPixels(330.0)
+
+        phone.settle()
+
+        assertEquals("Splats cost it nothing: none is merged", scan, phone.drawn)
+        assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 110)
+        assertTrue("${phone.pixels} pixels", phone.pixels > 2.9e6)
+    }
+
+    @Test
+    fun `it stays fluid when the camera comes close, in the very first frame`() {
+        val phone = phoneShortOfPixels(330.0)
+        phone.settle()
+
+        phone.zoom = 6.0
+        phone.settle()
+
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 110)
+        assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
+    }
+
+    @Test
+    fun `it stays fluid when the camera turns from an empty side to a hundred screens of splats`() {
+        val phone = phoneShortOfPixels(330.0)
+        phone.zoom = 0.01
+        phone.settle()
+
+        phone.zoom = 10.0
+        phone.settle()
+
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 110)
+    }
+
+    @Test
+    fun `the phone of the report, short of pixels, never gets a frame near two seconds`() {
+        val phone = phoneShortOfPixels(2_500.0)
+
+        phone.settle()
+
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 500)
+        assertTrue("frame ${phone.frame} ms", phone.frame < 150)
+    }
+
+    @Test
+    fun `a phone short of both settles in between`() {
+        val phone = Phone(scan, tickMs = 11) { splats, megapixels ->
+            37.0 + 165.0 * splats / scan + 165.0 * megapixels / 24.8
+        }
+
+        phone.settle()
+
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 150)
+        assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
+        assertTrue("drawn ${phone.drawn}", phone.drawn >= 16_384)
+    }
+
+    @Test
+    fun `a phone short of splats keeps all of their pixels`() {
+        val phone = Phone(scan, tickMs = 11) { splats, _ -> 37.0 + 330.0 * splats / scan }
+
+        phone.settle()
+
+        assertFalse("${phone.pixels} pixels", phone.isShort)
+        assertTrue("drawn ${phone.drawn}", phone.drawn in 16_384 until scan)
+    }
+
+    @Test
+    fun `a phone that gets hot gives up pixels without going back and forth`() {
+        var heat = 1.0
+        val phone = Phone(scan, tickMs = 11) { _, megapixels -> heat * (37.0 + 330.0 * megapixels / 24.8) }
+        phone.settle()
+
+        heat = 1.4
+        phone.settle()
+
+        assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
+        assertTrue("drawn ${phone.drawn}", phone.drawn > scan / 2)
+    }
+
+    @Test
+    fun `a phone that keeps up draws every pixel of the whole scan, from any distance`() {
+        val flagship = Phone(scan, tickMs = 16) { splats, megapixels -> 3.0 + 4.0 * splats / scan + 4.0 * megapixels / 24.8 }
+        fun ticksToComplete() = generateSequence { flagship.tick(); flagship }
+            .takeWhile { it.drawn < scan || it.isShort }.count() + 1
+
+        val ticks = ticksToComplete()
+        assertTrue("ticks to the whole picture: $ticks", ticks <= 24)
+
+        flagship.run(seconds = 5)
+        flagship.zoom = 4.0
+        val ticksCloser = ticksToComplete()
+        assertTrue("ticks to the whole picture, closer: $ticksCloser", ticksCloser <= 12)
     }
 
     // ── isPointInView ───────────────────────────────────────────────────────────────────────
