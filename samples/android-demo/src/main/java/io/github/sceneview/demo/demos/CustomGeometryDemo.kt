@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,9 +32,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.RenderableManager.PrimitiveType
-import com.google.android.filament.View
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
@@ -58,9 +56,7 @@ import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberSceneCameraState
-import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
@@ -111,16 +107,9 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     )
 
     val engine = rememberEngine()
-    val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val renderInvalidator = rememberRenderInvalidator()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
 
     // Polished metallic cobalt: specular reflections make the ribbon twist read cleanly on
     // both bright studio paper and dark studio slate.
@@ -218,12 +207,9 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
-                view = view,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
-                renderInvalidator = renderInvalidator,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 autoCenterContent = false,
                 // Photo-studio IBL, no skybox: metallic reflections stay crisp while the
                 // Atelier studio backdrop shows seamlessly behind the knot in light & dark themes.
@@ -260,7 +246,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                     },
                 )
 
-                // Honest directional shadow catcher directly beneath the morphing ribbon.
+                // Only the solid ribbon casts a shadow as it twists above the floor.
                 if (!wireframe) {
                     ShadowGround(
                         size = Size(4f, 0f, 4f),
