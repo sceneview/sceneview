@@ -98,6 +98,39 @@ class ModelNodeComposableAfterDestroyTest {
 
     @Test
     @Config(shadows = [TwoClips::class])
+    fun `a speed change updates the named clip without restarting a stopped clip`() = runTest {
+        val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), animation = "Walk")
+        val node = host.scope._nodes.single() as ModelNode
+        val walk = node.playingAnimations.getValue(1)
+        for (speed in listOf(0f, -2f)) {
+            host.speed = speed
+            host.frame()
+            assertSame(walk, node.playingAnimations[1])
+            assertEquals(speed, walk.speed, 0f)
+        }
+        node.stopAnimation(1)
+        host.speed = 1f
+        host.frame()
+        assertTrue(node.playingAnimations.isEmpty())
+    }
+
+    @Test
+    @Config(shadows = [TwoClips::class])
+    fun `a manual replay keeps its speed and stops with the name`() = runTest {
+        val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), animation = "Walk")
+        val node = host.scope._nodes.single() as ModelNode
+        node.playAnimation(1, speed = 0.5f)
+        val manual = node.playingAnimations.getValue(1)
+        host.speed = 0f
+        host.frame()
+        assertEquals(0.5f, manual.speed, 0f)
+        host.animation = null
+        host.frame()
+        assertEquals(emptySet<Int>(), node.playingAnimations.keys)
+    }
+
+    @Test
+    @Config(shadows = [TwoClips::class])
     fun `a name leaves another clip the app started alone`() = runTest {
         val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), autoAnimate = true)
         val node = host.scope._nodes.single() as ModelNode
@@ -147,6 +180,7 @@ class ModelNodeComposableAfterDestroyTest {
     ) {
         var instance by mutableStateOf(instance)
         var animation by mutableStateOf(animation)
+        var speed by mutableStateOf(1f)
         val scope = SceneScope(
             engine = engine,
             modelLoader = allocateWithoutJni(ModelLoader::class.java),
@@ -160,6 +194,7 @@ class ModelNodeComposableAfterDestroyTest {
                 modelInstance = this.instance,
                 autoAnimate = autoAnimate,
                 animationName = this.animation,
+                animationSpeed = speed,
                 scaleToUnits = null,
             )
         }

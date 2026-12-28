@@ -273,9 +273,7 @@ const READ_ONCE_FIXES: Record<string, string> = {
   scaleToUnits:
     "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
   autoAnimate:
-    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`, and give `SceneView` `frameRatePolicy = if (playing) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand()`: a paused scene sleeps, and a new name does not wake it. To keep the time where it stopped, see "Animated model with pause and resume" in `sceneview://api`.',
-  animationSpeed:
-    "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
+    'For one clip, pass `animationName = "Walk", animationSpeed = if (playing) 1f else 0f`: it pauses and resumes at the same pose.',
   sessionConfiguration:
     "Use the typed parameter instead, such as `planeFindingMode`, `focusMode` or `flashMode`: those follow state.",
 };

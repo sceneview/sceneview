@@ -198,8 +198,7 @@ class ModelNodeFrameWorkTest {
 
     @Test
     fun `every way of removing from playingAnimations lets the model rest`() {
-        // Removals are not reported to the model, on purpose: a model with an entry is being
-        // given frames, and finds the map empty at the end of the next one.
+        // The model finds the map empty at the end of the frame the removal requested.
         val removals = listOf<(ModelNode) -> Unit>(
             { it.playingAnimations.remove(0) },
             { it.playingAnimations.clear() },

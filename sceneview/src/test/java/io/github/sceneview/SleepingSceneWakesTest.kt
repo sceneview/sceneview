@@ -113,6 +113,48 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `editing a paused clip in the public map wakes the scene`() {
+        val model = model()
+        val clip = ModelNode.PlayingAnimation(speed = 0f)
+        model.playingAnimations = mutableMapOf(0 to clip)
+        val scene = asleep(model)
+        clip.speed = 1f
+        assertEquals(180, scene.draw(180))
+        clip.speed = 0f
+        scene.draw(180)
+        assertEquals(0, scene.draw(180))
+
+        val replacement = clip.copy()
+        model.playingAnimations.entries.single().setValue(replacement)
+        scene.draw(180)
+        clip.speed = 1f
+        assertEquals(0, scene.draw(180))
+        replacement.speed = 1f
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
+    fun `removing the last paused clip gives framing and shadows a frame then rests`() {
+        val stops = listOf<(ModelNode) -> Unit>(
+            { it.stopAnimation(0) },
+            { it.playingAnimations.clear() },
+            { it.playingAnimations.keys.remove(0) },
+            { it.playingAnimations.entries.removeAll { entry -> entry.key == 0 } },
+            { it.playingAnimations = mutableMapOf() },
+        )
+        for ((index, stop) in stops.withIndex()) {
+            val model = model()
+            model.playAnimation(0, speed = 0f)
+            val scene = asleep(model)
+            stop(model)
+            assertTrue("stop $index", scene.draw(1) > 0)
+            assertTrue(autoFramingPlaybackSignature(listOf(model)).single().pausedClips.isEmpty())
+            scene.draw(180)
+            assertEquals(0, scene.draw(180))
+        }
+    }
+
+    @Test
     fun `hiding a parent parks its animated model but never silences an app driver`() {
         val parent = Node(engine)
         val model = model().apply { this.parent = parent }

@@ -318,8 +318,8 @@ the card's resting world orientation and it turns away as you orbit.
 
 ### Animated model with pause and resume
 
-Select one looping clip at speed 1. This is the Android `animated-model` recipe.
-Fox is hosted by SceneView (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
+From 4.88, keep the same clip name and change its speed. This is the Android `animated-model` recipe.
+Fox is hosted by SceneView (CC BY 4.0, PixelMannen, tomkranis, AsoboStudio and scurest).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -336,7 +336,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -347,10 +346,7 @@ fun AnimatedModelViewer() {
     val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
-    val clip = 1 // Walk (Survey = 0, Run = 2)
-    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
     var isPlaying by remember(model) { mutableStateOf(true) }
-    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
@@ -358,46 +354,19 @@ fun AnimatedModelViewer() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.0f,
-                    autoAnimate = false,
-                    apply = {
-                        nodeRef[0] = this
-                        playAnimation(clip)
-                    },
+                    animationName = "Walk",
+                    animationSpeed = if (isPlaying) 1f else 0f,
                 )
             }
         }
         Button(
             enabled = model != null,
-            onClick = {
-                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
-                if (isPlaying) {
-                    val playing = node.playingAnimations[clip] ?: return@Button
-                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
-                    pauseAt(node, clip, pausedSeconds)
-                } else {
-                    resumeFrom(node, clip, pausedSeconds)
-                }
-                isPlaying = !isPlaying
-            },
+            onClick = { isPlaying = !isPlaying },
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) {
             Text(if (isPlaying) "Pause" else "Play")
         }
     }
-}
-
-// Single looping clip at normal speed. Call on the main thread.
-private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    node.playingAnimations.clear()
-    node.animator.applyAnimation(clip, seconds)
-    node.animator.updateBoneMatrices()
-    node.requestRender()
-}
-
-private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
-    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
-    node.requestRender()
 }
 ```
 

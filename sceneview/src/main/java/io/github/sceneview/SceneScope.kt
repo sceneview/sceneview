@@ -62,6 +62,7 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.getAnimationIndex
 import io.github.sceneview.model.isDestroyed
 import io.github.sceneview.node.BillboardNode as BillboardNodeImpl
 import io.github.sceneview.node.CameraNode as CameraNodeImpl
@@ -280,8 +281,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       Changing this value from Compose state switches animations reactively.
      * @param animationLoop  Whether [animationName] loops. Default `true`. Read when
      *                       [animationName] changes.
-     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`. Read when
-     *                       [animationName] changes.
+     * @param animationSpeed Playback speed for [animationName]. Changes keep the current pose.
+     *                       Use `0f` to pause, `1f` to resume or a negative speed to play backward.
      * @param scaleToUnits   Uniformly scales the model to fit within a cube of this size (meters).
      *                       Read once, when the node is created: to resize a model from Compose
      *                       state, change the scale of a parent [Node].
@@ -394,15 +395,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             }
             SideEffect { node.onPartTap = onPartTap }
         }
-        // Switch animation reactively when animationName changes.
         if (animationName != null) {
+            val clip = remember(node, animationName) {
+                ModelNodeImpl.PlayingAnimation(speed = animationSpeed, loop = animationLoop)
+            }
             DisposableEffect(node, animationName) {
-                if (!node.isModelDestroyed) {
+                val index = if (node.isModelDestroyed) null else {
                     // The node can have started with every clip playing, before it had a name.
                     node.playingAnimations.entries.removeAll { it.value.startedAutomatically }
-                    node.playAnimation(animationName, speed = animationSpeed, loop = animationLoop)
+                    node.animator.getAnimationIndex(animationName)
                 }
+                if (index != null) node.playingAnimations[index] = clip
                 onDispose { node.stopAnimation(animationName) }
+            }
+            // A speed change must neither replay a finished clip nor take over an app's replacement.
+            DisposableEffect(node, animationName, animationSpeed) {
+                clip.speed = animationSpeed
+                onDispose {}
             }
         }
         ModelNodeLifecycle(node, content)
@@ -464,8 +473,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * [onPartTap] set in [apply]. Leaving releases the model.
      *
      * The same options as the instance overload, including [onPartTap] and [apply].
-     * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop]
-     * and [animationSpeed] as they are then. Set `autoAnimate = false` to start with no clip.
+     * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop].
+     * Change [animationSpeed] to pause or reverse it. Set `autoAnimate = false` to start with no clip.
      *
      * [onState] reports each request (see [AssetLoadState]). A canceled load has no final
      * callback. Clear a screen's indicator when removing the node. Use [rememberModelLoadState]

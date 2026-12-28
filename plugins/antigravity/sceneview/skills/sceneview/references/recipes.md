@@ -297,7 +297,7 @@ fun GlassesFilter() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) — the "Movable Light" mode of the consolidated Lighting demo: `LightNode(type = LightManager.Type.POINT, intensity = 30_000f, direction, position, color, apply = { falloff(6f) })`. Disable default main light via `mainLightNode = null` for clean drag effect.
 
 ## 7. Multi-model and animation
-[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` plays the animation that `animationName` names and follows its changes. `autoAnimate` is read once, when the node is created; `animationLoop` and `animationSpeed` when `animationName` changes.
+[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` reads `autoAnimate` on creation and `animationLoop` when `animationName` changes. From 4.88, changing `animationSpeed` keeps the current pose.
 
 ### Switch animations
 
@@ -318,7 +318,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeType // the class, to name the type
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -333,9 +332,7 @@ fun AnimatedFox() {
         fox?.animator?.let { animator -> List(animator.animationCount) { animator.getAnimationName(it) } }.orEmpty()
     }
     var clip by remember { mutableStateOf("Walk") }
-    val node = remember(fox) { arrayOfNulls<ModelNodeType>(1) }
-    // While paused: the index of the clip, and for how many nanoseconds it had played.
-    var paused by remember(fox, clip) { mutableStateOf<Pair<Int, Long>?>(null) }
+    var paused by remember(fox, clip) { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.weight(1f), engine = engine, modelLoader = modelLoader) {
@@ -344,8 +341,8 @@ fun AnimatedFox() {
                     modelInstance = it,
                     autoAnimate = false,
                     animationName = clip, // a new name stops the previous clip
+                    animationSpeed = if (paused) 0f else 1f,
                     scaleToUnits = 1f,
-                    apply = { node[0] = this },
                 )
             }
         }
@@ -353,18 +350,9 @@ fun AnimatedFox() {
             clips.forEach { name ->
                 Button(onClick = { clip = name }, enabled = name != clip) { Text(name) }
             }
-            Button(onClick = {
-                val playing = node[0]?.playingAnimations ?: return@Button
-                val held = paused
-                if (held == null) {
-                    paused = playing.entries.firstOrNull()?.let { it.key to System.nanoTime() - it.value.startTime }
-                    playing.clear() // the model holds its pose
-                } else {
-                    playing[held.first] = ModelNodeType.PlayingAnimation(startTime = System.nanoTime() - held.second)
-                    node[0]?.requestRender()
-                    paused = null
-                }
-            }) { Text(if (paused == null) "Pause" else "Resume") }
+            Button(enabled = fox != null, onClick = { paused = !paused }) {
+                Text(if (paused) "Resume" else "Pause")
+            }
         }
     }
 }

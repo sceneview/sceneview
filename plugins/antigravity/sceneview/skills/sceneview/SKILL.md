@@ -414,7 +414,8 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 
 9. **Some parameters are read once; state wired to them compiles and does nothing.**
    `ModelNode` reads `scaleToUnits`, `centerOrigin` and `autoAnimate` when it creates the node,
-   `animationLoop` and `animationSpeed` when `animationName` changes. `ARSceneView` reads
+   and `animationLoop` when `animationName` changes. From 4.88, change `animationSpeed` on a
+   named clip to pause (`0f`), resume (`1f`), or reverse (`-1f`). `ARSceneView` reads
    `sessionConfiguration` and `sessionCameraConfig` when it creates the session. To resize a model,
    scale a parent:
    `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`. To change the

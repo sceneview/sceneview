@@ -76,7 +76,7 @@ and node callbacks still arrive.
 
 The scene now rests while its animated models are hidden or paused.
 
-- To resume a clip, call `node.setAnimationSpeed(clip, 1f)`. If you write `playingAnimations[clip]?.speed` yourself, call `node.requestRender()` after it.
+- To resume from the paused pose, call `node.setAnimationSpeed(clip, 1f)` or set `node.playingAnimations[clip]?.speed = 1f`. Both wake the scene. In Compose, change `animationSpeed` while keeping the same `animationName`.
 - A model hidden with `isVisible = false` no longer moves its bones until it shows again, at the pose it would have reached. If something else follows those bones, such as a node or your `onFrame`, hide the mesh alone with `setLayerVisible(false)`.
 
 ### Frame stats and model thumbnails

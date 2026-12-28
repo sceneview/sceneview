@@ -38,9 +38,8 @@ import io.github.sceneview.model.lightEntities
 import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.utils.intervalSeconds
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
-import kotlin.math.abs
 import kotlin.math.nextDown
 
 /**
@@ -207,13 +206,66 @@ open class ModelNode(
         override var name = super<ChildNode>.name
     }
 
-    data class PlayingAnimation(
+    /** [startTime] sets the initial offset. Changing [speed] continues from the displayed pose. */
+    class PlayingAnimation(
         val startTime: Long = System.nanoTime(),
-        var speed: Float = 1f,
+        speed: Float = 1f,
         val loop: Boolean = true
     ) {
         // A clip the app starts itself, even at the same index, belongs to the app.
         internal var startedAutomatically = false
+        // Apps can retain the entry after stopping it or disposing the model.
+        internal var owner: WeakReference<ModelNode>? = null
+
+        private var seconds = Double.NaN
+        private var lastFrameNanos = if (speed == 0f) Long.MIN_VALUE else startTime
+
+        var speed: Float = speed
+            set(value) {
+                if (field.toBits() == value.toBits()) return
+                field = value
+                // There may be no frame at all between pause and resume.
+                if (value == 0f) lastFrameNanos = Long.MIN_VALUE
+                owner?.get()?.let { node ->
+                    if (node.playback.any { it.value === this }) node.requestRender()
+                }
+            }
+
+        internal fun resumeIfHidden(frameTimeNanos: Long) {
+            if (speed != 0f && lastFrameNanos == Long.MIN_VALUE) lastFrameNanos = frameTimeNanos
+        }
+
+        // The progress observer runs before the animator. Reading the time must not advance it.
+        internal fun timeAt(frameTimeNanos: Long, duration: Float): Double {
+            if (duration <= 0f) return 0.0
+            val from = when {
+                !seconds.isNaN() -> seconds
+                speed < 0f -> duration.toDouble()
+                else -> 0.0
+            }
+            if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) return from
+            val time = from + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
+            if (!loop) return time.coerceIn(0.0, duration.toDouble())
+            val wrapped = time % duration
+            return if (wrapped < 0.0) wrapped + duration else wrapped
+        }
+
+        internal fun applied(frameTimeNanos: Long, time: Double) {
+            seconds = time
+            lastFrameNanos = maxOf(lastFrameNanos, frameTimeNanos)
+        }
+
+        // Keep the original data class API. Playback state belongs to this play only.
+        operator fun component1() = startTime
+        operator fun component2() = speed
+        operator fun component3() = loop
+        fun copy(startTime: Long = this.startTime, speed: Float = this.speed, loop: Boolean = this.loop) =
+            PlayingAnimation(startTime, speed, loop)
+
+        override fun equals(other: Any?) = other is PlayingAnimation && startTime == other.startTime &&
+            speed.toBits() == other.speed.toBits() && loop == other.loop
+        override fun hashCode() = (startTime.hashCode() * 31 + speed.hashCode()) * 31 + loop.hashCode()
+        override fun toString() = "PlayingAnimation(startTime=$startTime, speed=$speed, loop=$loop)"
     }
 
     val renderableNodes = modelInstance.renderableEntities.map {
@@ -462,6 +514,10 @@ open class ModelNode(
         return model.animationEnvelope(clip, samples)
     }
 
+    // The render loop walks the backing entries directly, without wrapping them for public edits.
+    private var animations = mutableMapOf<Int, PlayingAnimation>().observedBy(this, ::onAnimationChanged)
+    internal val playback: Map<Int, PlayingAnimation> get() = animations.storage
+
     /**
      * The animations in flight, by animation index. Filled by [playAnimation], emptied by
      * [stopAnimation] and by a non-looping animation reaching its end; it can also be written
@@ -472,26 +528,24 @@ open class ModelNode(
      * through a reference kept to the assigned map — an entry that appears behind the node's back
      * in a model that was at rest is only picked up once something else gives the node a frame.
      * The same goes for one map assigned to two models: each sees only what is added through its
-     * own property. Use [setAnimationSpeed] to resume a paused clip. Editing the speed field
-     * in place bypasses the map and needs a separate [requestRender].
+     * own property. Use [setAnimationSpeed] or edit [PlayingAnimation.speed] to pause or resume.
      *
      * Main thread only, reads and writes alike: the map has never been thread-safe, and the model
      * decides at the end of each of its frames whether it still needs the next one.
      */
-    var playingAnimations: MutableMap<Int, PlayingAnimation> =
-        mutableMapOf<Int, PlayingAnimation>().observedBy(this, ::onAnimationAdded)
+    var playingAnimations: MutableMap<Int, PlayingAnimation>
+        get() = animations
         set(value) {
-            // Seen through a view that reports every entry added.
-            field = value.observedBy(this, ::onAnimationAdded)
-            if (value.isNotEmpty()) onAnimationAdded()
+            val hadClips = animations.isNotEmpty()
+            animations = value.observedBy(this, ::onAnimationChanged)
+            for (clip in value.values) clip.owner = WeakReference(this)
+            if (hadClips || value.isNotEmpty()) onAnimationChanged(null)
         }
 
-    /**
-     * Gives the model its step in the frame, and asks for that frame: a scene at rest is parked,
-     * and a parked loop does not ask its nodes whether they started moving.
-     */
-    private fun onAnimationAdded() {
-        hasOwnFrameWork = true
+    // Removing even a paused clip changes the framing and ground shadow on the next frame.
+    private fun onAnimationChanged(added: PlayingAnimation?) {
+        added?.owner = WeakReference(this)
+        if (playingAnimations.isNotEmpty()) hasOwnFrameWork = true
         requestRender()
     }
 
@@ -730,7 +784,7 @@ open class ModelNode(
     }
 
     /**
-     * Sets the rate at which the `animation` is played.
+     * Changes the rate or direction from the current pose. Time spent paused does not count.
      *
      * @param animationIndex Zero-based index for the `animation` of interest.
      * @param speed The rate at which the `animation` plays. Reverses the `animation` if negative.
@@ -739,12 +793,7 @@ open class ModelNode(
      */
     fun setAnimationSpeed(animationIndex: Int, speed: Float) {
         if (animationIndex in 0 until animationCount) {
-            val animation = playingAnimations[animationIndex] ?: return
-            if (animation.speed != speed) {
-                animation.speed = speed
-                // Changing the speed in place bypasses the map's notification.
-                requestRender()
-            }
+            playingAnimations[animationIndex]?.speed = speed
         }
     }
 
@@ -934,16 +983,15 @@ open class ModelNode(
     }
 
     // Hiding the mesh does not switch off glTF lights or stop a view using a file camera.
-    // A hidden clip keeps its start time. Its next sample includes the time spent off screen.
+    // A hidden clip's next sample includes the time spent off screen.
     private val isAnimating: Boolean
-        get() = playingAnimations.any { it.value.speed != 0f } &&
+        get() = playback.any { it.value.speed != 0f } &&
             (isVisible || lightNodes.isNotEmpty() || cameraNodes.any { it.view?.camera?.entity == it.entity })
 
     init {
         // A glTF animation in flight keeps the scene rendering under `FrameRatePolicy.OnDemand`:
         // the skinning / morphing write-back happens in `onOwnFrame` below, which no transform setter
-        // goes through, so nothing else would invalidate. `playingAnimations` is a public mutable
-        // map — nothing reports a removal from it — so the scene asks on every tick (#3724).
+        // goes through, so nothing else would invalidate.
         addFrameActivityProvider { isAnimating }
         // `autoAnimate` raised it already when it started something; a rigged or still-loading
         // model raises it here, and a static one leaves it down.
@@ -971,7 +1019,7 @@ open class ModelNode(
             // `rememberModelInstance` destroys the model when it leaves the composition, and the
             // node can detach from a child composition a frame later. The asset, its instance and
             // its animator are freed: nothing left to pop, animate or skin, and no frame to ask for.
-            playingAnimations.clear()
+            animations.storage.clear()
             hasOwnFrameWork = false
             return
         }
@@ -988,12 +1036,15 @@ open class ModelNode(
                 sanitizeEmptyBoundingBoxes()
                 wasAnimating = isAnimating
                 if (wasAnimating) {
-                    animationComposition.record(playingAnimations) { covering, covered ->
+                    animationComposition.record(playback) { covering, covered ->
                         model.animationClipReplaces(covering, covered)
                     }
                     applyAnimations(
-                        animator, playingAnimations, finishedAnimationIndices, frameTimeNanos
+                        animator, animations.storage, finishedAnimationIndices, frameTimeNanos
                     )
+                } else if (animations.isNotEmpty()) {
+                    // A resume still starts on this frame when the pose itself can wait.
+                    playback.forEach { (_, clip) -> clip.resumeIfHidden(frameTimeNanos) }
                 }
                 // A visible skeleton can also be posed directly by the app in onFrame.
                 if ((wasAnimating || hasSkins) && isVisible) animator.updateBoneMatrices()
@@ -1265,22 +1316,13 @@ private fun applyAnimations(
     playing.forEach { (index, animation) ->
         if (animation.speed == 0f) return@forEach
 
-        val elapsedTimeSeconds = frameTimeNanos.intervalSeconds(animation.startTime)
-        val adjustedTimeSeconds = elapsedTimeSeconds.toFloat() * abs(animation.speed)
-        val animationDuration = animator.getAnimationDuration(index)
-        val ended = !animation.loop && adjustedTimeSeconds >= animationDuration
-        // A clip may have ended while hidden. Sample just inside the last frame so the
-        // animator cannot wrap a one-shot back to the beginning.
-        val animationTime = when {
-            animationDuration <= 0f -> 0f
-            ended -> if (animation.speed > 0) animationDuration.nextDown() else 0f
-            animation.speed > 0 -> adjustedTimeSeconds
-            else -> animationDuration - adjustedTimeSeconds % animationDuration
-        }
-
-        animator.applyAnimation(index, animationTime)
-
-        if (ended) finished.add(index)
+        val duration = animator.getAnimationDuration(index)
+        val time = animation.timeAt(frameTimeNanos, duration)
+        // Filament wraps at the exact duration, including the first pose in reverse.
+        animator.applyAnimation(index, if (duration > 0f) minOf(time.toFloat(), duration.nextDown()) else 0f)
+        animation.applied(frameTimeNanos, time)
+        val ended = if (animation.speed > 0f) time >= duration else time <= 0.0
+        if (!animation.loop && ended) finished.add(index)
     }
     if (finished.isNotEmpty()) {
         for (i in finished.indices) {
