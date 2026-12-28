@@ -9,7 +9,7 @@ Add nodes inside the `SceneView { }` content block.
 
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
 - **Tap one part of a model and color it.** From 4.88 use `ModelNode(path, onPartTap = { hit -> hit.part.setColor(Color.Red) })`. From 4.84 the instance form accepts the same callback, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
-- **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
+- **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note, or runs your code with `onClick = { … }`. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
 - **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. It centers the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` for the same framing with a decoded cloud. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
@@ -77,7 +77,39 @@ Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composa
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 `stage = SceneStage.Studio` (4.84) shows your screen behind the model, with a soft shadow under it and a three-quarter view. Without it the scene is an opaque black rectangle.
 
-- From 4.88 use `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` to attach a note to a placed model. Use `ARSceneView` for custom scenes.
+<!-- next-calls:start -->
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. `AssetLoadState` is in `io.github.sceneview`, `Position`, `Size` and `Direction` in `io.github.sceneview.math`, `ModelThumbnail` in `io.github.sceneview.snapshot`, `ARSceneView` in `io.github.sceneview.ar`, and `Anchor` in `com.google.ar.core`.
+
+```kotlin
+// Inside SceneView { }:
+ModelNode("models/bike.glb") { // positions and sizes in the units of the file
+    Hotspot(Position(y = 0.9f), "Leather saddle") // a dot: a tap opens this note
+    Hotspot(Position(y = 0.3f), "Pedals", onClick = { println("Pedals") }) // a dot: a tap runs your code
+    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+}
+CubeNode(size = Size(0.5f), color = Color.Green) // also SphereNode, CylinderNode, PlaneNode
+LightNode(color = Color.Yellow, direction = Direction(0f, -1f, -1f)) // replaces the default key light
+
+// In your screen:
+SceneView(onTap = { hit -> println(hit.node?.name) }) { } // hit.node is null on the background
+ModelThumbnail("models/bike.glb", contentDescription = "City bike") // a picture, for lists and grids (experimental)
+
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // null off a detected plane
+    anchor?.let { AnchorNode(it) { ModelNode("models/bike.glb") } }
+}
+
+var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+var attempt by remember { mutableIntStateOf(0) }
+SceneView { key(attempt) { ModelNode("https://example.com/bike.glb", onState = { state = it }) } }
+if (state is AssetLoadState.Loading) CircularProgressIndicator()
+if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") } // a new key tries again
+```
+
+A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+<!-- next-calls:end -->
+
+- From 4.88 the block of `AutoPlacementScene(path) { … }` adds children to the placed model, like the one of `ModelNode(path) { … }`: hotspots, labels, other nodes. Use `ARSceneView` for custom scenes.
 - Each `ModelNode(path)` owns an instance and keeps it until a new path succeeds. The HTTP cache shares the download. The loader logs failures. Observe `onState` for `io.github.sceneview.AssetLoadState` (`Loading`, `Available`, `is AssetLoadState.Failed` with `error`). A canceled load has no final callback, so clear the indicator when removing the node. `Available` can precede texture completion. For texture progress use `rememberModelLoadState`.
 - Use `animationName`, `onPartTap` and `apply` directly on `ModelNode(path)`. Before 4.88 or to share the instance with the screen, import `io.github.sceneview.rememberModelInstance` and write `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 - Drag to orbit, pinch to zoom and use two fingers to pan. These gestures work by default.

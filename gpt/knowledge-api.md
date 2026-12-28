@@ -1471,6 +1471,7 @@ No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
     number: Int? = null,                    // a plain dot without it
     part: String? = null,
     onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
 )
 ```
 
@@ -1493,7 +1494,10 @@ SceneView(stage = SceneStage.Studio) {
   and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
   follows that node's transform. It does not follow individual vertices during skinning or morphs.
 - TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
-  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. The button observes
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. With `onClick`, a tap, a
+  key or TalkBack runs your code, no note opens and `text` is only what TalkBack reads: to open a
+  sheet, write `Hotspot(position, "Crown") { showSheet = true }`. For a price or a name in plain
+  sight, declare `TextNode("$129", position = position)` beside it. The button observes
   presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
 - Only this model's triangles hide the point, including glass. A model without readable triangles
   (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning

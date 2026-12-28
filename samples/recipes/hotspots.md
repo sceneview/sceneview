@@ -44,6 +44,12 @@ by Darmstadt Graphics Group GmbH, adapted by Eric Chadwick from
 
 For automatic AR placement, put the same `Hotspot` calls in `AutoPlacementScene(url) { … }`. The block receives a `ModelScope`, just like `ModelNode`. Keep the points directly on the model. A nested `Node` has its own coordinate system. Use `onState = { … }` for file loading.
 
+## Run your code instead of a note
+
+Pass `onClick` to open a sheet or select a part: `Hotspot(position, "Crown") { showSheet = true }`.
+No note opens, and the text is only what TalkBack reads. For words in plain sight, such as a price,
+declare `TextNode("$129", position = position)` beside it.
+
 ## Find a point by touch
 
 1. Hold the model still. For a model with animation clips, set `autoAnimate = false` while choosing the point.

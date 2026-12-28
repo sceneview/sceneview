@@ -43,6 +43,10 @@ private fun ModelScope.Annotations() {
     LegacyChildren()
     ShadowGround()
     Hotspot(Position(), "Seat")
+    Hotspot(Position(), "Seat", onOpenChange = { open -> check(open) })
+    Hotspot(Position(), "Seat", onClick = null)
+    // The trailing block is the tap, not the note that opens and closes.
+    Hotspot(Position(), "Seat") { println("Seat") }
 }
 
 @Composable

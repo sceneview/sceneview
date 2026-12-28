@@ -762,13 +762,16 @@ describe("Android file overloads from 4.88", () => {
     'SplatNode("a.spz") { Hotspot(Position(), "A") }',
     'SceneView { ModelNode(chair) { Node { Hotspot(Position(), "A") } } }',
     'AutoPlacementScene(assetReady = true) { placement -> Hotspot(Position(), "A") }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
     "ShapeNode(polygonPath = p, color = null)",
   ])("diagnoses %s", (code) => {
     expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
   });
 
   it.each([
-    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { showSheet = true } }',
+    'ModelNode(chair) { Hotspot(Position(), "A", onClick = { showSheet = true }) }',
+    'ModelNode(chair) { Hotspot(Position(), "A", onOpenChange = { open -> setOpen(open) }) }',
     'SceneView { Node { ModelNode("a.glb") { Hotspot(Position(), "A") } } }',
     'ModelNode(path) { Node { this@ModelNode.Hotspot(Position(), "A") } }',
     'SceneView { ModelNode(content = { Hotspot(Position(), "A") }, modelInstance = chair) }',

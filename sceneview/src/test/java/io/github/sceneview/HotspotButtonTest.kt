@@ -1,14 +1,25 @@
 package io.github.sceneview
 
 import android.content.ComponentName
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,16 +27,21 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -35,6 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -311,6 +328,95 @@ class HotspotButtonTest {
         compose.runOnIdle { crown.close() }
         compose.runOnIdle { move(crown, 40, 44) }
         note.assertDoesNotExist()
+    }
+
+    @Test
+    fun `an action takes a tap, a long press and a key, alone and without a note`() {
+        var actions = 0
+        var below = 0
+        lateinit var input: InputModeManager
+        move(crown, 40, 44)
+        compose.setContent {
+            input = LocalInputModeManager.current
+            Box(Modifier.size(250.dp)) {
+                Box(Modifier.fillMaxSize().clickable { below++ })
+                HotspotButton(crown, "Crown", null) { actions++ }
+            }
+        }
+        val button = compose.onNodeWithContentDescription("Crown")
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        button.requestFocus().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(1, actions) }
+        button.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(2, actions) }
+        button.performTouchInput { longClick() }
+        compose.runOnIdle {
+            assertEquals(3, actions)
+            assertEquals("The button consumed every tap", 0, below)
+            assertFalse(crown.expanded)
+        }
+        compose.onNodeWithText("Crown").assertDoesNotExist()
+        compose.runOnIdle { crown.hide() }
+        button.assertDoesNotExist()
+    }
+
+    @Test
+    fun `TalkBack reads an action as a plain button and activates it`() {
+        var actions = 0
+        lateinit var root: View
+        move(crown, 40, 44)
+        move(bezel, 150, 44)
+        compose.setContent {
+            root = LocalView.current
+            Box(Modifier.size(250.dp)) {
+                HotspotButton(crown, "Crown", null) { actions++ }
+                HotspotButton(bezel, "Bezel", null)
+            }
+        }
+        fun info(name: String): AccessibilityNodeInfo {
+            val id = compose.onNodeWithContentDescription(name).fetchSemanticsNode().id
+            return compose.runOnIdle { checkNotNull(root.accessibilityNodeProvider.createAccessibilityNodeInfo(id)) }
+        }
+        val action = info("Crown")
+        compose.onNodeWithContentDescription("Crown")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertTrue(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK in action.actionList)
+        assertNull("Nothing to select", action.stateDescription)
+        assertEquals("Not selected", info("Bezel").stateDescription)
+        val id = compose.onNodeWithContentDescription("Crown").fetchSemanticsNode().id
+        compose.runOnIdle {
+            root.accessibilityNodeProvider.performAction(id, AccessibilityNodeInfo.ACTION_CLICK, null)
+        }
+        compose.runOnIdle {
+            assertEquals(1, actions)
+            assertFalse(crown.expanded)
+        }
+    }
+
+    @Test
+    fun `an open note closes for good when an action takes its place, even out of sight`() {
+        var action by mutableStateOf<(() -> Unit)?>(null)
+        move(crown, 40, 44)
+        compose.setContent {
+            Box(Modifier.size(250.dp)) { HotspotButton(crown, "Crown", 1, action) }
+        }
+        val button = compose.onNodeWithContentDescription("1. Crown")
+        val note = compose.onNodeWithText("Crown")
+        for (hidden in listOf(false, true)) {
+            button.performClick()
+            note.assertExists()
+            compose.runOnIdle {
+                if (hidden) crown.hide()
+                action = {}
+            }
+            note.assertDoesNotExist()
+            compose.runOnIdle {
+                assertFalse(crown.expanded)
+                move(crown, 40, 44)
+                action = null
+            }
+            note.assertDoesNotExist()
+        }
     }
 
     @Test

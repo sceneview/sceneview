@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,10 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
 
     fun close() {
         point = null
+        closeNote()
+    }
+
+    fun closeNote() {
         if (expanded) selection.value = null
     }
 
@@ -140,20 +145,24 @@ private val NoteLineHeight = 20.sp
 
 /** No invisible clickable or semantics node. Movement only invalidates placement while closed. */
 @Composable
-internal fun HotspotButton(state: HotspotState, text: String, number: Int?) {
+internal fun HotspotButton(state: HotspotState, text: String, number: Int?, onClick: (() -> Unit)? = null) {
+    // An action takes the place of the note. One left open closes for good, even out of sight.
+    if (onClick != null) SideEffect { state.closeNote() }
     val visible by remember(state) { derivedStateOf { state.point != null } }
     if (!visible) return
     val target = state.target
-    val open = state.expanded
+    val open = state.expanded && onClick == null
     Layout(
         modifier = Modifier.fillMaxSize().zIndex(if (open) 1f else 0f),
         content = {
             Box(
-                Modifier.clickable(role = Role.Button) { state.toggle() }
-                    .semantics {
-                        contentDescription = if (number == null) text else "$number. $text"
-                        selected = open
-                    },
+                Modifier.clickable(role = Role.Button) {
+                    if (onClick == null) state.toggle() else if (state.point != null) onClick()
+                }.semantics {
+                    contentDescription = if (number == null) text else "$number. $text"
+                    // TalkBack reads "Not selected" for a closed note. An action has no such state.
+                    if (onClick == null) selected = open
+                },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(

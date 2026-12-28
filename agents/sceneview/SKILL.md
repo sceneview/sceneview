@@ -256,6 +256,38 @@ the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(model
 From 4.88 the path takes the same options as the instance. Use `ModelNode(path, animationName = "Walk")`
 for one clip or `ModelNode(path, apply = { parts.firstOrNull()?.setColor(Color.Red) })` to tint a part on creation.
 
+<!-- next-calls:start -->
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. `AssetLoadState` is in `io.github.sceneview`, `Position`, `Size` and `Direction` in `io.github.sceneview.math`, `ModelThumbnail` in `io.github.sceneview.snapshot`, `ARSceneView` in `io.github.sceneview.ar`, and `Anchor` in `com.google.ar.core`.
+
+```kotlin
+// Inside SceneView { }:
+ModelNode("models/bike.glb") { // positions and sizes in the units of the file
+    Hotspot(Position(y = 0.9f), "Leather saddle") // a dot: a tap opens this note
+    Hotspot(Position(y = 0.3f), "Pedals", onClick = { println("Pedals") }) // a dot: a tap runs your code
+    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+}
+CubeNode(size = Size(0.5f), color = Color.Green) // also SphereNode, CylinderNode, PlaneNode
+LightNode(color = Color.Yellow, direction = Direction(0f, -1f, -1f)) // replaces the default key light
+
+// In your screen:
+SceneView(onTap = { hit -> println(hit.node?.name) }) { } // hit.node is null on the background
+ModelThumbnail("models/bike.glb", contentDescription = "City bike") // a picture, for lists and grids (experimental)
+
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // null off a detected plane
+    anchor?.let { AnchorNode(it) { ModelNode("models/bike.glb") } }
+}
+
+var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+var attempt by remember { mutableIntStateOf(0) }
+SceneView { key(attempt) { ModelNode("https://example.com/bike.glb", onState = { state = it }) } }
+if (state is AssetLoadState.Loading) CircularProgressIndicator()
+if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") } // a new key tries again
+```
+
+A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+<!-- next-calls:end -->
+
 **Let the user tap one part of a model and color it.** Use `ModelNode(path, onPartTap = { hit -> selected = hit.part })`
 (from 4.84 with an instance),
 then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
@@ -264,12 +296,13 @@ gives the whole `ModelNode`; write the materials of `modelNode.materialInstances
 the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
 
 **Add annotations on a 3D model** (Android 4.88+). Write `Hotspot(position, "Crown")` inside
-`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. In `onPartTap`,
+`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. With
+`onClick = { … }` a tap runs your code instead, and the text is only what TalkBack reads. In `onPartTap`,
 when `hit.isExact`, copy `hit.part.node.getLocalPosition(hit.worldPosition)` for the position.
 See [Hotspots on a 3D Model](https://sceneview.dev/docs/recipes/hotspots/) for moving parts.
 
 From 4.88, use `AutoPlacementScene(path)` for a floor or table. Its trailing block adds children
-to the placed model, e.g. `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`.
+to the placed model, like the one of `ModelNode`: `Hotspot`, `TextNode`, other nodes.
 Pass `state` to observe placement. For custom sessions, walls or earlier versions, use `AutoPlacementScene(assetReady = …)`
 with `AutoPlacementModel`.
 The model accepts gestures anywhere on screen. It keeps its authored size up to 10 m.
@@ -345,6 +378,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 | `planeDetection` or `childNodes` on `ARSceneView` | Detection defaults to horizontal and vertical. Set `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces. Declare nodes in the trailing block. |
 | `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
 | `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
+| `ModelLoadState` in `onState` of `ModelNode(path)` | `AssetLoadState.Loading`, `AssetLoadState.Available`, `AssetLoadState.Failed` |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
 `rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.

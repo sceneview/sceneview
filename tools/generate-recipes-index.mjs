@@ -5,6 +5,7 @@
  *   - agents/sceneview/references/recipes.md
  *   - llms.txt
  * and the recipe pages of the site (see tools/recipe-pages.mjs).
+ * It also copies the "next calls" of README.md to the pages that an assistant reads instead of it.
  *
  * Usage:
  *   node tools/generate-recipes-index.mjs          # update the index and the pages
@@ -26,6 +27,8 @@ export const DEFAULT_TARGETS = [
   'agents/sceneview/references/recipes.md',
   'llms.txt',
 ];
+/** The full reference (whence the MCP server and gpt/), sceneview.dev/llms.txt and the skill. */
+export const NEXT_CALLS_TARGETS = ['llms.txt', 'docs/docs/llms-full.txt', 'agents/sceneview/SKILL.md'];
 
 function stripOuterQuotes(value) {
   const trimmed = value.trim();
@@ -89,34 +92,36 @@ export function readRecipes(recipesDir) {
   });
 }
 
-export function replaceBetweenMarkers(content, lines, fileLabel = 'target') {
-  const startMatch = content.match(/^([ \t]*)<!-- recipes-index:start -->/m);
+export function replaceBetweenMarkers(content, lines, fileLabel = 'target', name = 'recipes-index') {
+  const start = `<!-- ${name}:start -->`;
+  const end = `<!-- ${name}:end -->`;
+  const startMatch = content.match(new RegExp(`^([ \\t]*)${start}`, 'm'));
   if (!startMatch) {
-    throw new Error(`Missing start marker ${START_MARKER} in ${fileLabel}`);
+    throw new Error(`Missing start marker ${start} in ${fileLabel}`);
   }
   const indent = startMatch[1];
   const startMarkerEnd = startMatch.index + startMatch[0].length;
   const restAfterStart = content.slice(startMarkerEnd);
 
-  if (restAfterStart.includes(START_MARKER)) {
-    throw new Error(`Multiple start markers ${START_MARKER} in ${fileLabel}`);
+  if (restAfterStart.includes(start)) {
+    throw new Error(`Multiple start markers ${start} in ${fileLabel}`);
   }
 
-  const endMatch = restAfterStart.match(/^[ \t]*<!-- recipes-index:end -->/m);
+  const endMatch = restAfterStart.match(new RegExp(`^[ \\t]*${end}`, 'm'));
   if (!endMatch) {
-    throw new Error(`Missing end marker ${END_MARKER} in ${fileLabel}`);
+    throw new Error(`Missing end marker ${end} in ${fileLabel}`);
   }
   const endMarkerEnd = startMarkerEnd + endMatch.index + endMatch[0].length;
-  if (content.slice(endMarkerEnd).includes(END_MARKER)) {
-    throw new Error(`Multiple end markers ${END_MARKER} in ${fileLabel}`);
+  if (content.slice(endMarkerEnd).includes(end)) {
+    throw new Error(`Multiple end markers ${end} in ${fileLabel}`);
   }
 
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
   const body = lines.map((line) => `${indent}${line}`).join(eol);
   const replacement =
     body.length > 0
-      ? `${eol}${body}${eol}${indent}${END_MARKER}`
-      : `${eol}${indent}${END_MARKER}`;
+      ? `${eol}${body}${eol}${indent}${end}`
+      : `${eol}${indent}${end}`;
 
   return content.slice(0, startMarkerEnd) + replacement + content.slice(endMarkerEnd);
 }
@@ -148,6 +153,19 @@ export function syncRecipesIndex({
   return { recipes, lines, drifted, updated };
 }
 
+export function syncNextCalls({ repoRoot, check = false, targets = NEXT_CALLS_TARGETS }) {
+  const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
+  const block = readme.match(/<!-- next-calls:start -->\n([\s\S]*?)\n<!-- next-calls:end -->/);
+  if (!block) throw new Error('README.md: no next-calls markers');
+  return targets.filter((relPath) => {
+    const absPath = resolve(repoRoot, relPath);
+    const current = readFileSync(absPath, 'utf8');
+    const next = replaceBetweenMarkers(current, block[1].split('\n'), relPath, 'next-calls');
+    if (next !== current && !check) writeFileSync(absPath, next, 'utf8');
+    return next !== current;
+  });
+}
+
 function main(argv) {
   const args = new Set(argv);
   const check = args.has('--check');
@@ -164,14 +182,15 @@ function main(argv) {
   const repoRoot = resolve(scriptDir, '..');
   const { recipes, drifted, updated } = syncRecipesIndex({ repoRoot, check });
   const site = syncRecipePages({ repoRoot, recipes, check });
-  drifted.push(...site.drifted);
-  if (!check) updated.push(...site.drifted);
+  const copies = syncNextCalls({ repoRoot, check });
+  drifted.push(...site.drifted, ...copies);
+  if (!check) updated.push(...site.drifted, ...copies);
 
   if (check) {
     if (drifted.length > 0) {
       for (const file of drifted) {
         console.error(
-          `::error::${file} is out of date with samples/recipes/*.md`,
+          `::error::${file} is out of date with ${copies.includes(file) ? 'README.md' : 'samples/recipes/*.md'}`,
         );
       }
       console.error(

@@ -10,6 +10,7 @@ import {
   formatRecipeEntry,
   parseRecipe,
   replaceBetweenMarkers,
+  syncNextCalls,
   syncRecipesIndex,
 } from './generate-recipes-index.mjs';
 
@@ -125,6 +126,24 @@ test('replaceBetweenMarkers preserves surrounding bytes and respects indentation
       '',
     ].join('\n'),
   );
+});
+
+test('syncNextCalls copies the README block and only reports drift in check mode', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sceneview-next-calls-'));
+  try {
+    const page = (body) => `before\n<!-- next-calls:start -->\n${body}<!-- next-calls:end -->\nafter\n`;
+    const block = '**The next calls.**\n\n```kotlin\nNode {\n    Hotspot()\n}\n```\n';
+    writeFileSync(join(root, 'README.md'), page(block));
+    writeFileSync(join(root, 'copy.txt'), page('stale\n'));
+    const options = { repoRoot: root, targets: ['copy.txt'] };
+    assert.deepEqual(syncNextCalls({ ...options, check: true }), ['copy.txt']);
+    assert.equal(readFileSync(join(root, 'copy.txt'), 'utf8'), page('stale\n'));
+    assert.deepEqual(syncNextCalls(options), ['copy.txt']);
+    assert.equal(readFileSync(join(root, 'copy.txt'), 'utf8'), page(block));
+    assert.deepEqual(syncNextCalls({ ...options, check: true }), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('syncRecipesIndex sorts by file name and detects drift without writing in check mode', () => {

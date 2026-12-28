@@ -57,6 +57,7 @@ internal fun ModelHotspot(
     number: Int?,
     part: String?,
     onOpenChange: (Boolean) -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val layer = LocalHotspots.current
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
@@ -93,7 +94,7 @@ internal fun ModelHotspot(
         if (open) currentOnOpenChange(true)
         onDispose { if (open) currentOnOpenChange(false) }
     }
-    HotspotButton(anchor.state, text, number)
+    HotspotButton(anchor.state, text, number, onClick)
 }
 
 /** Capture the pose while rendering it. A later surface notification must never sample live nodes. */

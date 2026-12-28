@@ -270,6 +270,7 @@ const PREAMBLE_IMPORTS = [
   "io.github.sceneview.math.*",
   "io.github.sceneview.model.*",
   "io.github.sceneview.node.*",
+  "io.github.sceneview.snapshot.ModelThumbnail",
   "io.github.sceneview.texture.*",
   "io.github.sceneview.utils.*",
   "kotlinx.coroutines.*",

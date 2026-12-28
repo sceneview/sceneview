@@ -2127,7 +2127,7 @@ const RULES: Rule[] = [
           const blocks = trailingParameters(call);
           if (
             blocks[0] &&
-            blocks.every((p) => /^\(?@Composable (?:\w+\.)?\(\)->/.test(p?.type ?? ""))
+            blocks.every((p) => /^\(*(?:@Composable )?(?:\w+\.)?\(\)->/.test(p?.type ?? ""))
           ) {
             const hint =
               (parameters.has("onState")
@@ -2135,6 +2135,9 @@ const RULES: Rule[] = [
                 : "") +
               (parameters.has("onPartTap")
                 ? " Handle a part tap with `onPartTap = { hit -> … }`."
+                : "") +
+              (parameters.has("onOpenChange")
+                ? " Hear a note open and close with `onOpenChange = { open -> … }`."
                 : "");
             report(
               `The trailing block of \`${call.name}\` takes no parameter (\`${declared(blocks[0])}\`).${hint}`

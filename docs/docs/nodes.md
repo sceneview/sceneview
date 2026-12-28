@@ -779,8 +779,8 @@ ModelNode(
 ## Hotspot
 
 From 4.88 on Android, add a point of interest directly inside a `ModelNode` in
-`SceneView` or `ARSceneView`, or in the trailing block of `AutoPlacementScene(path)`. A tap opens a note next to the button. The target stays 48 dp
-across when you zoom, and TalkBack reads its text.
+`SceneView` or `ARSceneView`, or in the trailing block of `AutoPlacementScene(path)`. A tap opens a note next to the button, or runs
+your code if you pass `onClick`. The target stays 48 dp across when you zoom, and TalkBack reads its text.
 
 ```kotlin
 SceneView(stage = SceneStage.Studio) {
@@ -798,6 +798,7 @@ SceneView(stage = SceneStage.Studio) {
     number: Int? = null,                    // a plain dot without it
     part: String? = null,
     onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
 )
 ```
 
@@ -808,6 +809,9 @@ SceneView(stage = SceneStage.Studio) {
   or note to close it. The note stays inside `contentPadding`. The button leaves the screen and
   TalkBack when the model hides the point or the 48 dp target no longer fits, and an open note
   comes back with it.
+- `onClick` takes the place of the note: `Hotspot(position, "Crown") { showSheet = true }`. `text`
+  is then only what TalkBack reads. For a price or a name in plain sight, declare a
+  [TextNode](#textnode) beside it.
 - Occlusion uses this model's own triangles, including glass. Other objects and AR depth do
   not hide it. A Draco or meshopt file has no triangles to read: the button stays in front, and
   Logcat says so. On a translucent surface,
