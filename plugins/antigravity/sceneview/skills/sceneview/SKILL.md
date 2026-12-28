@@ -22,8 +22,8 @@ SceneView is a declarative 3D and AR SDK. One mental model across every platform
   `SceneView(stage = SceneStage.Studio) { … }` (`import io.github.sceneview.SceneStage`):
   see-through background, contact shadow, three-quarter framing. Without `stage`, and in every
   earlier version, the view is opaque black and front-on.
-  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.84.0` and
-  `io.github.sceneview:arsceneview:4.84.0`.
+  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.85.0` and
+  `io.github.sceneview:arsceneview:4.85.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI
   views from the [`sceneview`](https://github.com/sceneview/sceneview) monorepo
   via Swift Package Manager (tag `4.68.0`). RealityKit renderer.
@@ -49,8 +49,8 @@ A project made from Google's current Compose template needs one dependency and n
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.84.0") // AR. It includes the 3D library
-    // 3D only: implementation("io.github.sceneview:sceneview:4.84.0")
+    implementation("io.github.sceneview:arsceneview:4.85.0") // AR. It includes the 3D library
+    // 3D only: implementation("io.github.sceneview:sceneview:4.85.0")
 }
 ```
 
@@ -180,7 +180,7 @@ or needs AR, custom materials or post-processing, use the platform-native API in
 this façade will not grow to cover them.
 
 ```kotlin
-// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.84.0")
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.85.0")
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Android demo — Lighting**: added an on-stage `Image | Studio | Sun` switcher above the dock, placed the watch on a seamless studio backdrop with cast shadows in `Studio` and `Sun`, opened `Sun` on steady Golden Hour until Time of day is moved, and synchronized sky, lighting, shadow, and status label switches so transitions stay consistent ([#6193](https://github.com/sceneview/sceneview/pull/6193)).
