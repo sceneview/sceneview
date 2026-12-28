@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
@@ -8,8 +9,16 @@ import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SplatNode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,6 +121,34 @@ class StageGroundTest {
         val shadow = shadowsUnder(cube(y = 0.2f), ground).single()
 
         assertEquals("the ground is under the cube", 0f, shadow.worldPosition.y, NEAR)
+    }
+
+    @Test
+    fun aSceneAtRestWakesNobodyUntilItsNextFrame() = runBlocking {
+        val scan = withContext(Dispatchers.Main) {
+            scan(scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f)).also { shadowsUnder(it) }
+        }
+        val ground = grounds.last()
+        val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
+        try {
+            // Looked at until it has settled, then no more for a whole second.
+            val asleep = withTimeoutOrNull(15_000) {
+                var looks = 0
+                while (looks == 0 || looks != ground.looks) {
+                    looks = ground.looks
+                    delay(1_000)
+                }
+                looks
+            }
+            assertNotNull("a scene at rest is still looked at", asleep)
+
+            withContext(Dispatchers.Main) { ground.follow(listOf(scan)) }
+
+            val awake = withTimeoutOrNull(10_000) { while (ground.looks == asleep) delay(50) }
+            assertNotNull("a frame wakes it", awake)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     private companion object {

@@ -25,6 +25,7 @@ import io.github.sceneview.node.ViewNode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -278,6 +279,15 @@ internal class StageGround(
     private var decoder: Material? = null
     private var destroyed = false
     private var floorY = 0f
+
+    /** One frame was drawn since [keepSilhouettes] last looked. */
+    private val followed = Channel<Unit>(Channel.CONFLATED)
+
+    /** How many times [keepSilhouettes] looked at the objects, for a test of a scene at rest. */
+    @Volatile
+    internal var looks = 0
+        private set
+
     private val supported = engine.activeFeatureLevel != Engine.FeatureLevel.FEATURE_LEVEL_0 &&
         Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)
 
@@ -358,6 +368,7 @@ internal class StageGround(
         val floor = all.bounds.takeUnless { it.isEmpty }
         floor?.let { floorY = it.min.y }
         for (patch in patches.values) place(patch, floor)
+        followed.trySend(Unit)
     }
 
     /** Whether [node] or something under it has a box to cast a shadow from. */
@@ -580,12 +591,14 @@ internal class StageGround(
 
     /**
      * Takes the silhouettes, one object at a time, each once its shape has held for
-     * [StageShadowLook.stillMillis], whether the object stands or turns about the vertical. Runs until cancelled; a scene at rest costs it a check of a
-     * few fields eight times a second and no frame.
+     * [StageShadowLook.stillMillis], whether the object stands or turns about the vertical. Runs
+     * until cancelled, and sleeps while the scene rests: nothing changes without a frame, and
+     * waking up eight times a second to see it took 5 % of a core of an entry-level phone.
      */
     suspend fun keepSilhouettes() = coroutineScope {
         while (!destroyed) {
             delay(120)
+            looks++
             val now = SystemClock.uptimeMillis()
             val patch = patches.values.firstOrNull { wantsSilhouette(it, now) }
             if (patch != null) {
@@ -597,13 +610,19 @@ internal class StageGround(
                 continue
             }
             // An object raised or lowered keeps its silhouette: only the picture is drawn again.
-            patches.values.firstOrNull { p ->
+            val moved = patches.values.firstOrNull { p ->
                 // Once it rests: an object that bobs up and down is not drawn again on every beat.
                 now - p.changedAt >= StageShadowLook.stillMillis &&
                     p.visible && p.shape?.bitmap != null && p.fadeBitmap == null &&
                     p.shown === p.shape?.bitmap &&
                     abs(p.lift - (p.shape?.bakedLift ?: 0f)) > 0.02f
-            }?.let { p -> p.shape?.let { bake(this, p, it) } }
+            }
+            if (moved != null) {
+                moved.shape?.let { bake(this, moved, it) }
+                continue
+            }
+            // No object is still settling, and none has anything to come.
+            if (patches.values.all { now - it.changedAt >= StageShadowLook.stillMillis }) followed.receive()
         }
     }
 
