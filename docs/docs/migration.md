@@ -133,6 +133,9 @@ If your code corrected this by writing their `position` or `transform` in the fr
 that code, or write `worldTransform` instead. A camera or a light directly under the scene of the file
 does not change.
 
+A camera under a scaled node also draws without that scale, as glTF asks: its `near` and `far` are in
+meters, whatever the scale above it.
+
 ---
 
 ## SceneView 4.86.x → 4.87 (Android)
