@@ -56,6 +56,28 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
+
+When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit
+stayed on the first one, so a drag did nothing on screen. The camera you pass is now the one that
+moves, as if the scene had started with it: the default orbit turns it around the origin, from where
+it stands. Each camera keeps its own orbit when you go back to it.
+
+- **If the other camera must stay still, or your code moves it,** pass `cameraManipulator = null` with
+  it:
+
+```kotlin
+val orbit = rememberCameraManipulator()
+SceneView(
+    cameraNode = if (playing) filmCamera else freeCamera,
+    cameraManipulator = if (playing) null else orbit,
+) { ModelNode(instance) }
+```
+
+- **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
+  view. Pass one manipulator per camera to keep a view for each.
+- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too.
+
 ---
 
 ## SceneView 4.86.x → 4.87 (Android)

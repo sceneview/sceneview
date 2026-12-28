@@ -371,7 +371,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = remember { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once, never rebuilt
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = remember(cameraNode) { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once; one orbit per camera
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,   // In-app video recording (no MediaProjection) — see "Capture the scene"
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -6040,6 +6040,14 @@ SceneView(cameraNode = rememberCameraNode(engine) {
     lookAt(Position(0f, 0f, 0f))
 })
 
+// Two views. A drag turns the camera on screen, and each one keeps its own orbit (from 4.88)
+val front = rememberCameraNode(engine)
+val high = rememberCameraNode(engine) { position = Position(y = 3f, z = 2f) }
+var fromAbove by remember { mutableStateOf(false) }
+SceneView(cameraNode = if (fromAbove) high else front)
+// A `cameraManipulator` that you pass moves whichever camera is on screen: pass one per camera.
+// `cameraManipulator = null` leaves the camera where you placed it, or where your code moves it.
+
 // Main light shortcut (apply block is LightNode.() -> Unit). The default is 10,000 lux
 SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
 
@@ -6257,7 +6265,7 @@ they all target the origin (#2873).
   does **not** set the distance.
 - **Omitting `orbitHomePosition` does not give you Filament's `(0, 0, 1)` default.** `SceneView`'s
   own default manipulator (the `cameraManipulator` argument left out) starts at the camera node's
-  position — `(0, 0.4, 2.75)`, i.e. ≈ 2.78 m, for the default `CameraNode` — and reads it once.
+  position — `(0, 0.4, 2.75)`, i.e. ≈ 2.78 m, for the default `CameraNode` — and reads it once per camera.
   Don't pass `orbitHomePosition = cameraNode.worldPosition` yourself: the manipulator is keyed on
   `orbitHomePosition`, that value changes on every orbit, and each recomposition would rebuild the
   manipulator under the user's finger (#4838).

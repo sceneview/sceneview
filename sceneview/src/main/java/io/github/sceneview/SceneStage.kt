@@ -315,7 +315,7 @@ internal object StageDefaults {
 internal fun rememberStageCameraManipulator(
     cameraNode: CameraNode
 ): CameraGestureDetector.CameraManipulator =
-    rememberDefaultCameraManipulator(initialEyePosition = cameraNode.worldPosition)
+    rememberDefaultCameraManipulator(cameraNode)
         .also { StageDefaults.mark(it) }
 
 /**

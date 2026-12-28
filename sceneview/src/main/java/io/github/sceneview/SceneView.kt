@@ -202,9 +202,13 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param fillLightNode         Secondary fill light (softer ambient — opposite-side directional
  *                              at ~30% main intensity). Use [rememberFillLightNode] or pass `null`
  *                              for a single-light setup.
- * @param cameraNode            Active rendering camera. Use [rememberCameraNode].
+ * @param cameraNode            Active rendering camera. Use [rememberCameraNode]. Pass another one to
+ *                              change the view: gestures then move that one. See [cameraManipulator].
  * @param collisionSystem       Hit-testing and collision system. Use [rememberCollisionSystem].
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
+ *                              The default one orbits the origin from where [cameraNode] stands, and
+ *                              each camera has its own. One that you pass moves whichever camera is
+ *                              active. `null` leaves the camera where you placed it.
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
  * @param viewNodeWindowManager Optional shared window for [SceneScope.ViewNode]. By default the first
@@ -1192,6 +1196,8 @@ fun SceneView(
     }
 
     LaunchedEffect(engine, renderer, view, scene) {
+        // The camera the last frame moved.
+        var lastCamera: CameraNode? = null
         while (true) {
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
@@ -1228,12 +1234,8 @@ fun SceneView(
                     val policy = currentFrameRatePolicy.value
                     var cameraMoved = false
                     var cameraPending = false
-                    // Another camera is the stage's to frame. Without a framing stage, the loop
-                    // stays with the first one: the default orbit is built once, around it, and
-                    // would take the other camera away from where the app placed it.
                     @Suppress("NAME_SHADOWING")
-                    val cameraNode =
-                        if (stageState.plan.framing) currentCameraNode.value else cameraNode
+                    val cameraNode = currentCameraNode.value
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
@@ -1324,6 +1326,12 @@ fun SceneView(
                             autoCenterState.maybeCenter(contentRoot)
                         }
 
+                        // Another camera starts as the first one did: fitted if the scene is, and
+                        // at the pose of its manipulator without a glide between the two.
+                        val cameraReplaced = lastCamera != null && lastCamera !== cameraNode
+                        lastCamera = cameraNode
+                        if (cameraReplaced) autoFitState.reset()
+
                         // Library-level auto-fit camera framing (#1439). Drives the `autoFitContent`
                         // parameter: moves the camera so the content fills the viewport. Only applied
                         // when there is NO camera manipulator — an active orbit manipulator owns the
@@ -1393,6 +1401,7 @@ fun SceneView(
                             stageState.manipulatorOr(currentCameraManipulator.value)
                         if (manipulatorNow == null) cameraSwapContinuity.clearSource()
                         manipulatorNow?.let { manipulator ->
+                            if (cameraReplaced) cameraSwapContinuity.cutTo(manipulator)
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen
                             // onto its own live pose instead of cutting to it.
@@ -2639,9 +2648,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -2728,9 +2735,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -2814,9 +2819,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -2896,9 +2899,7 @@ fun Scene(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,

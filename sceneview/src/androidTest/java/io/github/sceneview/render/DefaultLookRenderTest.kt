@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import com.google.android.filament.Skybox
 import com.google.android.filament.View
@@ -33,6 +33,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.createEnvironment
 import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
@@ -43,6 +44,7 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
@@ -299,6 +301,94 @@ class DefaultLookRenderTest {
             val after = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_second_camera") }
             assertTrue("the second camera shows another picture", StageScreen.same(before, after))
         }
+    }
+
+    /** No stage here: the default orbit goes to the camera on screen, and each camera has its own. */
+    @Test
+    fun a_finger_turns_the_camera_that_replaced_another() {
+        StageScreen(dark = false).use { screen ->
+            var second by mutableStateOf(false)
+            fun shoot(name: String) = screen.shoot(name) { loaded ->
+                val engine = rememberEngine()
+                val cameras = listOf(rememberCameraNode(engine), rememberCameraNode(engine) { fromTheLeft() })
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    cameraNode = cameras[if (second) 1 else 0],
+                    onFrame = shown(loaded),
+                ) { Cube(loaded) }
+            }
+            second = true
+            val fromTheStart = shoot("swap_second_from_the_start")
+            second = false
+            val first = shoot("swap_first")
+            second = true
+            val replaced = screen.next("swap_second")
+            assertTrue("not the view of a scene that starts with it", StageScreen.same(fromTheStart, replaced))
+            screen.swipe()
+            val turned = screen.next("swap_second_turned")
+            assertFalse("the finger does not turn the camera on screen", StageScreen.same(replaced, turned))
+            second = false
+            assertTrue("the finger turned the other camera", StageScreen.same(first, screen.next("swap_back")))
+            second = true
+            assertTrue("the camera lost its orbit", StageScreen.same(turned, screen.next("swap_again")))
+        }
+    }
+
+    @Test
+    fun a_camera_that_replaces_another_is_fitted_moved_or_left_as_the_first_one() {
+        StageScreen(dark = false).use { screen ->
+            // The one manipulator of the app moves the camera on screen: the same view through both.
+            val (orbit, orbitNext) = screen.swap("swap_own_orbit") { loaded, engine, camera ->
+                SceneView(
+                    Modifier.fillMaxSize(), engine = engine, cameraNode = camera, onFrame = shown(loaded),
+                    cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+                ) { Cube(loaded) }
+            }
+            assertTrue("the manipulator stayed on the first camera", StageScreen.same(orbit, orbitNext))
+            // Without one, the camera stands where the app placed it...
+            val (still, stillNext) = screen.swap("swap_no_orbit") { loaded, engine, camera ->
+                SceneView(
+                    Modifier.fillMaxSize(), engine = engine, cameraNode = camera, onFrame = shown(loaded),
+                    cameraManipulator = null,
+                ) { Cube(loaded) }
+            }
+            assertFalse("the second camera was moved", StageScreen.same(still, stillNext))
+            // ...unless the scene fits its camera to the content.
+            val (_, fitNext) = screen.swap("swap_fit") { loaded, engine, camera ->
+                SceneView(
+                    Modifier.fillMaxSize(), engine = engine, cameraNode = camera, onFrame = shown(loaded),
+                    cameraManipulator = null, autoFitContent = true,
+                ) { Cube(loaded) }
+            }
+            assertFalse("the second camera was not fitted", StageScreen.same(stillNext, fitNext))
+        }
+    }
+
+    private fun CameraNode.fromTheLeft() {
+        position = Position(x = -2.2f, y = 1.2f, z = 2.6f)
+        lookAt(Position())
+    }
+
+    /** What the scene shows with its first camera, then with one that stands on the left. */
+    private fun StageScreen.swap(
+        name: String,
+        scene: @Composable (AtomicInteger, Engine, CameraNode) -> Unit,
+    ): Pair<Bitmap, Bitmap> {
+        var second by mutableStateOf(false)
+        val first = shoot(name) { loaded ->
+            val engine = rememberEngine()
+            val cameras = listOf(rememberCameraNode(engine), rememberCameraNode(engine) { fromTheLeft() })
+            scene(loaded, engine, cameras[if (second) 1 else 0])
+        }
+        second = true
+        return first to next("${name}_second")
+    }
+
+    /** What is on screen once a change made just before has reached it. */
+    private fun StageScreen.next(name: String): Bitmap {
+        Thread.sleep(1_000)
+        return captureSettled().also { comparator.saveToDisk(it, name) }
     }
 
     private fun assertAppInTheCorners(shot: Bitmap) {

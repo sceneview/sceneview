@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Gestures move the camera on screen after you replace `cameraNode` ([#6269](https://github.com/sceneview/sceneview/pull/6269)).** A `SceneView` showed the new camera and kept its manipulator and its fit on the first one, so a drag did nothing. The camera you pass now starts as the first one did, with its own orbit, and finds that orbit again when you come back to it. **Breaking:** a camera that must stay still, or that your code moves, needs `cameraManipulator = null`, and a manipulator that you share between cameras moves the one on screen.

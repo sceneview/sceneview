@@ -14,6 +14,8 @@ import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.FilamentWithoutJni
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -25,6 +27,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Which inputs rebuild the manipulator `rememberCameraManipulator` returns (#4838), run in a real
@@ -167,25 +170,61 @@ class CameraManipulatorInputsTest {
     // ---------------------------------------------------------------- SceneView's default
 
     @Test
-    fun `SceneView's default manipulator ignores the live camera position it starts from`() =
-        runTest {
-            // SceneView passes `cameraNode.worldPosition`, which follows the manipulator: it
-            // changes on every orbit, and a rebuild per recomposition would re-home the camera.
-            val host = Host(this) {
-                rememberDefaultCameraManipulator(initialEyePosition = eye) { build(it) }
-            }
-            val first = host.manipulator
+    @Config(
+        instrumentedPackages = ["com.google.android.filament"],
+        shadows = [SceneScopeTransformTest.IdentityTransforms::class],
+    )
+    fun `SceneView's default orbit belongs to the camera and not to where it stands`() = runTest {
+        val first = Camera(EYE)
+        val second = Camera(Position(2f, 1f, 1f))
+        var camera by mutableStateOf<CameraNode>(first)
+        val host = Host(this) { rememberDefaultCameraManipulator(camera) { build(it) } }
+        val orbit = host.manipulator
 
-            host.eye = Position(1f, 0.4f, 2.5f) // the user orbited
-            host.frame()
-            host.unrelated++
-            host.frame()
+        // The camera follows the manipulator: it moves on every orbit, and a rebuild per
+        // recomposition would re-home it.
+        first.worldPosition = Position(1f, 0.4f, 2.5f)
+        host.unrelated++
+        host.frame()
+        assertSame(orbit, host.manipulator)
 
-            assertSame(first, host.manipulator)
-            assertEquals(listOf(EYE), host.builtWith)
-        }
+        camera = second
+        host.frame()
+        assertNotSame(orbit, host.manipulator)
+        assertEquals(listOf(EYE, Position(2f, 1f, 1f)), host.builtWith)
+
+        camera = first
+        host.frame()
+        assertSame("the orbit it was left on", orbit, host.manipulator)
+    }
+
+    @Test
+    @Config(
+        instrumentedPackages = ["com.google.android.filament"],
+        shadows = [SceneScopeTransformTest.IdentityTransforms::class],
+    )
+    fun `a camera placed while another one was active orbits from its new place`() = runTest {
+        val first = Camera(EYE)
+        var camera by mutableStateOf<CameraNode>(first)
+        val host = Host(this) { rememberDefaultCameraManipulator(camera) { build(it) } }
+        camera = Camera(Position(2f, 1f, 1f))
+        host.frame()
+
+        val place = Position(z = 5f)
+        first.transform = Transform(position = place)
+        first.worldPosition = place
+        camera = first
+        host.frame()
+
+        assertEquals(place, host.builtWith.last())
+        assertEquals(3, host.builtWith.size)
+    }
 
     // ---------------------------------------------------------------- harness
+
+    private class Camera(eye: Position) : CameraNode(FilamentWithoutJni.engine(), 1) {
+        override var worldPosition = eye
+    }
 
     private class FakeManipulator : CameraGestureDetector.CameraManipulator {
         override fun setViewport(width: Int, height: Int) = Unit
