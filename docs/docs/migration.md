@@ -56,6 +56,31 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### `splatCount` draws the whole cloud, softer ([#6265](https://github.com/sceneview/sceneview/pull/6265))
+
+The code is the same, the picture is not. `SplatNode(splatCount = n)` used to leave out the splats
+closest to the camera, which cut the scan open. It now merges neighbors until `n` splats draw all of
+it.
+
+- **If you set it for speed,** it still saves vertices, sorting and more than half of the pixels of the
+  whole scan. It fills more than before at the same count: what was cut out is now there. You can remove
+  it. `SplatNode` measures the phone, and keeps its frames short on one that falls behind.
+- **If you used it to hide a part of the scan or to reveal it,** say which splats to draw:
+
+```kotlin
+SceneView {
+    // Only the splats above the height the slider asks for.
+    SplatNode(
+        splatCloud = cloud,
+        shownSplats = remember(cloud, height) {
+            BooleanArray(cloud.count) { cloud.positions[it * 3 + 1] > height }
+        },
+    )
+}
+```
+
+The change shows a frame or two later, once the splats are merged; `0` still hides the scan at once.
+
 ---
 
 ## SceneView 4.86.x → 4.87 (Android)
@@ -85,28 +110,6 @@ Remove the manager and the theme you repeated inside the panel. Three things dif
 - **Light:** the panel keeps its UI colors. For scene lighting, set `unlit = false`.
 
 If you have a custom window, pass `viewNodeWindowManager` only to the scene.
-
-### `splatCount` draws the whole cloud, softer ([#6265](https://github.com/sceneview/sceneview/pull/6265))
-
-The code is the same, the picture is not. `SplatNode(splatCount = n)` used to leave out the splats
-closest to the camera, which cut the scan open. It now merges neighbors until `n` splats draw all of
-it. If you set it for speed, there is nothing to change.
-
-If you used it to hide a part of the scan or to reveal it, say which splats to draw:
-
-```kotlin
-SceneView {
-    // Only the splats above the height the slider asks for.
-    SplatNode(
-        splatCloud = cloud,
-        shownSplats = remember(cloud, height) {
-            BooleanArray(cloud.count) { cloud.positions[it * 3 + 1] > height }
-        },
-    )
-}
-```
-
-The change shows a frame or two later, once the splats are merged; `0` still hides the scan at once.
 
 ---
 

@@ -51,7 +51,10 @@ internal class SplatTexels(cloud: SplatCloud, textureSize: Int) {
  */
 internal class SplatLevels(private val cloud: SplatCloud, private val textureSize: Int) {
 
-    /** Only for a cloud that had to be drawn with fewer splats, and then kept. */
+    /**
+     * Built the first time the cloud is drawn with fewer splats, and then kept: 8 bytes per splat. A
+     * cloud too large for the first frames starts that way on every device.
+     */
     private var tree: SplatTree? = null
 
     /** The cloud's own splats, ready to upload. */
