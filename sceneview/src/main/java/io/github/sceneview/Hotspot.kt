@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import com.google.android.filament.Renderer
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
@@ -96,33 +97,82 @@ internal fun ModelHotspot(
     HotspotButton(anchor.state, text, number)
 }
 
-/** A read-only observer of presented frames. Opening or moving a button invalidates Compose only. */
+/** Capture the pose while rendering it. A later surface notification must never sample live nodes. */
 internal class HotspotLayer(private val camera: CameraNode, private val trackedSession: (() -> Any?)?) {
+    private class Projection(val time: Long, val bounds: IntRect) {
+        val points = mutableMapOf<HotspotState, IntOffset?>()
+
+        fun show() = points.forEach { (state, pixel) ->
+            if (pixel == null) state.hide() else state.show(pixel, bounds)
+        }
+    }
+
     private val anchors = mutableListOf<HotspotAnchor>()
-    private var shown: View? = null
+    private val pending = ArrayDeque<Projection>()
+    private var lastView: View? = null
+    val active get() = anchors.isNotEmpty()
+    val waiting get() = pending.isNotEmpty()
     val selection = mutableStateOf<HotspotState?>(null)
 
     fun add(anchor: HotspotAnchor) {
         anchors.add(anchor)
-        // The last frame may already be the last one for minutes.
-        shown?.let { anchor.update(frame(it)) }
+        val frame = frame(lastView ?: return)
+        val pixel = anchor.project(frame)
+        // Loading the triangles can finish after the last submission, even after the loop parks.
+        val last = pending.lastOrNull()
+        if (last != null) last.points[anchor.state] = pixel
+        else if (frame != null && pixel != null) anchor.state.show(pixel, frame.bounds)
     }
 
     fun remove(anchor: HotspotAnchor) {
         anchors.remove(anchor)
+        pending.forEach { it.points.remove(anchor.state) }
+        if (!active) pending.clear()
         anchor.state.close()
     }
 
     fun clear() {
-        shown = null
+        lastView = null
+        pending.clear()
         anchors.forEach { it.state.hide() }
     }
 
-    fun presented(view: View) {
-        shown = view
-        if (anchors.isEmpty()) return
+    fun submitted(view: View, time: Long) {
+        lastView = view
+        if (!active) return
         val frame = frame(view)
-        anchors.forEach { it.update(frame) }
+        val projection = Projection(time, frame?.bounds ?: IntRect.Zero)
+        anchors.forEach { projection.points[it.state] = it.project(frame) }
+        // Keep room for the two frames in flight and two queued buffers. A TextureView can
+        // skip buffers or stop consuming them while offscreen.
+        if (pending.size == 4) pending.removeFirst()
+        pending.addLast(projection)
+    }
+
+    fun shown(time: Long) {
+        // A producer without EGL_ANDROID_presentation_time stamps the buffer at queue time.
+        val index = pending.indexOfLast { it.time <= time }
+        if (index >= 0) showThrough(index)
+    }
+
+    /**
+     * Filament 1.77.3 FrameSkipper keeps two GPU fences. Accepting frame N retired N-2.
+     * After endFrame, hasGpuFallenBehind checks the fence of N-1 with a zero timeout.
+     * Advance only on submissions, so a busy GPU or an idle scene costs no extra ticks.
+     */
+    fun surfaceSubmitted(renderer: Renderer) {
+        if (pending.size < 2) return
+        if (!renderer.hasGpuFallenBehind()) showThrough(pending.lastIndex - 1)
+        else if (pending.size == 3) showThrough(0)
+    }
+
+    fun settle() {
+        if (waiting) showThrough(pending.lastIndex)
+    }
+
+    private fun showThrough(index: Int) {
+        repeat(index) { pending.removeFirst() }
+        pending.removeFirst().show()
     }
 
     private fun frame(view: View): HotspotFrame? {
@@ -141,16 +191,15 @@ internal class HotspotAnchor(
     private val position: Position,
     val state: HotspotState,
 ) {
-    fun update(frame: HotspotFrame?) {
+    fun project(frame: HotspotFrame?): IntOffset? {
         if (frame == null || model.isDestroyed || model.isModelDestroyed || target.isDestroyed ||
             model.attachedScene == null || !model.isVisible || !target.isVisible
-        ) return state.hide()
+        ) return null
 
         // getWorldPosition reads the live glTF transform, including the pose written by the
         // animator this frame, ancestor transforms and any change of pivot from centerOrigin.
         val point = target.getWorldPosition(position)
-        val pixel = frame.project(point, length(model.worldSize), model::occludes) ?: return state.hide()
-        state.show(pixel, frame.bounds)
+        return frame.project(point, length(model.worldSize), model::occludes)
     }
 }
 
