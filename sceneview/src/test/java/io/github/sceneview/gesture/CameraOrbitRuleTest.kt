@@ -20,6 +20,28 @@ class CameraOrbitRuleTest {
         state: CameraDoubleTapState = CameraDoubleTapState(),
     ) = state.target(pose, home, radius, policy, zoomIn, 2f, min, max) { hit }
 
+    @Test fun orbitFollowsTheFractionOfTheViewportAtAnyEventRate() {
+        for (width in listOf(360, 1080, 1440, 2160)) for (steps in listOf(1, 30, 120)) {
+            var pose = home
+            val scale = orbitPixelScale(width, width * 16 / 9)
+            var previous = 0
+            repeat(steps) { i ->
+                val x = width * (i + 1) / steps
+                val dx = (x - previous) * scale
+                pose = orbitByDrag(pose, dx, -dx / 10f, OrbitPitchLimit.FreeOrbit, home.pitch)
+                previous = x
+            }
+            assertEquals(home.yaw - 3.24f, pose.yaw, 1e-5f)
+            assertEquals(home.pitch + 0.324f, pose.pitch, 1e-5f)
+            assertEquals(home.pivot, pose.pivot)
+            assertEquals(home.distance, pose.distance, 0f)
+        }
+        assertEquals(1f, orbitPixelScale(0, 0), 0f)
+        assertEquals(1f, orbitPixelScale(1080, 2400), 0f)
+        assertEquals("a phone on its side", 1f, orbitPixelScale(2400, 1080), 0f)
+        assertEquals("a card", 3f, orbitPixelScale(1080, 360), 0f)
+    }
+
     @Test fun nearHomeRequiresBothDistanceAndPivot() {
         assertTrue(isNearCameraHome(home.copy(distance = 4.3f,
             pivot = home.pivot + Position(0.1f, 0f, 0f)), home, 2f))

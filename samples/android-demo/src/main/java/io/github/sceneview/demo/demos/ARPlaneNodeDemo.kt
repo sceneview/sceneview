@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -586,14 +585,12 @@ private fun NodeScope.SurfaceBadge(
     position: Position,
     cameraPositionProvider: () -> Position,
 ) {
-    val badgeFontSize = PlaneNodeShowcase.badgeFontSizePx(text)
     TextNode(
         text = text,
-        fontSize = badgeFontSize,
-        textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
-        backgroundColor = SceneViewTokens.ArOverlay.scrimLight.toArgb(),
-        widthMeters = BADGE_WIDTH_METERS,
-        heightMeters = BADGE_HEIGHT_METERS,
+        color = SceneViewTokens.ArOverlay.onScrim,
+        backgroundColor = SceneViewTokens.ArOverlay.scrimLight,
+        maxWidth = BADGE_WIDTH_METERS,
+        height = BADGE_HEIGHT_METERS,
         position = position,
         cameraPositionProvider = cameraPositionProvider,
         apply = { configurePlaneOverlayNode(this, BADGE_PRIORITY) },
@@ -862,7 +859,7 @@ private const val CONTOUR_HALF_WIDTH_METERS = 0.006f
 private const val CONTOUR_OFFSET_METERS = 0.004f
 private const val HORIZ_LIFT_METERS = 0.005f
 private const val WALL_LIFT_METERS = 0.012f
-/** Exact 4:1 ratio matching `TextNode`'s default 512×128 bitmap so text never stretches. */
+/** Maximum space for a localized surface badge. */
 private const val BADGE_WIDTH_METERS = 0.32f
 private const val BADGE_HEIGHT_METERS = 0.08f
 private const val BADGE_GAP_METERS = 0.06f

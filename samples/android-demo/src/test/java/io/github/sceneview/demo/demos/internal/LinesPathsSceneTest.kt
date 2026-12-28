@@ -405,7 +405,7 @@ class LinesPathsSceneTest {
     }
 
     @Test
-    fun `text nodes match the 4 to 1 canvas aspect and the dimension shaft clears its pill`() {
+    fun `label slots have a 4 to 1 aspect and the dimension shaft clears its pill`() {
         assertEquals(4f, LinesPathsScene.CURVE_LABEL_WIDTH / LinesPathsScene.CURVE_LABEL_HEIGHT, 1e-4f)
         assertEquals(4f, LinesPathsScene.ELEVATION_LABEL_WIDTH / LinesPathsScene.ELEVATION_LABEL_HEIGHT, 1e-4f)
         assertEquals(4f, LinesPathsScene.GROUND_LABEL_WIDTH / LinesPathsScene.GROUND_LABEL_HEIGHT, 1e-4f)

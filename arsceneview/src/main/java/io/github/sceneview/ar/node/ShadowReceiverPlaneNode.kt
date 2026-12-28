@@ -97,6 +97,7 @@ open class ShadowReceiverPlaneNode(
      */
     val materialInstance = material.defaultInstance.apply {
         setParameter(MATERIAL_SHADOW_INTENSITY, shadowIntensity.coerceIn(0.0f, 1.0f))
+        setParameter("groundScale", 0f, 0f) // Keep the tracked polygon and its 5 mm lift.
         // Under soft shadows Filament draws every receiver into the shadow map, castShadows(false)
         // or not: a table would lay a dark slab on the floor below it (#6001).
         setCullingMode(cullingMode, CullingMode.FRONT_AND_BACK)

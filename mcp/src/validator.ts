@@ -1191,27 +1191,32 @@ const RULES: Rule[] = [
     id: "api/shape-color-type",
     severity: "error",
     check(code) {
-      if (!/\bcolor\s*=/.test(code)) return [];
+      if (!/\b(?:color|backgroundColor)\s*=/.test(code)) return [];
       const wrongImport =
         /^\s*import (?:android\.graphics|io\.github\.sceneview\.math)\.Color\s*$/m.test(code);
       const issues: ValidationIssue[] = [];
       for (const call of composableCalls(code)) {
-        if (!call.names.includes("color") || call.names.includes("materialInstance")) continue;
+        if (call.names.includes("materialInstance")) continue;
         const params = call.overloads.flat().map((p) => p.name);
-        if (!params.includes("materialInstance") || !params.includes("color")) continue;
-        const color = call.args.find((arg) => /^color\s*=/.test(arg))?.replace(/^color\s*=\s*/, "");
-        if (!color) continue;
-        const otherColor =
-          /^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
-          /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
-          /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
-          (wrongImport && /^Color\b/.test(color));
-        if (!otherColor) continue;
+        const label = call.name === "TextNode";
+        if (!label && !(params.includes("materialInstance") && params.includes("color"))) continue;
+        const name = (label ? ["color", "backgroundColor"] : ["color"]).find((name) => {
+          const prefix = new RegExp(`^${name}\\s*=\\s*`);
+          const color = call.args.find((arg) => prefix.test(arg))?.replace(prefix, "");
+          return (
+            color !== undefined &&
+            (/^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
+              /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
+              /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
+              (wrongImport && /^Color\b/.test(color)))
+          );
+        });
+        if (!name) continue;
         const migration = params.includes("vertexColor") ? VERTEX_COLOR_HINT : "";
         issues.push({
           severity: "error",
           rule: "api/shape-color-type",
-          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`color = Color.Red\` or \`color = Color(0xFFFF0000)\`.${migration}`,
+          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`${name} = Color.Red\` or \`${name} = Color(0xFFFF0000)\`.${migration}`,
           line: call.line,
         });
       }
@@ -2048,8 +2053,19 @@ const RULES: Rule[] = [
             );
           }
         }
+        const fixedLabel = (name: string) =>
+          call.name === "TextNode" &&
+          ["fontSize", "textColor", "heightMeters", "widthMeters"].includes(name);
+        if (
+          call.names.some(fixedLabel) ||
+          (call.name === "TextNode" && call.positional > 1 && /^[\d.]+f?$/.test(call.args[1]))
+        ) {
+          report(
+            '`TextNode` fits its text since 4.88. Write `TextNode("Hi", color = Color.Red, height = 0.2f)`, with a Compose color for `textColor` and `backgroundColor`, and meters for `height` and `maxWidth`, which replace `fontSize`, `heightMeters` and `widthMeters`.'
+          );
+        }
         for (const name of call.names) {
-          if (parameters.has(name) || (isNode && name === "engine")) continue;
+          if (parameters.has(name) || (isNode && name === "engine") || fixedLabel(name)) continue;
           // Only deprecated overloads take these arguments. Their own rules explain the migration.
           if (name === "windowManager" && call.name === "ViewNode") continue;
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;

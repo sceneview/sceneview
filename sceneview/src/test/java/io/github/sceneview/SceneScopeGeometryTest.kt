@@ -38,6 +38,9 @@ import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.ImageNode
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
 import io.github.sceneview.node.NodeMaterialTest
+import io.github.sceneview.node.SphereNode
+import io.github.sceneview.node.TextNode
+import io.github.sceneview.node.TorusNode
 import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.node.VideoNode
 import io.github.sceneview.testing.HeadlessComposition
@@ -100,6 +103,43 @@ class SceneScopeGeometryTest {
                 stillBound += instance.nativeObject
             }
         }
+    }
+
+    @Test
+    fun `round shapes adapt by default and a single explicit count locks the grid`() = runTest {
+        var slices by mutableStateOf(0)
+        var radius by mutableStateOf(1f)
+        val composition = HeadlessComposition(this) {
+            scope.SphereNode(radius = radius, slices = slices, color = Color.Red)
+            scope.CylinderNode(materialInstance = material)
+            scope.ConeNode(materialInstance = material)
+            scope.TorusNode(materialInstance = material)
+            scope.TorusNode(majorSegments = 8, materialInstance = material)
+        }
+        val nodes = scope._nodes.map { it as GeometryNode }
+        assertTrue(nodes.take(4).all { it.adaptiveDetail })
+        val torus = nodes.last() as TorusNode
+        assertFalse(torus.adaptiveDetail)
+        assertEquals(8, torus.geometry.majorSegments)
+        assertEquals(16, torus.geometry.minorSegments)
+        val sphere = nodes.first() as SphereNode
+        assertEquals(25 * 13, sphere.geometry.vertices.size)
+        sphere.updateGeometry(stacks = 32, slices = 64)
+        radius = 2f
+        composition.frame()
+        assertEquals(64, sphere.geometry.slices)
+        slices = 8
+        composition.frame()
+        assertSame(sphere, scope._nodes.first())
+        assertFalse(sphere.adaptiveDetail)
+        assertEquals(8, sphere.geometry.slices)
+        assertEquals(24, sphere.geometry.stacks)
+        slices = 0
+        composition.frame()
+        assertTrue(sphere.adaptiveDetail)
+        assertEquals(24, sphere.geometry.slices)
+        assertEquals(12, sphere.geometry.stacks)
+        composition.dispose()
     }
 
     @Test
@@ -471,6 +511,29 @@ class SceneScopeGeometryTest {
             recomposer.cancel()
         }
         assertEquals(listOf(shape.vertexBuffer, shape.indexBuffer), released)
+    }
+
+    @Test
+    fun `changing a label height reuses the texture and editing its color repaints it`() = runTest {
+        var height by mutableStateOf(0.1f)
+        var color by mutableStateOf(Color.Red)
+        val composition = HeadlessComposition(this) {
+            scope.TextNode("Hi", color = color, height = height, cameraPositionProvider = null)
+        }
+        val node = scope._nodes.single() as TextNode
+        val bitmap = node.bitmap
+        val width = node.geometry.size.x
+        assertEquals(0.1f, node.geometry.size.y, 1e-6f)
+        height = 0.2f
+        composition.frame()
+        assertSame(node, scope._nodes.single())
+        assertSame(bitmap, node.bitmap)
+        assertEquals(2f * width, node.geometry.size.x, 1e-6f)
+        color = Color.Blue
+        composition.frame()
+        assertEquals(android.graphics.Color.BLUE, node.textColor)
+        assertTrue(bitmap !== node.bitmap)
+        composition.dispose()
     }
 
     @Test

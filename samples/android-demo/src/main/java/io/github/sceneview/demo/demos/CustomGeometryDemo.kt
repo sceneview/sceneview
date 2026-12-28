@@ -50,7 +50,6 @@ import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
@@ -226,7 +225,6 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 // The default main light casts the solid ribbon's shadow as it twists above the floor.
                 if (!wireframe) {
                     ShadowGround(
-                        size = Size(4f, 0f, 4f),
                         position = Position(y = KNOT_SHADOW_FLOOR_Y),
                         shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                     )

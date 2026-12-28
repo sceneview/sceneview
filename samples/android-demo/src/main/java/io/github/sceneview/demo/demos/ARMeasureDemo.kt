@@ -64,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
@@ -239,11 +238,10 @@ private const val LIVE_LINE_RADIUS = 0.0022f
 /** Object mode's 3D dot, where the depth point really is. */
 private const val AIM_DOT_RADIUS = 0.009f
 
-/** World size of a label at scale 1 — 4:1, the label bitmap's ratio. */
+/** Space reserved for a label at scale 1. */
 private const val LABEL_WIDTH = 0.12f
 private const val LABEL_HEIGHT = 0.03f
 private const val LABEL_LIFT = 0.025f
-private const val LABEL_FONT_SIZE = 60f
 
 /** Alpha of the translucent wall and floor fills over the camera feed. */
 private const val WALL_FILL_ALPHA = 0.32f
@@ -1651,11 +1649,11 @@ private fun ARSceneScope.MeasureLabel(
     val scale = measureLabelScale(measureDistanceMeters(cameraPosition, position)) * appear
     TextNode(
         text = text,
-        fontSize = LABEL_FONT_SIZE,
-        textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
-        backgroundColor = SceneViewTokens.ArOverlay.scrimDark.toArgb(),
-        widthMeters = LABEL_WIDTH,
-        heightMeters = LABEL_HEIGHT,
+        cameraPositionProvider = null,
+        color = SceneViewTokens.ArOverlay.onScrim,
+        backgroundColor = SceneViewTokens.ArOverlay.scrimDark,
+        maxWidth = LABEL_WIDTH,
+        height = LABEL_HEIGHT,
         position = Position(position.x, position.y + LABEL_LIFT * scale, position.z),
         scale = Scale(scale.coerceAtLeast(MIN_LABEL_SCALE)),
         // Faces the camera with the screen's up as its top, so a label on the floor reads the

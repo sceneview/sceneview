@@ -29,7 +29,6 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
-import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -42,7 +41,6 @@ fun RoomSurfacesAR() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val cameraNode = rememberARCameraNode(engine)
     val lantern = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Lantern.glb")
     val floorEdge = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color(0xD64F8CF6)) }
     val wallEdge = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color(0xC7FF8C42)) }
@@ -56,7 +54,6 @@ fun RoomSurfacesAR() {
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        cameraNode = cameraNode,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
         planeRenderer = true,
@@ -92,11 +89,9 @@ fun RoomSurfacesAR() {
                         ModelNode(modelInstance = lantern, scaleToUnits = 0.45f, centerOrigin = Position(y = -1f))
                         TextNode(
                             text = String.format(Locale.US, "Floor · %.1f × %.1f m", plane.extentX, plane.extentZ),
-                            fontSize = 40f,
-                            widthMeters = 0.32f,
-                            heightMeters = 0.08f,
+                            maxWidth = 0.32f,
+                            height = 0.08f,
                             position = Position(y = 0.54f),
-                            cameraPositionProvider = { cameraNode.worldPosition },
                             apply = { isTouchable = false; isHittable = false },
                         )
                     }
