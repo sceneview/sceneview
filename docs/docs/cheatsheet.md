@@ -91,11 +91,11 @@ Use `cameraPath = player.takeUnless { it.isFinished }` to glide back to orbit co
 
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f)
-    }
+    ModelNode("models/chair.glb", scaleToUnits = 1f) // from 4.88
 }
 ```
+
+For earlier versions or access to the instance, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
 
 Your background shows behind the model, a soft shadow lies under it, and the camera starts
 three-quarters above it. Without `stage`, the scene is opaque black, front-on.
@@ -137,6 +137,10 @@ Android options.
 ---
 
 ## Automatic placement (recommended)
+
+From **4.88**, import `io.github.sceneview.ar.AutoPlacementScene` and call
+`AutoPlacementScene("models/chair.glb")`. Use the full form below for custom session
+settings, exposure, walls or earlier versions.
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking
 are ready. The default `SURFACE` flow checks the center ray and visible plane centers

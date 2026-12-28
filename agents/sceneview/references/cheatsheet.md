@@ -200,6 +200,7 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
+| `ModelNode("models/chair.glb")` (4.88) | [Model viewer](references/recipes.md) | Asset, file or URL. Use `onState` for loading, success and failure. Each call owns one instance. |
 | `ModelNode(modelInstance, scaleToUnits, centerOrigin, isEditable)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
 | `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
 | `DynamicSkyNode(timeOfDay, turbidity, sunIntensity)` | `LightingDemo.kt` | A sun that follows the hour (0–24). Pass `mainLightNode = null, fillLightNode = null` to the scene. It draws no sky. `import io.github.sceneview.node.DynamicSkyNode` |

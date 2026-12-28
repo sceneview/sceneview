@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertEquals
@@ -52,7 +54,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 
 /**
  * The first example, `SceneView { ModelNode(…) }`, on the screen of a real activity: the app shows
@@ -376,6 +381,41 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun a_path_model_is_fitted_on_the_first_presented_frame_that_contains_it() {
+        StageScreen(dark = false).use { screen ->
+            for (stage in listOf(SceneStage.Studio, SceneStage.None)) {
+                var cube: Node? = null
+                val firstEye = CompletableFuture<Position>()
+                screen.show {
+                    val engine = rememberEngine()
+                    val camera = rememberCameraNode(engine)
+                    SceneView(
+                        Modifier.fillMaxSize(),
+                        engine = engine,
+                        cameraNode = camera,
+                        cameraManipulator = null,
+                        stage = stage,
+                        autoFitContent = stage == SceneStage.None,
+                        onFrame = {
+                            // Loading can finish before the node manager attaches the model.
+                            if (!firstEye.isDone && cube?.attachedScene != null) {
+                                firstEye.complete(camera.worldPosition)
+                            }
+                        },
+                    ) {
+                        ModelNode("unit_cube_1m.glb", scaleToUnits = 30f) {
+                            SideEffect { cube = parentNode }
+                        }
+                    }
+                }
+                // The initial camera is inside a centered 30 m cube. Any valid framing is outside.
+                val eye = firstEye.get(120, TimeUnit.SECONDS)
+                assertTrue("first frame of $stage at $eye", maxOf(abs(eye.x), abs(eye.y), abs(eye.z)) > 15f)
+            }
+        }
+    }
+
+    @Test
     fun a_model_scaled_after_it_loads_is_framed_at_its_size() {
         StageScreen(dark = false).use { screen ->
             val shot = screen.shoot("default_look_scaled") { loaded ->
@@ -384,10 +424,8 @@ class DefaultLookRenderTest {
                     onFrame = shown(loaded),
                     stage = SceneStage(groundShadow = false),
                 ) {
-                    rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
-                        LaunchedEffect(instance) { loaded.incrementAndGet() }
-                        // As the quickstart does: the node is scaled once the model is in.
-                        ModelNode(modelInstance = instance, scaleToUnits = 30f)
+                    ModelNode("unit_cube_1m.glb", scaleToUnits = 30f) {
+                        LaunchedEffect(parentNode) { loaded.incrementAndGet() }
                     }
                 }
             }
@@ -1093,9 +1131,8 @@ class DefaultLookRenderTest {
 
     @Composable
     private fun io.github.sceneview.SceneScope.Cube(loaded: AtomicInteger) {
-        rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
-            LaunchedEffect(instance) { loaded.incrementAndGet() }
-            ModelNode(modelInstance = instance)
+        ModelNode("unit_cube_1m.glb") {
+            LaunchedEffect(parentNode) { loaded.incrementAndGet() }
         }
     }
 

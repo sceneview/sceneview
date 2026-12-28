@@ -13,12 +13,12 @@ implementation("io.github.sceneview:arsceneview:4.85.0")  // AR, includes the 3D
 Add nodes inside the `SceneView { }` content block.
 
 - **Shapes and lights from 4.88** use `SphereNode(color = Color.Red)` and `LightNode(color = Color.Red)` with `import androidx.compose.ui.graphics.Color`.
-- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
-- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
-- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
+- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model at real size without a tap. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
@@ -31,27 +31,28 @@ file, compared with the source in CI. If a name is not in this file, do not writ
 ask the `get_api_surface` tool of the [MCP server](https://sceneview.dev/docs/ai-agents/), or search
 the [source](https://github.com/sceneview/sceneview).
 
-**A complete 4.x 3D screen** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
+**A complete 3D screen from 4.88** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
 
 ```kotlin
 import androidx.compose.runtime.Composable
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
     SceneView(stage = SceneStage.Studio) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
     }
 }
 ```
 
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
-The safe call skips the node while the model loads or if loading fails.
+The path overload uses the scene's loader. Each call owns its own instance, even in a loop.
+The default HTTP cache shares the download. Change the path without `key(path)` to keep the last
+model while loading and on failure. Before 4.88, or for materials, parts and animation controls,
+import `io.github.sceneview.rememberModelInstance` and use
+`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
 the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
@@ -106,34 +107,14 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
 Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
 
-**A complete 4.x screen, AR model placement** (`arsceneview`, no tap needed)
+**A complete AR placement screen from 4.88** (`arsceneview`, no tap needed)
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
-    val state = rememberAutoPlacementState()
-
-    AutoPlacementScene(
-        assetReady = instance != null,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        engine = engine,
-        modelLoader = modelLoader,
-    ) { placement ->
-        instance?.let { AutoPlacementModel(placement, state, it) }
-    }
+    AutoPlacementScene("https://sceneview.dev/models/platforms/SheenChair.glb")
 }
 ```
 
@@ -469,7 +450,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
-- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `AssetLoadState`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARCoachingOverlay`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `ArGuidanceCue`, `ArTrackingHint`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementPhase`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.ar.fallback` (a model in the room without ARCore, experimental): `ARFallbackSceneView`, `rememberARFallbackState`, `ARFallbackState`, `ARFallbackGestures`, `ARFallbackTracking`, `ARFallbackCameraState`, `ARFallbackOverlay`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toLinearSpace`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
@@ -550,40 +531,29 @@ and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
 reachable GLB/glTF URLs with author, license and loading code; no key is needed.
 
-**A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
+**A 3D model the user turns with a finger (from 4.88).** The default camera orbits on one-finger drag, zooms on
 pinch and pans on two-finger drag: no gesture code is needed.
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-    ) {
-        // ModelNode is a member of this block: no import for it
-        // null while the file loads, then the model appears
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1f)
-        }
-    }
+    SceneView { ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f) }
 }
 ```
 
 **Loading state and errors.**
 
+From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
+report `io.github.sceneview.AssetLoadState.Loading`, then `Ready` or `Failed` on Main.
+`Ready` means the file can be used. Textures may still be decoding and AR placement may still be
+pending. A cancelled request has no final event. Nodes add no placeholder. The loader logs failures
+and automatic placement offers a retry if the first model fails.
+
 For a single file, `rememberModelLoadState` distinguishes loading from failure.
 Keep the scene visible and overlay its status. Increment `retry` to retry that file.
-For a picker, keep one unkeyed `rememberModelInstance(modelLoader, selectedPath)`
+For a picker, keep one unkeyed `ModelNode(selectedPath)` or `rememberModelInstance(modelLoader, selectedPath)`
 call so the last successful model stays on screen during a switch.
 
 ```kotlin
@@ -625,7 +595,8 @@ fun ModelViewerWithLoading() {
 ### AR model placement
 
 `AutoPlacementScene` places the model automatically at its authored size and accepts gestures
-anywhere on screen. After 600 ms of tracked search without a usable surface, `SURFACE`
+anywhere on screen. Both forms initially fit models over 10 m into 1 m unless you pass
+`size = PlacementSize.RealWorld`. After 600 ms of tracked search without a usable surface, `SURFACE`
 tries an estimated floor. If no floor height is known, it assumes 1.3 m below the camera.
 The model can ease onto a detected plane or a refined world anchor.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
@@ -634,6 +605,9 @@ Drags stay inside detected polygons within 3 m by default. On a known floor, set
 `state.allowsOffPolygonFloorDrag = true` to slide past the edges up to 5 m away. Estimated
 floors allow dragging up to 5 m regardless of the flag. A soft contact shadow is on by default
 and follows the object past the edges.
+
+From 4.88, use `AutoPlacementScene(path, state = state)`. For earlier versions or a custom
+session, pass the instance to `AutoPlacementModel` as follows.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1641,16 +1615,34 @@ Usage — group nodes:
 ```kotlin
 SceneView {
     Node(position = Position(y = 1f)) {
-        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-            ModelNode(modelInstance = it, position = Position(x = -1f))
-        }
+        ModelNode("models/chair.glb", position = Position(x = -1f)) // from 4.88
         CubeNode(size = Size(0.1f), position = Position(x = 1f))
     }
 }
 ```
 
 ### ModelNode — 3D model
+
+Use `ModelNode(fileLocation = path)` from 4.88. For a custom resource resolver, units, part taps,
+named animation or `apply`, load with `rememberModelInstance` and pass `modelInstance` instead.
+A trailing lambda declares children in either form. Both first parameters are non-null.
+
 ```kotlin
+// From 4.88
+@Composable fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 @Composable fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -2164,6 +2156,18 @@ Renders a `SplatCloud` (the KMP data model: flat `positions`/`scales`/`rotations
 arrays) as camera-facing gaussian discs — instanced quads, per-splat data in RGBA16F textures,
 premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap) are split into multiple draws internally.
 ```kotlin
+// From 4.88
+@Composable fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 @Composable fun SplatNode(
     splatCloud: SplatCloud,          // io.github.sceneview.core.splat.SplatCloud (must be non-empty)
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
@@ -2189,18 +2193,19 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
+The path form centers the subject so Studio can frame it. Pass `centerOrigin = null` for the
+file's origin. Each call decodes its own scan. Use the cloud overload to share decoded data.
+On 4.84 to 4.87 use `rememberSplatCloud("scan.splat")?.let { SplatNode(splatCloud = it) }`.
+
 Usage:
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberSplatCloud
 
 @Composable
 fun ScanScreen() {
-    val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
-    SceneView {
-        cloud?.let { SplatNode(splatCloud = it) }     // re-sorts off the main thread as the camera moves
-    }
+    SceneView(stage = SceneStage.Studio) { SplatNode("splats/scan.spz") } // from 4.88
 }
 ```
 
@@ -2939,6 +2944,15 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
 ```
 
 ```kotlin
+// From 4.88
+@Composable fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,
+    onState: ((AssetLoadState) -> Unit)? = null
+)
+
 @Composable fun AutoPlacementScene(
     assetReady: Boolean,                     // false while the model loads: nothing is placed yet
     modifier: Modifier = Modifier,

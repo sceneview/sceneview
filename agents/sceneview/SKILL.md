@@ -18,6 +18,9 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 SceneView is a declarative 3D and AR SDK. One mental model across every platform:
 
 - **Android** — `SceneView { … }` (3D) and `ARSceneView { … }` (AR) composables.
+  From 4.88, use `SceneView { ModelNode("models/chair.glb") }` or
+  `AutoPlacementScene("models/chair.glb")` for one model at real size in AR. Use
+  `SplatNode("splats/scan.splat")` for a scan. The same calls take file paths, URIs and URLs.
   From 4.84, for a model shown in a screen, a card or a list, write
   `SceneView(stage = SceneStage.Studio) { … }` (`import io.github.sceneview.SceneStage`):
   see-through background, contact shadow, three-quarter framing. From 4.88, a light, an environment
@@ -142,8 +145,7 @@ fun RealSizeStlViewer() {
 }
 ```
 
-For AR, load the same asset before calling `AutoPlacementScene` and show it with
-`AutoPlacementModel`. The model keeps its authored dimensions in meters by default. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
+For AR, pass the path to `AutoPlacementScene` from 4.88. For custom units, load the asset as above and pass the instance to `AutoPlacementModel`. The model keeps its authored dimensions in meters by default. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
 
 **Unsupported on Android:** STEP, FBX and USDZ (and unknown inputs) are refused before Filament
 parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extension)`: thrown by
@@ -227,29 +229,26 @@ Rules an agent must not get wrong:
 - Lighting maps *approximately* between Filament and RealityKit — a scene tuned on
   Android reads slightly differently on iOS. That is a property of the façade.
 
-## The minimal correct Android example
+## The minimal correct Android example (from 4.88)
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ModelViewer() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
-        // No import for ModelNode: the nodes belong to the content of SceneView.
-        modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
     }
 }
 ```
+
+Each node owns one instance. Repeating a URL shares the HTTP download. Keep the node in place
+and change the path to keep the current model until the next one succeeds. No placeholder is added.
+Failures go to Logcat. Pass `onState` for `AssetLoadState.Loading`, then `Ready` or `Failed`.
+Use `rememberModelLoadState` for texture progress and typed errors. Before 4.88 or for part taps,
+named animation and materials, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 **Let the user tap one part of a model and color it** (4.84): `ModelNode(modelInstance = it, onPartTap = { hit -> selected = hit.part })`,
 then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
@@ -257,8 +256,11 @@ piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is 
 gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
 the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
 
-Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
-The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+From 4.88, use `AutoPlacementScene(path)` for a floor or table. Pass `state` to observe
+placement. For custom sessions, walls or earlier versions, use `AutoPlacementScene(assetReady = …)`
+with `AutoPlacementModel`.
+The model accepts gestures anywhere on screen. It keeps its authored size up to 10 m.
+Larger models initially fit into 1 m unless you pass `size = PlacementSize.RealWorld`. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
 anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
 After five seconds of eligible tracking time without a match, it keeps its estimated
@@ -289,7 +291,7 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | Import from | What |
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
-| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
+| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `AssetLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
 | `io.github.sceneview.ar` | `ARSceneView`, `ARTap`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
 | `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf`, `toLinearSpace` |
 | `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
@@ -498,7 +500,7 @@ When the user asks for a SceneView feature:
    invent an API.
 4. **Use the `remember*` helpers** at the top of the composable. Never call
    raw constructors for `Engine` / `ModelLoader`.
-5. **Handle the `null` from `rememberModelInstance`** with `?.let { … }`.
+5. **Use `ModelNode(path)` from 4.88.** When using `rememberModelInstance`, guard the result with `?.let { … }`.
 6. **For AR**, `arsceneview` already declares `Manifest.permission.CAMERA`
    and the `com.google.ar.core` `<meta-data>` as `optional`. An AR Optional
    app declares

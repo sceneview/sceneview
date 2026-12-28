@@ -26,12 +26,12 @@ implementation("io.github.sceneview:arsceneview:4.85.0")  // AR, includes the 3D
 Add nodes inside the `SceneView { }` content block.
 
 - **Shapes and lights from 4.88** use `SphereNode(color = Color.Red)` and `LightNode(color = Color.Red)` with `import androidx.compose.ui.graphics.Color`.
-- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
-- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
-- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
+- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model at real size without a tap. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
@@ -44,27 +44,28 @@ file, compared with the source in CI. If a name is not in this file, do not writ
 ask the `get_api_surface` tool of the [MCP server](https://sceneview.dev/docs/ai-agents/), or search
 the [source](https://github.com/sceneview/sceneview).
 
-**A complete 4.x 3D screen** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
+**A complete 3D screen from 4.88** with a hosted CC0 model (your own file goes in `app/src/main/assets/models/`, path `"models/<name>.glb"`)
 
 ```kotlin
 import androidx.compose.runtime.Composable
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
     SceneView(stage = SceneStage.Studio) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
     }
 }
 ```
 
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
-The safe call skips the node while the model loads or if loading fails.
+The path overload uses the scene's loader. Each call owns its own instance, even in a loop.
+The default HTTP cache shares the download. Change the path without `key(path)` to keep the last
+model while loading and on failure. Before 4.88, or for materials, parts and animation controls,
+import `io.github.sceneview.rememberModelInstance` and use
+`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
 the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
@@ -119,34 +120,14 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
 Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
 
-**A complete 4.x screen, AR model placement** (`arsceneview`, no tap needed)
+**A complete AR placement screen from 4.88** (`arsceneview`, no tap needed)
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
-    val state = rememberAutoPlacementState()
-
-    AutoPlacementScene(
-        assetReady = instance != null,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        engine = engine,
-        modelLoader = modelLoader,
-    ) { placement ->
-        instance?.let { AutoPlacementModel(placement, state, it) }
-    }
+    AutoPlacementScene("https://sceneview.dev/models/platforms/SheenChair.glb")
 }
 ```
 
@@ -383,7 +364,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
-- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `AssetLoadState`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARCoachingOverlay`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `ArGuidanceCue`, `ArTrackingHint`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementPhase`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.ar.fallback` (a model in the room without ARCore, experimental): `ARFallbackSceneView`, `rememberARFallbackState`, `ARFallbackState`, `ARFallbackGestures`, `ARFallbackTracking`, `ARFallbackCameraState`, `ARFallbackOverlay`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toLinearSpace`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`

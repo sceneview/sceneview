@@ -76,11 +76,13 @@ type HandwrittenSample = Pick<
   "title" | "description" | "tags" | "language" | "prompt" | "code" | "requirements"
 >;
 
+const MODEL_PATH = ["SceneView 4.88 or later for `ModelNode(fileLocation)`."];
 const SHAPE_COLORS = ["SceneView 4.88 or later for `color`."];
 
 /** The samples without a page in samples/recipes. `fromHandwritten` completes them. */
 const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
   "ar-augmented-image": {
+    requirements: MODEL_PATH,
     title: "AR Augmented Image",
     description:
       "Detects a printed reference image in the camera feed and stands a 3D model on it.",
@@ -90,14 +92,10 @@ const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
     code: `@Composable
 fun AugmentedImageScreen() {
     val context = LocalContext.current
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var augmentedImages by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
         sessionConfiguration = { session, config ->
             config.addAugmentedImage(
                 session, "rabbit",
@@ -116,9 +114,7 @@ fun AugmentedImageScreen() {
         for ((name, image) in augmentedImages) {
             key(name) {
                 AugmentedImageNode(augmentedImage = image) {
-                    rememberModelInstance(modelLoader, "models/rabbit.glb")?.let { instance ->
-                        ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
-                    }
+                    ModelNode("models/rabbit.glb", scaleToUnits = 0.1f)
                 }
             }
         }
@@ -309,6 +305,7 @@ fun GltfCameraScreen() {
   },
 
   "camera-manipulator": {
+    requirements: MODEL_PATH,
     title: "Camera Manipulator",
     description: "Orbit, pan, and zoom camera with customizable sensitivity and bounds.",
     tags: ["3d", "camera", "gestures"],
@@ -317,7 +314,6 @@ fun GltfCameraScreen() {
     code: `@Composable
 fun CameraManipulatorScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val cameraNode = rememberCameraNode(engine) {
         position = Position(z = 4f)
     }
@@ -325,7 +321,6 @@ fun CameraManipulatorScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         cameraNode = cameraNode,
         // A fixed eye, never a live value such as cameraNode.worldPosition: the manipulator
         // is keyed on it, and the camera node moves on every orbit.
@@ -334,14 +329,13 @@ fun CameraManipulatorScreen() {
             targetPosition = Position(0f)
         )
     ) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
     }
 }`,
   },
 
   "camera-animation": {
+    requirements: MODEL_PATH,
     title: "Camera Animation",
     description:
       "Animated camera flythrough around a 3D model — smooth orbit using LaunchedEffect and trigonometric interpolation.",
@@ -351,7 +345,6 @@ fun CameraManipulatorScreen() {
     code: `@Composable
 fun CameraAnimationScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var isOrbiting by remember { mutableStateOf(true) }
     var angle by remember { mutableFloatStateOf(0f) }
 
@@ -380,12 +373,9 @@ fun CameraAnimationScreen() {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
-            modelLoader = modelLoader,
             cameraNode = cameraNode
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
         }
         Button(
             onClick = { isOrbiting = !isOrbiting },
@@ -399,7 +389,7 @@ fun CameraAnimationScreen() {
 
   "autopilot-demo": {
     title: "Autopilot Demo",
-    requirements: SHAPE_COLORS,
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "Autonomous driving HUD with animated car, road geometry, and real-time telemetry overlay.",
     tags: ["3d", "model", "animation", "geometry"],
@@ -408,14 +398,12 @@ fun CameraAnimationScreen() {
     code: `@Composable
 fun AutopilotScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var speed by remember { mutableFloatStateOf(60f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
-            modelLoader = modelLoader,
             cameraNode = rememberCameraNode(engine) {
                 position = Position(x = 0f, y = 2f, z = 5f)
                 lookAt(Position(0f, 0f, -2f))
@@ -435,9 +423,7 @@ fun AutopilotScreen() {
             }
 
             // Ego car
-            rememberModelInstance(modelLoader, "models/car.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 2f)
-            }
+            ModelNode("models/car.glb", scaleToUnits = 2f)
 
             // Traffic light post
             SphereNode(radius = 0.1f, color = Color.Green, roughness = 0.3f, position = Position(x = 2f, y = 3f, z = -8f))
@@ -460,7 +446,7 @@ fun AutopilotScreen() {
 
   "dynamic-sky": {
     title: "Time of Day",
-    requirements: SHAPE_COLORS,
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
@@ -468,15 +454,11 @@ fun AutopilotScreen() {
       "Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider.",
     code: `@Composable
 fun TimeOfDayScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var hour by remember { mutableFloatStateOf(9f) }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
                 targetPosition = Position(0f, 0.5f, 0f)
@@ -490,13 +472,11 @@ fun TimeOfDayScreen() {
 
             PlaneNode(size = Size(x = 20f, z = 20f), color = Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
 
-            rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 2f,
-                    centerOrigin = Position(y = -1f) // stands on the ground
-                )
-            }
+            ModelNode(
+                "models/scene.glb",
+                scaleToUnits = 2f,
+                centerOrigin = Position(y = -1f) // stands on the ground
+            )
         }
 
         Text("Hour: \${hour.toInt()}", modifier = Modifier.padding(horizontal = 16.dp))
@@ -582,6 +562,7 @@ fun LinePathScreen() {
   },
 
   "reflection-probe": {
+    requirements: MODEL_PATH,
     title: "Reflection Probe",
     description:
       "Zone-based IBL overrides with material picker (Chrome, Gold, Copper, Rough) and probe toggle.",
@@ -592,7 +573,6 @@ fun LinePathScreen() {
 @Composable
 fun ReflectionProbeScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val scene = rememberScene(engine)
     val cameraNode = rememberCameraNode(engine)
@@ -604,7 +584,6 @@ fun ReflectionProbeScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         scene = scene,
         cameraNode = cameraNode,
         environment = environment,
@@ -616,14 +595,13 @@ fun ReflectionProbeScreen() {
             cameraPosition = cameraPosition
         )
 
-        rememberModelInstance(modelLoader, "models/sphere.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("models/sphere.glb", scaleToUnits = 1.0f)
     }
 }`,
   },
 
   "post-processing": {
+    requirements: MODEL_PATH,
     title: "Post-Processing",
     description:
       "Real-time post-processing controls: a bloom slider, and switches for SSAO, vignette and FXAA.",
@@ -633,7 +611,6 @@ fun ReflectionProbeScreen() {
     code: `@Composable
 fun PostProcessingScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val view = rememberView(engine)
     val invalidator = rememberRenderInvalidator()
     var bloom by remember { mutableFloatStateOf(0.1f) }
@@ -645,13 +622,10 @@ fun PostProcessingScreen() {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
-            modelLoader = modelLoader,
             view = view,
             renderInvalidator = invalidator
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
         }
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Bloom")
@@ -723,6 +697,7 @@ fun VideoTextureScreen() {
   },
 
   "gesture-interaction": {
+    requirements: MODEL_PATH,
     title: "Gesture Interaction",
     description:
       "Full gesture handling — tap to select, double-tap to scale, long-press for info, pinch-to-scale, drag-to-move on editable nodes.",
@@ -731,16 +706,12 @@ fun VideoTextureScreen() {
       "Create a 3D scene with a model that responds to tap (select), double-tap (scale up), long-press (show info), and supports pinch-to-scale and drag-to-move.",
     code: `@Composable
 fun GestureInteractionScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var enlarged by remember { mutableStateOf(false) }
     var infoText by remember { mutableStateOf("Tap a model to select it") }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(),
             onTap = { hit ->
                 infoText = hit.node?.let { "Selected: \${it.name} at \${hit.worldPosition}" } ?: "Tap a model to select it"
@@ -761,14 +732,12 @@ fun GestureInteractionScreen() {
         ) {
             // scaleToUnits computes the scale of the model: the double tap changes its parent.
             Node(scale = Scale(if (enlarged) 2f else 1f)) {
-                rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 1.0f,
-                        isEditable = true, // pinch to scale, two-finger twist to turn
-                        autoAnimate = true
-                    )
-                }
+                ModelNode(
+                    "https://sceneview.dev/models/platforms/ToyCar.glb",
+                    scaleToUnits = 1.0f,
+                    isEditable = true, // pinch to scale, two-finger twist to turn
+                    autoAnimate = true
+                )
             }
         }
 
@@ -1349,6 +1318,7 @@ fun ImageNodeScreen() {
   },
 
   "billboard-sprite": {
+    requirements: MODEL_PATH,
     title: "Billboard Sprite",
     description:
       "Images that always turn to the camera, with BillboardNode — for markers, icons, and info overlays in 3D space.",
@@ -1358,7 +1328,6 @@ fun ImageNodeScreen() {
     code: `@Composable
 fun BillboardSpriteScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     // The markers read its position: the scene must use the same camera.
     val cameraNode = rememberCameraNode(engine)
@@ -1380,7 +1349,6 @@ fun BillboardSpriteScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         cameraNode = cameraNode,
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
@@ -1388,9 +1356,7 @@ fun BillboardSpriteScreen() {
         )
     ) {
         // A model with billboard markers above it
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
 
         // Without a cameraPositionProvider, a BillboardNode never turns.
         BillboardNode(
@@ -1550,7 +1516,7 @@ fun SpringAnimationScreen() {
 
   "ar-surface-cursor": {
     title: "AR Tap-to-Place, several objects",
-    requirements: SHAPE_COLORS,
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
     tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
@@ -1558,16 +1524,12 @@ fun SpringAnimationScreen() {
       "Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position.",
     code: `@Composable
 fun ARSurfaceCursorScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val view = LocalView.current
     var placedAnchors by remember { mutableStateOf(listOf<Anchor>()) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
         planeRenderer = true,
         sessionConfiguration = { session, config ->
             config.depthMode = if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
@@ -1605,13 +1567,11 @@ fun ARSurfaceCursorScreen() {
             key(anchor) {
                 // The anchor takes the drag and follows the planes; the model twists and pinches.
                 AnchorNode(anchor = anchor, apply = { isEditable = true }) {
-                    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
-                        ModelNode(
-                            modelInstance = instance,
-                            scaleToUnits = 0.5f,
-                            isEditable = true
-                        )
-                    }
+                    ModelNode(
+                        "https://sceneview.dev/models/platforms/SheenChair.glb",
+                        scaleToUnits = 0.5f,
+                        isEditable = true
+                    )
                 }
             }
         }

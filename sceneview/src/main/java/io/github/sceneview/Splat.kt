@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
+import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.utils.redactUrlSuffixes
 import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
@@ -80,6 +81,16 @@ fun rememberSplatCloud(fileLocation: String): SplatCloud? {
         value = loadSplatCloudOrNull(fileLocation, load = { loadSplatCloud(context, fileLocation) })
     }
     return cloud
+}
+
+/** A path node keeps its previous scan. The nullable public helper still clears it on a switch. */
+@Composable
+internal fun rememberSplatForNode(fileLocation: String, onState: ((AssetLoadState) -> Unit)?): SplatCloud? {
+    val context = LocalContext.current.applicationContext
+    // The cloud is managed memory. The node owns and releases its Filament resources.
+    return rememberRetainedResource(context, fileLocation, release = {}, onState = onState) {
+        loadSplatCloudOrNull(fileLocation, load = { loadSplatCloud(context, fileLocation) })
+    }
 }
 
 /**

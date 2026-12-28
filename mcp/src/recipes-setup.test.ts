@@ -15,6 +15,9 @@ describe("served recipes carry their setup", () => {
   });
 
   it.each([
+    ["model-viewer", "4.88"],
+    ["ar-model-viewer", "4.88"],
+    ["multi-model-scene", "4.88"],
     ["custom-geometry", "4.86"],
     ["splat-preview", "4.85"],
     ["two-d-in-three-d", "4.88"],

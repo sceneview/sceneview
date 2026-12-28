@@ -120,40 +120,29 @@ and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
 reachable GLB/glTF URLs with author, license and loading code; no key is needed.
 
-**A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
+**A 3D model the user turns with a finger (from 4.88).** The default camera orbits on one-finger drag, zooms on
 pinch and pans on two-finger drag: no gesture code is needed.
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-    ) {
-        // ModelNode is a member of this block: no import for it
-        // null while the file loads, then the model appears
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1f)
-        }
-    }
+    SceneView { ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f) }
 }
 ```
 
 **Loading state and errors.**
 
+From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
+report `io.github.sceneview.AssetLoadState.Loading`, then `Ready` or `Failed` on Main.
+`Ready` means the file can be used. Textures may still be decoding and AR placement may still be
+pending. A cancelled request has no final event. Nodes add no placeholder. The loader logs failures
+and automatic placement offers a retry if the first model fails.
+
 For a single file, `rememberModelLoadState` distinguishes loading from failure.
 Keep the scene visible and overlay its status. Increment `retry` to retry that file.
-For a picker, keep one unkeyed `rememberModelInstance(modelLoader, selectedPath)`
+For a picker, keep one unkeyed `ModelNode(selectedPath)` or `rememberModelInstance(modelLoader, selectedPath)`
 call so the last successful model stays on screen during a switch.
 
 ```kotlin
@@ -195,7 +184,8 @@ fun ModelViewerWithLoading() {
 ### AR model placement
 
 `AutoPlacementScene` places the model automatically at its authored size and accepts gestures
-anywhere on screen. After 600 ms of tracked search without a usable surface, `SURFACE`
+anywhere on screen. Both forms initially fit models over 10 m into 1 m unless you pass
+`size = PlacementSize.RealWorld`. After 600 ms of tracked search without a usable surface, `SURFACE`
 tries an estimated floor. If no floor height is known, it assumes 1.3 m below the camera.
 The model can ease onto a detected plane or a refined world anchor.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
@@ -204,6 +194,9 @@ Drags stay inside detected polygons within 3 m by default. On a known floor, set
 `state.allowsOffPolygonFloorDrag = true` to slide past the edges up to 5 m away. Estimated
 floors allow dragging up to 5 m regardless of the flag. A soft contact shadow is on by default
 and follows the object past the edges.
+
+From 4.88, use `AutoPlacementScene(path, state = state)`. For earlier versions or a custom
+session, pass the instance to `AutoPlacementModel` as follows.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1210,16 +1203,34 @@ Usage — group nodes:
 ```kotlin
 SceneView {
     Node(position = Position(y = 1f)) {
-        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-            ModelNode(modelInstance = it, position = Position(x = -1f))
-        }
+        ModelNode("models/chair.glb", position = Position(x = -1f)) // from 4.88
         CubeNode(size = Size(0.1f), position = Position(x = 1f))
     }
 }
 ```
 
 ### ModelNode — 3D model
+
+Use `ModelNode(fileLocation = path)` from 4.88. For a custom resource resolver, units, part taps,
+named animation or `apply`, load with `rememberModelInstance` and pass `modelInstance` instead.
+A trailing lambda declares children in either form. Both first parameters are non-null.
+
 ```kotlin
+// From 4.88
+@Composable fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 @Composable fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -1733,6 +1744,18 @@ Renders a `SplatCloud` (the KMP data model: flat `positions`/`scales`/`rotations
 arrays) as camera-facing gaussian discs — instanced quads, per-splat data in RGBA16F textures,
 premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap) are split into multiple draws internally.
 ```kotlin
+// From 4.88
+@Composable fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 @Composable fun SplatNode(
     splatCloud: SplatCloud,          // io.github.sceneview.core.splat.SplatCloud (must be non-empty)
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
@@ -1758,18 +1781,19 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
+The path form centers the subject so Studio can frame it. Pass `centerOrigin = null` for the
+file's origin. Each call decodes its own scan. Use the cloud overload to share decoded data.
+On 4.84 to 4.87 use `rememberSplatCloud("scan.splat")?.let { SplatNode(splatCloud = it) }`.
+
 Usage:
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberSplatCloud
 
 @Composable
 fun ScanScreen() {
-    val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
-    SceneView {
-        cloud?.let { SplatNode(splatCloud = it) }     // re-sorts off the main thread as the camera moves
-    }
+    SceneView(stage = SceneStage.Studio) { SplatNode("splats/scan.spz") } // from 4.88
 }
 ```
 
@@ -2508,6 +2532,15 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
 ```
 
 ```kotlin
+// From 4.88
+@Composable fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,
+    onState: ((AssetLoadState) -> Unit)? = null
+)
+
 @Composable fun AutoPlacementScene(
     assetReady: Boolean,                     // false while the model loads: nothing is placed yet
     modifier: Modifier = Modifier,

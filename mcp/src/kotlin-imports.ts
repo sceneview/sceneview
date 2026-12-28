@@ -29,7 +29,7 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "ExperimentalSceneViewApi ModelLoadState SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
+    "AssetLoadState ExperimentalSceneViewApi ModelLoadState SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
     "ARSceneView ARTap AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":

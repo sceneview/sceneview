@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,11 +14,14 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
 import io.github.sceneview.loaders.texturedGlb
 import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.node.Node
 import io.github.sceneview.render.RenderTestHarness
 import io.github.sceneview.utils.FileLoader
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -25,7 +29,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [rememberModelLoadState] in a real composition: `Loading` steps up to `Ready` once the textures
@@ -58,6 +64,59 @@ class ModelLoadStateComposeTest {
 
     private fun file(name: String, glb: ByteArray): String =
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()
+
+    @Test
+    fun two_path_nodes_share_the_download_but_replace_and_release_their_own_models() {
+        val url = "https://example.invalid/cube-${System.nanoTime()}.glb"
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("unit_cube_1m.glb").use { it.readBytes() }
+        val previous = FileLoader.httpFetcher
+        val downloads = AtomicInteger()
+        val nodes = mutableStateListOf<Node>()
+        val states = CopyOnWriteArrayList<AssetLoadState>()
+        var path by mutableStateOf(url)
+        var shown by mutableStateOf(true)
+        lateinit var loader: ModelLoader
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { location, _ ->
+                if (location != url) throw IOException("Missing model")
+                downloads.incrementAndGet()
+                bytes
+            }
+            compose.setContent {
+                val engine = harness.engine
+                val models = rememberModelLoader(engine)
+                SideEffect { loader = models }
+                val scope = SceneScope(
+                    engine, models, rememberMaterialLoader(engine), rememberEnvironmentLoader(engine), nodes,
+                )
+                if (shown) {
+                    scope.ModelNode(path, onState = { states += it })
+                    scope.ModelNode(url)
+                }
+            }
+            compose.waitUntil(30_000) { nodes.size == 2 }
+            val original = compose.runOnIdle {
+                assertEquals(1, downloads.get())
+                assertEquals(2, loader.registeredModels())
+                assertNotSame((nodes[0] as ModelNodeImpl).modelInstance, (nodes[1] as ModelNodeImpl).modelInstance)
+                path = "$url.missing"
+                nodes.toList()
+            }
+            compose.waitUntil(30_000) { states.lastOrNull() == AssetLoadState.Failed }
+            compose.runOnIdle {
+                assertEquals(original, nodes.toList())
+                assertEquals(2, loader.registeredModels())
+                shown = false
+            }
+            compose.runOnIdle {
+                assertTrue(nodes.isEmpty())
+                assertEquals(0, loader.registeredModels())
+            }
+        } finally {
+            FileLoader.httpFetcher = previous
+        }
+    }
 
     @Test
     fun an_asset_stays_visible_through_a_blocked_url_and_only_the_last_pick_replaces_it() {

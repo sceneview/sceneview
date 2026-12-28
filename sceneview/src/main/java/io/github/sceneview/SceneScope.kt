@@ -118,10 +118,7 @@ annotation class SceneDsl
  *
  * ```kotlin
  * SceneView(modifier = Modifier.fillMaxSize()) {
- *     // Async model — null while loading, node appears on recomposition when ready
- *     rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
- *         ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
- *     }
+ *     ModelNode("models/helmet.glb", scaleToUnits = 0.5f)
  *     // Nested nodes build a scene graph hierarchy
  *     Node(position = Position(y = 1.0f)) {
  *         CubeNode(size = Size(0.1f))
@@ -444,6 +441,50 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply = apply,
         content = content,
     )
+
+    /**
+     * Load and show a model from an asset, absolute path, file or content URI, or HTTP(S) URL.
+     * `SceneView(stage = SceneStage.Studio) { ModelNode("models/chair.glb") }`
+     *
+     * Each call owns a separate instance from this scene's loader. The HTTP cache shares the
+     * download. No node or [content] appears until the first success. Change [fileLocation] in
+     * place to keep the last model while loading and on failure. Leaving releases the model.
+     *
+     * [onState] reports each request (see [AssetLoadState]). Failures also go to Logcat. Use
+     * [rememberModelLoadState] for texture progress and typed errors, or [rememberModelInstance]
+     * with the instance overload for materials, part taps and named animations.
+     *
+     * [autoAnimate], [scaleToUnits] and [centerOrigin] apply on creation. By default the model
+     * keeps its authored size and pivot. When [scaleToUnits] is set, [scale] is ignored.
+     */
+    @Composable
+    fun ModelNode(
+        fileLocation: String,
+        autoAnimate: Boolean = true,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
+        position: Position = Position(0f),
+        rotation: Rotation = Rotation(0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        isEditable: Boolean = false,
+        onState: ((AssetLoadState) -> Unit)? = null,
+        content: (@Composable NodeScope.() -> Unit)? = null,
+    ) {
+        val instance = rememberModelForNode(modelLoader, fileLocation, onState) ?: return
+        ModelNode(
+            modelInstance = instance,
+            autoAnimate = autoAnimate,
+            scaleToUnits = scaleToUnits,
+            centerOrigin = centerOrigin,
+            position = position,
+            rotation = rotation,
+            scale = scale,
+            isVisible = isVisible,
+            isEditable = isEditable,
+            content = content,
+        )
+    }
 
     // ── LightNode ─────────────────────────────────────────────────────────────────────────────────
 
@@ -2369,6 +2410,37 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply = apply,
         content = content,
     )
+
+    /**
+     * Show a Gaussian scan from any location [rememberSplatCloud] accepts. The subject is
+     * centered by default so Studio can frame it. Pass `centerOrigin = null` for its own origin.
+     * [scaleToUnits] and [centerOrigin] apply on creation. [scaleToUnits] overrides [scale].
+     *
+     * [onState] and replacement behave as for [ModelNode]. Each scan loads separately. For a
+     * shared cloud, a splat limit or a mask, use [rememberSplatCloud] and the cloud overload.
+     */
+    @Composable
+    fun SplatNode(
+        fileLocation: String,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = Position(0f),
+        position: Position = Position(0f),
+        rotation: Rotation = Rotation(0f),
+        scale: Scale = Scale(1f),
+        onState: ((AssetLoadState) -> Unit)? = null,
+        content: (@Composable NodeScope.() -> Unit)? = null,
+    ) {
+        val cloud = rememberSplatForNode(fileLocation, onState) ?: return
+        SplatNode(
+            splatCloud = cloud,
+            scaleToUnits = scaleToUnits,
+            centerOrigin = centerOrigin,
+            position = position,
+            rotation = rotation,
+            scale = scale,
+            content = content,
+        )
+    }
 
     // ── ReflectionProbeNode ───────────────────────────────────────────────────────────────────────
 

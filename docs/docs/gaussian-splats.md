@@ -7,7 +7,7 @@ description: "Open a 3D Gaussian splat scan, .splat, .spz or .ply, in Jetpack Co
 
 ## Answer
 
-Load the scan with `rememberSplatCloud("splats/scan.splat")` and declare `SplatNode(splatCloud = cloud)` inside `SceneView { }`, or inside `ARSceneView { }` for AR. The same two calls open `.splat`, Niantic `.spz` (v2–v4) and INRIA `.ply` files.
+From 4.88, write `SceneView { SplatNode("splats/scan.splat") }`. The same call inside `ARSceneView` opens a scan in AR. For earlier versions, use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`.
 
 Add `io.github.sceneview:sceneview:{{ sceneview_version }}` for 3D or `io.github.sceneview:arsceneview:{{ sceneview_version }}` for AR. `.splat` files need SceneView 4.84 or later; `.spz` and `.ply` also open with older versions.
 
@@ -22,20 +22,17 @@ SceneView decodes the file off the main thread, renders oriented 2D covariance e
 ## 3D viewer in Jetpack Compose
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberSplatCloud
 
 @Composable
 fun SplatScreen() {
-    val cloud = rememberSplatCloud("splats/scan.splat") // or .spz, .ply
-    SceneView(modifier = Modifier.fillMaxSize()) {
-        cloud?.let { SplatNode(splatCloud = it) }
-    }
+    SceneView(stage = SceneStage.Studio) { SplatNode("splats/scan.splat") }
 }
 ```
+
+The path overload centers the subject so Studio can frame it. Set `centerOrigin = null` to keep the original origin. The previous scan stays visible until a replacement succeeds. Use `onState` for loading and failure, as on [ModelNode](nodes.md#modelnode). Calls load independently. To share the same decoded cloud between nodes, use `rememberSplatCloud`.
 
 `rememberSplatCloud` accepts an asset path (`"splats/scan.splat"` under `src/main/assets/`), an absolute file path, or a `file://`, `content://`, or `http(s)://` URI. It returns `null` while loading or on failure and logs errors under the `SceneView` tag. To handle errors yourself, call `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine.
 

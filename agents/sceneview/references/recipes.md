@@ -49,7 +49,8 @@ patterns name the demo to read before you write code.
 
 ### Loading, error and your own background
 
-`rememberModelInstance` is `null` while the model loads and also when it fails.
+From 4.88 use `SceneView(stage = SceneStage.Studio) { ModelNode(url) }`. Use the following
+form for progress and typed errors. `rememberModelInstance` alone is `null` until the first success.
 `rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
 your background. From 4.88 it still does with your own lights or camera. Before, pass
 `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
@@ -112,7 +113,7 @@ fun ProductModel(url: String) {
 [`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo: pass a custom `cameraManipulator =` to `SceneView`, or `null` to lock the camera. Its `StudioCameraManipulator` owns a spherical pose, so it can also coast on release and fly between framings — things Filament's own `Manipulator` cannot express.
 
 ## 3. Automatic AR model placement
-Use `AutoPlacementScene` and `AutoPlacementModel` in the [placement recipe](#place-a-model-in-ar).
+From 4.88, use `AutoPlacementScene("models/chair.glb")` as in the [placement recipe](#place-a-model-in-ar).
 The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt).
 
 ### One object per tap
@@ -134,7 +135,6 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.Plane
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ChairsOnTheFloor() {
@@ -154,9 +154,7 @@ fun ChairsOnTheFloor() {
                 key(anchor) {
                     AnchorNode(anchor = anchor) {
                         // Inside the loop: each chair needs its own instance.
-                        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-                            ModelNode(modelInstance = it)
-                        }
+                        ModelNode("models/chair.glb")
                     }
                 }
             }
@@ -426,8 +424,11 @@ Apple, end of life at 4.68.0: [`cheatsheet-ios.md` at the last release](https://
 
 ## Place a model in AR
 
-Use `AutoPlacementScene` with `AutoPlacementModel`. The model appears at its authored
-size and accepts gestures anywhere on screen. There is no reticle.
+From 4.88, `AutoPlacementScene("models/chair.glb")` handles the camera, coaching and placement
+at authored size. Import `io.github.sceneview.ar.AutoPlacementScene`.
+
+Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` for exact
+dimensions. For custom sessions or versions before 4.88 use the full form below.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

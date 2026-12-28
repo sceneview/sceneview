@@ -412,7 +412,7 @@ export async function dispatchTool(
       meta.push(`**Tags:** ${sample.tags.join(", ")}`);
       if (language === "kotlin") {
         meta.push(
-          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs; rememberModelInstance accepts HTTPS directly."
+          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs. From 4.88, ModelNode(url) accepts HTTPS directly."
         );
       }
       const lines = [`## ${sample.title}`, "", ...meta, "", ...dependencyLines(sample)];

@@ -34,6 +34,8 @@
     <string name="sceneview_arcore_session_failed_title">Couldn\'t start AR</string>
     <string name="sceneview_arcore_session_failed_body">The camera is busy or AR could not start. Close other camera apps, then try again.</string>
     <string name="sceneview_arcore_retry">Try again</string>
+    <string name="sceneview_model_failed_title">Couldn\'t load the model</string>
+    <string name="sceneview_model_failed_body">Check that the file is available and in a supported format.</string>
 
     <!-- PlaneDiscoveryGuide (#2241) — plane-discovery onboarding overlay.
          Lost-tracking copy reuses the sceneview_*_message strings above. -->

@@ -750,6 +750,39 @@ describe("api/billboard-missing-camera", () => {
   });
 });
 
+describe("Android file overloads from 4.88", () => {
+  it.each([
+    'SceneView { ModelNode("https://example.com/chair.glb") }',
+    "SceneView { ModelNode(fileLocation = url, onState = { state = it }) { Node() } }",
+    'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, 1f) } }',
+    'SceneView { SplatNode("scan.spz", scaleToUnits = 1f) }',
+    'AutoPlacementScene("models/chair.glb")',
+    "AutoPlacementScene(fileLocation = path, size = PlacementSize.RealWorld, onState = observe)",
+    "AutoPlacementScene(true) { ModelNode(modelInstance = chair) }",
+  ])("accepts %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
+    "ModelNode(null)",
+    "ModelNode(fileLocation = null)",
+    'ModelNode("chair.glb", animationName = "Walk")',
+    "ModelNode(fileLocation = path, modelInstance = model)",
+    "SplatNode(fileLocation = path, splatCount = 1)",
+    "AutoPlacementScene(true)",
+    "AutoPlacementScene(assetReady = true, fileLocation = path)",
+  ])("rejects %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it("suggests the short form alongside the instance form", () => {
+    const [issue] = validateCode("SceneView { ModelNode(scaleToUnits = 1f) }");
+    expect(issue.message).toContain("4.88");
+    expect(issue.message).toContain("ModelNode(fileLocation = path)");
+    expect(issue.message).toContain("modelInstance:");
+  });
+});
+
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 

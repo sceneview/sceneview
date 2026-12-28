@@ -419,10 +419,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),
     environment = rememberEnvironment(environmentLoader)
 ) {
-    // ─ nodes go here ─
-    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1f)
-    }
+    // From 4.88, use the loader above directly from the scene.
+    ModelNode("models/helmet.glb", scaleToUnits = 1f)
 }
 ```
 
@@ -636,11 +634,30 @@ fun Node(
 
 ## ModelNode
 
-glTF/GLB models with optional animation playback.
+From 4.88, `SceneView { ModelNode("models/chair.glb") }` loads an asset, absolute file path, file or content URI, or HTTP(S) URL. The same call works inside `ARSceneView` and `AnchorNode`. For automatic placement, use `AutoPlacementScene("models/chair.glb")`.
+
+Change the path in place to keep the current model while the next file loads and if it fails. Each call owns one instance and releases it on exit. Copies share the HTTP download. There is no placeholder. Failures go to Logcat. Pass `onState = { status = it }` for `io.github.sceneview.AssetLoadState` (`Loading`, then `Ready` or `Failed`). Textures can still be decoding at `Ready`.
+
+For materials, part taps and named animations, or before 4.88, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`. The trailing lambda in both forms declares child nodes.
 
 ### Signature
 
 ```kotlin
+// From 4.88
+fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -766,25 +783,30 @@ Hardware-instanced 3D Gaussian splat renderer for `.spz`, INRIA `.ply`, and `.sp
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val cloud = rememberSplatCloud(
-    "splats/raccoon_family.spz"
-)
-
-cloud?.let {
-    SplatNode(
-        splatCloud = it,
-        splatCount = it.count,
-        position = Position(0f, 0f, -2f)
-    )
-}
+// From 4.88
+SplatNode("splats/raccoon_family.spz", position = Position(0f, 0f, -2f))
 ```
 
 </div>
 </div>
 
+The path form centers the subject for Studio. Pass `centerOrigin = null` for the original pivot. As with `ModelNode`, `onState` reports each request and a replacement keeps the last successful scan. Use the cloud form to share a decoded scan or adjust the number of splats.
+
 ### Signature {#splatnode-signature}
 
 ```kotlin
+// From 4.88
+fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun SplatNode(
     splatCloud: SplatCloud,
     cameraPositionProvider: (() -> Position)? = null,

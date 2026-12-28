@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -24,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.filament.Engine
 import com.google.ar.core.*
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.AssetLoadState
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
@@ -55,6 +57,7 @@ import io.github.sceneview.ar.node.hasDepthAbove
 import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelForNode
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.screenToRay
@@ -687,6 +690,65 @@ private fun orientedPlacementPose(pose: Pose, wallNormal: FloatArray?, camera: P
 
 @Composable
 fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementState() }
+
+/**
+ * Put one model on a floor or table, with coaching, grounding, drag, twist and pinch.
+ * `AutoPlacementScene("models/chair.glb")` uses the same default as [AutoPlacementModel].
+ * Authored sizes over 10 m initially fit into 1 m. Pass [PlacementSize.RealWorld] as [size]
+ * to trust even very large files, or [PlacementSize.FitInto] for a preview.
+ *
+ * [fileLocation] accepts the same asset paths, files, URIs and URLs as
+ * [io.github.sceneview.SceneScope.ModelNode]. A different file keeps the current placement
+ * and model until the new one loads. If the first load fails, a retry card replaces the camera.
+ * [onState] reports file loading. Observe [state] for placement, or use the [AutoPlacementScene]
+ * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.
+ */
+@Composable
+fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,
+    onState: ((AssetLoadState) -> Unit)? = null,
+) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    var retry by remember { mutableIntStateOf(0) }
+    var failed by remember(fileLocation, retry) { mutableStateOf(false) }
+    // Key only an explicit retry. Keying by file would discard the placed model on every pick.
+    val instance = key(retry) {
+        rememberModelForNode(modelLoader, fileLocation, onState = {
+            failed = it == AssetLoadState.Failed
+            onState?.invoke(it)
+        })
+    }
+    if (failed && instance == null) {
+        Box(modifier.fillMaxSize()) {
+            AROverlayCard(
+                title = stringResource(R.string.sceneview_model_failed_title),
+                body = stringResource(R.string.sceneview_model_failed_body),
+                action = stringResource(R.string.sceneview_arcore_retry),
+                onAction = { retry++ },
+                cardTag = "sceneview_model_failed",
+                actionTag = "sceneview_model_retry",
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
+        return
+    }
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = modifier,
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        if (instance != null) {
+            if (size == null) AutoPlacementModel(placement, state, instance)
+            else AutoPlacementModel(placement, state, instance, size = size)
+        }
+    }
+}
 
 /**
  * Places once on the first usable detected plane after [assetReady]. After
