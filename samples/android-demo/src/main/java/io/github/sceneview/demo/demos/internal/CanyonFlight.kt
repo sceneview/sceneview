@@ -35,6 +35,11 @@ internal class CanyonFlight : CameraTimeline {
     }
     val keyframeSeconds = durationSeconds / keyframes.size
 
+    private class CachedFrame(val seconds: Float, val frame: CanyonFlightFrame)
+
+    @Volatile
+    private var cachedSample: CachedFrame? = null
+
     fun positionAt(seconds: Float): Position {
         val phase = wrap(seconds) / keyframeSeconds
         val segment = floor(phase).toInt()
@@ -56,6 +61,7 @@ internal class CanyonFlight : CameraTimeline {
 
     fun sample(seconds: Float): CanyonFlightFrame {
         val time = wrap(seconds)
+        cachedSample?.let { if (it.seconds == time) return it.frame }
         val position = positionAt(time)
         val direction = directionAt(time)
         val bank = bankAt(time)
@@ -69,8 +75,10 @@ internal class CanyonFlight : CameraTimeline {
         val drone = CameraPose.lookingAt(
             position, position + direction - UP * noseDrop, bankedUp(direction, bank + rollAt(time)),
         )
-        val focalLength = 17.5 - 3.5 * canyonSmoothstep(10f, 19f, speed)
-        return CanyonFlightFrame(camera, drone, focalLength, bank)
+        val focalLength = 13.4 - 1.8 * canyonSmoothstep(10f, 19f, speed)
+        return CanyonFlightFrame(camera, drone, focalLength, bank).also {
+            cachedSample = CachedFrame(time, it)
+        }
     }
 
     /** The lean of a coordinated turn. Symmetric time windows need no frame history. */
@@ -113,6 +121,17 @@ internal class CanyonFlight : CameraTimeline {
 
 /** Radius of the gate drawn round each keyframe: the drone and the camera pass inside it. */
 internal const val CANYON_GATE_RADIUS = 1.15f
+
+/** Exact Mavic 3 motor hub coordinates in model-local space (`dji_mavic_3_v2.glb`). */
+internal val CANYON_ROTOR_HUBS = listOf(
+    Position(-0.130f, 0.056f, -0.085f),
+    Position(0.130f, 0.056f, -0.085f),
+    Position(-0.103f, 0.052f, 0.108f),
+    Position(0.103f, 0.052f, 0.108f),
+)
+
+/** Mavic 3 swept blade disc radius in metres. */
+internal const val CANYON_ROTOR_RADIUS = 0.096f
 
 internal data class CanyonFlightFrame(
     val camera: CameraPose,

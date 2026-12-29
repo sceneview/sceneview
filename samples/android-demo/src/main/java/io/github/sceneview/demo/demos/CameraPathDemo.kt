@@ -3,6 +3,8 @@
 package io.github.sceneview.demo.demos
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +20,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,12 +44,14 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.inverse
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.FrameRatePolicy
+import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.camera.CameraPathPlayer
@@ -58,6 +63,7 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
+import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonMesh
 import io.github.sceneview.demo.demos.internal.CanyonPixels
@@ -67,6 +73,8 @@ import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
 import io.github.sceneview.demo.demos.internal.canyonGateAlpha
 import io.github.sceneview.demo.demos.internal.canyonGateFlare
+import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
+import io.github.sceneview.demo.demos.internal.canyonMix
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
@@ -76,8 +84,8 @@ import io.github.sceneview.demo.ui.stageSliderColors
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Tube
-import io.github.sceneview.geometries.UvCoordinate
-import io.github.sceneview.material.setColor
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.material.setTexture
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
@@ -93,11 +101,10 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
-import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.texture.ImageTexture
@@ -106,10 +113,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * A drone races up a sandstone gorge: it skims the river, dives under stone arches, shoots over the
@@ -136,9 +141,24 @@ fun CameraPathDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val instance = rememberModelInstance(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
+    val context = LocalContext.current
+    val firstFrame = rememberFirstFrameState(engine)
+    val modelState = rememberModelLoadState(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
+    val instance = (modelState as? ModelLoadState.Ready)?.instance
     val sky = rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath(dark))
-    val fallback = rememberEnvironment(environmentLoader)
+    val skyPath = DemoSubjects.cameraPath.environmentPath(dark)
+    LaunchedEffect(modelState, firstFrame) {
+        if (modelState is ModelLoadState.Failed) firstFrame.reportContentFailed()
+    }
+    LaunchedEffect(context, skyPath, sky, firstFrame) {
+        if (sky == null) {
+            val missing = withContext(Dispatchers.IO) {
+                runCatching { context.assets.open(skyPath).close() }.isFailure
+            }
+            if (missing) firstFrame.reportContentFailed()
+        }
+    }
+    val fallback = rememberEnvironment(engine)
     val sun = rememberMainLightNode(engine) {
         lightDirection = look.sunDirection
         color = look.sunColor
@@ -164,33 +184,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
         far = 140f
         focalLength = opening.focalLength
     }
-    val gateGeometry = remember(engine) { buildGateGeometry(engine) }
-    val rotorDiscGeometry = remember(engine) { buildRotorDiscGeometry(engine) }
-    val rotorBlurTexture = remember(engine) { paintRotorBlur().toTexture(engine) }
-    val rotorBlurMaterial = remember(materialLoader, rotorBlurTexture) {
-        materialLoader.createImageInstance(rotorBlurTexture)
-    }
-    val headlightBeamGeometry = remember(engine) { buildHeadlightBeamGeometry(engine) }
-    val headlightBeamTexture = remember(engine) { paintHeadlightBeam().toTexture(engine) }
-    val headlightBeamMaterial = remember(materialLoader, headlightBeamTexture) {
-        materialLoader.createImageInstance(headlightBeamTexture)
-    }
-    DisposableEffect(
-        engine, gateGeometry, rotorDiscGeometry, rotorBlurTexture, headlightBeamGeometry, headlightBeamTexture,
-    ) {
-        onDispose {
-            engine.safeDestroyGeometry(gateGeometry)
-            engine.safeDestroyGeometry(rotorDiscGeometry)
-            engine.safeDestroyTexture(rotorBlurTexture)
-            engine.safeDestroyGeometry(headlightBeamGeometry)
-            engine.safeDestroyTexture(headlightBeamTexture)
-        }
-    }
-
-    val route = remember(flight, materialLoader, gateGeometry) {
-        CanyonRoute(flight, gateGeometry) {
-            materialLoader.createUnlitColorInstance(Color(0xFF1D4ED8).copy(alpha = 0.5f))
-        }
+    val route = remember(flight, materialLoader) {
+        CanyonRoute(flight, materialLoader)
     }
     val rig = remember(instance) { FlightRig() }
     val player = rememberCameraPathPlayer(flight, autoPlay = false)
@@ -205,7 +200,6 @@ fun CameraPathDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
-    val firstFrame = rememberFirstFrameState(engine)
     firstFrame.holdUntil(landed = sky != null)
     firstFrame.holdUntil(landed = canyon != null, what = "canyon")
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
@@ -219,8 +213,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
         if (!DemoSettings.qaMode) player.restart()
     }
-    LaunchedEffect(player, rig, dark) {
-        // Keep the drone, rotor blur, gates, and lens in sync when paused or theme-toggled.
+    LaunchedEffect(player, rig, canyon, dark) {
+        // Keep the drone, rotor blur, gates, and lens in sync when paused, loaded, or theme-toggled.
         snapshotFlow { if (player.isPlaying) null else player.seconds }
             .filterNotNull()
             .collect { animateDroneAndLens(it, force = true) }
@@ -270,98 +264,123 @@ fun CameraPathDemo(onBack: () -> Unit) {
             onAnimationFrame = if (player.isPlaying) { _ -> animateDroneAndLens(player.seconds) } else null,
             onFrame = { firstFrame.onFrame(it) },
         ) {
-            canyon?.let { Canyon(it, dark) }
-            route.Draw(this)
-            instance?.let {
-                val tailLight = remember(materialLoader) { materialLoader.createUnlitColorInstance(TAIL_LIGHT) }
-                val headLightLens = remember(materialLoader) { materialLoader.createUnlitColorInstance(HEADLIGHT_LENS) }
-                ModelNode(
-                    modelInstance = it,
-                    autoAnimate = false,
-                    apply = {
-                        rig.attach(this)
-                        transform = opening.drone.transform()
-                        // 127k triangles: drawn once, not again into the shadow map.
-                        isShadowCaster = false
-                    },
-                ) {
-                    for (side in listOf(-1f, 1f)) {
-                        SphereNode(
-                            radius = 0.007f,
-                            stacks = 6,
-                            slices = 8,
-                            materialInstance = tailLight,
-                            position = Position(side * 0.103f, 0.035f, 0.152f),
-                            apply = { isShadowCaster = false },
-                        )
+            canyon?.let { set ->
+                Canyon(set, dark, renderInvalidator::requestRender)
+                val gateGeometry = rememberGeometry(set.gate.vertices, set.gate.indices)
+                route.Draw(this, gateGeometry)
+                instance?.let {
+                    val tailLight = rememberOwnedMaterial(materialLoader) {
+                        materialLoader.createUnlitColorInstance(TAIL_LIGHT)
                     }
-                    // Four subtle spinning rotor-blur discs matching the Mavic 3 motor hubs.
-                    ROTOR_HUBS.forEachIndexed { index, hub ->
-                        key(index) {
-                            MeshNode(
-                                primitiveType = PrimitiveType.TRIANGLES,
-                                vertexBuffer = rotorDiscGeometry.vertexBuffer,
-                                indexBuffer = rotorDiscGeometry.indexBuffer,
-                                boundingBox = rotorDiscGeometry.boundingBox,
-                                materialInstance = rotorBlurMaterial,
+                    val rotorDiscGeometry = rememberGeometry(set.rotorDisc.vertices, set.rotorDisc.indices)
+                    val rotorBlurMaterial = rememberTexturedMaterial(
+                        engine = engine,
+                        materialLoader = materialLoader,
+                        pixels = set.rotorPixels,
+                    ) { texture ->
+                        materialLoader.createImageInstance(texture)
+                    }
+                    ModelNode(
+                        modelInstance = it,
+                        autoAnimate = false,
+                        apply = {
+                            rig.attach(this)
+                            transform = opening.drone.transform()
+                            isShadowCaster = false
+                        },
+                    ) {
+                        for (side in listOf(-1f, 1f)) {
+                            SphereNode(
+                                radius = 0.007f,
+                                stacks = 6,
+                                slices = 8,
+                                materialInstance = tailLight,
+                                position = Position(side * 0.103f, 0.035f, 0.152f),
+                                apply = { isShadowCaster = false },
+                            )
+                        }
+                        // Four subtle spinning rotor-blur discs matching the Mavic 3 motor hubs.
+                        CANYON_ROTOR_HUBS.forEachIndexed { index, hub ->
+                            key(index) {
+                                MeshNode(
+                                    primitiveType = PrimitiveType.TRIANGLES,
+                                    vertexBuffer = rotorDiscGeometry.vertexBuffer,
+                                    indexBuffer = rotorDiscGeometry.indexBuffer,
+                                    boundingBox = rotorDiscGeometry.boundingBox,
+                                    materialInstance = rotorBlurMaterial,
+                                    apply = {
+                                        position = hub
+                                        isShadowCaster = false
+                                        isShadowReceiver = false
+                                        rig.attachRotorDisc(index, this)
+                                    },
+                                )
+                            }
+                        }
+                        if (dark) {
+                            val headLightLens = rememberOwnedMaterial(materialLoader) {
+                                materialLoader.createUnlitColorInstance(HEADLIGHT_LENS)
+                            }
+                            val beamGeometry = rememberGeometry(set.headlightBeam.vertices, set.headlightBeam.indices)
+                            val beamMaterial = rememberTexturedMaterial(
+                                engine = engine,
+                                materialLoader = materialLoader,
+                                pixels = set.headlightBeamPixels,
+                            ) { texture ->
+                                materialLoader.createImageInstance(texture)
+                            }
+                            SphereNode(
+                                radius = 0.008f,
+                                stacks = 6,
+                                slices = 8,
+                                materialInstance = headLightLens,
+                                position = Position(0f, 0.032f, -0.168f),
+                                apply = { isShadowCaster = false },
+                            )
+                            GeometryNode(
+                                geometry = beamGeometry,
+                                materialInstance = beamMaterial,
+                                position = Position(0f, 0.032f, -0.172f),
                                 apply = {
-                                    position = hub
                                     isShadowCaster = false
                                     isShadowReceiver = false
-                                    rig.attachRotorDisc(index, this)
+                                },
+                            )
+                            LightNode(
+                                type = LightManager.Type.FOCUSED_SPOT,
+                                direction = Direction(0f, -0.07f, -1f),
+                                position = Position(y = 0.03f, z = -0.2f),
+                                apply = {
+                                    color(1f, 0.94f, 0.82f)
+                                    intensityCandela(HEADLIGHT_CANDELA)
+                                    falloff(55f)
+                                    spotLightCone(0.10f, 0.64f)
+                                    castShadows(false)
                                 },
                             )
                         }
-                    }
-                    if (dark) {
-                        SphereNode(
-                            radius = 0.008f,
-                            stacks = 6,
-                            slices = 8,
-                            materialInstance = headLightLens,
-                            position = Position(0f, 0.032f, -0.168f),
-                            apply = { isShadowCaster = false },
-                        )
-                        MeshNode(
-                            primitiveType = PrimitiveType.TRIANGLES,
-                            vertexBuffer = headlightBeamGeometry.vertexBuffer,
-                            indexBuffer = headlightBeamGeometry.indexBuffer,
-                            boundingBox = headlightBeamGeometry.boundingBox,
-                            materialInstance = headlightBeamMaterial,
-                            apply = {
-                                position = Position(0f, 0.032f, -0.172f)
-                                isShadowCaster = false
-                                isShadowReceiver = false
-                            },
-                        )
-                        LightNode(
-                            type = LightManager.Type.FOCUSED_SPOT,
-                            direction = Direction(0f, -0.07f, -1f),
-                            position = Position(y = 0.03f, z = -0.2f),
-                            apply = {
-                                color(1f, 0.94f, 0.82f)
-                                intensityCandela(HEADLIGHT_CANDELA)
-                                falloff(58f)
-                                spotLightCone(0.18f, 0.62f)
-                                castShadows(false)
-                            },
-                        )
                     }
                 }
             }
         }
     }
 
-    // Applied after SceneView's RenderQuality effect (#1078) so bloom and fog tweaks stick.
-    LaunchedEffect(view, look, sky, dark) {
+    // Applied after SceneView's RenderQuality effect (#1078) so bloom, SSAO, and fog tweaks stick.
+    LaunchedEffect(view, sun, look, sky, dark) {
+        sun.lightDirection = look.sunDirection
+        sun.color = look.sunColor
+        sun.intensity = look.sunLux
         sky?.indirectLight?.intensity = look.skyLux
-        view.applyHaze(look)
+        view.applyHaze(look, dark)
+        view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
+            it.enabled = false
+        }
         view.bloomOptions = view.bloomOptions.also {
             it.enabled = true
             it.threshold = true
             it.levels = 6
             it.resolution = 384
-            it.strength = if (dark) 0.22f else 0.12f
+            it.strength = if (dark) 0.18f else 0.12f
             it.lensFlare = false
         }
         renderInvalidator.requestRender()
@@ -390,16 +409,16 @@ private val DayLook = CanyonLook(
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(0.75f, -0.20f, -0.63f),
-    sunColor = colorOf(0.95f, 0.54f, 0.38f),
-    sunLux = 7_500f,
-    skyLux = 6_800f,
-    haze = colorOf(0.12f, 0.11f, 0.22f),
-    hazeDensity = 0.015f,
-    hazeHeightFalloff = 0.032f,
+    sunDirection = Direction(0.56f, -0.52f, -0.64f),
+    sunColor = colorOf(0.98f, 0.62f, 0.50f),
+    sunLux = 11_500f,
+    skyLux = 17_500f,
+    haze = colorOf(0.26f, 0.13f, 0.21f),
+    hazeDensity = 0.0085f,
+    hazeHeightFalloff = 0.025f,
 )
 
-private fun View.applyHaze(look: CanyonLook) {
+private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
     fogOptions = fogOptions.also { fog ->
         fog.enabled = true
         fog.color[0] = look.haze.r
@@ -408,7 +427,7 @@ private fun View.applyHaze(look: CanyonLook) {
         fog.distance = 6f
         fog.density = look.hazeDensity
         fog.heightFalloff = look.hazeHeightFalloff
-        fog.maximumOpacity = 0.55f
+        fog.maximumOpacity = if (dark) 0.48f else 0.52f
         // The sky has its own haze: fog stops short of it.
         fog.cutOffDistance = 200f
         fog.fogColorFromIbl = false
@@ -416,67 +435,119 @@ private fun View.applyHaze(look: CanyonLook) {
     }
 }
 
-private const val HEADLIGHT_CANDELA = 2_200_000f
+private const val HEADLIGHT_CANDELA = 1_350_000f
 private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
 private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
-private val DUST_DAY = colorOf(1f, 0.92f, 0.78f, 0.44f)
-private val DUST_DUSK = colorOf(0.72f, 0.84f, 1f, 0.36f)
 
-/** Exact Mavic 3 motor hub coordinates in model-local space (`dji_mavic_3_v2.glb`). */
-private val ROTOR_HUBS = listOf(
-    Position(-0.130f, 0.056f, -0.085f),
-    Position(0.130f, 0.056f, -0.085f),
-    Position(-0.103f, 0.052f, 0.108f),
-    Position(0.103f, 0.052f, 0.108f),
+private val ROCK_SAMPLER = TextureSampler(
+    TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+    TextureSampler.MagFilter.LINEAR,
+    TextureSampler.WrapMode.REPEAT,
+    TextureSampler.WrapMode.CLAMP_TO_EDGE,
+    TextureSampler.WrapMode.CLAMP_TO_EDGE,
 )
 
-/** Rock, river, and sunlit air streaks: three draw calls, two procedural textures. */
+/** Rock, river, and speed motes: three draw calls, two procedural textures. */
 @Composable
-private fun SceneScope.Canyon(canyon: CanyonSet, dark: Boolean) {
-    val rock = remember(engine, canyon) { canyon.rockPixels.toTexture(engine) }
-    val water = remember(engine, canyon) { canyon.waterPixels.toTexture(engine) }
-    // Declared before the meshes, so it is disposed after them.
-    DisposableEffect(engine, rock, water) {
-        onDispose {
-            engine.safeDestroyTexture(rock)
-            engine.safeDestroyTexture(water)
+private fun SceneScope.Canyon(
+    canyon: CanyonSet,
+    dark: Boolean,
+    requestRender: () -> Unit,
+) {
+    val rockMaterial = rememberTexturedMaterial(
+        engine = engine,
+        materialLoader = materialLoader,
+        pixels = canyon.rockPixels,
+    ) { rock ->
+        materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.88f, reflectance = 0.35f).apply {
+            setTexture(rock, ROCK_SAMPLER)
         }
     }
-    CanyonPart(canyon.rock, shadows = true) {
-        materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.88f, reflectance = 0.35f)
-    }
-    CanyonPart(canyon.water, shadows = false) {
+    val waterMaterial = rememberTexturedMaterial(
+        engine = engine,
+        materialLoader = materialLoader,
+        pixels = canyon.waterPixels,
+    ) { water ->
         materialLoader.createTextureInstance(water, metallic = 0f, roughness = 0.07f, reflectance = 0.72f)
     }
-    val dustMaterial = remember(materialLoader, canyon.dust) {
-        materialLoader.createUnlitColorInstance(if (dark) DUST_DUSK else DUST_DAY)
+    val dustMaterial = rememberOwnedMaterial(materialLoader) {
+        materialLoader.createUnlitColorInstance(Color(1f, 1f, 1f, 0.5f))
     }
     LaunchedEffect(dustMaterial, dark) {
-        dustMaterial.setColor(if (dark) DUST_DUSK else DUST_DAY)
+        // Send straight linear HDR radiance; transparent_unlit_colored.mat premultiplies by alpha once.
+        if (dark) {
+            dustMaterial.setParameter("color", 1.30f, 0.78f, 0.84f, 0.40f)
+        } else {
+            dustMaterial.setParameter("color", 1.45f, 1.15f, 0.80f, 0.48f)
+        }
+        requestRender()
     }
-    CanyonPart(canyon.dust, shadows = false, existingMaterial = dustMaterial)
+    CanyonPart(canyon.rock, shadows = true, materialInstance = rockMaterial)
+    CanyonPart(canyon.water, shadows = false, materialInstance = waterMaterial)
+    CanyonPart(canyon.dust, shadows = false, materialInstance = dustMaterial)
 }
 
 @Composable
 private fun SceneScope.CanyonPart(
     mesh: CanyonMesh,
     shadows: Boolean,
-    existingMaterial: MaterialInstance? = null,
-    createMaterial: (() -> MaterialInstance)? = null,
+    materialInstance: MaterialInstance,
 ) {
-    val geometry = remember(engine, mesh) {
-        Geometry.Builder().vertices(mesh.vertices).indices(mesh.indices).build(engine)
-    }
-    val material = existingMaterial ?: remember(materialLoader, mesh) { requireNotNull(createMaterial)() }
-    DisposableEffect(engine, geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
-    MeshNode(
-        primitiveType = PrimitiveType.TRIANGLES,
-        vertexBuffer = geometry.vertexBuffer,
-        indexBuffer = geometry.indexBuffer,
-        boundingBox = geometry.boundingBox,
-        materialInstance = material,
+    val geometry = rememberGeometry(mesh.vertices, mesh.indices)
+    GeometryNode(
+        geometry = geometry,
+        materialInstance = materialInstance,
         apply = { isShadowCaster = shadows },
     )
+}
+
+@Composable
+private fun rememberOwnedMaterial(
+    materialLoader: MaterialLoader,
+    vararg keys: Any?,
+    create: () -> MaterialInstance,
+): MaterialInstance = remember(materialLoader, *keys) {
+    OwnedMaterial(materialLoader, create())
+}.material
+
+@Composable
+private fun rememberTexturedMaterial(
+    engine: Engine,
+    materialLoader: MaterialLoader,
+    pixels: CanyonPixels,
+    createMaterial: (Texture) -> MaterialInstance,
+): MaterialInstance = remember(engine, materialLoader, pixels) {
+    val texture = pixels.toTexture(engine)
+    OwnedTexturedMaterial(engine, materialLoader, texture, createMaterial(texture))
+}.material
+
+private class OwnedMaterial(
+    private val materialLoader: MaterialLoader,
+    val material: MaterialInstance,
+) : RememberObserver {
+    override fun onRemembered() = Unit
+    override fun onForgotten() = materialLoader.destroyMaterialInstance(material)
+    override fun onAbandoned() = runOnMainThread { materialLoader.destroyMaterialInstance(material) }
+}
+
+private class OwnedTexturedMaterial(
+    private val engine: Engine,
+    private val materialLoader: MaterialLoader,
+    private val texture: Texture,
+    val material: MaterialInstance,
+) : RememberObserver {
+    override fun onRemembered() = Unit
+    override fun onForgotten() = release()
+    override fun onAbandoned() = runOnMainThread { release() }
+    private fun release() {
+        materialLoader.destroyMaterialInstance(material)
+        engine.safeDestroyTexture(texture)
+    }
+}
+
+private fun runOnMainThread(block: () -> Unit) {
+    val main = Looper.getMainLooper()
+    if (main == null || Looper.myLooper() == main) block() else Handler(main).post(block)
 }
 
 private fun CanyonPixels.toTexture(engine: Engine): Texture {
@@ -488,192 +559,17 @@ private fun CanyonPixels.toTexture(engine: Engine): Texture {
     return ImageTexture.Builder().bitmap(bitmap).build(engine)
 }
 
-/**
- * Shared unit-radius racing gate geometry: a sleek outer ring plus four inner reticle arcs and
- * inward caliper ticks, rendered in a single draw call per gate.
- */
-private fun buildGateGeometry(engine: Engine): Geometry {
-    val vertices = ArrayList<Geometry.Vertex>()
-    val indices = ArrayList<Int>()
-    appendSweptRing(vertices, indices, radius = 1.0f, tubeRadius = 0.018f, segments = 64, startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true)
-    for (quadrant in 0 until 4) {
-        val centerAngle = quadrant * (PI.toFloat() * 0.5f)
-        val arcHalf = 0.26f
-        appendSweptRing(
-            vertices, indices, radius = 0.90f, tubeRadius = 0.010f, segments = 6,
-            startAngle = centerAngle - arcHalf, sweep = arcHalf * 2f, closed = false,
-        )
-        val radial = Position(cos(centerAngle), sin(centerAngle), 0f)
-        appendSweptSegment(vertices, indices, radial * 0.90f, radial * 0.80f, tubeRadius = 0.008f)
-    }
-    return Geometry.Builder().vertices(vertices).indices(indices).build(engine)
-}
-
-private fun appendSweptRing(
-    vertices: MutableList<Geometry.Vertex>,
-    indices: MutableList<Int>,
-    radius: Float,
-    tubeRadius: Float,
-    segments: Int,
-    startAngle: Float,
-    sweep: Float,
-    closed: Boolean,
-) {
-    val radialSides = 6
-    val ringCount = segments + 1
-    val base = vertices.size
-    for (i in 0 until ringCount) {
-        val a = startAngle + sweep * (if (closed) (i % segments).toFloat() / segments else i.toFloat() / segments)
-        val dir = Position(cos(a), sin(a), 0f)
-        val center = dir * radius
-        for (j in 0 until radialSides) {
-            val phi = 2f * PI.toFloat() * j / radialSides
-            val normal = dir * cos(phi) + Position(0f, 0f, sin(phi))
-            vertices.add(Geometry.Vertex(center + normal * tubeRadius, normalize(normal)))
-        }
-    }
-    for (i in 0 until segments) {
-        for (j in 0 until radialSides) {
-            val nextJ = (j + 1) % radialSides
-            val a = base + i * radialSides + j
-            val b = base + (i + 1) * radialSides + j
-            val c = base + i * radialSides + nextJ
-            val d = base + (i + 1) * radialSides + nextJ
-            indices.addAll(listOf(a, b, c, c, b, d))
-        }
-    }
-}
-
-private fun appendSweptSegment(
-    vertices: MutableList<Geometry.Vertex>,
-    indices: MutableList<Int>,
-    from: Position,
-    to: Position,
-    tubeRadius: Float,
-) {
-    val radialSides = 6
-    val axis = normalize(to - from)
-    val tangentA = normalize(cross(axis, Position(0f, 0f, 1f)))
-    val tangentB = cross(axis, tangentA)
-    val base = vertices.size
-    for (end in listOf(from, to)) {
-        for (j in 0 until radialSides) {
-            val phi = 2f * PI.toFloat() * j / radialSides
-            val normal = tangentA * cos(phi) + tangentB * sin(phi)
-            vertices.add(Geometry.Vertex(end + normal * tubeRadius, normalize(normal)))
-        }
-    }
-    for (j in 0 until radialSides) {
-        val nextJ = (j + 1) % radialSides
-        indices.addAll(listOf(base + j, base + radialSides + j, base + nextJ))
-        indices.addAll(listOf(base + nextJ, base + radialSides + j, base + radialSides + nextJ))
-    }
-}
-
-/** Double-sided circular rotor disc matching the Mavic 3 swept blade radius (9.6 cm). */
-private fun buildRotorDiscGeometry(engine: Engine): Geometry {
-    val r = 0.096f
-    val vertices = listOf(
-        Geometry.Vertex(Position(-r, 0f, -r), Position(0f, 1f, 0f), UvCoordinate(0f, 0f)),
-        Geometry.Vertex(Position(r, 0f, -r), Position(0f, 1f, 0f), UvCoordinate(1f, 0f)),
-        Geometry.Vertex(Position(r, 0f, r), Position(0f, 1f, 0f), UvCoordinate(1f, 1f)),
-        Geometry.Vertex(Position(-r, 0f, r), Position(0f, 1f, 0f), UvCoordinate(0f, 1f)),
-    )
-    return Geometry.Builder().vertices(vertices).indices(listOf(0, 1, 2, 0, 2, 3)).build(engine)
-}
-
-/** Procedural translucent rotor motion-blur disc with faint tip-arc highlights. */
-private fun paintRotorBlur(): CanyonPixels {
-    val size = 128
-    val pixels = IntArray(size * size)
-    val half = (size - 1) * 0.5f
-    for (row in 0 until size) {
-        val dy = (row - half) / half
-        for (col in 0 until size) {
-            val dx = (col - half) / half
-            val r = sqrt(dx * dx + dy * dy)
-            val theta = atan2(dy, dx)
-            val radial = canyonSmoothstep(0.16f, 0.30f, r) * (1f - canyonSmoothstep(0.84f, 0.98f, r))
-            val tipBand = canyonSmoothstep(0.76f, 0.88f, r) * (1f - canyonSmoothstep(0.91f, 0.98f, r))
-            val streak = 0.5f + 0.5f * cos(theta * 2f)
-            val alpha = (radial * (0.12f + 0.12f * streak) + tipBand * (0.10f + 0.24f * streak)).coerceIn(0f, 0.42f)
-            val lum = (210 + (45 * tipBand * streak).toInt()).coerceIn(0, 255)
-            val a = (alpha * 255f).toInt().coerceIn(0, 255)
-            pixels[row * size + col] = (a shl 24) or (lum shl 16) or (lum shl 8) or lum
-        }
-    }
-    return CanyonPixels(size, size, pixels)
-}
-
-/**
- * Nested soft volumetric cone shells ahead of the drone nose for the dusk headlight glow.
- * Circular cross-sections avoid the edge-on line artifact of flat crossed planes.
- */
-private fun buildHeadlightBeamGeometry(engine: Engine): Geometry {
-    val vertices = ArrayList<Geometry.Vertex>()
-    val indices = ArrayList<Int>()
-    val sides = 16
-    val shells = listOf(1.45f to 0.24f, 1.75f to 0.38f)
-    for ((length, farRadius) in shells) {
-        val nearRadius = 0.014f
-        val drop = -length * 0.07f
-        val base = vertices.size
-        for (ring in 0..1) {
-            val z = if (ring == 0) 0f else -length
-            val cy = if (ring == 0) 0f else drop
-            val r = if (ring == 0) nearRadius else farRadius
-            val u = ring.toFloat()
-            for (s in 0..sides) {
-                val a = 2f * PI.toFloat() * (s % sides) / sides
-                val nx = cos(a)
-                val ny = sin(a)
-                vertices.add(
-                    Geometry.Vertex(
-                        Position(nx * r, cy + ny * r, z),
-                        normalize(Position(nx, ny, 0.25f)),
-                        UvCoordinate(u, 0.5f),
-                    ),
-                )
-            }
-        }
-        val stride = sides + 1
-        for (s in 0 until sides) {
-            val a = base + s
-            val b = base + stride + s
-            indices.addAll(listOf(a, b, a + 1, a + 1, b, b + 1))
-        }
-    }
-    return Geometry.Builder().vertices(vertices).indices(indices).build(engine)
-}
-
-/** Smooth axial falloff for the dusk headlight cone shells. */
-private fun paintHeadlightBeam(): CanyonPixels {
-    val width = 128
-    val height = 16
-    val pixels = IntArray(width * height)
-    for (col in 0 until width) {
-        val u = col / (width - 1f)
-        val axial = canyonSmoothstep(0f, 0.10f, u) * (1f - u) * (1f - u)
-        val alpha = (0.095f * axial).coerceIn(0f, 1f)
-        val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        val pixel = (a shl 24) or (255 shl 16) or (240 shl 8) or 212
-        for (row in 0 until height) pixels[row * width + col] = pixel
-    }
-    return CanyonPixels(width, height, pixels)
-}
-
-/** The spline ahead of the drone. Each keyframe gate glows, turns gently, and dissolves before the lens. */
+/** The spline ahead of the drone. Each keyframe gate glows, turns seamlessly, and dissolves before the lens. */
 private class CanyonRoute(
     private val flight: CanyonFlight,
-    private val gateGeometry: Geometry,
-    createMaterial: () -> MaterialInstance,
-) {
+    private val materialLoader: MaterialLoader,
+) : RememberObserver {
     private val sections = List(SECTION_COUNT) { index ->
         val start = flight.durationSeconds * index / SECTION_COUNT
         val end = flight.durationSeconds * (index + 1) / SECTION_COUNT
         Section(
-            points = List(7) { flight.positionAt(start + (end - start) * it / 6) },
-            light = RouteLight((start + end) / 2f, createMaterial()),
+            points = List(8) { flight.positionAt(start + (end - start) * it / 7) },
+            light = RouteLight((start + end) / 2f, createRouteMaterial()),
         )
     }
     private val gates = flight.keyframes.mapIndexed { index, point ->
@@ -683,10 +579,24 @@ private class CanyonRoute(
         val up = cross(right, forward)
         val center = point + up * GATE_LIFT
         val baseRotation = CameraPose.lookingAt(center, center + forward, up).quaternion
-        Gate(center, baseRotation, index, RouteLight(time, createMaterial()))
+        Gate(center, baseRotation, index, RouteLight(time, createRouteMaterial()))
     }
 
     init { update(0f, dark = false) }
+
+    private fun createRouteMaterial(): MaterialInstance =
+        materialLoader.createUnlitColorInstance(Color(0xFF1D4ED8).copy(alpha = 0.5f))
+
+    override fun onRemembered() = Unit
+
+    override fun onForgotten() = release()
+
+    override fun onAbandoned() = runOnMainThread { release() }
+
+    private fun release() {
+        sections.forEach { materialLoader.destroyMaterialInstance(it.light.material) }
+        gates.forEach { materialLoader.destroyMaterialInstance(it.light.material) }
+    }
 
     fun update(seconds: Float, dark: Boolean) {
         sections.forEach { it.light.updateLine(flight.leadTime(seconds, it.light.time), dark) }
@@ -694,7 +604,7 @@ private class CanyonRoute(
     }
 
     @Composable
-    fun Draw(scope: SceneScope) = with(scope) {
+    fun Draw(scope: SceneScope, gateGeometry: Geometry) = with(scope) {
         sections.forEachIndexed { index, section ->
             key(index) { GlowLine(section) }
         }
@@ -761,7 +671,7 @@ private class CanyonRoute(
 
         private fun applyTransform(node: Node, lead: Float, seconds: Float) {
             val flare = canyonGateFlare(lead)
-            val halfSpin = ((seconds * 0.35f + index * 0.52f) * PI).toFloat()
+            val halfSpin = canyonGateHalfSpin(seconds, index)
             val rotation = baseRotation * Quaternion(0f, 0f, sin(halfSpin), cos(halfSpin))
             val radius = CANYON_GATE_RADIUS * (1f + 0.055f * flare)
             node.transform = Transform(position = center, quaternion = rotation, scale = Scale(radius))
@@ -802,16 +712,21 @@ private class CanyonRoute(
             lastTint = tint
             node?.isVisible = alpha > 0f
             if (alpha == 0f) return
-            val base = SKY_CYAN * (1f - distance) + SAPPHIRE * distance
-            val color = base * (1f - flare * 0.45f) + ICE_CYAN * (flare * 0.45f)
+            val baseR = canyonMix(SKY_CYAN.r, SAPPHIRE.r, distance)
+            val baseG = canyonMix(SKY_CYAN.g, SAPPHIRE.g, distance)
+            val baseB = canyonMix(SKY_CYAN.b, SAPPHIRE.b, distance)
+            val flareMix = flare * 0.45f
+            val r = canyonMix(baseR, ICE_CYAN.r, flareMix)
+            val g = canyonMix(baseG, ICE_CYAN.g, flareMix)
+            val b = canyonMix(baseB, ICE_CYAN.b, flareMix)
             // Linear, self-lit HDR values feed the bloom pass without blowing out into flat white.
-            val radiance = (if (dark) 2.7f else 2.2f) * (1f + 0.35f * flare)
-            material.setParameter("color", color.x * radiance, color.y * radiance, color.z * radiance, alpha)
+            val radiance = (if (dark) 2.55f else 2.2f) * (1f + 0.35f * flare)
+            material.setParameter("color", r * radiance, g * radiance, b * radiance, alpha)
         }
     }
 
     private companion object {
-        const val SECTION_COUNT = 72
+        const val SECTION_COUNT = 48
         const val GATE_LIFT = 0.18f
         val SAPPHIRE = colorOf(0xFF1D4ED8.toInt()).toLinearSpace()
         val SKY_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
@@ -875,7 +790,7 @@ private class FlightRig {
         val discHalfAngle = ((seconds * 7.5f) % 1f) * PI.toFloat()
         val dir = if (index == 0 || index == 3) 1f else -1f
         disc.transform = Transform(
-            position = ROTOR_HUBS[index],
+            position = CANYON_ROTOR_HUBS[index],
             quaternion = Quaternion(0f, dir * sin(discHalfAngle), 0f, cos(discHalfAngle)),
         )
     }
@@ -902,6 +817,9 @@ private fun CameraPathTimeline(
     // resumes it only when it was playing before the drag.
     var resumeAfterScrub by remember { mutableStateOf(false) }
     val duration = player.durationSeconds
+    val shownSecond = player.seconds.toInt().coerceAtLeast(0)
+    val clockText = remember(shownSecond) { ArDebugFormat.clock(shownSecond.toFloat()) }
+    val durationText = remember(duration) { ArDebugFormat.clock(duration) }
     val playLabel = stringResource(
         if (player.isPlaying) R.string.camera_path_pause else R.string.camera_path_play,
     )
@@ -949,7 +867,7 @@ private fun CameraPathTimeline(
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
-                text = stringResource(R.string.ui_1_s_2_s, ArDebugFormat.clock(player.seconds), ArDebugFormat.clock(duration)),
+                text = stringResource(R.string.ui_1_s_2_s, clockText, durationText),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
             )

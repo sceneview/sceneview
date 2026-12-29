@@ -134,3 +134,7 @@ internal fun canyonGateAlpha(lead: Float): Float =
     canyonSmoothstep(0.08f, 0.42f, lead) * (1f - canyonSmoothstep(3.2f, 4.4f, lead))
 
 internal fun canyonGateFlare(lead: Float): Float = canyonPulse((lead - 0.22f) / 0.16f)
+
+/** Half-angle argument for the reticle spin: completes four exact turns per 12 s loop. */
+internal fun canyonGateHalfSpin(seconds: Float, index: Int): Float =
+    ((seconds / 3f + index * 0.52f) * PI).toFloat()
