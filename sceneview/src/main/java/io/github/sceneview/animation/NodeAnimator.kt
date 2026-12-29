@@ -3,6 +3,7 @@ package io.github.sceneview.animation
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.math.Position
@@ -18,6 +19,9 @@ import io.github.sceneview.node.Node
  * Each function builds an animator interpolating through the supplied keyframe values; start
  * it like any other Android animator (`.apply { duration = ...; start() }`). The animators
  * update node properties on each frame, so they must be started and run on the main thread.
+ *
+ * The node ends on the last value, at once when the user turned the animations of the phone off.
+ * An update listener that you add runs after the node moved, so what it writes to the node stays.
  */
 object NodeAnimator {
 
@@ -54,7 +58,13 @@ object NodeAnimator {
             PropertyValuesHolder.ofFloat("z", *quaternions.map { it.z }.toFloatArray()),
             PropertyValuesHolder.ofFloat("w", *quaternions.map { it.w }.toFloatArray())
         ).apply {
-            addUpdateListener { node.quaternion = target }
+            addUpdateListener { animator ->
+                target.x = animator.component("x")
+                target.y = animator.component("y")
+                target.z = animator.component("z")
+                target.w = animator.component("w")
+                node.quaternion = Quaternion(target)
+            }
         }
     }
 
@@ -82,8 +92,20 @@ object NodeAnimator {
             PropertyValuesHolder.ofFloat("y", *keyframes.map { it.y }.toFloatArray()),
             PropertyValuesHolder.ofFloat("z", *keyframes.map { it.z }.toFloatArray())
         ).apply {
-            // The animator only holds its target weakly: this listener keeps it alive.
-            addUpdateListener { onUpdate(target) }
+            addUpdateListener { animator ->
+                target.x = animator.component("x")
+                target.y = animator.component("y")
+                target.z = animator.component("z")
+                onUpdate(Float3(target))
+            }
         }
     }
+
+    /**
+     * What the property called [name] is worth on this frame. Android writes it to the target after the
+     * update listeners: there, they would find the frame before, and never the last one.
+     *
+     * The listeners still use the target, as the animator only holds it weakly.
+     */
+    private fun ValueAnimator.component(name: String) = getAnimatedValue(name) as Float
 }
