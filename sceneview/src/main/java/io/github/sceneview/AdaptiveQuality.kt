@@ -109,7 +109,7 @@ internal class AdaptiveQuality(
     fun presented(now: Long) {
         if (lastTouchFrame != 0L && held == null) {
             val duration = now - lastTouchFrame
-            if (duration in 1..SETTLE_DURATION_NANOS) costs[samples++ % costs.size] = duration
+            if (duration > 0L) costs[samples++ % costs.size] = duration
         }
         lastTouchFrame = if (touching) now else 0L
     }

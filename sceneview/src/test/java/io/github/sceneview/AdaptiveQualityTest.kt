@@ -67,7 +67,7 @@ class AdaptiveQualityTest {
             if (first.resolutionScale < 1f) {
                 assertTrue(shown.resolutionScale > first.resolutionScale && shown.resolutionScale < 1f)
             }
-            check(tick(elapsed = 600_000_000))
+            check(tick(elapsed = maxOf(600_000_000L, 1_000_000_000L / (policy.maxFps ?: 30))))
             assertEquals(full, shown)
             if (policy is FrameRatePolicy.OnDemand) assertTrue(gate.isSettled)
             return first
@@ -180,6 +180,24 @@ class AdaptiveQualityTest {
         repeat(4) { assertEquals(reduced, swipe(8, 3)) }
         repeat(4) { swipe(1, 4) }
         assertEquals(full, swipe(1, 4))
+    }
+
+    @Test
+    fun `scenes slower than half a second per frame still adapt`() = with(Scene(60)) {
+        // 36 vsyncs at 60 Hz = 600 ms per frame (< 2 fps).
+        assertEquals(full, swipe(36, 2))
+        assertEquals(reduced, swipe(18, 2))
+        assertEquals(minimum, swipe(10, 2))
+    }
+
+    @Test
+    fun `a cap at one frame per second only steps down when frames miss one second`() {
+        with(Scene(60, FrameRatePolicy.OnDemand(maxFps = 1))) {
+            repeat(3) { assertEquals(full, swipe(60, 3)) }
+            assertTrue(changes.isEmpty())
+            assertEquals(full, swipe(90, 2)) // 1.5 s per frame > 1.2 s late threshold
+            assertEquals(reduced, swipe(90, 2))
+        }
     }
 
     @Test
