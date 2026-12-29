@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Demo app: every setting does what it shows ([#6271](https://github.com/sceneview/sceneview/pull/6271)).** In Lighting, the ambient occlusion, MSAA, FXAA and dithering switches change the picture. In Contact shadows, the arrow keys lift the object from the surface, and the labels fit the wall. In Rolling balls, Reset in the settings also restores the board, the ball and the tilt. Switching between light and dark no longer frees a material that the scene still draws with.
