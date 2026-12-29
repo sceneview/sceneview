@@ -157,9 +157,18 @@ private suspend fun checkNodeAnimations(panel: Node) {
     val turned = Quaternion.fromAxisAngle(Float3(z = 1f), 45f)
     // One value: the animator reads the start by name too.
     val animators = listOf(panel.animatePositions(up), panel.animateQuaternions(panel.quaternion, turned))
+    animators[0].setCurrentFraction(0f)
+    // A copy: the animator may keep changing the object that the node answers.
+    val start = Float3(panel.position)
     animators.forEach { it.setDuration(500).start() }
     while (animators.any { it.isRunning }) withFrameNanos { }
+    // What Android wrote by name. The node alone does not tell: it reads the values from the animator.
+    val position = animators[0].target as Float3
+    val quaternion = animators[1].target as Quaternion
     val failures = listOfNotNull(
+        "start $start".takeIf { distance(start, PANEL) > 0.001f },
+        "target position $position".takeIf { distance(position, up) > 0.001f },
+        "target quaternion $quaternion".takeIf { abs(dot(quaternion, turned)) < 0.999f },
         "position ${panel.position}".takeIf { distance(panel.position, up) > 0.001f },
         "quaternion ${panel.quaternion}".takeIf { abs(dot(panel.quaternion, turned)) < 0.999f },
     )
