@@ -1,0 +1,128 @@
+name: Canyon Flight
+
+# gh workflow run film.yml --ref <branch>
+# gh run download <run-id> -n canyon-flight
+on:
+  workflow_dispatch:
+  # Exercise the recorder itself before merge. Changes to the demo alone never start a film.
+  pull_request:
+    paths:
+      - .github/workflows/film.yml
+      - tools/demo-film/**
+      - samples/android-demo/src/androidTest/java/io/github/sceneview/demo/render/DemoFilmTest.kt
+      - samples/android-demo/src/main/java/io/github/sceneview/demo/demos/DemoFilm.kt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: echo "matrix=$(python3 tools/demo-film/film.py matrix)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - name: Build this revision of the demo and its recorder
+        run: |
+          ./gradlew :samples:android-demo:assembleDebug :samples:android-demo:assembleDebugAndroidTest -PdemoApplicationIdSuffix=.film
+          mkdir apk
+          cp samples/android-demo/build/outputs/apk/{debug,androidTest/debug}/*.apk apk/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film-apks
+          path: apk/
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  render:
+    needs: build
+    name: Render ${{ matrix.look }} part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github
+            tools/demo-film
+      - uses: actions/download-artifact@v7
+        with:
+          name: film-apks
+          path: apk
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      # Only the window is small. Filament draws the film into a separate 1080 x 1350 surface.
+      - uses: ./.github/actions/emulator
+        with:
+          options: -gpu swangle_indirect -skin 432x960 -partition-size 6144
+          script: >-
+            adb shell wm density 160 &&
+            python3 tools/demo-film/film.py capture ${{ matrix.look }} ${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film-part-${{ matrix.look }}-${{ matrix.part }}
+          path: clips/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/demo-film
+            samples/android-demo/src/main/assets
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: film-part-*
+          path: clips
+          merge-multiple: true
+      - name: Join and check every frame
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 -m unittest discover -s tools/demo-film
+          python3 tools/demo-film/film.py assemble
+          grep -E 'dji_mavic_3_v2.glb|sky_on_fire_2k.hdr|outdoor_cloudy_2k.hdr' samples/android-demo/src/main/assets/CREDITS.md > film/credits.md
+      - uses: actions/upload-artifact@v7
+        id: film
+        with:
+          name: canyon-flight
+          path: film/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+      - name: Link the film and asset credits
+        env:
+          DOWNLOAD: ${{ steps.film.outputs.artifact-url }}
+        run: |
+          {
+            echo "## [Download Canyon Flight]($DOWNLOAD)"
+            echo "Day and dusk in one film, each lap separately, and both posters. Rendered from $GITHUB_SHA."
+            echo
+            cat film/credits.md
+          } >> "$GITHUB_STEP_SUMMARY"

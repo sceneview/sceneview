@@ -113,10 +113,29 @@ internal fun rememberResidentEnvironment(
     file: String,
     warm: List<String> = emptyList(),
     onLoadFailed: (file: String) -> Unit = {},
-): Presented<Environment>? {
+): Presented<Environment>? = rememberResidentAsset(
+    owner = environmentLoader,
+    file = file,
+    warm = warm,
+    release = environmentLoader::destroyEnvironment,
+    load = { next -> environmentLoader.loadHDREnvironment(url = next) },
+    onLoadFailed = onLoadFailed,
+)
+
+/** Generic resident asset loader backing [rememberResidentEnvironment] and atomic stage swaps. */
+@Composable
+internal fun <T : Any> rememberResidentAsset(
+    owner: Any,
+    file: String,
+    warm: List<String> = emptyList(),
+    release: (T) -> Unit,
+    load: suspend (file: String) -> T?,
+    onLoadFailed: (file: String) -> Unit = {},
+): Presented<T>? {
     val reportLoadFailed by rememberUpdatedState(onLoadFailed)
-    val resident = remember(environmentLoader) {
-        ResidentResources<Environment>(environmentLoader::destroyEnvironment)
+    val loadAsset by rememberUpdatedState(load)
+    val resident = remember(owner) {
+        ResidentResources(release)
     }
     SideEffect { resident.request(file, warm) }
     LaunchedEffect(resident) {
@@ -124,17 +143,17 @@ internal fun rememberResidentEnvironment(
             val next = snapshotFlow { resident.nextToLoad() }.filterNotNull().first()
             val started = SystemClock.elapsedRealtime()
             // The decode runs off the main thread; only the upload and the IBL prefilter are on it.
-            val environment = try {
-                environmentLoader.loadHDREnvironment(url = next)
+            val asset = try {
+                loadAsset(next)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 Log.w(TAG, "Failed to load HDR environment $next", error)
                 null
             }
-            resident.onLoaded(next, environment)
+            resident.onLoaded(next, asset)
             // Not retried, so said: a caller holding "Scene ready" for this file stops waiting.
-            if (environment == null) reportLoadFailed(next)
+            if (asset == null) reportLoadFailed(next)
             Log.d(TAG, "Loaded $next in ${SystemClock.elapsedRealtime() - started} ms")
             // A frame between loads: each ends on a main-thread prefilter, so they never stack.
             withFrameNanos { }

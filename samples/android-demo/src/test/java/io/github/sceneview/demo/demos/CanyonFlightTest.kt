@@ -2,21 +2,30 @@
 
 package io.github.sceneview.demo.demos
 
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
+import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
+import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
 import io.github.sceneview.demo.demos.internal.canyonGateAlpha
 import io.github.sceneview.demo.demos.internal.canyonGateFlare
+import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
+import io.github.sceneview.demo.demos.internal.canyonGatePoses
+import io.github.sceneview.demo.demos.internal.canyonGateTransform
 import io.github.sceneview.demo.demos.internal.paintStrata
 import io.github.sceneview.demo.demos.internal.paintWater
 import io.github.sceneview.demo.demos.internal.spineHeight
+import io.github.sceneview.math.Position
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -80,18 +89,42 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `the drone stays in frame, below the middle of a portrait screen`() {
+    fun `the drone and its rotor discs stay in frame, below the middle of a portrait screen`() {
         for (index in 0..1200) {
             val t = flight.durationSeconds * index / 1200f
             val frame = flight.sample(t)
+            val camRight = frame.camera.right
+            val camUp = cross(camRight, frame.camera.forward)
             val toDrone = frame.drone.position - frame.camera.position
             val depth = dot(toDrone, frame.camera.forward)
             // A 24 mm sensor height, as Filament's lens projection has it.
             val halfHeight = depth * 12f / frame.focalLength.toFloat()
-            val x = dot(toDrone, frame.camera.right) / (halfHeight * 9f / 20f)
-            val y = dot(toDrone, cross(frame.camera.right, frame.camera.forward)) / halfHeight
+            val x = dot(toDrone, camRight) / (halfHeight * 9f / 20f)
+            val y = dot(toDrone, camUp) / halfHeight
             assertTrue("off the side at ${t}s: $x", abs(x) < 0.75f)
             assertTrue("out of the lower half at ${t}s: $y", y in -0.75f..-0.1f)
+
+            val droneRight = frame.drone.right
+            val droneForward = frame.drone.forward
+            val droneUp = cross(droneRight, droneForward)
+            for (hub in CANYON_ROTOR_HUBS) {
+                for (step in 0 until 8) {
+                    val angle = 2f * PI.toFloat() * step / 8f
+                    val local = Position(
+                        hub.x + CANYON_ROTOR_RADIUS * cos(angle),
+                        hub.y,
+                        hub.z + CANYON_ROTOR_RADIUS * sin(angle),
+                    )
+                    val world = frame.drone.position + droneRight * local.x + droneUp * local.y - droneForward * local.z
+                    val toRim = world - frame.camera.position
+                    val rimDepth = dot(toRim, frame.camera.forward)
+                    val rimHalfH = rimDepth * 12f / frame.focalLength.toFloat()
+                    val rimX = dot(toRim, camRight) / (rimHalfH * 9f / 20f)
+                    val rimY = dot(toRim, camUp) / rimHalfH
+                    assertTrue("rotor disc off portrait width at ${t}s: $rimX", abs(rimX) < 0.96f)
+                    assertTrue("rotor disc off portrait height at ${t}s: $rimY", rimY in -0.96f..0.1f)
+                }
+            }
         }
     }
 
@@ -140,7 +173,9 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `the canyon is phone-sized, indexed, and closes without a gap`() {
+    fun `the procedural canyon fits its triangle budget, is indexed, and closes without a gap`() {
+        // Measures only the procedural rock, water, and dust draw calls; the bundled Mavic 3 GLB
+        // hero adds its own geometry and node hierarchy on top.
         val set = buildCanyonSet(terrain, flight)
         val triangles = listOf(set.rock, set.water, set.dust).sumOf { it.indices.size / 3 }
         assertTrue("$triangles triangles", triangles in 40_000..70_000)
@@ -185,7 +220,7 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `no gate blocks the chase lens at flight start`() {
+    fun `no gate blocks the chase lens at flight start and reticles loop seamlessly`() {
         val atStartLead = flight.leadTime(0f, 0f)
         assertEquals(0f, atStartLead, 0.0001f)
         assertEquals(0f, canyonGateAlpha(atStartLead), 0.0001f)
@@ -193,5 +228,96 @@ class CanyonFlightTest {
         assertTrue(canyonGateAlpha(0.5f) > 0.9f)
         assertTrue(canyonGateFlare(0.22f) > 0.95f)
         assertTrue(canyonGateFlare(0.5f) < canyonGateFlare(0.22f))
+        for (index in 0 until 12) {
+            val start = canyonGateHalfSpin(0f, index)
+            val end = canyonGateHalfSpin(flight.durationSeconds, index)
+            assertEquals(sin(start), sin(end), 1e-4f)
+            assertEquals(cos(start), cos(end), 1e-4f)
+        }
+    }
+
+    @Test
+    fun `every rock vertex uv stays within unit vertical range`() {
+        val set = buildCanyonSet(terrain, flight)
+        for ((idx, vertex) in set.rock.vertices.withIndex()) {
+            val v = vertex.uvCoordinate!!.y
+            assertTrue("rock vertex $idx v=$v wraps vertically", v in 0.0f..1.0f)
+        }
+    }
+
+    @Test
+    fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
+        val set = buildCanyonSet(terrain, flight)
+        // Grid rock uses 320 stations * 70 columns; arches use 4 * 23 * 31; boulders follow after.
+        val gridAndArchVerts = 321 * 70 + 4 * 23 * 31
+        val boulderVerts = set.rock.vertices.drop(gridAndArchVerts)
+        val boulderCount = boulderVerts.size / 12
+        assertTrue("only $boulderCount waterline boulders survived", boulderCount >= 16)
+        for (boulder in boulderVerts.chunked(12)) {
+            val peak = boulder.maxBy { it.position.y }.position
+            assertTrue("boulder poking too high above water: ${peak.y}", peak.y < 0.7f)
+            val shoreGround = terrain.height(peak.x, peak.z)
+            assertTrue("boulder buried ($peak vs ground $shoreGround)", peak.y > maxOf(0.05f, shoreGround + 0.03f))
+            for (vertex in boulder) {
+                for (index in 0..240) {
+                    val t = flight.durationSeconds * index / 240f
+                    val frame = flight.sample(t)
+                    assertTrue(
+                        "boulder too close to drone at ${t}s",
+                        length(vertex.position - frame.drone.position) > 1.0f,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `every visible gate vertex stays above the river while low circles skim close to it`() {
+        val gateVertices = buildCanyonSet(terrain, flight).gate.vertices
+        val poses = canyonGatePoses(flight)
+        var lowestVisibleY = Float.MAX_VALUE
+        var lowestMoment = ""
+        for (step in 0 until 1200) {
+            val seconds = flight.durationSeconds * step / 1200f
+            for (pose in poses) {
+                val lead = flight.leadTime(seconds, pose.time)
+                val alpha = canyonGateAlpha(lead)
+                if (alpha <= 0f) continue
+                val transform = canyonGateTransform(pose, lead, seconds)
+                for (vertex in gateVertices) {
+                    val worldY = (transform * Float4(vertex.position, 1f)).y
+                    if (worldY < lowestVisibleY) {
+                        lowestVisibleY = worldY
+                        lowestMoment = "gate ${pose.index} at ${seconds}s (alpha=$alpha)"
+                    }
+                    assertTrue(
+                        "gate ${pose.index} dips under water at ${seconds}s: y=$worldY (alpha=$alpha)",
+                        worldY > 0.01f,
+                    )
+                }
+            }
+        }
+        assertTrue(
+            "low gates should still skim near the water, got lowest y=$lowestVisibleY ($lowestMoment)",
+            lowestVisibleY < 0.20f,
+        )
+        poses.forEach { pose ->
+            val forward = flight.directionAt(pose.time)
+            val crossing = (0..60).map { flight.poseAt(pose.time + it * 0.005f).position }
+                .minBy { abs(dot(it - pose.center, forward)) }
+            assertTrue("camera outside raised gate ${pose.index}", length(crossing - pose.center) < CANYON_GATE_RADIUS)
+        }
+    }
+
+    @Test
+    fun `canyon generation stops promptly when cancelled`() {
+        var checks = 0
+        assertThrows(CancellationException::class.java) {
+            buildCanyonSet(terrain, flight) {
+                checks += 1
+                if (checks >= 25) throw CancellationException("left screen")
+            }
+        }
+        assertEquals(25, checks)
     }
 }
