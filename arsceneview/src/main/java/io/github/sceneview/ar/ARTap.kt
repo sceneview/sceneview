@@ -7,10 +7,13 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult as ARHitResult
 import com.google.ar.core.Plane
+import com.google.ar.core.TrackingState
+import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.SceneTap
 import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.hitTest
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.collision.HitResult as NodeHit
 import io.github.sceneview.gesture.GestureDetector
@@ -48,6 +51,7 @@ internal fun ARTapEffect(
     detector: GestureDetector,
     lifecycle: Lifecycle,
     session: () -> ARSession?,
+    rayAt: (MotionEvent) -> Ray?,
     onTap: ((ARTap) -> Unit)?,
     onPlaneTap: ((ARHitResult, Plane) -> Unit)?,
 ) {
@@ -56,28 +60,41 @@ internal fun ARTapEffect(
     SceneTapEffect(
         detector, lifecycle,
         session = { session()?.takeUnless { it.isClosed }?.tapSession },
-        onTap = if (tap == null && planeTap == null) null else { down, hit, isCurrent ->
-            if (tap?.value != null || planeTap?.value != null) {
-                dispatchARTap(down, hit, session()?.frame, tap?.value) { result, plane ->
-                    // onTap itself can pause the scene or remove the placement action.
-                    if (isCurrent()) planeTap?.value?.invoke(result, plane)
+        onTap = if (tap == null && planeTap == null) null else { down ->
+            // The phone moves on before the tap is confirmed. Keep the ray, never the frame.
+            val ray = arSessionGuarded("onTap", null) {
+                if (session()?.frame?.camera?.trackingState == TrackingState.TRACKING) rayAt(down) else null
+            }
+            val confirmed = { hit: NodeHit?, isCurrent: () -> Boolean ->
+                if (tap?.value != null || planeTap?.value != null) {
+                    dispatchARTap(down, hit, session()?.frame, ray, tap?.value) { result, plane ->
+                        // onTap itself can pause the scene or remove the placement action.
+                        if (isCurrent()) planeTap?.value?.invoke(result, plane)
+                    }
                 }
             }
+            confirmed
         },
     )
 }
 
-/** One hit test at confirmation, shared by both callbacks. Never retain a frame across updates. */
+/**
+ * One hit test at confirmation, shared by both callbacks. Never retain a frame across updates.
+ * [ray] is where the finger pointed in the room. Null without tracking at DOWN: only the pixel is known.
+ */
 internal fun dispatchARTap(
     down: MotionEvent,
     hit: NodeHit?,
     frame: Frame?,
+    ray: Ray?,
     onTap: ((ARTap) -> Unit)?,
     onPlaneTap: ((ARHitResult, Plane) -> Unit)?,
 ) = arSessionGuarded("onTap", Unit) {
-    val planeHit = if (hit == null && frame != null) {
-        placementHit(frame, down.x, down.y, instantPlacement = false)
-    } else null
+    val planeHit = when {
+        hit != null || frame == null || frame.camera.trackingState != TrackingState.TRACKING -> null
+        ray != null -> placementHit(frame, frame.hitTest(ray), instantPlacement = false)
+        else -> placementHit(frame, down.x, down.y, instantPlacement = false)
+    }
     // Resolve the trackable before handing control to application code.
     val plane = planeHit?.trackable as? Plane
     onTap?.invoke(ARTap(down.x, down.y, hit, planeHit, plane))

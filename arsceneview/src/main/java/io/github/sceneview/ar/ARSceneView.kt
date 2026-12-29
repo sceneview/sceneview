@@ -93,6 +93,7 @@ import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.SceneRenderer
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
@@ -1283,7 +1284,7 @@ fun ARSceneView(
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, onTap, onPlaneTap)
+    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, view::motionEventToRay, onTap, onPlaneTap)
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }

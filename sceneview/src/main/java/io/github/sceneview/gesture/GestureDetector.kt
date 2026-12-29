@@ -150,7 +150,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     }
 
     /** The scene and the gesture listener share a confirmation but can pick different colliders. */
-    internal var onSceneTap: ((down: MotionEvent, hit: HitResult?, isCurrent: () -> Boolean) -> Unit)? = null
+    internal var onSceneTap: ((down: MotionEvent) -> (hit: HitResult?, isCurrent: () -> Boolean) -> Unit)? = null
 
     // A standalone detector has no lifecycle. Both scenes open a new session on each resume.
     // Never compare a touch with the clock: in a Compose test, touches carry a time of their own.
@@ -162,7 +162,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         val down: MotionEvent,
         val node: Node?,
         val sceneHit: HitResult?,
-        val sceneTap: ((MotionEvent, HitResult?, () -> Boolean) -> Unit)?,
+        val sceneTap: ((HitResult?, () -> Boolean) -> Unit)?,
         val part: HeldAim?,
         val collisionSystem: CollisionSystem?,
         val isCurrent: () -> Boolean,
@@ -177,9 +177,10 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         // A Compose hotspot gets its click without sending a DOWN through this detector.
         // Check for that newer choice both at confirmation and after the triangles arrive.
         val hotspot = collisionSystem?.lastHotspotClick
+        val down = MotionEvent.obtain(event)
         return PendingSingleTap(
-            MotionEvent.obtain(event), hit?.nodeOrNull,
-            sceneHit?.let { HitResult().apply { set(it) } }, onSceneTap,
+            down, hit?.nodeOrNull,
+            sceneHit?.let { HitResult().apply { set(it) } }, if (run != null) onSceneTap?.invoke(down) else null,
             if (run != null) collisionSystem?.tappedPart(event) else null,
             collisionSystem,
         ) {
@@ -209,7 +210,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         // A node removed during the timeout must never turn into a tap on the plane behind it.
         val hit = pending.sceneHit
         if (hit == null || hit.node.canReceiveTap(pending.sceneHitSystem)) {
-            pending.sceneTap?.invoke(pending.down, hit, isCurrent)
+            pending.sceneTap?.invoke(hit, isCurrent)
         }
         val tap = ++lastTap
         pending.part?.whenKnown { partHit ->
