@@ -210,6 +210,11 @@ fun CameraPathDemo(onBack: () -> Unit) {
     firstFrame.holdUntil(landed = canyon != null, what = "canyon")
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
     val sceneReady by firstFrame.sceneReady
+    if (sceneReady && DemoSettings.qaMode) {
+        LocalDemoFilm.current?.let { film ->
+            LaunchedEffect(player) { film.record(engine, view, cameraNode, player, ::animateDroneAndLens) }
+        }
+    }
     LaunchedEffect(player) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
         if (!DemoSettings.qaMode) player.restart()
