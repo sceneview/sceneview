@@ -38,7 +38,7 @@ import io.github.sceneview.model.lightEntities
 import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
-import java.lang.ref.WeakReference
+import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.nextDown
 
@@ -214,10 +214,13 @@ open class ModelNode(
     ) {
         // A clip the app starts itself, even at the same index, belongs to the app.
         internal var startedAutomatically = false
-        // Apps can retain the entry after stopping it or disposing the model.
-        internal var owner: WeakReference<ModelNode>? = null
+        // Apps can retain the entry after stopping it or disposing the model, and share it.
+        internal val owners: MutableSet<ModelNode> = Collections.newSetFromMap(WeakHashMap())
+        private fun isPlayedBy(node: ModelNode) = node.playback.any { it.value === this }
 
-        private var seconds = Double.NaN
+        // Played so far, never wrapped: clips of different lengths can share this entry.
+        private var seconds = 0.0
+        private var startsAtEnd: Boolean? = null
         private var lastFrameNanos = if (speed == 0f) Long.MIN_VALUE else startTime
 
         var speed: Float = speed
@@ -226,9 +229,7 @@ open class ModelNode(
                 field = value
                 // There may be no frame at all between pause and resume.
                 if (value == 0f) lastFrameNanos = Long.MIN_VALUE
-                owner?.get()?.let { node ->
-                    if (node.playback.any { it.value === this }) node.requestRender()
-                }
+                owners.forEach { if (isPlayedBy(it)) it.requestRender() }
             }
 
         internal fun resumeIfHidden(frameTimeNanos: Long) {
@@ -238,21 +239,29 @@ open class ModelNode(
         // The progress observer runs before the animator. Reading the time must not advance it.
         internal fun timeAt(frameTimeNanos: Long, duration: Float): Double {
             if (duration <= 0f) return 0.0
-            val from = when {
-                !seconds.isNaN() -> seconds
-                speed < 0f -> duration.toDouble()
-                else -> 0.0
-            }
-            if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) return from
-            val time = from + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
+            val played = playedAt(frameTimeNanos)
+            val time = if (startsAtEnd ?: (speed < 0f)) duration + played else played
             if (!loop) return time.coerceIn(0.0, duration.toDouble())
+            if (played == 0.0) return time
             val wrapped = time % duration
             return if (wrapped < 0.0) wrapped + duration else wrapped
         }
 
-        internal fun applied(frameTimeNanos: Long, time: Double) {
-            seconds = time
+        private fun playedAt(frameTimeNanos: Long) =
+            if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) seconds
+            else seconds + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
+
+        internal fun applied(frameTimeNanos: Long) {
+            seconds = playedAt(frameTimeNanos)
+            startsAtEnd = startsAtEnd ?: (speed < 0f)
             lastFrameNanos = maxOf(lastFrameNanos, frameTimeNanos)
+        }
+
+        // Played again, it leaves from the pose it ended on, however late that frame came.
+        internal fun ended(time: Double) {
+            if (owners.any(::isPlayedBy)) return
+            seconds = time
+            startsAtEnd = false
         }
 
         // Keep the original data class API. Playback state belongs to this play only.
@@ -538,13 +547,13 @@ open class ModelNode(
         set(value) {
             val hadClips = animations.isNotEmpty()
             animations = value.observedBy(this, ::onAnimationChanged)
-            for (clip in value.values) clip.owner = WeakReference(this)
+            for (clip in value.values) clip.owners += this
             if (hadClips || value.isNotEmpty()) onAnimationChanged(null)
         }
 
     // Removing even a paused clip changes the framing and ground shadow on the next frame.
     private fun onAnimationChanged(added: PlayingAnimation?) {
-        added?.owner = WeakReference(this)
+        added?.owners?.add(this)
         if (playingAnimations.isNotEmpty()) hasOwnFrameWork = true
         requestRender()
     }
@@ -1320,13 +1329,15 @@ private fun applyAnimations(
         val time = animation.timeAt(frameTimeNanos, duration)
         // Filament wraps at the exact duration, including the first pose in reverse.
         animator.applyAnimation(index, if (duration > 0f) minOf(time.toFloat(), duration.nextDown()) else 0f)
-        animation.applied(frameTimeNanos, time)
+        animation.applied(frameTimeNanos)
         val ended = if (animation.speed > 0f) time >= duration else time <= 0.0
         if (!animation.loop && ended) finished.add(index)
     }
     if (finished.isNotEmpty()) {
         for (i in finished.indices) {
-            playing.remove(finished[i])
+            val index = finished[i]
+            val animation = playing.remove(index) ?: continue
+            animation.ended(animation.timeAt(frameTimeNanos, animator.getAnimationDuration(index)))
         }
         finished.clear()
     }
