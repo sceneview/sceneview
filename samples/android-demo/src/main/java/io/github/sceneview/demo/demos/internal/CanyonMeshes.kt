@@ -77,11 +77,11 @@ private fun addArch(
         val sinT = sin(turn)
         val lump = 1f + 0.16f * canyonNoise(across * 3.8f + index * 9f, cosT * 1.6f + 5f, 77) +
             0.09f * canyonNoise(across * 10f, sinT * 3.6f + index * 4f, 78)
-        // Stratified sandstone profile: flatter weathered deck on top, vaulted arch ceiling underneath,
-        // flaring smoothly into heavy canyon-wall abutments.
+        // Stratified sandstone profile: smooth C-infinity cross-section with flatter caprock on top
+        // and vaulted arch ceiling underneath, flaring into heavy canyon-wall abutments.
         val abutmentFlare = 1f + 0.95f * abs(across) * abs(across) * abs(across)
         val baseRadius = arch.thickness * lump * abutmentFlare
-        val vertical = baseRadius * (if (sinT > 0f) sinT * 0.58f + 0.12f * sinT * sinT else sinT * 0.94f)
+        val vertical = baseRadius * sinT * (0.76f - 0.18f * sinT)
         val along = baseRadius * 1.42f * cosT / CanyonTerrain.riverRadius(arch.angle)
         val point = CanyonTerrain.riverPoint(
             arch.angle + along, across * reach, arch.spineHeight(across) + vertical,

@@ -106,10 +106,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -151,8 +149,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
         sun.updateShadowOptions {
             mapSize = 1024
             shadowCascades = 1
-            shadowFar = 34f
-            shadowBulbRadius = 0.07f
+            shadowFar = 28f
+            shadowBulbRadius = 0.11f
         }
     }
 
@@ -602,43 +600,59 @@ private fun paintRotorBlur(): CanyonPixels {
     return CanyonPixels(size, size, pixels)
 }
 
-/** Crossed vertical/horizontal fan planes for a soft volumetric headlight cone right ahead of the nose. */
+/**
+ * Nested soft volumetric cone shells ahead of the drone nose for the dusk headlight glow.
+ * Circular cross-sections avoid the edge-on line artifact of flat crossed planes.
+ */
 private fun buildHeadlightBeamGeometry(engine: Engine): Geometry {
-    val length = 1.6f
-    val nearHalf = 0.014f
-    val farHalf = 0.36f
-    val drop = -length * 0.07f
-    val vertices = listOf(
-        // Horizontal fan
-        Geometry.Vertex(Position(-nearHalf, 0f, 0f), Position(0f, 1f, 0f), UvCoordinate(0f, 0f)),
-        Geometry.Vertex(Position(nearHalf, 0f, 0f), Position(0f, 1f, 0f), UvCoordinate(0f, 1f)),
-        Geometry.Vertex(Position(farHalf, drop, -length), Position(0f, 1f, 0f), UvCoordinate(1f, 1f)),
-        Geometry.Vertex(Position(-farHalf, drop, -length), Position(0f, 1f, 0f), UvCoordinate(1f, 0f)),
-        // Vertical fan
-        Geometry.Vertex(Position(0f, -nearHalf, 0f), Position(1f, 0f, 0f), UvCoordinate(0f, 0f)),
-        Geometry.Vertex(Position(0f, nearHalf, 0f), Position(1f, 0f, 0f), UvCoordinate(0f, 1f)),
-        Geometry.Vertex(Position(0f, drop + farHalf, -length), Position(1f, 0f, 0f), UvCoordinate(1f, 1f)),
-        Geometry.Vertex(Position(0f, drop - farHalf, -length), Position(1f, 0f, 0f), UvCoordinate(1f, 0f)),
-    )
-    val indices = listOf(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7)
+    val vertices = ArrayList<Geometry.Vertex>()
+    val indices = ArrayList<Int>()
+    val sides = 16
+    val shells = listOf(1.45f to 0.24f, 1.75f to 0.38f)
+    for ((length, farRadius) in shells) {
+        val nearRadius = 0.014f
+        val drop = -length * 0.07f
+        val base = vertices.size
+        for (ring in 0..1) {
+            val z = if (ring == 0) 0f else -length
+            val cy = if (ring == 0) 0f else drop
+            val r = if (ring == 0) nearRadius else farRadius
+            val u = ring.toFloat()
+            for (s in 0..sides) {
+                val a = 2f * PI.toFloat() * (s % sides) / sides
+                val nx = cos(a)
+                val ny = sin(a)
+                vertices.add(
+                    Geometry.Vertex(
+                        Position(nx * r, cy + ny * r, z),
+                        normalize(Position(nx, ny, 0.25f)),
+                        UvCoordinate(u, 0.5f),
+                    ),
+                )
+            }
+        }
+        val stride = sides + 1
+        for (s in 0 until sides) {
+            val a = base + s
+            val b = base + stride + s
+            indices.addAll(listOf(a, b, a + 1, a + 1, b, b + 1))
+        }
+    }
     return Geometry.Builder().vertices(vertices).indices(indices).build(engine)
 }
 
-/** Smooth axial + Gaussian transverse falloff for the dusk headlight cone. */
+/** Smooth axial falloff for the dusk headlight cone shells. */
 private fun paintHeadlightBeam(): CanyonPixels {
     val width = 128
-    val height = 64
+    val height = 16
     val pixels = IntArray(width * height)
-    for (row in 0 until height) {
-        val v = row / (height - 1f) * 2f - 1f
-        val transverse = exp(-4.8f * v * v) * (1f - canyonSmoothstep(0.65f, 1f, abs(v)))
-        for (col in 0 until width) {
-            val u = col / (width - 1f)
-            val axial = canyonSmoothstep(0f, 0.06f, u) * (1f - u) * (1f - u)
-            val alpha = (0.24f * axial * transverse).coerceIn(0f, 1f)
-            val a = (alpha * 255f).toInt().coerceIn(0, 255)
-            pixels[row * width + col] = (a shl 24) or (255 shl 16) or (240 shl 8) or 212
-        }
+    for (col in 0 until width) {
+        val u = col / (width - 1f)
+        val axial = canyonSmoothstep(0f, 0.10f, u) * (1f - u) * (1f - u)
+        val alpha = (0.095f * axial).coerceIn(0f, 1f)
+        val a = (alpha * 255f).toInt().coerceIn(0, 255)
+        val pixel = (a shl 24) or (255 shl 16) or (240 shl 8) or 212
+        for (row in 0 until height) pixels[row * width + col] = pixel
     }
     return CanyonPixels(width, height, pixels)
 }
@@ -701,7 +715,7 @@ private class CanyonRoute(
     @Composable
     private fun SceneScope.GlowLine(section: Section) = TubeNode(
         points = section.points,
-        radius = 0.011f,
+        radius = 0.0135f,
         radialSegments = 6,
         closed = false,
         capStyle = Tube.CapStyle.None,
