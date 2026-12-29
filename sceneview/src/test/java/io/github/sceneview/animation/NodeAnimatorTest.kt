@@ -4,8 +4,10 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.os.Looper
+import android.util.FloatProperty
 import com.google.android.filament.TransformManager
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
@@ -237,6 +239,87 @@ class NodeAnimatorTest {
         val copy: ObjectAnimator = node.animatePositions(Position(), Position(y = 1f)).clone()
         copy.run()
         assertEquals(1f, drawnY, 0f)
+    }
+
+    @Test
+    fun `an app can keep only one of the properties`() {
+        node.position = Position(x = 3f)
+        val animator = node.animatePositions(Position(), Position(y = 1f))
+        animator.setValues(PropertyValuesHolder.ofFloat("y", 0f, 5f))
+        animator.run()
+        assertDrawn(Transform(Position(x = 3f, y = 5f)))
+
+        val turn = node.animateQuaternions(Quaternion(), TURNED)
+        turn.setValues(PropertyValuesHolder.ofFloat("w", 1f, 1f))
+        turn.run()
+        assertDrawn(Transform(Position(x = 3f, y = 5f)))
+    }
+
+    @Test
+    fun `an app can animate a property with integers`() {
+        val animator = node.animatePositions(Position(), Position(y = 1f))
+        animator.setValues(PropertyValuesHolder.ofInt("y", 0, 5))
+        animator.run()
+        assertEquals(5f, drawnY, 0f)
+    }
+
+    @Test
+    fun `an app can animate the target with a property of its own`() {
+        val height = object : FloatProperty<Float3>("height") {
+            override fun get(target: Float3) = target.y
+            override fun setValue(target: Float3, value: Float) {
+                target.y = value
+            }
+        }
+        val animator = node.animatePositions(Position(), Position(y = 1f))
+        animator.setValues(PropertyValuesHolder.ofFloat(height, 0f, 5f))
+        animator.run()
+        // Only Android knows what it writes: the node follows the target, one frame behind.
+        assertEquals(5f, (animator.target as Float3).y, 0f)
+        assertEquals(5f, drawnY, 0.1f)
+    }
+
+    @Test
+    fun `a copy with another target leaves the node where it is`() {
+        val other = Position()
+        val animator = node.animatePositions(Position(), Position(y = 1f))
+        val copy = animator.clone()
+        copy.setTarget(other)
+        copy.run()
+        assertEquals(1f, other.y, 0f)
+        assertEquals(0f, drawnY, 0f)
+
+        animator.run()
+        assertEquals(1f, drawnY, 0f)
+    }
+
+    @Test
+    fun `a set with another target leaves the node where it is`() {
+        val other = Position()
+        val set = AnimatorSet()
+        set.playTogether(
+            node.animatePositions(Position(), Position(y = 1f)),
+            node.animatePositions(Position(), Position(x = 1f)),
+        )
+        set.setTarget(other)
+        set.run()
+        assertDrawn(Transform())
+        assertTrue("$other", other != Position())
+    }
+
+    @Test
+    fun `the listener of an app finds the target on the frame before`() {
+        val animator = node.animatePositions(Position(), Position(y = 1f))
+        var moved = 0f
+        var frames = 0
+        animator.addUpdateListener {
+            val step = (it.getAnimatedValue("y") as Float) - (animator.target as Float3).y
+            moved += step
+            if (step > 0f) frames++
+        }
+        animator.run()
+        assertEquals(1f, moved, 1e-5f)
+        assertTrue("$frames frames", frames > 5)
     }
 
     /** Starts the animator and lets its frames go by. */
