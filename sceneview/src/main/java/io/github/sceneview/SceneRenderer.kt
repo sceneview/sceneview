@@ -345,8 +345,10 @@ class SceneRenderer(
      * unrelated wakes the loop. `internal` because it is a render-loop implementation detail, not
      * a metric — it adds no public surface and no `.api` entry.
      */
-    internal var presentedFrameCount: Long = 0L
-        private set
+    internal val presentedFrameCount: Long get() = frames.submitted
+
+    /** The same count, for the nodes drawn in [view]. */
+    private val frames = RenderedFrames(renderer).also { RenderedFrames.register(view, it) }
 
     // The first button can arrive after the loop parked. Never project it onto a new blank surface.
     private var countAtAttach = 0L
@@ -420,7 +422,7 @@ class SceneRenderer(
         if (renderer.beginFrame(sc, frameTimeNanos)) {
             renderer.renderUnscaled(view)
             renderer.endFrame()
-            presentedFrameCount++
+            frames.submitted++
             // Also while no button follows it: one that returns with its model waits for it again.
             if (modelArrivals.isNotEmpty()) modelArrivals.keys.removeAll { !it.isDrawn }
             layer?.submitted(frameTimeNanos, if (surface is SurfaceView) renderer else null)
@@ -432,6 +434,8 @@ class SceneRenderer(
             // live view (#3602).
             surfaceMirrorer?.onFrame(engine, view, frameTimeNanos)
             presented = true
+        } else {
+            frames.refused++
         }
 
         // Destroy GPU resources whose grace period has elapsed, after endFrame on the main (render)
@@ -549,6 +553,7 @@ class SceneRenderer(
             displayHelper = null
             display = null
         } finally {
+            RenderedFrames.unregister(view, frames)
             surfaceDetachBudget = null
         }
     }

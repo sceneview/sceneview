@@ -1456,6 +1456,7 @@ fun SceneView(
                                 cameraNode.moveFor(manipulator, localTransform)
                             }
                         }
+                        frameDispatch.onCameraPlaced()
                     }
 
                     // `onFrame` fires only for a frame that actually reached the surface (#3444).

@@ -123,6 +123,36 @@ class HotspotPresentationTest {
     }
 
     @Test
+    fun splatsCountOnlyFilamentRefusalsAndShareTheModelArrivalFrame() {
+        val timing = checkNotNull(RenderedFrames.of(view))
+        assertFalse(scene.renderFrame(1) { error("No surface") })
+        attachTexture()
+        layer.add(anchor)
+        assertFalse(scene.renderFrame(2, shouldPresent = { false }) {})
+        assertEquals(0L, timing.refused)
+
+        frames.accept = false
+        assertFalse(scene.renderFrame(3) {})
+        assertEquals(1L, timing.refused)
+        assertEquals(0L, timing.submitted)
+        assertNull(scene.submittedView)
+        assertTrue(frames.stamps.isEmpty())
+        assertTrue(scene.modelArrivals.isEmpty())
+
+        frames.accept = true
+        submit(4, 0f)
+        assertEquals(listOf(4L), frames.stamps)
+        assertEquals(1L, timing.submitted)
+        assertEquals(timing.submitted, scene.modelArrivals[model])
+        assertSame(view, scene.submittedView)
+        assertNull(button.point)
+        show(4)
+        assertEquals(IntOffset(400, 200), button.point)
+        scene.destroy()
+        assertNull(RenderedFrames.of(view))
+    }
+
+    @Test
     fun layoutGetsTheAnnouncedPoseBeforeDrawEvenWhenTheNextPoseIsSubmitted() {
         attachTexture()
         layer.add(anchor)
