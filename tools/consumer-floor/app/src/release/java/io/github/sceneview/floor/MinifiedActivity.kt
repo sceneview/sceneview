@@ -1,5 +1,6 @@
 package io.github.sceneview.floor
 
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,7 @@ import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -51,11 +53,13 @@ import com.google.android.filament.Box as FilamentBox
 
 private const val TAG = "Minified"
 private const val MODEL = "robot_expressive.glb"
+private const val DRACO_MODEL = "khronos_fox.glb"
 private const val RECORDING = "bundled-pixel9-sample.mp4"
 
 /**
  * The release build of this app: R8 in full mode, and no rule of its own. It goes through what
- * Filament's native code finds by name, so a missing consumer rule closes it here and not in the
+ * Filament's native code finds by name, with animated models, one of them compressed with Draco, a
+ * text, an image and a Compose view. So a missing consumer rule closes it here and not in the
  * app of a user. `.github/checks/minified.sh` reads the "… works" lines.
  *
  *     adb shell am start -n io.github.sceneview.floor/.MinifiedActivity --es screen 3d|ar|ar-live
@@ -86,7 +90,9 @@ private fun Minified3D() {
     // The default environment reads KTX files, the second one an HDR file.
     val ktx = rememberEnvironment(environmentLoader)
     val hdr = rememberHDREnvironment(environmentLoader, "neutral.hdr")
-    val model = rememberModelInstance(modelLoader, MODEL)
+    val robot = rememberModelInstance(modelLoader, MODEL)
+    val fox = rememberModelInstance(modelLoader, DRACO_MODEL)
+    val picture = remember { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2E7D32.toInt()) } }
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
@@ -97,16 +103,30 @@ private fun Minified3D() {
         scene = scene,
         environment = hdr ?: ktx,
     ) {
-        model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
-        ViewNode(position = Position(y = 0.8f)) {
+        robot?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, position = Position(x = -0.25f)) }
+        fox?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, position = Position(x = 0.25f)) }
+        TextNode(text = "Minified", position = Position(y = 0.55f))
+        ImageNode(bitmap = picture, size = Size(0.2f, 0.2f), position = Position(x = -0.25f, y = -0.45f))
+        ViewNode(position = Position(x = 0.25f, y = -0.45f)) {
             Box(Modifier.size(48.dp).background(Color.Red))
         }
     }
-    LaunchedEffect(model, hdr) {
-        if (model == null || hdr == null) return@LaunchedEffect
-        repeat(30) { withFrameNanos { } }
-        checkNativeLookups(engine, renderer, scene, view, model.entities)
+    LaunchedEffect(robot, fox, hdr) {
+        if (robot == null || fox == null || hdr == null) return@LaunchedEffect
+        repeat(10) { withFrameNanos { } }
+        val before = listOf(robot, fox).map { pose(engine, it.entities) }
+        repeat(20) { withFrameNanos { } }
+        val after = listOf(robot, fox).map { pose(engine, it.entities) }
+        check(before[0] != after[0]) { "The robot does not move" }
+        check(before[1] != after[1]) { "The Draco fox does not move" }
+        checkNativeLookups(engine, renderer, scene, view, robot.entities)
     }
+}
+
+private fun pose(engine: Engine, entities: IntArray): List<Float> {
+    val transforms = engine.transformManager
+    return entities.filter { transforms.hasComponent(it) }
+        .flatMap { transforms.getTransform(transforms.getInstance(it), FloatArray(16)).toList() }
 }
 
 private fun checkNativeLookups(engine: Engine, renderer: Renderer, scene: Scene, view: View, entities: IntArray) {

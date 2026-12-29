@@ -1,42 +1,91 @@
 #!/usr/bin/env python3
-"""Does a minified APK still hold every Filament class that Filament's native code finds by name?
+"""Does a minified APK still hold what Filament's native code finds by name?
 
-    check-native-names.py <apk>
+    check-native-names.py <minified apk> <debug apk of the same app>
 
-FindClass() takes a name, so the class must be in the app under that very name. The names are read
-from the .so files of the APK, which makes this check follow a Filament upgrade on its own. When it
-fails, add what the native code looks up to sceneview/consumer-rules.pro, members included.
+FindClass(), GetFieldID() and GetMethodID() take names, so the class, its fields and its methods must
+be in the app under those very names. The names are read from the .so files, and the members that a
+class has from the debug APK, so this check follows a Filament upgrade on its own. When it fails, add
+what it names to sceneview/consumer-rules.pro.
+
+It cannot see a class that native code reaches through an object instead of its name (MaterialProvider,
+Scene$ForEachCallback, Stream$Builder, AutomationEngine): .github/checks/minified.sh runs those.
 """
 import re
 import struct
 import sys
 import zipfile
 
+# Names that say nothing here: every class has a constructor, and enum constants are read by position.
+SKIPPED = re.compile(r"<init>|<clinit>|[A-Z][A-Z0-9_]*")
 
-def dex_classes(dex):
-    """The classes a dex file defines, as com/example/Name."""
-    strings, types, classes = (struct.unpack_from("<I", dex, at)[0] for at in (60, 68, 100))
-    count = struct.unpack_from("<I", dex, 96)[0]
-    for i in range(count):
-        type_id = struct.unpack_from("<I", dex, classes + 32 * i)[0]
-        string_id = struct.unpack_from("<I", dex, types + 4 * type_id)[0]
-        at = struct.unpack_from("<I", dex, strings + 4 * string_id)[0]
+
+def holds(code, name):
+    """Is `name` a string of this library? One that ends a longer string counts, as linkers merge
+    them, but not one that ends an exported symbol (Java_com_..._nGetMax)."""
+    for found in re.finditer(re.escape(name.encode()) + rb"\0", code):
+        start = code.rfind(b"\0", 0, found.start()) + 1
+        if not code[start:found.start()].startswith((b"Java_", b"_Z")):
+            return True
+    return False
+
+
+def dex_members(dex):
+    """{class: {(name, signature)}} for the Filament classes that a dex file defines. A field has no signature."""
+    u32 = lambda at: struct.unpack_from("<I", dex, at)[0]
+    u16 = lambda at: struct.unpack_from("<H", dex, at)[0]
+
+    def string(index):
+        at = u32(u32(60) + 4 * index)
         while dex[at] & 0x80:  # The length, a ULEB128, comes first.
             at += 1
-        yield dex[at + 1:dex.index(0, at + 1)].decode()[1:-1]
+        return dex[at + 1:dex.index(0, at + 1)].decode(errors="replace")
+
+    def signature(index):
+        _, returns, parameters = struct.unpack_from("<III", dex, u32(76) + 12 * index)
+        count = u32(parameters) if parameters else 0
+        return f"({''.join(types[u16(parameters + 4 + 2 * i)] for i in range(count))}){types[returns]}"
+
+    types = [string(u32(u32(68) + 4 * i)) for i in range(u32(64))]
+    classes = {types[u32(u32(100) + 32 * i)][1:-1]: set() for i in range(u32(96))}
+    classes = {name: members for name, members in classes.items() if name.startswith("com/google/android/filament/")}
+    for count, table, is_method in ((u32(80), u32(84), False), (u32(88), u32(92), True)):
+        for i in range(count):
+            owner = types[u16(table + 8 * i)][1:-1]
+            if owner in classes:
+                described = signature(u16(table + 8 * i + 2)) if is_method else None
+                classes[owner].add((string(u32(table + 8 * i + 4)), described))
+    return classes
 
 
-looked_up, defined = {}, set()
-with zipfile.ZipFile(sys.argv[1]) as apk:
-    for name in apk.namelist():
-        if re.fullmatch(r"classes\d*\.dex", name):
-            defined.update(dex_classes(apk.read(name)))
-        elif name.endswith(".so"):
-            for found in re.findall(rb"com/google/android/filament/[\w/$]+", apk.read(name)):
-                looked_up.setdefault(found.decode(), name)
+def read(path):
+    classes, libraries = {}, {}
+    with zipfile.ZipFile(path) as apk:
+        for name in apk.namelist():
+            if re.fullmatch(r"classes\d*\.dex", name):
+                classes.update(dex_members(apk.read(name)))
+            elif re.fullmatch(r"lib/arm64-v8a/.*\.so", name):
+                libraries[name.rsplit("/", 1)[1]] = apk.read(name)
+    return classes, libraries
 
-missing = sorted(set(looked_up) - defined)
-for name in missing:
-    print(f"::error::{looked_up[name]} looks up {name}, which R8 removed or renamed")
-print(f"{len(looked_up) - len(missing)} of the {len(looked_up)} Filament classes that native code names are in the app")
+
+minified, libraries = read(sys.argv[1])
+original, _ = read(sys.argv[2])
+looked_up, missing = set(), set()
+for library, code in libraries.items():
+    for name in {found.decode() for found in re.findall(rb"com/google/android/filament/[\w/$]+", code)}:
+        looked_up.add(name)
+        if name not in minified:
+            missing.add(f"{library} looks up {name}, which R8 removed or renamed")
+            continue
+        kept = {member for member, _ in minified[name]}
+        for member, described in original.get(name, set()):
+            if member in kept or SKIPPED.fullmatch(member):
+                continue
+            if holds(code, member) and (described is None or holds(code, described)):
+                missing.add(f"{library} looks up {name}.{member}, which R8 removed or renamed")
+
+for line in sorted(missing):
+    print(f"::error::{line}")
+print(f"{len(looked_up)} Filament classes named by native code, {len(missing)} names missing")
 sys.exit(bool(missing) or not looked_up)

@@ -5,8 +5,11 @@
 # ── Filament ─────────────────────────────────────────────────────────────────
 # Filament's own rules keep the members it annotates with @UsedByNative. Its native code and
 # Platform.java look up more than that, listed here from the sources of v1.77.3: every FindClass,
-# GetMethodID, GetFieldID and Class.forName under android/. Go through that list again when Filament
-# moves; .github/checks/consumer.sh stops on a class that the .so files name and R8 renamed.
+# GetMethodID, GetFieldID and Class.forName under android/.
+#
+# When Filament moves, the `consumer` check reads the new .so files and stops on a class, a field or a
+# method that they name and R8 removed. It cannot see what native code reaches through an object it is
+# given: look for new GetObjectClass() calls in the sources, and run the `minified` part of the nightly.
 
 -keepclasseswithmembernames class com.google.android.filament.** {
     native <methods>;
