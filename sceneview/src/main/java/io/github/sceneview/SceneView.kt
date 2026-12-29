@@ -1225,7 +1225,6 @@ fun SceneView(
                 // sat in the background (#5330). The loop re-enters from the top on resume.
                 !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
-                    sceneRenderer.onPark()
                     awaitLifecycleResumed(isResumed)
                 }
 
@@ -1238,7 +1237,6 @@ fun SceneView(
                 // surface arrives and sets the debt. Both gates re-enter the loop from the top, so
                 // a park that lasts minutes still re-reads the lifecycle before the next frame.
                 !shouldRender.value && (!sceneRenderer.isAttached || frameRateGate.isSettled) -> {
-                    sceneRenderer.onPark()
                     // Don't hand the first frame after a long park a delta covering the whole
                     // park: `manipulator.update()` reads this as elapsed time. Zero means "no
                     // previous frame", which is what a resumed loop actually has, and
