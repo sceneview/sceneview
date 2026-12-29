@@ -194,4 +194,13 @@ class CanyonFlightTest {
         assertTrue(canyonGateFlare(0.22f) > 0.95f)
         assertTrue(canyonGateFlare(0.5f) < canyonGateFlare(0.22f))
     }
+
+    @Test
+    fun `wingtip slipstream positions stay symmetric and continuous across the seam`() {
+        val (left0, right0) = flight.wingtipPositions(0f)
+        val (leftEnd, rightEnd) = flight.wingtipPositions(flight.durationSeconds)
+        assertEquals(left0, leftEnd)
+        assertEquals(right0, rightEnd)
+        assertEquals(0.264f, length(right0 - left0), 0.002f)
+    }
 }
