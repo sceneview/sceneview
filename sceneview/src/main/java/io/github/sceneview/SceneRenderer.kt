@@ -421,6 +421,8 @@ class SceneRenderer(
             renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
+            // Also while no button follows it: one that returns with its model waits for it again.
+            if (modelArrivals.isNotEmpty()) modelArrivals.keys.removeAll { !it.isDrawn }
             layer?.submitted(frameTimeNanos, if (surface is SurfaceView) renderer else null)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never

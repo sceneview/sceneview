@@ -161,9 +161,7 @@ internal class HotspotLayer(
      */
     fun submitted(time: Long, surfaceRenderer: Renderer?) {
         val image = scene.presentedFrameCount
-        anchors.forEach {
-            if (it.isDrawn) scene.modelArrivals.putIfAbsent(it.model, image) else scene.modelArrivals.remove(it.model)
-        }
+        anchors.forEach { if (it.model.isDrawn) scene.modelArrivals.putIfAbsent(it.model, image) }
         val frame = frame(scene.view)
         val projection = Projection(time, image, frame?.bounds ?: IntRect.Zero)
         anchors.forEach { projection.points[it] = it.project(frame) }
@@ -175,7 +173,7 @@ internal class HotspotLayer(
             reached(image - if (surfaceRenderer.hasGpuFallenBehind()) 2 else 1)
             show(projection)
             // Only a later image can tell that this one is finished. Do not park before it.
-            if (anchors.any { it.isDrawn && !it.canShow }) scene.requestRender()
+            if (anchors.any { it.model.isDrawn && !it.canShow }) scene.requestRender()
         }
     }
 
@@ -228,6 +226,8 @@ internal class HotspotPoint(val pixel: IntOffset, val modelCenter: IntOffset)
 /** In [SceneRenderer.modelArrivals], a model whose first image reached the screen. */
 private const val ON_SCREEN = 0L
 
+internal val ModelNode.isDrawn get() = !isDestroyed && !isModelDestroyed && attachedScene != null && isVisible
+
 private fun HotspotState.present(point: HotspotPoint?, bounds: IntRect) {
     if (point == null) hide() else show(point.pixel, bounds, point.modelCenter)
 }
@@ -241,10 +241,8 @@ internal class HotspotAnchor(
     // The rest pose is fixed. Read it once, after the lifetime checks below.
     private val center by lazy(LazyThreadSafetyMode.NONE) { Float4(model.center, 1f) }
 
-    val isDrawn get() = !model.isDestroyed && !model.isModelDestroyed && model.attachedScene != null && model.isVisible
-
     fun project(frame: HotspotFrame?): HotspotPoint? {
-        if (frame == null || !isDrawn || target.isDestroyed || !target.isVisible) return null
+        if (frame == null || !model.isDrawn || target.isDestroyed || !target.isVisible) return null
 
         // getWorldPosition reads the live glTF transform, including the pose written by the
         // animator this frame, ancestor transforms and any change of pivot from centerOrigin.

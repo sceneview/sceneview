@@ -129,7 +129,7 @@ class SceneTapTest {
             }
         }
         val back = model()
-        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        gestures.onSceneTap = { { hit, _ -> scene += hit } }
         tap()
         group.isVisible = true
         confirm()
@@ -168,7 +168,7 @@ class SceneTapTest {
     fun `a hotspot clicked before confirmation wins over the earlier scene and part tap`() {
         val watch = model()
         val crown = hotspot(watch)
-        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        gestures.onSceneTap = { { hit, _ -> scene += hit } }
         tap()
         crown.toggle()
         confirm()
@@ -204,7 +204,7 @@ class SceneTapTest {
         val target = model()
         val listener = target.onPartTap
         target.onPartTap = null
-        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        gestures.onSceneTap = { { hit, _ -> scene += hit } }
         rawDown = { hit ->
             hit!!.setDistance(100f)
             target.onPartTap = listener
@@ -265,12 +265,28 @@ class SceneTapTest {
     @Test
     fun `hiding the picked node cancels the scene and part taps without reporting a miss`() {
         val target = model()
-        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        gestures.onSceneTap = { { hit, _ -> scene += hit } }
         tap()
         target.isVisible = false
         confirm()
         assertTrue(scene.isEmpty())
         assertEquals(0, partTaps)
+    }
+
+    @Test
+    fun `taking the picked node out of the scene cancels the scene and part taps`() {
+        val target = model()
+        gestures.onSceneTap = { { hit, _ -> scene += hit } }
+        tap()
+        target.collisionSystem = null // What removeChildNode does. The app keeps the model for later.
+        confirm()
+        assertTrue(scene.isEmpty())
+        assertEquals(0, partTaps)
+        target.collisionSystem = collisions
+        tap()
+        confirm()
+        assertSame(target, scene.single()!!.node)
+        assertEquals(1, partTaps)
     }
 
     // Two overlapping triangles. The one in front only becomes available after confirmation.

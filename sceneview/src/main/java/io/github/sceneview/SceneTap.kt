@@ -57,14 +57,15 @@ internal fun SceneTapEffect(
     onTap: ((MotionEvent, HitResult?) -> Unit)?,
 ) {
     val tap = rememberTapAction(onTap)
-    SceneTapEffect(detector, lifecycle, { Unit }, if (tap == null) null else { down, hit, _ ->
-        tap.value?.invoke(down, hit)
+    SceneTapEffect(detector, lifecycle, { Unit }, if (tap == null) null else { down ->
+        { hit, _ -> tap.value?.invoke(down, hit) }
     })
 }
 
 /**
  * Register the actions to capture on DOWN. [session] identifies one uninterrupted camera run,
  * or null while paused. Check it even for a scene that only listens for part taps.
+ * [onTap] runs on DOWN and returns what to do once the tap is confirmed.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 @Composable
@@ -72,7 +73,7 @@ fun SceneTapEffect(
     detector: GestureDetector,
     lifecycle: Lifecycle,
     session: () -> Any?,
-    onTap: ((MotionEvent, HitResult?, isCurrent: () -> Boolean) -> Unit)?,
+    onTap: ((down: MotionEvent) -> (HitResult?, isCurrent: () -> Boolean) -> Unit)?,
 ) {
     val currentSession by rememberUpdatedState(session)
     DisposableEffect(detector, lifecycle) {

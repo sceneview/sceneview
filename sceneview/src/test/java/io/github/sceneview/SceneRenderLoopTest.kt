@@ -21,7 +21,9 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.environment.Environment
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.testing.HeadlessComposition
@@ -39,6 +41,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 
 /** Drive the real Compose loop, including frames requested without presenting anything. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,6 +54,7 @@ import org.robolectric.annotation.Config
         SceneComposeParentInterceptionTest.PickingCamera::class,
         SceneScopeTransformTest.IdentityTransforms::class,
         SceneRendererResizeTest.WindowEngine::class,
+        SceneRenderLoopTest.TextureLoader::class,
         HotspotPresentationTest.Frames::class,
     ],
 )
@@ -74,6 +80,11 @@ class SceneRenderLoopTest {
     private val buffers = mutableListOf<SurfaceTexture>()
     private val texture get() = root.descendants.filterIsInstance<TextureView>().single()
 
+    private var keepsAwake by mutableStateOf(true)
+    private var showsSecond by mutableStateOf(false)
+    private var modelLoader by mutableStateOf<ModelLoader?>(null)
+    private val second by lazy { FilamentWithoutJni.modelInstance(engine) }
+
     private fun newView(id: Long) = View.wrap(id).apply { viewport = Viewport(0, 0, 200, 200) }
 
     private fun TestScope.compose() {
@@ -84,17 +95,20 @@ class SceneRenderLoopTest {
                 engine = engine, view = view, renderer = renderer, scene = scene,
                 environment = Environment(), mainLightNode = null, fillLightNode = null,
                 cameraNode = camera, cameraManipulator = null, lifecycle = host.lifecycle,
-                onAnimationFrame = { animationFrames++ },
+                modelLoader = modelLoader ?: rememberModelLoader(engine),
+                autoCenterContent = keepsAwake,
+                onAnimationFrame = if (keepsAwake) ({ animationFrames++ }) else null,
                 onFrame = { presented++ },
             ) {
                 ModelNode(modelInstance = instance, apply = { nodesCreated++ })
+                if (showsSecond) ModelNode(modelInstance = second)
             }
         }
         frames()
     }
 
-    private fun frames(count: Int = 4) = repeat(count) {
-        clock.frame()
+    private fun frames(count: Int = 4, nanos: Long = 1L) = repeat(count) {
+        clock.frame(nanos)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
     }
 
@@ -174,5 +188,45 @@ class SceneRenderLoopTest {
         attach()
         assertTrue(presented > next)
         assertEquals(1, nodesCreated)
+    }
+
+    @Test
+    fun aModelAddedAfterTheRendererChangedWakesTheParkedLoop() = runTest {
+        keepsAwake = false
+        compose()
+        attach()
+        renderer = Renderer.wrap(2L, engine)
+        frames()
+        attach()
+        frames(60, nanos = 16_000_000L)
+        assertFalse(clock.hasFrameAwaiters)
+        val count = presented
+        showsSecond = true
+        frames()
+        assertTrue(presented > count)
+    }
+
+    @Test
+    fun aReplacedModelLoaderFinishesItsTextures() = runTest {
+        val context = controller.get()
+        val loaders = List(2) { ModelLoader(engine, context) }
+        modelLoader = loaders[0]
+        compose()
+        attach()
+        assertTrue(TextureLoader.updated.isNotEmpty())
+        val before = TextureLoader.updated.toSet()
+        modelLoader = loaders[1]
+        frames()
+        TextureLoader.updated.clear()
+        frames()
+        assertEquals(1, TextureLoader.updated.toSet().size)
+        assertTrue("The old loader is still the one updated", before.none { it in TextureLoader.updated })
+    }
+
+    @Implements(ResourceLoader::class)
+    class TextureLoader {
+        @RealObject private lateinit var loader: ResourceLoader
+        @Implementation fun asyncUpdateLoad() { updated += loader }
+        companion object { val updated = mutableListOf<ResourceLoader>() }
     }
 }

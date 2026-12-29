@@ -25,6 +25,8 @@ import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.SessionPausedException
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.collision.HitResult as NodeHit
 import io.github.sceneview.collision.Vector3
@@ -89,12 +91,17 @@ class ARTapTest {
 
     private class Room(vararg val hits: Hit) : Frame() {
         val pixels = mutableListOf<Pair<Float, Float>>()
+        val rays = mutableListOf<Ray>()
         var tracking = TrackingState.TRACKING
         override fun getCamera() = object : Camera() {
             override fun getTrackingState() = tracking
         }
         override fun hitTest(x: Float, y: Float): List<HitResult> {
             pixels += x to y
+            return hits.toList()
+        }
+        override fun hitTest(origin: FloatArray, from: Int, direction: FloatArray, start: Int): List<HitResult> {
+            rays += Ray(Float3(origin[0], origin[1], origin[2]), Float3(direction[0], direction[1], direction[2]))
             return hits.toList()
         }
     }
@@ -104,7 +111,7 @@ class ARTapTest {
     private val planes = mutableListOf<Pair<HitResult, Plane>>()
 
     private fun tap(frame: Frame?, hit: NodeHit? = null) {
-        dispatchARTap(down, hit, frame, { taps += it }, { result, plane -> planes += result to plane })
+        dispatchARTap(down, hit, frame, null, { taps += it }, { result, plane -> planes += result to plane })
     }
 
     @Test
@@ -150,6 +157,7 @@ class ARTapTest {
     private val host = object : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
     }
+    private var phone: Ray? = null
     private val table = Hit(Floor())
     private val room = Room(table)
     private val session by lazy {
@@ -177,7 +185,7 @@ class ARTapTest {
     private fun Composition.listen(
         tap: ((ARTap) -> Unit)? = { taps += it },
         plane: ((HitResult, Plane) -> Unit)? = { result, surface -> planes += result to surface },
-    ) = setContent { ARTapEffect(gestures, host.lifecycle, { session }, tap, plane) }
+    ) = setContent { ARTapEffect(gestures, host.lifecycle, { session }, { phone }, tap, plane) }
 
     private fun withScene(test: Composition.() -> Unit) = runTest {
         val recomposer = Recomposer(backgroundScope.coroutineContext)
@@ -215,6 +223,37 @@ class ARTapTest {
         }
         assertEquals(listOf(table, table), planes.map { it.first })
         assertEquals(listOf(120f to 345f, 120f to 345f), room.pixels)
+    }
+
+    @Test
+    fun `the plane is looked for where the finger pointed even if the phone moves before confirmation`() = withScene {
+        val touched = Ray(Float3(0f, 1.5f, 0f), Float3(0f, -1f, -1f))
+        phone = touched
+        listen()
+        sendTap()
+        phone = Ray(Float3(0.3f, 1.4f, 0f), Float3(0.5f, -1f, -1f))
+        val next = Room(table)
+        ReflectionHelpers.setField(session, "frame", next)
+        confirm()
+        assertEquals("The ray of the touch, on the latest frame", listOf(touched), next.rays)
+        assertEquals(0, next.pixels.size)
+        assertEquals(0, room.rays.size)
+        assertSame(table, taps.single().planeHit)
+        assertSame(table, planes.single().first)
+
+        // Without tracking the last known ray is not where the finger points.
+        next.tracking = TrackingState.PAUSED
+        sendTap()
+        next.tracking = TrackingState.TRACKING
+        confirm()
+        assertEquals(1, next.rays.size)
+        assertEquals(listOf(120f to 345f), next.pixels)
+        sendTap()
+        next.tracking = TrackingState.PAUSED
+        confirm()
+        assertEquals(1, next.rays.size)
+        assertNull(taps.last().planeHit)
+        assertEquals(2, planes.size)
     }
 
     @Test
@@ -286,9 +325,9 @@ class ARTapTest {
     @Test
     fun `plane only callback has the gesture guard and does not swallow user errors`() {
         val room = Room(Hit(Floor()))
-        dispatchARTap(down, null, room, null) { _, _ -> throw SessionPausedException() }
+        dispatchARTap(down, null, room, null, null) { _, _ -> throw SessionPausedException() }
         assertThrows(IllegalStateException::class.java) {
-            dispatchARTap(down, null, room, null) { _, _ -> error("app error") }
+            dispatchARTap(down, null, room, null, null) { _, _ -> error("app error") }
         }
     }
 }

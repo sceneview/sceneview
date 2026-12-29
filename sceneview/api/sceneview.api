@@ -781,7 +781,7 @@ public class io/github/sceneview/SceneTap {
 }
 
 public final class io/github/sceneview/SceneTapKt {
-	public static final fun SceneTapEffect (Lio/github/sceneview/gesture/GestureDetector;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
+	public static final fun SceneTapEffect (Lio/github/sceneview/gesture/GestureDetector;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 	public static final fun rememberTapAction (Ljava/lang/Object;Landroidx/compose/runtime/Composer;I)Landroidx/compose/runtime/State;
 }
 

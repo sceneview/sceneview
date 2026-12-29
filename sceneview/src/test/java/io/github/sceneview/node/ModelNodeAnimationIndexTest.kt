@@ -1,7 +1,11 @@
 package io.github.sceneview.node
 
+import com.google.android.filament.Scene
 import com.google.android.filament.gltfio.Animator
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FrameRateGate
+import io.github.sceneview.RenderInvalidator
+import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.animation.ModelAnimationState
 import io.github.sceneview.animation.rememberModelAnimationState
 import io.github.sceneview.testing.HeadlessComposition
@@ -147,6 +151,7 @@ class ModelNodeAnimationIndexTest {
     @Before
     fun resetAnimator() {
         clipCount = 2
+        durations = listOf(10f, 10f)
         appliedIndices.clear()
         boneUpdates = 0
     }
@@ -184,6 +189,60 @@ class ModelNodeAnimationIndexTest {
             assertTrue(node.playingAnimations.isEmpty())
         }
         assertEquals(listOf(0, 0), appliedIndices)
+    }
+
+    @Test
+    fun `one entry shared by two clips keeps the time of each`() {
+        durations = listOf(2f, 10f)
+        val node = model()
+        val play = ModelNode.PlayingAnimation(startTime = 0L)
+        node.playingAnimations[0] = play
+        node.playingAnimations[1] = play
+        for ((seconds, expected) in listOf(1L to 1f, 3L to 3f, 9L to 9f, 13L to 3f)) {
+            node.onFrame(seconds * SECOND)
+            assertEquals(expected, appliedTime, 0.00001f)
+        }
+        assertEquals(listOf(0, 1), appliedIndices.takeLast(2))
+        play.speed = -1f
+        node.onFrame(15 * SECOND)
+        assertEquals(1f, appliedTime, 0.00001f)
+    }
+
+    @Test
+    fun `a shared one-shot plays the longer clip to its end`() {
+        durations = listOf(2f, 10f)
+        for (speed in listOf(1f, -1f)) {
+            val node = model()
+            val play = ModelNode.PlayingAnimation(startTime = 0L, speed = speed, loop = false)
+            node.playingAnimations[0] = play
+            node.playingAnimations[1] = play
+            node.onFrame(3 * SECOND)
+            assertEquals(setOf(1), node.playingAnimations.keys)
+            assertEquals(if (speed > 0f) 3f else 7f, appliedTime, 0.00001f)
+            node.onFrame(60 * SECOND)
+            assertTrue(node.playingAnimations.isEmpty())
+
+            // Kept by the app and played back from the pose it ended on.
+            play.speed = -speed
+            node.playingAnimations[1] = play
+            node.onFrame(61 * SECOND)
+            assertEquals(if (speed > 0f) 9f else 1f, appliedTime, 0.00001f)
+        }
+    }
+
+    @Test
+    fun `resuming an entry shared by two models wakes both`() {
+        val play = ModelNode.PlayingAnimation(startTime = 0L, speed = 0f)
+        val gates = List(2) { index ->
+            val scene = Scene.wrap(100L + index)
+            val gate = FrameRateGate()
+            SceneRenderInvalidators.register(scene, RenderInvalidator().apply { attach(gate) })
+            model().apply { attachedScene = scene }.playingAnimations[0] = play
+            gate.apply { shouldRender(active = false, frameTimeNanos = 0) }
+        }
+        assertEquals(listOf(false, false), gates.map { it.isDirty })
+        play.speed = 1f
+        assertEquals(listOf(true, true), gates.map { it.isDirty })
     }
 
     @Test
@@ -283,7 +342,7 @@ class ModelNodeAnimationIndexTest {
         @Implementation
         fun getAnimationDuration(index: Int): Float {
             check(index in 0 until clipCount) { "invalid animation index $index reached Filament" }
-            return 10f
+            return durations[index]
         }
 
         @Implementation
@@ -299,6 +358,7 @@ class ModelNodeAnimationIndexTest {
     companion object {
         private const val SECOND = 1_000_000_000L
         var clipCount = 2
+        var durations = listOf(10f, 10f)
         val appliedIndices = mutableListOf<Int>()
         var appliedTime = 0f
         var boneUpdates = 0

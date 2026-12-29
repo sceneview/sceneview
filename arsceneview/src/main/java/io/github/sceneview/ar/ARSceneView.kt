@@ -93,6 +93,7 @@ import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.SceneRenderer
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
@@ -1283,7 +1284,7 @@ fun ARSceneView(
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, onTap, onPlaneTap)
+    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, view::motionEventToRay, onTap, onPlaneTap)
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }
@@ -1446,8 +1447,9 @@ fun ARSceneView(
         }
     }
 
-    // The loop outlives a change of camera, environment or main light. Update the camera the
+    // The loop outlives a change of loader, camera, environment or main light. Update the camera the
     // view actually uses. The old camera or environment may already be destroyed.
+    val currentModelLoader by rememberUpdatedState(modelLoader)
     val currentCameraNode by rememberUpdatedState(cameraNode)
     val currentEnvironment by rememberUpdatedState(environment)
     val currentMainLightNode by rememberUpdatedState(mainLightNode)
@@ -1568,7 +1570,7 @@ fun ARSceneView(
                     // Before any node's onFrame, as in SceneView: animator commits then reindex
                     // nothing under the nodes' cached transform handles.
                     engine.sortTransformsIfUnsorted()
-                    modelLoader.updateLoad()
+                    currentModelLoader.updateLoad()
                     frameDispatch.dispatch(childNodes, frameTimeNanos)
 
                     // A drag / twist / pinch of an AR object still coasting after release: one
@@ -1599,7 +1601,7 @@ fun ARSceneView(
                                 // Not `progress < 1f`: a loader that was never asked for an async
                                 // load reports 0, which reads as "loading" forever — see
                                 // [io.github.sceneview.loaders.ModelLoader.isLoading].
-                                modelLoader.isLoading
+                                currentModelLoader.isLoading
                     )
                 }
 

@@ -456,6 +456,28 @@ class HotspotPresentationTest {
     }
 
     @Test
+    fun aButtonThatLeftWithItsModelWaitsForItAgain() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, 0f)
+        show(10)
+        assertEquals(IntOffset(400, 200), button.point)
+
+        // ModelNode(isVisible = visible) { if (visible) Hotspot(...) }
+        layer.remove(anchor)
+        model.isVisible = false
+        submit(20, 0f)
+        show(20)
+        model.isVisible = true
+        layer.add(anchor)
+        assertNull("The last image has no model", button.point)
+        submit(30, 0f)
+        assertNull(button.point)
+        show(30)
+        assertEquals(IntOffset(400, 200), button.point)
+    }
+
+    @Test
     fun aSurfaceButtonWaitsUntilTheFirstImageOfItsModelIsFinished() {
         val gate = gate()
         attachSurface()

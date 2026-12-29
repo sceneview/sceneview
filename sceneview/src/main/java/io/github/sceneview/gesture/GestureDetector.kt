@@ -150,7 +150,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     }
 
     /** The scene and the gesture listener share a confirmation but can pick different colliders. */
-    internal var onSceneTap: ((down: MotionEvent, hit: HitResult?, isCurrent: () -> Boolean) -> Unit)? = null
+    internal var onSceneTap: ((down: MotionEvent) -> (hit: HitResult?, isCurrent: () -> Boolean) -> Unit)? = null
 
     // A standalone detector has no lifecycle. Both scenes open a new session on each resume.
     // Never compare a touch with the clock: in a Compose test, touches carry a time of their own.
@@ -162,10 +162,13 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         val down: MotionEvent,
         val node: Node?,
         val sceneHit: HitResult?,
-        val sceneTap: ((MotionEvent, HitResult?, () -> Boolean) -> Unit)?,
+        val sceneTap: ((HitResult?, () -> Boolean) -> Unit)?,
         val part: HeldAim?,
+        val collisionSystem: CollisionSystem?,
         val isCurrent: () -> Boolean,
-    )
+    ) {
+        val sceneHitSystem = sceneHit?.nodeOrNull?.collisionSystem
+    }
 
     /** Capture before raw touch, node and gesture callbacks can change the scene. */
     internal fun captureTap(event: MotionEvent, hit: HitResult?, sceneHit: HitResult?): PendingSingleTap {
@@ -174,10 +177,12 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         // A Compose hotspot gets its click without sending a DOWN through this detector.
         // Check for that newer choice both at confirmation and after the triangles arrive.
         val hotspot = collisionSystem?.lastHotspotClick
+        val down = MotionEvent.obtain(event)
         return PendingSingleTap(
-            MotionEvent.obtain(event), hit?.nodeOrNull,
-            sceneHit?.let { HitResult().apply { set(it) } }, onSceneTap,
+            down, hit?.nodeOrNull,
+            sceneHit?.let { HitResult().apply { set(it) } }, if (run != null) onSceneTap?.invoke(down) else null,
             if (run != null) collisionSystem?.tappedPart(event) else null,
+            collisionSystem,
         ) {
             run != null && session === tapSession && run === session.cameraRun() &&
                 hotspot === collisionSystem?.lastHotspotClick
@@ -204,17 +209,21 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         // Android can confirm on UP after a held tap. Always use DOWN, even in that case.
         // A node removed during the timeout must never turn into a tap on the plane behind it.
         val hit = pending.sceneHit
-        if (hit == null || hit.node.canReceiveTap()) {
-            pending.sceneTap?.invoke(pending.down, hit, isCurrent)
+        if (hit == null || hit.node.canReceiveTap(pending.sceneHitSystem)) {
+            pending.sceneTap?.invoke(hit, isCurrent)
         }
         val tap = ++lastTap
         pending.part?.whenKnown { partHit ->
             // Reading triangles can finish after a pause, even if confirmation came before it.
-            if (tap == lastTap && isCurrent()) partHit.part.node.onPartTap?.invoke(partHit)
+            val node = partHit.part.node
+            if (tap == lastTap && isCurrent() && node.collisionSystem === pending.collisionSystem) {
+                node.onPartTap?.invoke(partHit)
+            }
         }
     }
 
-    private fun Node.canReceiveTap() = !isDestroyed && engine.isValid && isVisible && isTouchable &&
+    // [system] is the one it was in at DOWN. A node taken out of the scene since has none.
+    private fun Node.canReceiveTap(system: CollisionSystem?) = collisionSystem === system && !isDestroyed && engine.isValid && isVisible && isTouchable &&
         isHittable && (this !is ModelNode || !isModelDestroyed)
 
     private fun confirmPendingSingleTap() {
