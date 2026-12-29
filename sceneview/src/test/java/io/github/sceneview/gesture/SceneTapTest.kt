@@ -273,6 +273,22 @@ class SceneTapTest {
         assertEquals(0, partTaps)
     }
 
+    @Test
+    fun `taking the picked node out of the scene cancels the scene and part taps`() {
+        val target = model()
+        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        tap()
+        target.collisionSystem = null // What removeChildNode does. The app keeps the model for later.
+        confirm()
+        assertTrue(scene.isEmpty())
+        assertEquals(0, partTaps)
+        target.collisionSystem = collisions
+        tap()
+        confirm()
+        assertSame(target, scene.single()!!.node)
+        assertEquals(1, partTaps)
+    }
+
     // Two overlapping triangles. The one in front only becomes available after confirmation.
     private fun triangle(z: Float) = GltfPickGeometry.read(JSONObject("""
         {"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"accessors":[{"count":3}],
