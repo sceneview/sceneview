@@ -44,7 +44,7 @@ Open a demo directly with `https://sceneview.dev/open?demo=<id>`. Try [Cosmos](h
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.87.0")
+implementation("io.github.sceneview:sceneview:4.88.0")
 ```
 
 In a project created from Google's current Compose template, that line is all the setup: CI follows the [quickstart](https://sceneview.dev/docs/quickstart/) in a new one every week. In an older app, use `compileSdk` 37, Kotlin 2.3 or newer and AGP 9.0.1 or newer: see the [requirements](https://sceneview.dev/docs/quickstart/#requirements).
@@ -165,7 +165,7 @@ CI builds a standalone app with these settings in [tools/consumer-floor](tools/c
 Replace the 3D dependency with the AR module, which includes it, and add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest):
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.87.0")
+implementation("io.github.sceneview:arsceneview:4.88.0")
 ```
 
 From **4.88**, one call places the chair at its authored size on a floor or table. On an ARCore-supported device, drag to move it, twist to rotate and pinch to scale.
@@ -289,12 +289,12 @@ The calls go inside `SceneView { }`:
 
 | Platform | Status | Install &amp; docs |
 |---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.87.0` / `io.github.sceneview:arsceneview:4.87.0` · [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.88.0` / `io.github.sceneview:arsceneview:4.88.0` · [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) · [Web demo](https://sceneview.dev/web-demo/) |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.87.0` · [Desktop sample](samples/desktop-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.88.0` · [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact · [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency · [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.87.0` / `io.github.sceneview:sceneview-core-js:4.87.0` · [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.88.0` / `io.github.sceneview:sceneview-core-js:4.88.0` · [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) · [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI

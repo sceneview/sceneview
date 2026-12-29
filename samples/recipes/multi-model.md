@@ -60,7 +60,7 @@ SceneView { root in
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.87.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.88.0/sceneview-web.js"></script>
 <script>
   sceneview.createViewer("viewer").then(async (viewer) => {
     const table = await viewer.addModelNode("https://sceneview.dev/models/platforms/rivet_anne_desk.glb");

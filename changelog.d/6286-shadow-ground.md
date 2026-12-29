@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **`ShadowGround()` goes under your objects by itself (Android) ([#6286](https://github.com/sceneview/sceneview/pull/6286)).** It finds what casts a shadow, sits at its lowest point and fades out before its edges, where a 10 × 10 m plane used to stop short at the origin. Pin it with `position = Position(0f)` under an object that jumps, or keep the old plane with `size = Size(10f, 0f, 10f)`.

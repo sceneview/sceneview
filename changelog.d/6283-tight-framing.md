@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Android frames static models more closely ([#6283](https://github.com/sceneview/sceneview/pull/6283)).** Studio, `autoFitContent`, `ModelThumbnail` and the camera helpers `frameToContent()` and `fitDistanceForContent()` use the shape of each mesh when available, even with `scaleToUnits`. A fixed camera leaves room for a full horizontal turn even in a card under 160 dp. Thumbnails fit just the angle they show. Studio honors an explicit `focalLength`, including 28 mm. The default `SceneView` camera stays where it was.
