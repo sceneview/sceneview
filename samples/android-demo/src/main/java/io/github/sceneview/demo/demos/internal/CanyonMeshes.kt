@@ -35,18 +35,41 @@ internal class CanyonSet(
     val headlightBeamPixels: CanyonPixels,
 )
 
-internal fun buildCanyonSet(terrain: CanyonTerrain, flight: CanyonFlight) = CanyonSet(
-    rock = buildRock(terrain, flight),
-    water = buildWater(terrain),
-    dust = buildDust(flight),
-    gate = buildGateMesh(),
-    rotorDisc = buildRotorDiscMesh(),
-    headlightBeam = buildHeadlightBeamMesh(),
-    rockPixels = paintStrata(),
-    waterPixels = paintWater(),
-    rotorPixels = paintRotorBlur(),
-    headlightBeamPixels = paintHeadlightBeam(),
-)
+internal fun buildCanyonSet(
+    terrain: CanyonTerrain,
+    flight: CanyonFlight,
+    checkCancelled: () -> Unit = {},
+): CanyonSet {
+    checkCancelled()
+    val rock = buildRock(terrain, flight, checkCancelled)
+    checkCancelled()
+    val water = buildWater(terrain, checkCancelled)
+    checkCancelled()
+    val dust = buildDust(flight, checkCancelled)
+    checkCancelled()
+    val gate = buildGateMesh()
+    val rotorDisc = buildRotorDiscMesh()
+    val headlightBeam = buildHeadlightBeamMesh()
+    checkCancelled()
+    val rockPixels = paintStrata(checkCancelled)
+    checkCancelled()
+    val waterPixels = paintWater(checkCancelled)
+    checkCancelled()
+    val rotorPixels = paintRotorBlur()
+    val headlightBeamPixels = paintHeadlightBeam()
+    return CanyonSet(
+        rock = rock,
+        water = water,
+        dust = dust,
+        gate = gate,
+        rotorDisc = rotorDisc,
+        headlightBeam = headlightBeam,
+        rockPixels = rockPixels,
+        waterPixels = waterPixels,
+        rotorPixels = rotorPixels,
+        headlightBeamPixels = headlightBeamPixels,
+    )
+}
 
 private const val STATIONS = 320
 /** Radial samples on one bank: dense on the cliff ledges and mesa steps, lighter underwater. */
@@ -55,19 +78,26 @@ private val bankOffsets = listOf(1.25f, 1.85f) + List(21) { 2.15f + it * 0.23f }
 private val outerOffsets = listOf(21.4f, 23.0f, 25.5f, 30.0f, 38.0f)
 
 /** The gorge, stone arches, and waterline river boulders as one draw call. */
-private fun buildRock(terrain: CanyonTerrain, flight: CanyonFlight): CanyonMesh {
+private fun buildRock(
+    terrain: CanyonTerrain,
+    flight: CanyonFlight,
+    checkCancelled: () -> Unit = {},
+): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
     // The inner bank stops short of the loop's center, whatever the river's radius there.
     val offsets = bankOffsets.reversed().map { -it } + 0f + bankOffsets + outerOffsets
-    addGrid(vertices, indices, STATIONS, offsets.size) { station, column ->
+    addGrid(vertices, indices, STATIONS, offsets.size, checkCancelled) { station, column ->
         val angle = angleOf(station)
         val offset = offsets[column].coerceAtLeast(-CanyonTerrain.riverRadius(angle) * 0.98f)
         val point = CanyonTerrain.riverPoint(angle, offset, terrain.heightAt(angle, offset))
         point to strataUv(station.toFloat() / STATIONS, offset, point)
     }
-    terrain.arches.forEachIndexed { index, arch -> addArch(terrain, arch, index, vertices, indices) }
-    addWaterlineBoulders(terrain, flight, vertices, indices)
+    terrain.arches.forEachIndexed { index, arch ->
+        checkCancelled()
+        addArch(terrain, arch, index, vertices, indices, checkCancelled)
+    }
+    addWaterlineBoulders(terrain, flight, vertices, indices, checkCancelled)
     return CanyonMesh(vertices, indices)
 }
 
@@ -77,11 +107,12 @@ private fun addArch(
     index: Int,
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
+    checkCancelled: () -> Unit = {},
 ) {
     val sides = 22
     val spans = 30
     val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * 0.95f
-    addGrid(vertices, indices, sides, spans + 1) { side, span ->
+    addGrid(vertices, indices, sides, spans + 1, checkCancelled) { side, span ->
         val across = span * 2f / spans - 1f
         // Clockwise seen from the outer wall, so the surface faces out like the ground faces up.
         val turn = -2f * PI.toFloat() * (side % sides) / sides
@@ -111,10 +142,12 @@ private fun addWaterlineBoulders(
     flight: CanyonFlight,
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
+    checkCancelled: () -> Unit = {},
 ) {
     val random = Random(19)
     val flightSamples = List(120) { flight.positionAt(flight.durationSeconds * it / 120f) }
     repeat(32) { idx ->
+        checkCancelled()
         val angle = (idx + 0.25f + 0.5f * random.nextFloat()) * 2f * PI.toFloat() / 32f
         val side = if (idx % 2 == 0) 1f else -1f
         val half = terrain.halfWidth(angle)
@@ -186,10 +219,13 @@ private fun addRockBoulder(
 
 private const val WATER_COLUMNS = 12
 
-private fun buildWater(terrain: CanyonTerrain): CanyonMesh {
+private fun buildWater(
+    terrain: CanyonTerrain,
+    checkCancelled: () -> Unit = {},
+): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    addGrid(vertices, indices, STATIONS, WATER_COLUMNS + 1) { station, column ->
+    addGrid(vertices, indices, STATIONS, WATER_COLUMNS + 1, checkCancelled) { station, column ->
         val angle = angleOf(station)
         val offset = (column * 2f / WATER_COLUMNS - 1f) * (terrain.halfWidth(angle) + 0.95f)
         CanyonTerrain.riverPoint(angle, offset) to
@@ -198,6 +234,7 @@ private fun buildWater(terrain: CanyonTerrain): CanyonMesh {
     // Perturb water vertex normals with seamless multi-directional capillary wave slopes
     // (ny >= 0.9939 > 0.99) so sunlight, sky IBL, and the dusk headlight glint across ripples.
     for (station in 0..STATIONS) {
+        checkCancelled()
         val angle = angleOf(station)
         for (column in 0..WATER_COLUMNS) {
             val idx = station * (WATER_COLUMNS + 1) + column
@@ -220,12 +257,18 @@ private fun addGrid(
     indices: MutableList<Int>,
     rows: Int,
     columns: Int,
+    checkCancelled: () -> Unit = {},
     point: (row: Int, column: Int) -> Pair<Position, UvCoordinate>,
 ) {
     val base = vertices.size
-    val samples = List((rows + 1) * columns) { point(it / columns, it % columns) }
+    val samples = ArrayList<Pair<Position, UvCoordinate>>((rows + 1) * columns)
+    for (row in 0..rows) {
+        checkCancelled()
+        for (column in 0 until columns) samples.add(point(row, column))
+    }
     fun at(row: Int, column: Int) = samples[row.mod(rows) * columns + column.coerceIn(0, columns - 1)].first
     for (row in 0..rows) {
+        checkCancelled()
         for (column in 0 until columns) {
             val normal = cross(
                 at(row, column + 1) - at(row, column - 1),
@@ -237,6 +280,7 @@ private fun addGrid(
         }
     }
     for (row in 0 until rows) {
+        checkCancelled()
         for (column in 0 until columns - 1) {
             val a = base + row * columns + column
             if ((row + column) and 1 == 0) {
@@ -307,7 +351,7 @@ private fun fastHash(col: Int, row: Int, seed: Int): Float {
 }
 
 /** Sandstone: wet waterline, crisp sedimentary laminations, fractures, and desert varnish. */
-internal fun paintStrata(): CanyonPixels {
+internal fun paintStrata(checkCancelled: () -> Unit = {}): CanyonPixels {
     val pixels = IntArray(STRATA_WIDTH * STRATA_HEIGHT)
     // Precompute the 1D bed gradient + multi-frequency lamination table so each pixel only pays
     // for local warp, grain, fracture, and desert varnish.
@@ -322,6 +366,7 @@ internal fun paintStrata(): CanyonPixels {
             0.12f * fastTileNoise(9f, bed * 11.5f, 14, 0)
     }
     for (row in 0 until STRATA_HEIGHT) {
+        checkCancelled()
         val height = row * STRATA_METRES / STRATA_HEIGHT
         val hWarp0 = height * 0.9f
         val hWarp1 = height * 2.3f
@@ -356,7 +401,7 @@ private const val WATER_SIZE = 384
 private val water = listOf(0f to 0x6F7E54, 0.22f to 0x3D7E73, 0.55f to 0x106875, 1f to 0x074354)
 
 /** Clear pebbled shallows, deep turquoise channel, crisp braided current lines, and shoreline foam. */
-internal fun paintWater(): CanyonPixels {
+internal fun paintWater(checkCancelled: () -> Unit = {}): CanyonPixels {
     val pixels = IntArray(WATER_SIZE * WATER_SIZE)
     val baseRow = IntArray(WATER_SIZE)
     val edgeArr = FloatArray(WATER_SIZE)
@@ -372,6 +417,7 @@ internal fun paintWater(): CanyonPixels {
         shallowMask[column] = 1f - canyonSmoothstep(0.15f, 0.55f, depth)
     }
     for (row in 0 until WATER_SIZE) {
+        checkCancelled()
         val v = row / WATER_SIZE.toFloat()
         val vA = v * 14f
         val vB = v * 30f
@@ -398,11 +444,15 @@ internal fun paintWater(): CanyonPixels {
 private const val DUST_COUNT = 380
 
 /** Fine sunlit speed motes streaming around the gorge corridor so velocity reads cleanly. */
-private fun buildDust(flight: CanyonFlight): CanyonMesh {
+private fun buildDust(
+    flight: CanyonFlight,
+    checkCancelled: () -> Unit = {},
+): CanyonMesh {
     val random = Random(5)
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
     repeat(DUST_COUNT) {
+        if (it and 31 == 0) checkCancelled()
         val time = random.nextFloat() * flight.durationSeconds
         val direction = flight.directionAt(time)
         val right = normalize(cross(direction, Position(0f, 1f, 0f)))
@@ -410,8 +460,8 @@ private fun buildDust(flight: CanyonFlight): CanyonMesh {
         val turn = random.nextFloat() * 2f * PI.toFloat()
         val spread = 0.90f + 1.65f * random.nextFloat()
         val center = flight.positionAt(time) + right * (spread * cos(turn)) + up * (0.35f + spread * 0.75f * sin(turn))
-        val half = direction * (0.030f + 0.048f * random.nextFloat())
-        val thickness = 0.0017f + 0.0012f * random.nextFloat()
+        val half = direction * (0.044f + 0.062f * random.nextFloat())
+        val thickness = 0.0028f + 0.0020f * random.nextFloat()
         val base = vertices.size
         // A fine three-sided splinter: thin from every side, six triangles.
         for (end in listOf(center - half, center + half)) {
@@ -433,7 +483,16 @@ private fun buildDust(flight: CanyonFlight): CanyonMesh {
 private fun buildGateMesh(): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    appendSweptRing(vertices, indices, radius = 1.0f, tubeRadius = 0.018f, segments = 64, startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true)
+    appendSweptRing(
+        vertices,
+        indices,
+        radius = 1.0f,
+        tubeRadius = CANYON_GATE_TUBE_RADIUS,
+        segments = 64,
+        startAngle = 0f,
+        sweep = 2f * PI.toFloat(),
+        closed = true,
+    )
     for (quadrant in 0 until 4) {
         val centerAngle = quadrant * (PI.toFloat() * 0.5f)
         val arcHalf = 0.26f

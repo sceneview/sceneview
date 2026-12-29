@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
@@ -9,7 +10,10 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraTimeline
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
@@ -121,6 +125,54 @@ internal class CanyonFlight : CameraTimeline {
 
 /** Radius of the gate drawn round each keyframe: the drone and the camera pass inside it. */
 internal const val CANYON_GATE_RADIUS = 1.15f
+
+/** Tube half-thickness of the outer ring in normalized gate-mesh coordinates. */
+internal const val CANYON_GATE_TUBE_RADIUS = 0.018f
+
+/** Vertical offset along the spline up vector applied to every racing gate. */
+internal const val CANYON_GATE_LIFT = 0.18f
+
+/** Radial pulse gain added to [CANYON_GATE_RADIUS] as the drone passes a gate. */
+internal const val CANYON_GATE_FLARE_GAIN = 0.055f
+
+/** Minimum clearance kept above the river surface (`y = 0`) at peak gate flare and any spin. */
+internal const val CANYON_GATE_WATER_CLEARANCE = 0.03f
+
+/** Precomputed keyframe gate pose along a [CanyonFlight]. */
+internal data class CanyonGatePose(
+    val index: Int,
+    val time: Float,
+    val center: Position,
+    val baseRotation: Quaternion,
+)
+
+internal fun canyonGatePoses(flight: CanyonFlight): List<CanyonGatePose> =
+    flight.keyframes.mapIndexed { index, point ->
+        val time = index * flight.keyframeSeconds
+        val forward = flight.directionAt(time)
+        val right = normalize(cross(forward, Position(y = 1f)))
+        val up = cross(right, forward)
+        val lifted = point + up * CANYON_GATE_LIFT
+        // Keep low skimming gates close to the water without any rotated, flared ring vertex dipping below y = 0.
+        val center = Position(lifted.x, maxOf(lifted.y, canyonGateMinCenterY(up, forward)), lifted.z)
+        val baseRotation = CameraPose.lookingAt(center, center + forward, up).quaternion
+        CanyonGatePose(index, time, center, baseRotation)
+    }
+
+internal fun canyonGateTransform(pose: CanyonGatePose, lead: Float, seconds: Float): Transform {
+    val flare = canyonGateFlare(lead)
+    val halfSpin = canyonGateHalfSpin(seconds, pose.index)
+    val rotation = pose.baseRotation * Quaternion(0f, 0f, sin(halfSpin), cos(halfSpin))
+    val radius = CANYON_GATE_RADIUS * (1f + CANYON_GATE_FLARE_GAIN * flare)
+    return Transform(position = pose.center, quaternion = rotation, scale = Scale(radius))
+}
+
+private fun canyonGateMinCenterY(up: Position, forward: Position): Float {
+    val maxScale = CANYON_GATE_RADIUS * (1f + CANYON_GATE_FLARE_GAIN)
+    val radialExtent = 1f + CANYON_GATE_TUBE_RADIUS
+    return maxScale * (radialExtent * abs(up.y) + CANYON_GATE_TUBE_RADIUS * abs(forward.y)) +
+        CANYON_GATE_WATER_CLEARANCE
+}
 
 /** Exact Mavic 3 motor hub coordinates in model-local space (`dji_mavic_3_v2.glb`). */
 internal val CANYON_ROTOR_HUBS = listOf(

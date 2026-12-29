@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos
 
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
@@ -15,12 +16,16 @@ import io.github.sceneview.demo.demos.internal.buildCanyonSet
 import io.github.sceneview.demo.demos.internal.canyonGateAlpha
 import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
+import io.github.sceneview.demo.demos.internal.canyonGatePoses
+import io.github.sceneview.demo.demos.internal.canyonGateTransform
 import io.github.sceneview.demo.demos.internal.paintStrata
 import io.github.sceneview.demo.demos.internal.paintWater
 import io.github.sceneview.demo.demos.internal.spineHeight
 import io.github.sceneview.math.Position
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -168,7 +173,9 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `the canyon is phone-sized, indexed, and closes without a gap`() {
+    fun `the procedural canyon fits its triangle budget, is indexed, and closes without a gap`() {
+        // Measures only the procedural rock, water, and dust draw calls; the bundled Mavic 3 GLB
+        // hero adds its own geometry and node hierarchy on top.
         val set = buildCanyonSet(terrain, flight)
         val triangles = listOf(set.rock, set.water, set.dust).sumOf { it.indices.size / 3 }
         assertTrue("$triangles triangles", triangles in 40_000..70_000)
@@ -262,5 +269,55 @@ class CanyonFlightTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `every visible gate vertex stays above the river while low circles skim close to it`() {
+        val gateVertices = buildCanyonSet(terrain, flight).gate.vertices
+        val poses = canyonGatePoses(flight)
+        var lowestVisibleY = Float.MAX_VALUE
+        var lowestMoment = ""
+        for (step in 0 until 1200) {
+            val seconds = flight.durationSeconds * step / 1200f
+            for (pose in poses) {
+                val lead = flight.leadTime(seconds, pose.time)
+                val alpha = canyonGateAlpha(lead)
+                if (alpha <= 0f) continue
+                val transform = canyonGateTransform(pose, lead, seconds)
+                for (vertex in gateVertices) {
+                    val worldY = (transform * Float4(vertex.position, 1f)).y
+                    if (worldY < lowestVisibleY) {
+                        lowestVisibleY = worldY
+                        lowestMoment = "gate ${pose.index} at ${seconds}s (alpha=$alpha)"
+                    }
+                    assertTrue(
+                        "gate ${pose.index} dips under water at ${seconds}s: y=$worldY (alpha=$alpha)",
+                        worldY > 0.01f,
+                    )
+                }
+            }
+        }
+        assertTrue(
+            "low gates should still skim near the water, got lowest y=$lowestVisibleY ($lowestMoment)",
+            lowestVisibleY < 0.20f,
+        )
+        poses.forEach { pose ->
+            val forward = flight.directionAt(pose.time)
+            val crossing = (0..60).map { flight.poseAt(pose.time + it * 0.005f).position }
+                .minBy { abs(dot(it - pose.center, forward)) }
+            assertTrue("camera outside raised gate ${pose.index}", length(crossing - pose.center) < CANYON_GATE_RADIUS)
+        }
+    }
+
+    @Test
+    fun `canyon generation stops promptly when cancelled`() {
+        var checks = 0
+        assertThrows(CancellationException::class.java) {
+            buildCanyonSet(terrain, flight) {
+                checks += 1
+                if (checks >= 25) throw CancellationException("left screen")
+            }
+        }
+        assertEquals(25, checks)
     }
 }

@@ -63,9 +63,22 @@ class DemoFilmTest {
         )
         val started = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Result<Unit>>()
-        val film = DemoFilm { engine, view, camera, player, animate ->
-            started.complete(Unit)
-            finished.complete(runCatching { part.record(engine, view, camera, player, animate) })
+        val film = object : DemoFilm {
+            override suspend fun record(
+                engine: Engine,
+                view: View,
+                camera: CameraNode,
+                player: CameraPathPlayer,
+                animate: (seconds: Float) -> Unit,
+            ) {
+                started.complete(Unit)
+                finished.complete(runCatching { part.record(engine, view, camera, player, animate) })
+            }
+
+            override fun fail(error: Throwable) {
+                started.complete(Unit)
+                finished.complete(Result.failure(error))
+            }
         }
         val activity = instrumentation.startActivitySync(
             Intent(context, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
