@@ -23,8 +23,9 @@
 # report line instead of hanging the job until `timeout-minutes`.
 #
 # Exit status: non-zero when nothing was captured or the emulator went away
-# mid-run (the preview is then incomplete). A demo that crashes on its own is a
-# report line and a screenshot of whatever is on screen, not a red run.
+# mid-run (the preview is then incomplete), or when the app was gone at a capture:
+# every other demo is still captured first, then the run is red, because a picture
+# of the launcher in a green run was read as a demo that works.
 set -uo pipefail
 
 APK="${1:?usage: ci-preview-android.sh <apk> <out-dir> [demo-ids]}"
@@ -109,7 +110,8 @@ shoot() {
   # The screenshot alone cannot tell "demo on screen" from "app gone, launcher
   # showing": say it in words.
   if [ -z "$(app_pid)" ]; then
-    echo "::warning::the app was not running after $theme/$id"
+    gone="$gone $theme/$id"
+    echo "::error::the app was not running after $theme/$id"
     echo "- app not running after \`$theme/$id\` — the capture shows whatever replaced it; see logcat/$theme-$id.txt" >> "$SUMMARY"
   fi
   local crash
@@ -126,6 +128,7 @@ shoot() {
 # running app with `cmd uimode` (a configuration change, not a relaunch). This
 # halves the Filament cold starts compared with a relaunch per theme.
 captured=0
+gone=""
 lost=""
 restarts=0
 for spec in "${IDS[@]}"; do
@@ -198,4 +201,4 @@ alive && adbt shell cmd uimode night no >/dev/null 2>&1 || true
 cat "$SUMMARY"
 
 [ "$captured" -gt 0 ] || { echo "::error::no screenshot captured"; exit 1; }
-[ -z "$lost" ] || exit 1
+[ -z "$lost$gone" ] || exit 1
