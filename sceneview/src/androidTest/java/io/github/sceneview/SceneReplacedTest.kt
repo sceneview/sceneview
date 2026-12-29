@@ -1,11 +1,14 @@
 package io.github.sceneview
 
 import android.os.SystemClock
+import android.view.SurfaceView
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -15,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.test.core.app.ActivityScenario
@@ -57,6 +61,31 @@ class SceneReplacedTest {
             onDismissRequest = {},
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) { Page { if (step > 0) Scene() } }
+    }
+
+    /** A `SurfaceView` of the app, on the public [SceneRenderer]. */
+    @Test
+    fun aViewOfTheAppArrives() = arrives { Page { if (step > 0) AppScene() } }
+
+    @Composable
+    private fun AppScene() {
+        val engine = rememberEngine()
+        val view = rememberView(engine)
+        val renderer = rememberRenderer(engine)
+        val sceneRenderer = remember {
+            SceneRenderer(engine, view, renderer).apply { onSurfaceReady = { frames.incrementAndGet() } }
+        }
+        DisposableEffect(sceneRenderer) { onDispose { sceneRenderer.destroy() } }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                SurfaceView(context).also {
+                    @Suppress("DEPRECATION")
+                    val display = context.getSystemService(WindowManager::class.java).defaultDisplay
+                    sceneRenderer.attachToSurfaceView(it, isOpaque = true, context, display)
+                }
+            }
+        )
     }
 
     /** What a `Scaffold` or a `Surface` that fills the screen gives its content. */
