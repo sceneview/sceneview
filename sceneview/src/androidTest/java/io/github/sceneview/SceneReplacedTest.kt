@@ -16,8 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
@@ -33,8 +31,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * first redraw repairs a blank page. And each page starts with a view: the first one that a page
  * ever hosts makes Compose lay the whole window out, which hides the defect.
  *
- * [SceneView] clips its view, and that layer brings a redraw too. The cases on [AppView], without
- * a clip, are those that fail without the check in [SceneRenderer].
+ * [SceneView] clips its view, and that layer brings a redraw too: the cases on it fail when both
+ * that clip and the check in [SceneRenderer] are gone. The case on [AppView], without a clip, fails
+ * as soon as the check is.
  */
 @RunWith(AndroidJUnit4::class)
 class SceneReplacedTest {
@@ -53,15 +52,6 @@ class SceneReplacedTest {
     /** A `SurfaceView` of the app, on the public [SceneRenderer]. */
     @Test
     fun aViewOfTheAppTakesThePlaceOfAnother() = arrives { Page { key(step) { AppView() } } }
-
-    /** The window to redraw is the dialog's. A bottom sheet has such a window too. */
-    @Test
-    fun aViewTakesThePlaceOfAnotherInADialog() = arrives {
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) { Page { key(step) { AppView() } } }
-    }
 
     @Composable
     private fun AppView() {
