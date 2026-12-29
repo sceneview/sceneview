@@ -27,9 +27,9 @@ import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.PartFrames
-import io.github.sceneview.managers.getChildren
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
+import io.github.sceneview.math.Transform
 import io.github.sceneview.math.toTransform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.utils.SurfaceMirrorer
@@ -793,19 +793,33 @@ internal fun Renderer.renderUnscaled(view: View) {
     val correction = cameraMatrix.toTransform() * pose
     // Cancel the camera's correction at each direct child. Its whole branch then keeps
     // its authored world transform, including meshes and lights below the camera.
-    val children = transforms.getChildren(instance).associate { entity ->
-        val child = transforms.getInstance(entity)
-        child to transforms.getTransform(child)
+    val childCount = transforms.getChildCount(instance)
+    var childrenCount = 0
+    var childInstances: IntArray? = null
+    var childTransforms: Array<Transform>? = null
+    if (childCount > 0) {
+        val entities = IntArray(childCount)
+        childrenCount = transforms.getChildren(instance, entities, childCount)
+        if (childrenCount > 0) {
+            childInstances = IntArray(childrenCount) { transforms.getInstance(entities[it]) }
+            childTransforms = Array(childrenCount) { transforms.getTransform(childInstances[it]) }
+        }
     }
     try {
         transforms.setTransform(instance, local * correction)
-        if (children.isNotEmpty()) {
+        if (childInstances != null && childTransforms != null) {
             val undo = inverse(correction)
-            children.forEach { (child, transform) -> transforms.setTransform(child, undo * transform) }
+            for (i in 0 until childrenCount) {
+                transforms.setTransform(childInstances[i], undo * childTransforms[i])
+            }
         }
         render(view)
     } finally {
         transforms.setTransform(instance, local)
-        children.forEach { (child, transform) -> transforms.setTransform(child, transform) }
+        if (childInstances != null && childTransforms != null) {
+            for (i in 0 until childrenCount) {
+                transforms.setTransform(childInstances[i], childTransforms[i])
+            }
+        }
     }
 }

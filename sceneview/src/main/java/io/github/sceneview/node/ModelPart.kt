@@ -1,6 +1,7 @@
 package io.github.sceneview.node
 
 import androidx.compose.ui.graphics.Color
+import com.google.android.filament.Box
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.collision.PartPicker
@@ -186,11 +187,23 @@ internal class ModelPartPicking(private val node: ModelNode) {
         List(node.modelInstance.skinCount) { node.modelInstance.getJointsAt(it) }
     }
 
+    private val boxScratch = Box()
+
     /** A hidden mesh can also be a joint, so its matrix alone cannot tell us visibility. */
     class Pose(
         val matrices: Map<Int, FloatArray>,
         val visible: Map<Int, Mesh>,
-    )
+    ) {
+        fun boxDistance(ray: PickRay, maxDistance: Double): Double {
+            var nearest = maxDistance
+            for ((entity, mesh) in visible) {
+                val world = matrices[entity] ?: continue
+                val distance = ray.into(world)?.boxEntry(mesh.box) ?: continue
+                if (distance < nearest) nearest = distance
+            }
+            return nearest
+        }
+    }
 
     class Mesh(val original: Boolean, val box: DoubleArray, val singleSided: BooleanArray)
 
@@ -201,7 +214,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
             val mesh = renderable.node
             if (mesh.isDestroyed || !mesh.isVisible) continue
             visible[mesh.entity] = Mesh(
-                mesh.hasModelGeometry, mesh.box(), BooleanArray(renderable.parts.size) { mesh.isSingleSided(it) },
+                mesh.hasModelGeometry, mesh.box(boxScratch), BooleanArray(renderable.parts.size) { mesh.isSingleSided(it) },
             )
             matrices[mesh.entity] = worldMatrix(mesh.entity, null)
         }
@@ -251,7 +264,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
                     picker.addTriangle(part, distance)
                 } else if (!anyHit) {
                     // A box is a guess: good enough for a tap, not to hide what is drawn.
-                    picker.addBox(part, shape?.box ?: held?.box ?: renderable.node.box(), ray, joints ?: world)
+                    picker.addBox(part, shape?.box ?: held?.box ?: renderable.node.box(boxScratch), ray, joints ?: world)
                 }
                 if (anyHit && picker.part != null) return picker
             }
@@ -270,12 +283,13 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private fun ModelNode.RenderableNode.isSingleSided(primitive: Int) =
         runCatching { getMaterialInstanceAt(primitive).cullingMode == Material.CullingMode.BACK }.getOrDefault(false)
 
-    private fun ModelNode.RenderableNode.box(): DoubleArray = axisAlignedBoundingBox.let { box ->
-        DoubleArray(6) {
-            val axis = it % 3
-            (box.center[axis] + if (it < 3) -box.halfExtent[axis] else box.halfExtent[axis]).toDouble()
+    private fun ModelNode.RenderableNode.box(scratch: Box): DoubleArray =
+        renderableManager.getAxisAlignedBoundingBox(renderableInstance, scratch).let { box ->
+            DoubleArray(6) {
+                val axis = it % 3
+                (box.center[axis] + if (it < 3) -box.halfExtent[axis] else box.halfExtent[axis]).toDouble()
+            }
         }
-    }
 
     private fun worldMatrix(entity: Int, pose: Pose?): FloatArray =
         pose?.matrices?.getValue(entity)

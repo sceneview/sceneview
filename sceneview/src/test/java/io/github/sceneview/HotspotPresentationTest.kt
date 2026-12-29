@@ -18,6 +18,7 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
+import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.Sphere
@@ -42,6 +43,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 
 /** Drive the real renderer and button state with a manually advanced Android surface. */
@@ -101,6 +103,8 @@ class HotspotPresentationTest {
 
     @After
     fun release() {
+        TwoParts.roots.clear()
+        TwoParts.parts.clear()
         scene.destroy()
         window?.release()
         buffer.release()
@@ -130,9 +134,14 @@ class HotspotPresentationTest {
 
     @Implements(FilamentInstance::class)
     class TwoParts {
-        @Suppress("FunctionOnlyReturningConstant") // Robolectric replaces the Filament method.
-        @Implementation fun getRoot() = 1
-        @Implementation fun getEntities() = intArrayOf(2, 3)
+        @RealObject private lateinit var instance: FilamentInstance
+        @Implementation fun getRoot() = roots[instance] ?: 1
+        @Implementation fun getEntities() = parts[instance] ?: intArrayOf(2, 3)
+
+        companion object {
+            val roots = mutableMapOf<FilamentInstance, Int>()
+            val parts = mutableMapOf<FilamentInstance, IntArray>()
+        }
     }
 
     private fun listenForParts() {
@@ -216,6 +225,42 @@ class HotspotPresentationTest {
             Shadow.extract<Lens>(view.camera).x = 0.0
         })
         assertEquals(3, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun anUnrelatedDestroyedModelDoesNotDropPartTapsWhileADestroyedOccluderStillBlocks() {
+        attachTexture()
+        listenForParts()
+        fun prop(root: Int, mesh: Int, pos: Position) = ModelNode(
+            FilamentWithoutJni.modelInstance(engine).also {
+                TwoParts.roots[it] = root
+                TwoParts.parts[it] = intArrayOf(mesh)
+            },
+            autoAnimate = false,
+        ).apply {
+            collisionSystem = scene.collisionSystem
+            position = pos
+        }
+        val aside = prop(10, 11, Position(x = 2f))
+        val disposedAsset = prop(14, 15, Position(x = -2f))
+        val behind = prop(12, 13, Position(z = 0.5f))
+        submit(10, 0f)
+        show(10)
+        aside.collisionSystem = null
+        aside.destroy()
+        FilamentAsset::class.java.getDeclaredMethod("clearNativeObject")
+            .apply { isAccessible = true }.invoke(disposedAsset.model)
+        behind.collisionSystem = null
+        behind.destroy()
+        assertEquals(2, partAtCenter())
+
+        val inFront = prop(20, 21, Position(z = -0.5f))
+        submit(20, 0f)
+        show(20)
+        inFront.collisionSystem = null
+        inFront.destroy()
+        assertNull(partAtCenter())
     }
 
     @Test

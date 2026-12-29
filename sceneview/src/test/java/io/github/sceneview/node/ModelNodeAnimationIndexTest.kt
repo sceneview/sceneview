@@ -93,6 +93,47 @@ class ModelNodeAnimationIndexTest {
     }
 
     @Test
+    fun `reversing right after showing a hidden parked clip keeps the time it played forward`() {
+        val node = model()
+        val start = System.nanoTime() - 4 * SECOND
+        val clip = ModelNode.PlayingAnimation(startTime = start, loop = false)
+        node.playingAnimations[0] = clip
+        node.onFrame(start + 2 * SECOND)
+        node.isVisible = false
+        val before = System.nanoTime()
+        node.isVisible = true
+        clip.speed = -1f
+        val after = System.nanoTime()
+        node.onFrame(after + SECOND)
+
+        val earliest = ((before - start - (after - before) - SECOND) / SECOND.toDouble()).toFloat()
+        val latest = ((after - start - SECOND) / SECOND.toDouble()).toFloat()
+        assertTrue("expected $earliest..$latest, got $appliedTime", appliedTime in earliest..latest)
+        assertTrue(node.isFrameActive)
+    }
+
+    @Test
+    fun `reversing right after showing a hidden parent keeps the time it played forward`() {
+        val parent = Node(FilamentWithoutJni.engine())
+        val node = model().apply { this.parent = parent }
+        val start = System.nanoTime() - 4 * SECOND
+        val clip = ModelNode.PlayingAnimation(startTime = start, loop = false)
+        node.playingAnimations[0] = clip
+        node.onFrame(start + 2 * SECOND)
+        parent.isVisible = false
+        val before = System.nanoTime()
+        parent.isVisible = true
+        clip.speed = -1f
+        val after = System.nanoTime()
+        node.onFrame(after + SECOND)
+
+        val earliest = ((before - start - (after - before) - SECOND) / SECOND.toDouble()).toFloat()
+        val latest = ((after - start - SECOND) / SECOND.toDouble()).toFloat()
+        assertTrue("expected $earliest..$latest, got $appliedTime", appliedTime in earliest..latest)
+        assertTrue(node.isFrameActive)
+    }
+
+    @Test
     fun `resuming while hidden counts only the time after the resume frame`() {
         val node = model()
         node.playAnimation(0, loop = false)

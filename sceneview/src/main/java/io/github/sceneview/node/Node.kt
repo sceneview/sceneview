@@ -1905,6 +1905,8 @@ open class Node protected constructor(
      *
      * @see RenderableNode.updateVisibility
      */
+    internal open fun onVisibilityUpdated() = Unit
+
     protected open fun updateVisibility() {
         // Push source for render-on-demand, and the second funnel after [onTransformChanged]:
         // showing or hiding a node changes the picture without moving anything, so no transform
@@ -1916,6 +1918,7 @@ open class Node protected constructor(
         // once: a visibility toggle is a user action, not a per-frame event, so the extra registry
         // lookups are paid once and buy correctness for overrides that re-enter the recursion.
         requestRender()
+        onVisibilityUpdated()
         childNodes.forEach { childNode ->
             childNode.updateVisibility()
         }

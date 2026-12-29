@@ -228,7 +228,7 @@ open class ModelNode(
                 if (field.toBits() == value.toBits()) return
                 // A hidden scene can sleep through the change. Bank the time up to this
                 // edit at the old rate, even if the next frame is already visible.
-                if (field != 0f && owners.any { !it.isVisible && isPlayedBy(it) }) {
+                if (field != 0f && owners.any { (!it.isVisible || it.needsHiddenAdvance) && isPlayedBy(it) }) {
                     advance(System.nanoTime())
                 }
                 field = value
@@ -560,9 +560,17 @@ open class ModelNode(
             if (hadClips || value.isNotEmpty()) onAnimationChanged(null)
         }
 
+    internal var needsHiddenAdvance = false
+        private set
+
+    override fun onVisibilityUpdated() {
+        if (!isVisible && animations.isNotEmpty()) needsHiddenAdvance = true
+    }
+
     // Removing even a paused clip changes the framing and ground shadow on the next frame.
     private fun onAnimationChanged(added: PlayingAnimation?) {
         added?.owners?.add(this)
+        if (animations.isEmpty()) needsHiddenAdvance = false else if (!isVisible) needsHiddenAdvance = true
         if (playingAnimations.isNotEmpty()) hasOwnFrameWork = true
         requestRender()
     }
@@ -1054,6 +1062,7 @@ open class ModelNode(
                 sanitizeEmptyBoundingBoxes()
                 wasAnimating = isAnimating
                 if (wasAnimating) {
+                    needsHiddenAdvance = false
                     animationComposition.record(playback) { covering, covered ->
                         model.animationClipReplaces(covering, covered)
                     }

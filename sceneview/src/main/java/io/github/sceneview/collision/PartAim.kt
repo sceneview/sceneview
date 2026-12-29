@@ -19,17 +19,10 @@ import io.github.sceneview.node.ModelPartPicking
  */
 internal class PartAim(
     private val ray: Ray,
-    private val models: Collection<ModelNode>,
-    blockers: List<CollisionShape>,
+    models: Collection<ModelNode>,
+    blockers: List<CollisionShape> = emptyList(),
     private var poses: Map<ModelNode, ModelPartPicking.Pose> = emptyMap(),
 ) {
-
-    // How far the ray goes before something other than a model stops it.
-    private val reach = if (blockers.isEmpty()) PickMesh.MISS else {
-        val collisionRay = ray.toCollisionRay()
-        val hit = RayHit()
-        blockers.minOf { if (it.rayIntersection(collisionRay, hit)) hit.getDistance().toDouble() else PickMesh.MISS }
-    }
 
     // Counts distances in meters, like the colliders, whatever the length of the direction.
     private val direction = normalize(ray.direction)
@@ -38,19 +31,44 @@ internal class PartAim(
         direction.x.toDouble(), direction.y.toDouble(), direction.z.toDouble(),
     )
 
+    // How far the ray goes before a non-model collider or a dead model from the displayed frame stops it.
+    private val reach: Double
+    private val models: List<ModelNode>
+
     init {
-        models.filter { PickGeometries.isUnread(it.model) && it.canBeMet(reach) }
-            .forEach { PickGeometries.request(it.model) }
+        var limit = if (blockers.isEmpty()) PickMesh.MISS else {
+            val collisionRay = ray.toCollisionRay()
+            val hit = RayHit()
+            blockers.minOf { if (it.rayIntersection(collisionRay, hit)) hit.getDistance().toDouble() else PickMesh.MISS }
+        }
+        val alive = ArrayList<ModelNode>(models.size)
+        for (model in models) {
+            if (model.alive()) {
+                alive.add(model)
+            } else {
+                limit = if (model.hasSkins) 0.0 else poses[model]?.boxDistance(pickRay, limit) ?: 0.0
+            }
+        }
+        reach = limit
+        this.models = alive
+        if (reach > 0.0) {
+            for (model in alive) {
+                if (PickGeometries.isUnread(model.model) && model.canBeMet(reach)) {
+                    PickGeometries.request(model.model)
+                }
+            }
+        }
     }
 
     /** The part met first, with what is known of the models now. */
-    fun hit(): ModelPartHit? = nearest(models, reach)
+    fun hit(): ModelPartHit? = if (reach <= 0.0) null else nearest(models, reach)
 
     /**
      * Holds the models as they are now until the triangles that matter are read: the answer is for a
      * finger that landed at this moment, and a model that moves has moved on since.
      */
     fun hold(): HeldAim {
+        if (reach <= 0.0) return HeldAim {}
         val reading = models.any { PickGeometries.isReading(it.model) && it.canBeMet(reach) }
         val candidates = models.filter { if (reading) it.canBeMet(reach) else it.alive() }
         val (listening, others) = candidates.partition { it.partTapRegistration != null }
