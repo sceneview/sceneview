@@ -196,11 +196,22 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `wingtip slipstream positions stay symmetric and continuous across the seam`() {
-        val (left0, right0) = flight.wingtipPositions(0f)
-        val (leftEnd, rightEnd) = flight.wingtipPositions(flight.durationSeconds)
-        assertEquals(left0, leftEnd)
-        assertEquals(right0, rightEnd)
-        assertEquals(0.264f, length(right0 - left0), 0.002f)
+    fun `every boulder vertex clears the flight path and water edge`() {
+        val set = buildCanyonSet(terrain, flight)
+        // Grid rock uses 320 stations * 70 columns; arches use 4 * 23 * 31; boulders follow after.
+        val gridAndArchVerts = 321 * 70 + 4 * 23 * 31
+        val boulderVerts = set.rock.vertices.drop(gridAndArchVerts)
+        assertTrue("expected waterline boulders", boulderVerts.isNotEmpty())
+        for (vertex in boulderVerts) {
+            assertTrue("boulder poking too high above water: ${vertex.position.y}", vertex.position.y < 0.7f)
+            for (index in 0..240) {
+                val t = flight.durationSeconds * index / 240f
+                val frame = flight.sample(t)
+                assertTrue(
+                    "boulder too close to drone at ${t}s",
+                    length(vertex.position - frame.drone.position) > 1.0f,
+                )
+            }
+        }
     }
 }

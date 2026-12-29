@@ -55,22 +55,19 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
         return bed + terrace * rim + wallCrags + plateau + buttes(offset, point)
     }
 
-    /** Stepped sandstone mesas and spires inside and outside the loop: they frame the horizon. */
+    /** Stepped sandstone mesas inside and outside the loop: they frame the horizon. */
     private fun buttes(offset: Float, point: Position): Float {
         if (offset < 0f) {
-            val crown = canyonSmoothstep(0.05f, 0.45f, noise(point.x * 0.09f + 3f, point.z * 0.09f - 2f))
-            return 7.2f * canyonSmoothstep(10.8f, 11.8f, -offset) +
-                6.2f * canyonSmoothstep(14.2f, 15.1f, -offset) +
-                5.5f * crown * canyonSmoothstep(16.2f, 17.2f, -offset)
+            val crown = canyonSmoothstep(-0.15f, 0.45f, noise(point.x * 0.08f + 3f, point.z * 0.08f - 2f))
+            return 7.0f * canyonSmoothstep(10.5f, 12.6f, -offset) +
+                5.5f * canyonSmoothstep(14.0f, 16.5f, -offset) +
+                4.2f * crown * canyonSmoothstep(16.0f, 18.8f, -offset)
         }
-        val mass = noise(point.x * 0.065f + 7f, point.z * 0.065f - 3f)
-        val spire = noise(point.x * 0.14f - 4f, point.z * 0.14f + 5f)
-        val firstButte = canyonSmoothstep(-0.08f, 0.14f, mass) * canyonSmoothstep(11.8f, 13.0f, offset)
-        val outerMesa = canyonSmoothstep(20.5f, 22.0f, offset)
-        val pinnacle = canyonSmoothstep(0.28f, 0.42f, spire) * canyonSmoothstep(13.5f, 14.5f, offset)
-        return 8.5f * firstButte +
-            (10.5f + 5.5f * canyonSmoothstep(-0.2f, 0.35f, mass)) * outerMesa +
-            6.5f * pinnacle
+        val mass = noise(point.x * 0.055f + 7f, point.z * 0.055f - 3f)
+        val firstButte = canyonSmoothstep(-0.15f, 0.25f, mass) * canyonSmoothstep(12.2f, 14.8f, offset)
+        val outerMesa = canyonSmoothstep(20.0f, 23.0f, offset)
+        return 7.8f * firstButte +
+            (9.5f + 4.8f * canyonSmoothstep(-0.25f, 0.40f, mass)) * outerMesa
     }
 
     fun halfWidth(angle: Float) = 2.75f + 0.45f * sin(4f * angle + 1.1f)

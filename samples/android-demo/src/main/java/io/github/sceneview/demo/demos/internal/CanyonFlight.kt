@@ -73,21 +73,6 @@ internal class CanyonFlight : CameraTimeline {
         return CanyonFlightFrame(camera, drone, focalLength, bank)
     }
 
-    /** World-space rear rotor tips at [seconds], purely from the timeline, for slipstream trails. */
-    fun wingtipPositions(
-        seconds: Float,
-        spanHalf: Float = 0.132f,
-        upOffset: Float = 0.048f,
-        backOffset: Float = 0.115f,
-    ): Pair<Position, Position> {
-        val frame = sample(seconds)
-        val forward = frame.drone.forward
-        val right = frame.drone.right
-        val up = cross(right, forward)
-        val rear = frame.drone.position - forward * backOffset + up * upOffset
-        return (rear - right * spanHalf) to (rear + right * spanHalf)
-    }
-
     /** The lean of a coordinated turn. Symmetric time windows need no frame history. */
     private fun bankAt(seconds: Float, window: Float = 0.24f): Float {
         val before = positionAt(seconds - window)
