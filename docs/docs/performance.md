@@ -321,6 +321,11 @@ fun ProductViewer() {
 An explicit `renderQuality` wins. `ARSceneView` ignores the provider. Software rendering and
 direct `view.applyRenderQuality` calls skip adaptation.
 
+When a visible `SplatNode` adjusts its own detail, the whole scene stays at full resolution.
+Otherwise the scan could spend the savings on extra splats that slow the scene down again
+on release. This also applies to the comparisons below. Small scans drawn in full and scans
+with `adaptiveDetail = false` leave resolution control to `Adaptive`.
+
 For a comparison, leave `Adaptive` selected and provide `LocalAdaptiveSavings` alongside
 `LocalRenderQuality`. Try one setting at a time, keeping the same stage, model and camera.
 All four names come from `io.github.sceneview`.

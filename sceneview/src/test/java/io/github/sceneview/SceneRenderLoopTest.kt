@@ -2,9 +2,11 @@ package io.github.sceneview
 
 import android.graphics.SurfaceTexture
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.TextureView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCompositionContext
@@ -27,6 +29,8 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.testing.HeadlessComposition
+import io.github.sceneview.utils.GlRenderer
+import io.github.sceneview.utils.OpenGL
 import java.time.Duration
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -87,8 +91,16 @@ class SceneRenderLoopTest {
 
     private fun newView(id: Long) = View.wrap(id).apply { viewport = Viewport(0, 0, 200, 200) }
 
-    private fun TestScope.compose() {
-        clock = HeadlessComposition(this) { root.setParentCompositionContext(rememberCompositionContext()) }
+    @OptIn(ExperimentalSceneViewApi::class)
+    private fun TestScope.compose(quality: RenderQuality = RenderQuality.Default) {
+        clock = HeadlessComposition(this) {
+            CompositionLocalProvider(
+                LocalRenderQuality provides quality,
+                LocalAdaptiveSavings provides AdaptiveSavings(0.5f),
+            ) {
+                root.setParentCompositionContext(rememberCompositionContext())
+            }
+        }
         root.setContent {
             SceneView(
                 modifier = Modifier.size(200.dp), surfaceType = SurfaceType.TextureSurface,
@@ -169,6 +181,36 @@ class SceneRenderLoopTest {
         assertTrue(presented > count)
     }
 
+    @Implements(OpenGL::class, isInAndroidSdk = false)
+    class Hardware {
+        @Implementation fun queryRenderer() = GlRenderer("Qualcomm", "Adreno", "ES 3.2")
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Config(shadows = [Hardware::class])
+    fun pausingDuringADragWithoutAnUpEventLeavesASharpParkedSceneOnResume() = runTest {
+        keepsAwake = false
+        compose(RenderQuality.Adaptive)
+        attach()
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 100f, 100f, 0)
+        texture.dispatchTouchEvent(down)
+        down.recycle()
+        // The probe runs on Dispatchers.Default, outside the test clock.
+        clock.settleUntil {
+            frames(1, nanos = 16_000_000L)
+            view.dynamicResolutionOptions.enabled
+        }
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+
+        host.lifecycle.currentState = Lifecycle.State.STARTED
+        frames()
+        host.lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(60, nanos = 16_000_000L)
+        assertFalse("The interrupted drag lowered resolution again", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+    }
+
     @Test
     fun replacingEitherFilamentObjectReconnectsOnlyTheSurface() = runTest {
         compose()
@@ -218,15 +260,24 @@ class SceneRenderLoopTest {
         modelLoader = loaders[1]
         frames()
         TextureLoader.updated.clear()
+        TextureLoader.queried.clear()
         frames()
         assertEquals(1, TextureLoader.updated.toSet().size)
         assertTrue("The old loader is still the one updated", before.none { it in TextureLoader.updated })
+        assertEquals("Frame timing must use the active loader", TextureLoader.updated.toSet(), TextureLoader.queried)
     }
 
     @Implements(ResourceLoader::class)
     class TextureLoader {
         @RealObject private lateinit var loader: ResourceLoader
         @Implementation fun asyncUpdateLoad() { updated += loader }
-        companion object { val updated = mutableListOf<ResourceLoader>() }
+        @Implementation fun asyncGetLoadProgress(): Float {
+            queried += loader
+            return 0f
+        }
+        companion object {
+            val updated = mutableListOf<ResourceLoader>()
+            val queried = mutableSetOf<ResourceLoader>()
+        }
     }
 }

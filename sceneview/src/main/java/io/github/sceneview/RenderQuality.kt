@@ -3,13 +3,20 @@
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.QualityLevel
 import com.google.android.filament.View.ShadowType
-import java.util.WeakHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Rendering quality preset for a [SceneView].
@@ -90,8 +97,9 @@ enum class RenderQuality {
     /**
      * Starts at [Default]. Each Android [SceneView] times frames during touches. If frames
      * repeatedly miss the target (30 fps or a lower [FrameRatePolicy.maxFps]), the next gesture
-     * can start at a lower resolution. Detail stays fixed under the finger. Release restores full
-     * resolution over two presented frames, even if an animation keeps the scene awake.
+     * can start at a lower resolution. Release restores full resolution over two presented
+     * frames, even if an animation keeps the scene awake. A visible scan that adjusts its own
+     * detail keeps the entire scene at full resolution, including during comparisons.
      * A trial that saves too little time gives way to the last useful setting.
      *
      * On a reused view, restores creation defaults for settings left by [Performance] or
@@ -105,7 +113,35 @@ enum class RenderQuality {
 
 /** Default for the current Android [SceneView] overload. AR and deprecated overloads ignore it. */
 @ExperimentalSceneViewApi
-val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = compositionLocalOf { RenderQuality.Default }
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = staticCompositionLocalOf { RenderQuality.Default }
+
+@Composable
+internal fun rememberAdaptiveQuality(
+    quality: RenderQuality,
+    scene: Scene,
+    view: View,
+    stagedSeeThrough: Boolean,
+    policy: FrameRatePolicy,
+    gate: FrameRateGate,
+    probe: (() -> Boolean)? = null,
+): AdaptiveQuality? {
+    if (quality != RenderQuality.Adaptive || view in filmicViews) return null
+    val supported = produceState(false) {
+        value = probe?.invoke() ?: withContext(Dispatchers.Default) { hardwareRendering }
+        logQuality("Hardware probe: $value")
+    }
+    if (!supported.value) return null
+    val held = LocalAdaptiveSavings.current
+    val adaptive = remember(scene, view, stagedSeeThrough, gate, policy.maxFps, held) {
+        AdaptiveQuality(policy.maxFps, ViewQuality(view)::write, held)
+    }
+    // Continuous bypasses the gate. Switching back must still present a sharp frame.
+    LaunchedEffect(adaptive, policy) { gate.requestRender() }
+    DisposableEffect(adaptive) {
+        onDispose { adaptive.restore() }
+    }
+    return adaptive
+}
 
 /**
  * Applies a [RenderQuality] preset to this Filament [View].
@@ -147,34 +183,29 @@ fun View.applyRenderQuality(quality: RenderQuality, isArView: Boolean) {
 private fun View.applyPreset(quality: RenderQuality, isArView: Boolean, stagedSeeThrough: Boolean) {
     val spec = quality.spec(isArView)
     if (!isArView && quality == RenderQuality.Adaptive) {
-        fixedSettings.remove(this)?.let { previous ->
-            if (shadowType == previous.spec.shadowType) shadowType = CREATION_SHADOW_TYPE
-            // These are live objects. applyRenderQualitySpec submits both below.
-            ambientOcclusionOptions.takeIf { it === previous.occlusion }?.apply {
-                if (this.quality == previous.spec.ssaoQuality) this.quality = CREATION_SSAO_QUALITY
-                if (upsampling == previous.spec.ssaoUpsampling) upsampling = CREATION_SSAO_QUALITY
-            }
-            dynamicResolutionOptions.takeIf { it === previous.scaler }?.apply {
+        // Check the shadow filter and both SSAO settings together on entry to Adaptive.
+        // Fixed presets need no bookkeeping on behalf of this one.
+        val ao = ambientOcclusionOptions
+        val preset = when (shadowType) {
+            ShadowType.PCF -> PERFORMANCE_SPEC
+            ShadowType.PCSS -> CINEMATIC_SPEC
+            else -> null
+        }
+        if (preset != null && ao.quality == preset.ssaoQuality && ao.upsampling == preset.ssaoUpsampling) {
+            shadowType = CREATION_SHADOW_TYPE
+            ao.quality = CREATION_SSAO_QUALITY
+            ao.upsampling = CREATION_SSAO_QUALITY
+        }
+        // Performance leaves this pair behind even across a switch to Default or Cinematic.
+        dynamicResolutionOptions.apply {
+            if (homogeneousScaling && this.quality == QualityLevel.MEDIUM) {
                 homogeneousScaling = false
-                if (this.quality == QualityLevel.MEDIUM) this.quality = QualityLevel.LOW
+                this.quality = QualityLevel.LOW
             }
         }
     }
     applyRenderQualitySpec(if (stagedSeeThrough) spec.seeThrough(quality) else spec)
-    if (spec.shadowType != null && !isArView) {
-        val scaler = if (spec.dynamicResolution) dynamicResolutionOptions else fixedSettings[this]?.scaler
-        fixedSettings[this] = FixedSettings(spec, ambientOcclusionOptions, scaler)
-    }
 }
-
-// Default intentionally leaves these fields alone. Only undo known preset writes on entry to
-// Adaptive, including a Performance scaler that survived a later switch to Cinematic or Default.
-private class FixedSettings(
-    val spec: RenderQualitySpec,
-    val occlusion: View.AmbientOcclusionOptions,
-    val scaler: View.DynamicResolutionOptions?,
-)
-private val fixedSettings = WeakHashMap<View, FixedSettings>()
 
 /**
  * Everything a [RenderQuality] preset writes to a [View], as plain values so the presets can be

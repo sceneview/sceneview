@@ -66,6 +66,7 @@ To hold a single change under the finger, pass `67` or `50` (resolution in perce
 `shadows` (PCF), `ssao` (off) or `aa` (FXAA or the stage's MSAA off). Combine with `+`.
 Use the same model for three short drags. Leave the scene open between drags and release
 between them. In Lighting, changing an SSAO or antialiasing switch ends the comparison.
+Use a scene without a large adaptive scan. Such a scan controls detail even during a comparison.
 
 ```bash
 adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao

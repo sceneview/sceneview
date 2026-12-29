@@ -943,6 +943,12 @@ fun SceneView(
     val currentCameraPath = rememberUpdatedState(cameraPath)
     CameraPathEffect(frameRateGate, cameraPath)
 
+    // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
+    // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
+    // so the per-event `requestRender()` below would let the scene settle under a motionless
+    // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
+    val gestureInFlightRef = remember { AtomicBoolean(false) }
+
     // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
     // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember { MutableStateFlow(false) }
@@ -965,6 +971,8 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
+                // A dialog can interrupt a drag without a final UP or CANCEL on this surface.
+                gestureInFlightRef.set(false)
                 // Rendering stops on pause, so no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
             }
@@ -972,6 +980,7 @@ fun SceneView(
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            gestureInFlightRef.set(false)
             frameRateGate.restartPresenting()
         }
     }
@@ -1009,12 +1018,6 @@ fun SceneView(
         if (lastViewportRef.getAndSet(size) == size && seededManipulatorRef.get() === manipulator) return
         seededManipulatorRef.set(manipulator.takeIf { CameraViewportSeed.seed(it, size) })
     }
-
-    // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
-    // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
-    // so the per-event `requestRender()` below would let the scene settle under a motionless
-    // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
-    val gestureInFlightRef = remember { AtomicBoolean(false) }
 
     // The camera of the last composition, for the frame loop.
     val activeCameraRef = remember { AtomicReference(cameraNode) }
@@ -1318,7 +1321,9 @@ fun SceneView(
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
                             // The stage can be baking a shadow, a path playing or an orbit waiting
                             // to resume. Only a touch tells us how this scene drags.
-                            if (present) adaptive?.beforeFrame(touching, loading, frameRateGate.hasPresented, period)
+                            if (present) adaptive?.beforeFrame(
+                                touching, loading, frameRateGate.hasPresented, period, frameDispatch
+                            )
                             present
                         }
                     ) {

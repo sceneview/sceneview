@@ -127,6 +127,33 @@ class SplatNodeSizeTest {
     // ── The class ─────────────────────────────────────────────────────────────────────────────────
 
     @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun aVisibleScanWithItsOwnBudgetKeepsTheSceneAtFullResolution() {
+        val parent = Node(engine)
+        val large = SplatNode(materialLoader, scan).apply { this.parent = parent }
+        val small = SplatNode(materialLoader, cloud(FloatArray(3)))
+        val dispatch = SceneFrameDispatch()
+        dispatch.planOnly(listOf(parent, small))
+        var scale = 1f
+        val quality = AdaptiveQuality(null, { scale = it.resolutionScale }, AdaptiveSavings(0.5f))
+        fun drag() {
+            quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        }
+
+        drag()
+        assertEquals(1f, scale, 0f)
+        large.adaptiveDetail = false
+        drag()
+        assertEquals(0.5f, scale, 0f)
+        large.adaptiveDetail = true
+        drag()
+        assertEquals(1f, scale, 0f)
+        parent.isVisible = false
+        drag()
+        assertEquals(0.5f, scale, 0f)
+    }
+
+    @Test
     fun `scaleToUnits is the size of the subject, whatever is lost around it`() {
         assertEquals(0.5f, SplatNode(materialLoader, scan, scaleToUnits = 1f).scale.x, 0.01f)
         assertEquals(0.15f, SplatNode(materialLoader, scan, scaleToUnits = 0.3f).scale.y, 0.003f)

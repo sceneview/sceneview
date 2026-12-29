@@ -14,12 +14,32 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowLog
 
 @OptIn(ExperimentalSceneViewApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(instrumentedPackages = ["com.google.android.filament"])
 class AdaptiveQualityCompositionTest {
+    @Implements(View::class)
+    class OptionReads {
+        var reads = 0
+        @Implementation fun getDynamicResolutionOptions() = View.DynamicResolutionOptions().also { reads++ }
+        @Implementation fun getAmbientOcclusionOptions() = View.AmbientOcclusionOptions().also { reads++ }
+    }
+
+    @Test
+    @Config(shadows = [OptionReads::class])
+    fun fixedPresetsReadEachOptionOnlyToApplyIt() {
+        for (preset in listOf(RenderQuality.Default, RenderQuality.Cinematic, RenderQuality.Performance)) {
+            val view = View.wrap(1L)
+            view.applyStagedRenderQuality(preset, stagedSeeThrough = true)
+            assertEquals(preset.name, 2, Shadow.extract<OptionReads>(view).reads)
+        }
+    }
+
     @Test
     fun disablingMultisamplingAndOcclusionSeparatelyRestoresTheStage() {
         val view = View.wrap(1L)
@@ -68,6 +88,7 @@ class AdaptiveQualityCompositionTest {
         val scene = Scene.wrap(1L)
         val view = View.wrap(1L)
         val original = view.dynamicResolutionOptions
+        val dispatch = SceneFrameDispatch()
         val staged = mutableStateOf(false)
         val gate = FrameRateGate()
         val preset = mutableStateOf<RenderQuality?>(null)
@@ -106,7 +127,7 @@ class AdaptiveQualityCompositionTest {
             preset.value = RenderQuality.Adaptive
             repeat(2) { composition.frame() } // The probe runs in an effect after composition.
             assertEquals(2, probes)
-            checkNotNull(hook).beforeFrame(true, false, true, 16_666_667L)
+            checkNotNull(hook).beforeFrame(true, false, true, 16_666_667L, dispatch)
             assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
             val active = hook
             policy.value = FrameRatePolicy.OnDemand()
@@ -117,7 +138,7 @@ class AdaptiveQualityCompositionTest {
             composition.frame()
             assertSame(original, view.dynamicResolutionOptions)
             assertEquals(true, view.multiSampleAntiAliasingOptions.enabled)
-            checkNotNull(hook).beforeFrame(true, false, true, 16_666_667L)
+            checkNotNull(hook).beforeFrame(true, false, true, 16_666_667L, dispatch)
             assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
             preset.value = RenderQuality.Default
             composition.frame()

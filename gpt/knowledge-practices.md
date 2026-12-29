@@ -61,7 +61,9 @@ slow drag. Each scene starts at `Default` and learns from presented frames acros
 The next touch may use 67% or 50% resolution. Release restores full resolution in two presented
 frames. The target is 30 fps or a lower `maxFps`. A path or animation alone keeps full resolution.
 An explicit preset overrides the provider. AR, software rendering and direct `applyRenderQuality`
-calls skip adaptation.
+calls skip adaptation. A visible `SplatNode` that adjusts its own detail keeps the scene at
+full resolution, even with `LocalAdaptiveSavings`. Small scans drawn in full and scans with
+`adaptiveDetail = false` leave resolution control to `Adaptive`.
 
 ```kotlin
 import androidx.compose.runtime.Composable

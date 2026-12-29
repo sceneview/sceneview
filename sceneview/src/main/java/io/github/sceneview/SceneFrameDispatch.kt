@@ -130,6 +130,15 @@ class SceneFrameDispatch {
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
     internal val stepCount: Int get() = steps.size
 
+    /** Only asked during adaptive gestures. A scan already has a step for its camera and sort. */
+    internal fun hasAdaptiveScan(): Boolean {
+        for (index in steps.indices) {
+            val node = steps[index].second
+            if (node is SplatNode && node.adaptsDetail && node.splatCount > 0 && node.isVisible) return true
+        }
+        return false
+    }
+
     /** The current plan. Exposed so tests can check the order. */
     internal fun steps(): List<Pair<Byte, Node>> = steps
 

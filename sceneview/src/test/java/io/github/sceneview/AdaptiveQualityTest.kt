@@ -20,6 +20,7 @@ class AdaptiveQualityTest {
         held: AdaptiveSavings? = null,
     ) {
         val gate = FrameRateGate()
+        val dispatch = SceneFrameDispatch()
         val period = vsyncPeriodNanos(hz.toFloat())
         val changes = mutableListOf<AdaptiveSavings>()
         val adaptive = AdaptiveQuality(policy.maxFps, changes::add, held)
@@ -42,7 +43,7 @@ class AdaptiveQualityTest {
             if (!shouldPresentFrame(policy, now, last, period) {
                 gate.shouldRender(down || loading || otherActivity, now)
             }) return false
-            adaptive.beforeFrame(down, loading, gate.hasPresented, period)
+            adaptive.beforeFrame(down, loading, gate.hasPresented, period, dispatch)
             if (!accepted) return false
             shown = changes.lastOrNull() ?: full
             last = now
