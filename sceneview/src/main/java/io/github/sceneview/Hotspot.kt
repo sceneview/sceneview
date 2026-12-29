@@ -108,10 +108,8 @@ internal class HotspotLayer(
     private val camera: CameraNode,
     private val trackedSession: (() -> Any?)?,
 ) {
-    private class Projection(val time: Long, val bounds: IntRect) {
-        val points = mutableMapOf<HotspotState, HotspotPoint?>()
-
-        fun show() = points.forEach { (state, point) -> state.present(point, bounds) }
+    private class Projection(val time: Long, val image: Long, val bounds: IntRect) {
+        val points = mutableMapOf<HotspotAnchor, HotspotPoint?>()
     }
 
     private val anchors = mutableListOf<HotspotAnchor>()
@@ -119,25 +117,25 @@ internal class HotspotLayer(
     val waiting get() = pending.isNotEmpty()
     val selection = mutableStateOf<HotspotState?>(null)
 
+    /** A button never comes before its model: the first image with the model must have reached the screen. */
+    private val HotspotAnchor.canShow get() = scene.modelArrivals[model] == ON_SCREEN
+
     fun add(anchor: HotspotAnchor) {
         if (anchors.isEmpty()) scene.hotspots = this
         anchors.add(anchor)
-        // Loading the triangles can finish after the last submission, even after the loop parks.
-        anchor.update(frame(scene.submittedView ?: return), pending.lastOrNull())
-    }
-
-    private fun HotspotAnchor.update(frame: HotspotFrame?, projection: Projection?) {
-        val point = project(frame)
-        when {
-            projection != null -> projection.points[state] = point
-            frame == null -> state.hide()
-            else -> state.present(point, frame.bounds)
-        }
+        // Another button already followed this model, for example before its position changed.
+        // Otherwise nothing tells whether the model is on screen yet. Draw it again to know.
+        if (!anchor.canShow) return scene.requestRender()
+        val frame = frame(scene.submittedView ?: return)
+        val last = pending.lastOrNull()
+        val point = anchor.project(frame)
+        if (last != null) last.points[anchor] = point
+        else anchor.state.present(point, frame?.bounds ?: IntRect.Zero)
     }
 
     fun remove(anchor: HotspotAnchor) {
         anchors.remove(anchor)
-        pending.forEach { it.points.remove(anchor.state) }
+        pending.forEach { it.points.remove(anchor) }
         if (anchors.isEmpty() && scene.hotspots === this) scene.hotspots = null
         anchor.state.close()
     }
@@ -152,32 +150,33 @@ internal class HotspotLayer(
     }
 
     /**
-     * A TextureView reports its buffer timestamp after draw. For a SurfaceView, [surfaceRenderer]
-     * gives us a nonblocking estimate. After endFrame(N), Filament 1.77.3's hasGpuFallenBehind
-     * checks N-1. The app draws the buttons on that same GPU, usually behind the work already
-     * queued. With N-1 still in flight, it tends to reach the screen with the buttons drawn now. A
-     * driver can order the two differently, for an error of a frame either way. N-2 always trails.
+     * A TextureView reports its buffer timestamp after draw. A SurfaceView reports nothing, so its
+     * buttons take the pose just submitted. The app draws them on the same GPU, normally behind
+     * that image, so both arrive together even while an older image is in progress. Filmed on a
+     * Galaxy A05s with 115 ms per image, the pose before it trailed by a whole image.
+     *
+     * A new model can still be compiling its materials, long after the app drew the buttons.
+     * [surfaceRenderer] tells which image is finished: in Filament 1.77.3, beginFrame(N) waits for
+     * N-2, then hasGpuFallenBehind checks N-1 after endFrame(N).
      */
     fun submitted(time: Long, surfaceRenderer: Renderer?) {
-        val frame = frame(scene.view)
-        when {
-            surfaceRenderer == null -> {
-                // A TextureView can skip buffers or stop consuming them while offscreen.
-                if (pending.size == 4) pending.removeFirst()
-            }
-            surfaceRenderer.hasGpuFallenBehind() -> {
-                if (waiting) showThrough(pending.lastIndex)
-            }
-            else -> {
-                // Compose can draw with N. Skip the queue, including any backlog from slower frames.
-                pending.clear()
-                anchors.forEach { it.update(frame, null) }
-                return
-            }
+        val image = scene.presentedFrameCount
+        anchors.forEach {
+            if (it.isDrawn) scene.modelArrivals.putIfAbsent(it.model, image) else scene.modelArrivals.remove(it.model)
         }
-        val projection = Projection(time, frame?.bounds ?: IntRect.Zero)
-        anchors.forEach { it.update(frame, projection) }
-        pending.addLast(projection)
+        val frame = frame(scene.view)
+        val projection = Projection(time, image, frame?.bounds ?: IntRect.Zero)
+        anchors.forEach { projection.points[it] = it.project(frame) }
+        if (surfaceRenderer == null) {
+            // A TextureView can skip buffers or stop consuming them while offscreen.
+            if (pending.size == 4) pending.removeFirst()
+            pending.addLast(projection)
+        } else {
+            reached(image - if (surfaceRenderer.hasGpuFallenBehind()) 2 else 1)
+            show(projection)
+            // Only a later image can tell that this one is finished. Do not park before it.
+            if (anchors.any { it.isDrawn && !it.canShow }) scene.requestRender()
+        }
     }
 
     /**
@@ -185,28 +184,33 @@ internal class HotspotLayer(
      * the oldest pending pose. An unrelated invalidate() can put us one pose ahead until its
      * buffer arrives. If Android skips to a newer buffer, we trail for that draw and [shown]
      * catches up. Keep the queue entry until then so repeated hints cannot skip a pose and
-     * a late timestamp cannot move the buttons back.
+     * a late timestamp cannot move the buttons back. A new model waits for [shown]: the signal
+     * can come from an image without it.
      */
     fun preview() {
         val next = pending.firstOrNull() ?: return
-        next.show()
-        // Confirmation only needs to place anchors added since this preview.
-        next.points.clear()
+        show(next)
+        // Confirmation only needs to place the other anchors, and those added since this preview.
+        next.points.keys.removeAll { it.canShow }
     }
 
     fun shown(time: Long) {
         // A producer without EGL_ANDROID_presentation_time stamps the buffer at queue time.
         val index = pending.indexOfLast { it.time <= time }
-        if (index >= 0) showThrough(index)
-    }
-
-    fun settle() {
-        if (waiting) showThrough(pending.lastIndex)
-    }
-
-    private fun showThrough(index: Int) {
+        if (index < 0) return
         repeat(index) { pending.removeFirst() }
-        pending.removeFirst().show()
+        val projection = pending.removeFirst()
+        reached(projection.image)
+        show(projection)
+    }
+
+    private fun reached(image: Long) {
+        scene.modelArrivals.entries.forEach { if (it.value <= image) it.setValue(ON_SCREEN) }
+    }
+
+    private fun show(projection: Projection) = projection.points.forEach { (anchor, point) ->
+        // A model that left the scene takes its button away at once.
+        if (point == null || anchor.canShow) anchor.state.present(point, projection.bounds)
     }
 
     private fun frame(view: View): HotspotFrame? {
@@ -221,12 +225,15 @@ internal class HotspotLayer(
 
 internal class HotspotPoint(val pixel: IntOffset, val modelCenter: IntOffset)
 
+/** In [SceneRenderer.modelArrivals], a model whose first image reached the screen. */
+private const val ON_SCREEN = 0L
+
 private fun HotspotState.present(point: HotspotPoint?, bounds: IntRect) {
     if (point == null) hide() else show(point.pixel, bounds, point.modelCenter)
 }
 
 internal class HotspotAnchor(
-    private val model: ModelNode,
+    val model: ModelNode,
     private val target: Node,
     private val position: Position,
     val state: HotspotState,
@@ -234,10 +241,10 @@ internal class HotspotAnchor(
     // The rest pose is fixed. Read it once, after the lifetime checks below.
     private val center by lazy(LazyThreadSafetyMode.NONE) { Float4(model.center, 1f) }
 
+    val isDrawn get() = !model.isDestroyed && !model.isModelDestroyed && model.attachedScene != null && model.isVisible
+
     fun project(frame: HotspotFrame?): HotspotPoint? {
-        if (frame == null || model.isDestroyed || model.isModelDestroyed || target.isDestroyed ||
-            model.attachedScene == null || !model.isVisible || !target.isVisible
-        ) return null
+        if (frame == null || !isDrawn || target.isDestroyed || !target.isVisible) return null
 
         // getWorldPosition reads the live glTF transform, including the pose written by the
         // animator this frame, ancestor transforms and any change of pivot from centerOrigin.

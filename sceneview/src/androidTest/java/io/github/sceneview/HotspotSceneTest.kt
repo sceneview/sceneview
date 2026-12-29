@@ -92,11 +92,11 @@ class HotspotSceneTest {
             frames.get() > 0 && cube.get() != null && compose.runOnUiThread { gate.get().isSettled }
         }
         compose.waitForIdle()
-        val parked = frames.get()
         compose.runOnIdle { annotate = true }
         val front = compose.onNodeWithContentDescription("1. Front")
         fun hasButton() = compose.onAllNodesWithContentDescription("1. Front").fetchSemanticsNodes().isNotEmpty()
-        compose.waitUntil(10_000) { hasButton() }
+        compose.waitUntil(30_000) { hasButton() && compose.runOnUiThread { gate.get().isSettled } }
+        val parked = frames.get()
         val before = front.fetchSemanticsNode().boundsInRoot
         front.performTouchInput { click() }
         compose.onNodeWithText("Front").assertExists()

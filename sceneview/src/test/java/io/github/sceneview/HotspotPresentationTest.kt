@@ -100,6 +100,12 @@ class HotspotPresentationTest {
         buffer.release()
     }
 
+    private fun gate() = FrameRateGate().also {
+        view.scene = Scene.wrap(2L)
+        SceneRenderInvalidators.register(checkNotNull(view.scene), RenderInvalidator().apply { attach(it) })
+        it.shouldRender(active = false, frameTimeNanos = 0)
+    }
+
     private fun submit(time: Long, x: Float) {
         assertTrue(scene.renderFrame(time) { model.position = Position(x = x) })
     }
@@ -141,6 +147,8 @@ class HotspotPresentationTest {
     fun anUnrelatedInvalidationCannotConsumeASecondBufferOrMakeTheButtonJumpBack() {
         attachTexture()
         layer.add(anchor)
+        submit(5, 0f)
+        show(5)
         submit(10, -0.5f)
         submit(20, 0.5f)
         texture.invalidate()
@@ -166,7 +174,6 @@ class HotspotPresentationTest {
         val lens = Shadow.extract<Lens>(view.camera)
         lens.x = 0.5
         submit(20, 0f)
-        scene.onPark()
         lens.x = 0.0
         assertEquals(IntOffset(400, 200), button.point)
         texture.invalidate()
@@ -183,7 +190,6 @@ class HotspotPresentationTest {
         submit(10, -0.5f)
         texture.invalidate()
         submit(20, 0.5f)
-        scene.onPark()
         draw(10)
         texture.invalidate()
         assertTrue(texture.isDirty)
@@ -223,15 +229,17 @@ class HotspotPresentationTest {
         assertEquals(0, reads)
         assertTrue(frames.stamps.isEmpty())
         layer.add(anchor)
-        submit(20, 0.5f)
-        assertFalse(scene.renderFrame(30, shouldPresent = { false }) {})
+        submit(20, 0f)
+        show(20)
+        submit(30, 0.5f)
+        assertFalse(scene.renderFrame(40, shouldPresent = { false }) {})
         assertEquals(IntOffset(400, 200), button.point)
         texture.invalidate()
-        assertFalse(scene.renderFrame(40, shouldPresent = { false }) {})
+        assertFalse(scene.renderFrame(50, shouldPresent = { false }) {})
         assertEquals(IntOffset(600, 200), button.point)
-        show(20)
+        show(30)
         assertFalse(layer.waiting)
-        assertEquals(2, frames.submissions)
+        assertEquals(3, frames.submissions)
     }
 
     @Test
@@ -271,21 +279,46 @@ class HotspotPresentationTest {
     }
 
     @Test
-    fun aButtonAddedAfterParkingIsImmediatelyTappable() {
+    fun aTextureButtonNeverComesBeforeItsModel() {
+        attachTexture()
+        submit(10, 0.25f) // Still without the model.
+        layer.add(anchor)
+        assertNull("The last image has no model", button.point)
+        submit(20, 0.25f)
+        texture.invalidate() // The image without the model.
+        assertNull(button.point)
+        show(10)
+        assertNull(button.point)
+        show(20)
+        assertEquals(IntOffset(500, 200), button.point)
+    }
+
+    @Test
+    fun aButtonAddedAfterParkingAsksForAFrameAndItsReplacementDoesNot() {
+        val gate = gate()
         attachTexture()
         submit(10, 0.25f)
         show(10)
-        scene.onPark()
         assertNull(scene.hotspots)
         layer.add(anchor)
         assertSame(layer, scene.hotspots)
+        assertTrue(gate.isDirty)
+        gate.shouldRender(active = false, frameTimeNanos = 20)
+        submit(20, 0.25f)
+        show(20)
         assertEquals(IntOffset(500, 200), button.point)
         button.toggle()
         assertTrue(button.expanded)
-        assertEquals(1, frames.submissions)
-        assertTrue(frames.stamps.isEmpty())
+        assertEquals(listOf(20L), frames.stamps)
+
+        // The app changed the position of its Hotspot.
         layer.remove(anchor)
         assertNull(scene.hotspots)
+        val moved = HotspotState(layer.selection, 48)
+        layer.add(HotspotAnchor(model, model, Position(x = 0.25f), moved))
+        assertEquals(IntOffset(600, 200), moved.point)
+        assertFalse(gate.isDirty)
+        assertEquals(2, frames.submissions)
     }
 
     @Test
@@ -312,20 +345,21 @@ class HotspotPresentationTest {
     fun droppedBuffersAndLateNotificationsCannotRewindOrResurrectAnAnchor() {
         attachTexture()
         layer.add(anchor)
+        submit(5, 0f)
+        show(5)
         submit(10, -0.5f)
         frames.accept = false
         assertFalse(scene.renderFrame(15) { model.position = Position() })
         frames.accept = true
         submit(20, 0.5f)
-        scene.onPark()
-        assertNull(button.point)
+        assertEquals(IntOffset(400, 200), button.point)
         texture.invalidate()
         assertEquals(IntOffset(200, 200), button.point)
         show(20) // The newer buffer won between layout and the latch.
         show(10)
         assertEquals(IntOffset(600, 200), button.point)
         assertFalse(layer.waiting)
-        assertEquals(listOf(10L, 20L), frames.stamps)
+        assertEquals(listOf(5L, 10L, 20L), frames.stamps)
         submit(30, 0f)
         layer.remove(anchor)
         show(30)
@@ -381,8 +415,9 @@ class HotspotPresentationTest {
 
     @Test
     @Config(sdk = [33, 34])
-    fun anOnTimeSurfaceViewUsesTheCurrentPoseFromTheFirstFrame() {
+    fun anOnTimeSurfaceViewUsesTheCurrentPose() {
         attachSurface()
+        submit(5, 0f)
         submit(10, -0.5f)
         assertEquals(IntOffset(200, 200), button.point)
         // AR skips a duplicate camera image. The button must already be in place.
@@ -392,47 +427,63 @@ class HotspotPresentationTest {
         assertEquals(IntOffset(600, 200), button.point)
         submit(30, 2f)
         assertNull(button.point)
+        submit(40, 0f) // Back in sight of a model that never left.
+        assertEquals(IntOffset(400, 200), button.point)
         assertFalse(layer.waiting)
         assertTrue(frames.stamps.isEmpty())
     }
 
+    /** Filmed on a Galaxy A05s at 8 to 10 images per second: the pose of N-1 arrived with image N. */
     @Test
-    fun aLateSurfaceViewAdvancesOnlyOnAcceptedFramesAndCatchesUpAtOnce() {
+    fun aLateSurfaceViewKeepsTheButtonOnTheImageJustSubmitted() {
         attachSurface()
-        frames.behind = true
-        submit(10, -0.5f)
-        assertNull(button.point)
-        // The GPU reaches the buttons after the previous frame, so they go with that one.
+        submit(10, 0f)
         submit(20, 0f)
+        frames.behind = true
+        submit(30, -0.5f)
         assertEquals(IntOffset(200, 200), button.point)
         frames.accept = false
-        assertFalse(scene.renderFrame(30) {})
+        assertFalse(scene.renderFrame(40) { model.position = Position() })
         assertEquals(IntOffset(200, 200), button.point)
-
         frames.accept = true
-        submit(40, 0.5f)
-        assertEquals(IntOffset(400, 200), button.point)
-        submit(50, 2f)
+        submit(50, 0.5f)
         assertEquals(IntOffset(600, 200), button.point)
+        submit(60, 2f)
+        assertNull(button.point)
         frames.behind = false
-        submit(60, 0.75f)
+        submit(70, 0.75f)
         assertEquals(IntOffset(700, 200), button.point)
-        assertFalse(layer.waiting)
     }
 
     @Test
-    fun parkingAVisibleSurfaceViewAppliesTheLastSubmissionWithoutAnotherFrame() {
+    fun aSurfaceButtonWaitsUntilTheFirstImageOfItsModelIsFinished() {
+        val gate = gate()
         attachSurface()
-        frames.behind = true
-        submit(10, -0.5f)
-        submit(20, 0.5f)
-        frames.accept = false
-        assertFalse(scene.renderFrame(30) { model.position = Position() })
-        assertEquals(IntOffset(200, 200), button.point)
-        scene.onPark()
+        layer.remove(anchor)
+        submit(10, 0f) // Still without the model.
+        layer.add(anchor)
+        assertNull("The last image has no model", button.point)
+        for (time in listOf(20L, 30L)) {
+            assertTrue("Nothing else would draw image $time", gate.isDirty)
+            gate.shouldRender(active = false, frameTimeNanos = time)
+            frames.behind = time == 30L
+            submit(time, 0f)
+            assertNull("Image 20 can still be in progress", button.point)
+        }
+        submit(40, 0.5f) // beginFrame waited for image 20.
         assertEquals(IntOffset(600, 200), button.point)
+
+        // A model shown again can have new materials to compile.
+        frames.behind = false
+        model.isVisible = false
+        submit(50, 0f)
+        assertNull(button.point)
+        model.isVisible = true
+        submit(60, 0f)
+        assertNull(button.point)
+        submit(70, 0f)
+        assertEquals(IntOffset(400, 200), button.point)
         assertFalse(layer.waiting)
-        assertEquals(2, frames.submissions)
         scene.destroy()
         assertNull(button.point)
     }

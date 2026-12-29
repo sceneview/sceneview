@@ -26,9 +26,11 @@ import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.toTransform
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.readUnscaledPose
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 private interface TextureInvalidationListener {
@@ -164,10 +166,12 @@ class SceneRenderer(
         override val renderView: android.view.View?
             get() = renderViewRef?.get()
 
-        // `View.getScene` is a cached Java field, no JNI.
-        override fun requestRender() {
-            view.scene?.let { SceneRenderInvalidators.requestRender(it) }
-        }
+        override fun requestRender() = this@SceneRenderer.requestRender()
+    }
+
+    // `View.getScene` is a cached Java field, no JNI.
+    internal fun requestRender() {
+        view.scene?.let { SceneRenderInvalidators.requestRender(it) }
     }
 
     // ── Resize callback ─────────────────────────────────────────────────────────────────────────
@@ -199,6 +203,12 @@ class SceneRenderer(
             if (field !== value) field?.clear()
             field = value
         }
+
+    /**
+     * The number of the first image submitted with each model that has hotspots, then 0 once that
+     * image is on screen. Kept while a button or the camera is replaced, not when the surface goes.
+     */
+    internal val modelArrivals = WeakHashMap<ModelNode, Long>()
 
     // ── Surface attachment ───────────────────────────────────────────────────────────────────────
 
@@ -432,12 +442,6 @@ class SceneRenderer(
         return presented
     }
 
-    // A paused or settled scene may stay visible without another beginFrame.
-    // TextureView still delivers its last buffer independently of the render loop.
-    internal fun onPark() {
-        if (renderViewRef?.get() is SurfaceView) hotspots?.settle()
-    }
-
     // ── Frame rate vote ─────────────────────────────────────────────────────────────────────────
 
     /**
@@ -625,6 +629,7 @@ class SceneRenderer(
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
             hotspots?.clear()
+            modelArrivals.clear()
             onSurfaceDestroyed?.invoke()
             // Surface teardown can trigger a refresh-rate change. Unregister the display listener
             // before destroying the swap chain and waiting for the engine, so the queued
