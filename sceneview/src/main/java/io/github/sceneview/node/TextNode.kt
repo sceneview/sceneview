@@ -19,81 +19,46 @@ import io.github.sceneview.math.Position
  * look-at — front toward the camera position, top toward world `+Y`: yaw and pitch, no roll. The
  * semantics are [BillboardNode]'s, and [ViewNode]'s.
  *
- * ### Basic usage
- * ```kotlin
- * val cameraNode = rememberCameraNode(engine)
- * SceneView(cameraNode = cameraNode) {
- *     TextNode(
- *         text = "Hello 3D!",
- *         fontSize = 48f,
- *         textColor = android.graphics.Color.WHITE,
- *         backgroundColor = 0xCC000000.toInt(),
- *         widthMeters = 0.6f,
- *         heightMeters = 0.2f,
- *         cameraPositionProvider = { cameraNode.worldPosition }
- *     )
- * }
- * ```
- *
- * ### Rich text with custom typeface (node class)
- * ```kotlin
- * TextNode(
- *     materialLoader = materialLoader,
- *     text = "Bold Italic Title",
- *     fontSize = 64f,
- *     typeface = Typeface.create("sans-serif", Typeface.BOLD_ITALIC),
- *     textColor = android.graphics.Color.YELLOW,
- *     backgroundColor = android.graphics.Color.TRANSPARENT,
- *     widthMeters = 1.0f,
- *     heightMeters = 0.3f,
- *     bitmapWidth = 1024,
- *     bitmapHeight = 256,
- *     cameraPositionProvider = { cameraNode.worldPosition }
- * )
- * ```
- *
- * @param materialLoader         MaterialLoader used to create the image material instance.
- * @param text                   The string to display.
- * @param fontSize               Font size in pixels used when rendering the bitmap texture.
- * @param textColor              ARGB text colour (default opaque white).
- * @param backgroundColor        ARGB background fill colour (default semi-transparent black).
- * @param typeface               [Typeface] for the text. Supports bold, italic, bold-italic, and
- *                               custom font families. Default is [Typeface.DEFAULT_BOLD].
- * @param widthMeters            Width of the quad in world-space meters.
- * @param heightMeters           Height of the quad in world-space meters.
- * @param cameraPositionProvider Initial value of [BillboardNode.cameraPositionProvider]: the camera
- *                               world position to face, read every frame. `null` (default) leaves
- *                               the orientation alone.
- * @param bitmapWidth            Resolution width of the rendered bitmap in pixels (default 512).
- * @param bitmapHeight           Resolution height of the rendered bitmap in pixels (default 128).
+ * In Compose, use `SceneView { TextNode("Hello", height = 0.1f, color = Color.Red) }`.
+ * The composable measures the label and supplies the camera. The low-level constructor below
+ * is for a fixed-resolution canvas with explicit pixel and quad dimensions.
  */
-open class TextNode(
+open class TextNode internal constructor(
     materialLoader: MaterialLoader,
     text: String,
-    fontSize: Float = 48f,
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
-    typeface: Typeface = Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
-    cameraPositionProvider: (() -> Position)? = null,
-    val bitmapWidth: Int = 512,
-    val bitmapHeight: Int = 128,
+    fontSize: Float,
+    textColor: Int,
+    backgroundColor: Int,
+    typeface: Typeface,
+    widthMeters: Float,
+    heightMeters: Float,
+    cameraPositionProvider: (() -> Position)?,
+    val bitmapWidth: Int,
+    val bitmapHeight: Int,
+    private var label: TextLabel?,
 ) : BillboardNode(
     materialLoader = materialLoader,
-    bitmap = renderTextBitmap(
-        text = text,
-        fontSize = fontSize,
-        textColor = textColor,
-        backgroundColor = backgroundColor,
-        typeface = typeface,
-        bitmapWidth = bitmapWidth,
-        bitmapHeight = bitmapHeight
-    ),
+    bitmap = label?.draw(text, typeface, fontSize, textColor, backgroundColor)
+        ?: renderTextBitmap(text, fontSize, textColor, backgroundColor, typeface, bitmapWidth, bitmapHeight),
     widthMeters = widthMeters,
     heightMeters = heightMeters,
     cameraPositionProvider = cameraPositionProvider
 ) {
+    /** Fixed quad in meters, [fontSize] in texture pixels, colors in Android ARGB. */
+    constructor(
+        materialLoader: MaterialLoader,
+        text: String,
+        fontSize: Float = 48f,
+        textColor: Int = android.graphics.Color.WHITE,
+        backgroundColor: Int = 0xCC000000.toInt(),
+        typeface: Typeface = Typeface.DEFAULT_BOLD,
+        widthMeters: Float = 0.6f,
+        heightMeters: Float = 0.2f,
+        cameraPositionProvider: (() -> Position)? = null,
+        bitmapWidth: Int = 512,
+        bitmapHeight: Int = 128,
+    ) : this(materialLoader, text, fontSize, textColor, backgroundColor, typeface,
+        widthMeters, heightMeters, cameraPositionProvider, bitmapWidth, bitmapHeight, null)
 
     /** The string to display. Updating this re-renders the bitmap texture. */
     var text: String = text
@@ -146,8 +111,26 @@ open class TextNode(
             }
         }
 
+    private var updating = false
+
+    /** Apply one whole Compose change with at most one upload and one mip rebuild. */
+    internal fun updateLabel(layout: TextLabel, text: String, face: Typeface, color: Int, background: Int) {
+        if (label === layout && this.text == text && typeface == face &&
+            textColor == color && backgroundColor == background) return
+        updating = true
+        label = layout
+        this.text = text
+        typeface = face
+        textColor = color
+        backgroundColor = background
+        updating = false
+        refreshBitmap()
+        requestRender()
+    }
+
     private fun refreshBitmap() {
-        bitmap = renderTextBitmap(
+        if (updating) return
+        bitmap = label?.draw(text, typeface, fontSize, textColor, backgroundColor) ?: renderTextBitmap(
             text = text,
             fontSize = fontSize,
             textColor = textColor,

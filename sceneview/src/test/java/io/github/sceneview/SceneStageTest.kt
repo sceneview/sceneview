@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import io.github.sceneview.math.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -74,13 +75,15 @@ class SceneStageTest {
 
     @Test
     fun `a thumbnail is filled more than a full screen, and framed for the side it shows`() {
-        assertEquals(0.78f, stageFill(72f))
-        assertEquals(0.72f, stageFill(200f))
-        assertEquals(0.72f, stageFill(411f))
-        assertEquals(1f / 0.72f - 1f, stagePadding(411f), 1e-6f)
-        assertEquals(0f, stageOrbitSlack(72f))
-        assertTrue(stageOrbitSlack(200f) < stageOrbitSlack(411f))
-        assertTrue(stageOrbitSlack(411f) <= 1f)
+        val thumbnail = StageSize.forSide(72f)
+        val card = StageSize.forSide(200f)
+        val large = StageSize.forSide(411f)
+        assertEquals(0.78f, thumbnail.boxFill)
+        assertEquals(0.72f, card.boxFill)
+        assertEquals(0.72f, large.boxFill)
+        assertEquals(0f, thumbnail.orbitSlack)
+        assertTrue(card.orbitSlack < large.orbitSlack)
+        assertTrue(large.orbitSlack <= 1f)
     }
 
     @Test
@@ -95,6 +98,106 @@ class SceneStageTest {
             Math.toDegrees(atan2(-direction.y, hypot(direction.x, direction.z)).toDouble()),
             1e-3
         )
+    }
+
+    @Test
+    fun `the first ellipse grounds a resting object and stays faint forty centimeters up at any scale`() {
+        for (scale in listOf(0.001f, 1f, 1000f)) {
+            val half = Size(0.051f, 0.006f, 0.051f) * scale
+            for (dark in listOf(false, true)) {
+                val center = stageEllipsePixel(0f, dark) ushr 24
+                assertTrue(center * stageEllipseWeight(0f, half) > 80f)
+                assertTrue(center * stageEllipseWeight(0.4f * scale, half) in 1f..7f)
+            }
+        }
+        // The narrow axis of a long object and its height are not its footprint.
+        assertEquals(2f, stageFootprint(0.02f, 2f, 5f), 0f)
+        assertEquals(2f, stageFootprint(2f, 0.02f, 5f), 0f)
+    }
+
+    @Test
+    fun `lifting the previous picture is continuous and never brightens the floor glow`() {
+        for (baked in listOf(0f, 0.03f, 0.2f, 1f)) {
+            assertEquals(1f, stageShadowWeight(0f, baked), 0f)
+            assertEquals(1f, stageShadowWeight(baked, baked), 0f)
+            var previous = 1f
+            for (step in 1..1000) {
+                val weight = stageShadowWeight(step / 1000f, baked)
+                assertTrue("lift $step from $baked", weight in 0f..previous)
+                assertTrue(previous - weight < 0.04f)
+                previous = weight
+            }
+        }
+        assertTrue(stageShadowWeight(StageShadowLook.contactHeight) < 0.4f)
+    }
+
+    @Test
+    fun `a material swap keeps the silhouette but still needs a fresh capture`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 3)
+        val swap = captured.measured(geometry = 1, materials = 4, now = 100L)
+        assertTrue(swap.carries(captured))
+        val ready = 100L + StageShadowLook.stillMillis
+        assertFalse(swap.needsCapture(captured, ready - 1))
+        val next = swap.measured(geometry = 1, materials = 4, now = ready)
+        assertTrue(next.needsCapture(captured, ready))
+        assertFalse(next.needsCapture(swap, ready))
+    }
+
+    @Test
+    fun `new materials every frame keep the last shadow and postpone capture until the last swap`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 0)
+        var current = captured
+        for (frame in 1..100) {
+            val now = frame * 16L
+            current = current.measured(geometry = 1, materials = frame, now = now)
+            assertTrue(current.carries(captured))
+            assertFalse(current.needsCapture(captured, now + 16L))
+            assertFalse(current.needsCapture(null, now + 16L))
+        }
+        val ready = 1600L + StageShadowLook.stillMillis
+        assertTrue(current.needsCapture(captured, ready))
+        assertTrue(current.needsCapture(null, ready))
+    }
+
+    @Test
+    fun `a failed refresh drops the old outline and retries only after another change`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 1)
+        val clear = captured.measured(geometry = 1, materials = 2, now = 1L)
+        clear.failed = true
+        assertFalse(clear.carries(captured))
+        assertFalse(clear.needsCapture(null, now = 1000L))
+        val retry = clear.measured(geometry = 1, materials = 3, now = 1000L)
+        assertTrue(retry.needsCapture(null, now = 2000L))
+
+        val replacement = captured.measured(geometry = 2, materials = 1, now = 3L)
+        assertFalse(replacement.carries(captured))
+        assertTrue(replacement.needsCapture(null, now = 1000L))
+    }
+
+    @Test
+    fun `the ellipse blends into the silhouette without a blank frame or overshoot`() {
+        val duration = StageShadowLook.fadeNanos
+        assertEquals(0f, stageShadowFade(0L), 0f)
+        assertEquals(0.5f, stageShadowFade(duration / 2), 1e-6f)
+        assertEquals(1f, stageShadowFade(duration * 2), 0f)
+        for (gap in listOf(0f, 0.03f, 0.7f)) {
+            // The object has turned since capture. The ellipse still uses the current box.
+            val half = Size(0.4f, 0.3f, 0.2f)
+            val ellipse = stageEllipseWeight(gap, half)
+            val lift = gap / 1f // The box was one meter wide at capture.
+            assertEquals(ellipse, stagePreviousWeight(0f, null, lift, gap, half), 0f)
+            assertEquals(stageShadowWeight(lift), stagePreviousWeight(0f, 0f, lift, gap, half), 0f)
+            var previous = 0f
+            for (frame in 0..60) {
+                val fade = stageShadowFade(duration * frame / 60)
+                assertTrue(fade in previous..1f)
+                val old = stagePreviousWeight(fade, null, lift, gap, half)
+                val new = fade * stageShadowWeight(lift, lift)
+                assertEquals((1f - fade) * ellipse, old, 1e-6f)
+                assertTrue(old + new > 0f && old + new <= 1f)
+                previous = fade
+            }
+        }
     }
 
     @Test

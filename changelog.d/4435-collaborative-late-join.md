@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Joining a shared AR scene restores objects already in the room ([#4435](https://github.com/sceneview/sceneview/issues/4435)).** In 4.86, `CollaborativeSession` receives the shared anchor ID, numbered placements and remembered removals from connected peers running 4.86 or later. A delayed copy cannot undo a newer move or removal. Older versions continue to exchange live updates.

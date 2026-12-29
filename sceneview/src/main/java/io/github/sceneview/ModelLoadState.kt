@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 /**
  * Where a model load started by [rememberModelLoadState] stands: what a progress bar, an error
  * message and the model itself need, in one value.
+ *
+ * This state owns the instance and waits for its textures. [AssetLoadState] only follows the file
+ * a node asked for by path, as in `ModelNode("chair.glb", onState = { … })`.
  */
 sealed interface ModelLoadState {
 

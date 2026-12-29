@@ -1060,7 +1060,7 @@ class ARSessionDependenciesTest {
         var model by mutableStateOf(0)
         lateinit var shown: Node
         val gestures = GestureDetector(context, null)
-        val dispatch = arTouchDispatcher(gestures, { io.github.sceneview.collision.HitResult(shown) }, { _, _ -> false })
+        val dispatch = arTouchDispatcher(gestures, { listOf(io.github.sceneview.collision.HitResult(shown)) }, { _, _ -> false })
         var now = 1_000L
         fun send(action: Int, fingers: List<Pair<Float, Float>>) {
             val event = MotionEvent.obtain(

@@ -20,10 +20,9 @@ import kotlin.math.sqrt
  *
  * ### Texel layout contract (mirrors `splat.mat`)
  *
- * Per-splat attributes live in three square `texWidth x texWidth` data textures, in the order of
- * the [SplatCloud] they were packed from: splat `s` is texel `(s % texWidth, s / texWidth)`. They
- * are uploaded once for the whole cloud, and again only when the node draws it with another number
- * of merged splats, which take the first rows ([SplatTree]).
+ * Three data textures store the attributes of the current [SplatLevel]. Each is `texWidth` texels
+ * wide and just tall enough for that level. Splat `s` occupies texel `(s % texWidth, s / texWidth)`.
+ * Changing the level replaces these textures. The camera can move without replacing them.
  * A fourth texture, `splatOrder`, maps each draw slot to a splat index; it carries the
  * painter's sort and is the only one re-uploaded when the camera moves (4 bytes per splat).
  * The instance `i` of a batch with base offset `o` draws slot `o + i`.
@@ -74,11 +73,10 @@ object SplatBuffers {
     internal const val LOST_SHARE = 0.005f
 
     /**
-     * Side of the square data texture needed to hold [count] texels:
+     * Texture width for a cloud of [count] splats,
      * the smallest `w` with `w * w >= count` (minimum 1 — Filament rejects 0-sized textures).
      *
-     * Square because `splat.mat` derives both texel coordinates from the single `texWidth`
-     * parameter.
+     * All levels use this width. The shader derives both texel coordinates from `texWidth`.
      */
     fun textureSize(count: Int): Int {
         require(count >= 0) { "count must be >= 0, was $count" }

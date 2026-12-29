@@ -33,13 +33,16 @@ import io.github.sceneview.DEFAULT_MAIN_LIGHT_COLOR
 import io.github.sceneview.DEFAULT_MAIN_LIGHT_COLOR_INTENSITY
 import io.github.sceneview.DefaultCameraNode
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FramingPoints
 import io.github.sceneview.createView
 import io.github.sceneview.destroyRendererWhenBackendIdle
 import io.github.sceneview.destroyViewAndSdkGrading
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.managers.getWorldTransform
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.Model
+import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.releaseOnExit
 import io.github.sceneview.rememberEngine
@@ -48,6 +51,7 @@ import io.github.sceneview.safeDestroyIndirectLight
 import io.github.sceneview.safeDestroyLight
 import io.github.sceneview.safeDestroyScene
 import io.github.sceneview.safeDestroyTexture
+import io.github.sceneview.toAabb
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -136,7 +140,8 @@ internal data class SnapshotKey(
  *
  * ### What fails
  *
- * The framing trusts the bounding box the glTF loader reports. A request fails — `null` from
+ * Static meshes use their projected shapes when available. Other models use the rest box.
+ * A request fails — `null` from
  * [snapshot], [ModelThumbnailState.Failed] in Compose, a warning under the `ModelSnapshot` tag, and
  * nothing cached — when the model cannot be loaded, when its box is empty or not finite, when its
  * positions are quantized as normalized integers (`KHR_mesh_quantization`, `gltfpack -cc`: gltfio
@@ -495,6 +500,24 @@ class ModelSnapshot @MainThread constructor(
         }
     }
 
+    /** Snapshots draw Filament entities directly, without a ModelNode or an orbit. */
+    @MainThread
+    private fun snapshotPoints(model: Model): List<Position>? {
+        val shapes = RestPoseBounds.shapes(model) ?: return null
+        val renderables = engine.renderableManager
+        val transforms = engine.transformManager
+        val framing = FramingPoints()
+        for (entity in model.renderableEntities) {
+            val renderable = renderables.getInstance(entity)
+            val transform = transforms.getInstance(entity)
+            if (renderable == 0 || transform == 0) return null
+            val box = renderables.getAxisAlignedBoundingBox(renderable, null).toAabb()
+            if (box.isEmpty) return null
+            framing.add(box, transforms.getWorldTransform(transform), shapes[box])
+        }
+        return framing.complete()
+    }
+
     /** Aims the camera and the light rig at [model]; `false` when its box cannot be framed. */
     @MainThread
     private fun frame(model: Model, key: SnapshotKey): Boolean {
@@ -511,6 +534,7 @@ class ModelSnapshot @MainThread constructor(
             verticalFovDegrees = verticalFovDegreesForFocalLength(focalLength).toFloat(),
             aspect = aspect,
             padding = options.padding,
+            points = snapshotPoints(model),
         )
         camera.setLensProjection(focalLength, aspect.toDouble(), framing.near.toDouble(), framing.far.toDouble())
         camera.lookAt(

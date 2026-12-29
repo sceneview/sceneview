@@ -22,6 +22,8 @@ internal class SplatViewpoint {
     private val viewFromModel = FloatArray(16)
     private var projectionX = 0f
     private var projectionY = 0f
+    private var offsetX = 0f
+    private var offsetY = 0f
     private var width = 0
     private var height = 0
 
@@ -33,15 +35,23 @@ internal class SplatViewpoint {
      * @param projectionY The second one, for the vertical field of view.
      * @param width Of the viewport, in pixels.
      * @param height Of the viewport, in pixels.
+     * @param offsetX Horizontal position of the optical axis in normalized device coordinates.
+     * @param offsetY Vertical position of the optical axis, including any content padding.
      * @return `false` when nothing moved: what was counted for the same splats still holds.
      */
-    fun set(viewFromModel: FloatArray, projectionX: Float, projectionY: Float, width: Int, height: Int): Boolean {
+    fun set(
+        viewFromModel: FloatArray, projectionX: Float, projectionY: Float, width: Int, height: Int,
+        offsetX: Float = 0f, offsetY: Float = 0f,
+    ): Boolean {
         if (viewFromModel.contentEquals(this.viewFromModel) && projectionX == this.projectionX &&
-            projectionY == this.projectionY && width == this.width && height == this.height
+            projectionY == this.projectionY && width == this.width && height == this.height &&
+            offsetX == this.offsetX && offsetY == this.offsetY
         ) return false
         viewFromModel.copyInto(this.viewFromModel)
         this.projectionX = projectionX
         this.projectionY = projectionY
+        this.offsetX = offsetX
+        this.offsetY = offsetY
         this.width = width
         this.height = height
         return true
@@ -57,11 +67,19 @@ internal class SplatViewpoint {
         val scale = sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2])
         val screen = width.toDouble() * height
         // One splat's pixels per unit of its face, seen from a distance of 1.
-        val focal = scale.toDouble() * scale * projectionX * projectionY * screen / 4
+        val focal = scale.toDouble() * scale * abs(projectionX) * abs(projectionY) * screen / 4
         val step = (cloud.count + SAMPLED - 1) / SAMPLED
         var pixels = 0.0
-        for (i in 0 until cloud.count step step) {
-            if (shown != null && !shown[i]) continue
+        var offset = 0
+        for (first in 0 until cloud.count step step) {
+            // A regular mask can hide every sample at a fixed stride. Cycle through the
+            // offsets within successive blocks, always using the same sample across frames.
+            var i = first
+            if (shown != null) {
+                i = min(first + offset, cloud.count - 1)
+                offset = if (offset + 1 == step) 0 else offset + 1
+                if (!shown[i]) continue
+            }
             val p = i * 3
             val x = cloud.positions[p]
             val y = cloud.positions[p + 1]
@@ -73,10 +91,12 @@ internal class SplatViewpoint {
             val a = abs(cloud.scales[p])
             val b = abs(cloud.scales[p + 1])
             val c = abs(cloud.scales[p + 2])
-            // Part of it in the frame: its centre may be past the edge by as much as it reaches.
+            // Count a splat up to one radius past the edge of the shifted frame.
             val extent = reach * max(a, max(b, c)) * scale
-            if (abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > depth / projectionX + extent) continue
-            if (abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > depth / projectionY + extent) continue
+            val vx = m[0] * x + m[4] * y + m[8] * z + m[12]
+            val vy = m[1] * x + m[5] * y + m[9] * z + m[13]
+            if (abs(vx * projectionX + offsetX * depth) > depth + extent * abs(projectionX)) continue
+            if (abs(vy * projectionY + offsetY * depth) > depth + extent * abs(projectionY)) continue
             // The quad reaches as far as the splat shows, which is less for a faint one.
             val sigmas = min(reach * reach, 2 * ln(255f * opacity))
             val quad = 4 * sigmas * max(a * b, max(b * c, a * c)).toDouble() * focal / (depth.toDouble() * depth)
@@ -92,14 +112,12 @@ internal class SplatViewpoint {
      * those larger than the screen: counting again on the way is enough to land close.
      */
     fun reachWithin(cloud: SplatCloud, shown: BooleanArray?, most: Float, pixels: Double, budget: Double): Float {
-        var reach = most
-        var blended = pixels
-        repeat(2) {
-            if (blended <= budget) return reach
-            reach = max(LEAST_REACH, reach * sqrt(budget / blended).toFloat())
-            blended = blendedPixels(cloud, shown, reach)
-        }
-        return reach
+        if (pixels <= budget) return most
+        val reach = most * sqrt(budget / pixels).toFloat()
+        if (reach <= LEAST_REACH) return LEAST_REACH
+        val blended = blendedPixels(cloud, shown, reach)
+        if (blended <= budget) return reach
+        return max(LEAST_REACH, reach * sqrt(budget / blended).toFloat())
     }
 
     /** [blendedPixels] at [CLOSED_REACH], up to [CLOSED_PIXELS]: what it takes to show no hole. */
@@ -132,7 +150,7 @@ internal class SplatViewpoint {
         /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
         const val LEAST_REACH = 0.3f
 
-        /** Splats counted per frame: a tenth of a millisecond, and a few per cent of error. */
+        /** Splats counted per frame: a tenth of a millisecond, and a few percent of error. */
         const val SAMPLED = 4096
 
         /** `splat.mat` draws no splat closer than this. */

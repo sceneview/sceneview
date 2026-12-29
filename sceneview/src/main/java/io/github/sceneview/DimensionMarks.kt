@@ -5,7 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -133,17 +132,16 @@ fun SceneScope.DimensionMarks(
     CubeNode(size = Size(tick, t, t), position = Position(hx, h, front), materialInstance = line, apply = fixed)
     CubeNode(size = Size(tick, t, t), position = Position(hx, t / 2f, front), materialInstance = line, apply = fixed)
 
-    // Tags in the 4:1 bitmap TextNode draws, the figure filling most of it.
+    // The slot reserves the maximum width even for a shorter reading.
     val lw = g.TAG_WIDTH; val lh = g.TAG_HEIGHT
-    val fg = labelText.toArgb(); val bg = labelBackground.toArgb()
     val s = Scale(labelScale)
     val half = lh * labelScale / 2f
     // Each tag is declared inside its slot's NodeScope, so it hangs off the slot: its position,
     // its rotation and its clearance hiding apply to it.
     @Composable
     fun NodeScope.Tag(metres: Float) = TextNode(
-        text = format(metres), fontSize = g.FONT_SIZE, textColor = fg, backgroundColor = bg,
-        widthMeters = lw, heightMeters = lh, scale = s, cameraPositionProvider = facing, apply = tag,
+        text = format(metres), color = labelText, backgroundColor = labelBackground,
+        maxWidth = lw, height = lh, scale = s, cameraPositionProvider = facing, apply = tag,
     )
     // In front of the width line by half a tag, like the depth tag beside its line: the tag turns
     // to face the camera, and seen from the side its half-width swung into the box, which cut
@@ -180,7 +178,6 @@ internal object DimensionMarksGeometry {
     const val EDGING_HEIGHT = 0.001f
     const val TAG_WIDTH = 0.34f
     const val TAG_HEIGHT = 0.085f
-    const val FONT_SIZE = 82f
 
     /** Gap between a line and the near edge of the depth tag. */
     const val DEPTH_TAG_GAP = 0.03f

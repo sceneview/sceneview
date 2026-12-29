@@ -675,7 +675,7 @@ internal fun <T : Any> MutableList<T>.removeTracked(target: T, nativeHandle: (T)
     }
 }
 
-/** Texels are fetched by integer coordinate: no filter may blend a splat with its neighbours. */
+/** Fetch each texel by integer coordinates to avoid blending a splat with its neighbors. */
 internal fun MaterialInstance.setSplatTextures(vararg textures: Pair<String, Texture>) {
     val sampler = TextureSampler(
         TextureSampler.MinFilter.NEAREST,

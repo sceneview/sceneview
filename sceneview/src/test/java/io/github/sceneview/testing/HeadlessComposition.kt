@@ -25,6 +25,8 @@ internal class HeadlessComposition(private val scope: TestScope, content: @Compo
     private val composition = Composition(NoNodes(), recomposer)
     private var frameTime = 0L
 
+    val hasFrameAwaiters: Boolean get() = clock.hasAwaiters
+
     init {
         scope.backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
         composition.setContent(content)
@@ -32,9 +34,10 @@ internal class HeadlessComposition(private val scope: TestScope, content: @Compo
     }
 
     /** One frame: pending state writes are recomposed, then frame-awaiting effects resume. */
-    fun frame() {
+    fun frame(nanos: Long = 1L) {
         settle()
-        clock.sendFrame(frameTime++)
+        clock.sendFrame(frameTime)
+        frameTime += nanos
         settle()
     }
 

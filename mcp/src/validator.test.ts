@@ -750,6 +750,123 @@ describe("api/billboard-missing-camera", () => {
   });
 });
 
+describe("Android file overloads from 4.88", () => {
+  it.each([
+    'ModelNode("a.glb") { hit -> println(hit) }',
+    "ModelNode(modelInstance = chair) { hit: ModelPartHit -> select(hit) }",
+    'SplatNode("a.spz") { state -> println(state) }',
+    'ModelThumbnail("a.glb", "A") { state -> println(state) }',
+    "AutoPlacementScene(path, onState = observe) { state -> println(state) }",
+    'SceneView { Hotspot(Position(), "A") }',
+    'ARSceneView { AnchorNode(anchor) { Hotspot(Position(), "A") } }',
+    'SplatNode("a.spz") { Hotspot(Position(), "A") }',
+    'SceneView { ModelNode(chair) { Node { Hotspot(Position(), "A") } } }',
+    'AutoPlacementScene(assetReady = true) { placement -> Hotspot(Position(), "A") }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { notes += it } }',
+    '@Composable fun Watch(notes: MutableList<Boolean>) { Box(Modifier) { SceneView { ModelNode("a.glb") { if (ready) { Hotspot(Position(), "A") { notes += it } } } } } }',
+    "ShapeNode(polygonPath = p, color = null)",
+  ])("diagnoses %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    'ModelNode(chair) { Hotspot(Position(), "A") { showSheet = true } }',
+    "ModelNode(chair) { parts.forEach { Hotspot(it.point, it.name) { select(it) } } }",
+    'ModelNode(chair) { Hotspot(Position(), "A") { parts.forEach { select(it) } } }',
+    'part?.let { ModelNode(chair) { Hotspot(Position(), "A") { select(it) } } }',
+    'ModelNode("a.glb") { Hotspot(it.point, it.name) { select(it) } }',
+    'ModelNode(chair) { for (it in parts) { Hotspot(Position(), "A") { select(it) } } }',
+    'fun ModelScope.Note(it: Part) { Hotspot(Position(), "A") { select(it) } }',
+    "SceneView { ModelNode(it.path) }",
+    "SceneView { ModelNode(chair) { Text(it.name) } }",
+    "@Composable fun SceneScope.PartNode(part: Part, content: @Composable (Part) -> Unit) {}\nPartNode(part) { ModelNode(it.path) }",
+    'ModelNode(chair) { Hotspot(Position(), "A", onClick = { showSheet = true }) }',
+    'ModelNode(chair) { Hotspot(Position(), "A", onOpenChange = { open -> setOpen(open) }) }',
+    'SceneView { Node { ModelNode("a.glb") { Hotspot(Position(), "A") } } }',
+    'ModelNode(path) { Node { this@ModelNode.Hotspot(Position(), "A") } }',
+    'SceneView { ModelNode(content = { Hotspot(Position(), "A") }, modelInstance = chair) }',
+    'SceneView { with(modelScope) { Hotspot(Position(), "A") } }',
+    'fun ModelScope.Note() { Hotspot(Position(), "A") }',
+    'import example.Hotspot\nSceneView { Hotspot(Position(), "A") }',
+    'val Hotspot: @Composable (Position, String) -> Unit = widget\nSceneView { Hotspot(Position(), "A") }',
+    'fun show(ModelNode: (String, (Int) -> Unit) -> Unit) { ModelNode("x") { id -> use(id) } }',
+    'AutoPlacementScene(path) { Hotspot(Position(), "A") }',
+    "AutoPlacementScene(ready) { placement -> ModelNode(chair) }",
+    'AutoPlacementScene(assetReady = ready) { placement -> ModelNode("a.glb") }',
+    "SceneView { DebugOverlay { stats -> Text(stats.toString()) } }",
+    'ModelThumbnail("chair.glb", null) { items.forEach { item -> Text(item) } }',
+    "SceneView { ViewNode { list.forEach { x -> Text(x) } } }",
+    "ShapeNode(polygonPath = p, vertexColor = null, materialInstance = null)",
+    "import io.github.sceneview.node.ShapeNode\nval n = ShapeNode(e, polygonPath = p, color = null)",
+    "SceneView { LightNode(color = null) }",
+    'fun ModelNode(name: String, onTap: (Int) -> Unit) {}\nModelNode("x") { id -> use(id) }',
+  ])("leaves a valid or ambiguous call alone in %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
+    'SceneView { ModelNode("https://example.com/chair.glb") }',
+    "SceneView { ModelNode(fileLocation = url, onState = { state = it }) { Node() } }",
+    'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, null, true, 1f, 1f) } }',
+    'SceneView { ModelNode("robot.glb", animationName = "Walk", animationLoop = false, animationSpeed = 1.5f, onPartTap = { hit -> hit.part.setColor(Color.Red) }, apply = { setMaterialInstance(paint) }, onState = observe) { Node() } }',
+    'SceneView { ModelNode("chair.glb", onState = { if (it is AssetLoadState.Failed) showError(it.error) }) }',
+    "val error = when (state) { is AssetLoadState.Failed -> state.error; else -> null }",
+    "val failed = AssetLoadState.Failed(error)",
+    "import my.app.AssetLoadState\nif (state == AssetLoadState.Failed) retry()",
+    'SceneView { SplatNode("scan.spz", scaleToUnits = 1f) }',
+    'AutoPlacementScene("models/chair.glb")',
+    'AutoPlacementScene("chair.glb", onState = observe) { Hotspot(Position(y = 0.45f), "Seat") }',
+    "AutoPlacementScene(fileLocation = path, size = PlacementSize.RealWorld, onState = observe)",
+    "AutoPlacementScene(true) { ModelNode(modelInstance = chair) }",
+  ])("accepts %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
+    "ModelNode(null)",
+    "ModelNode(fileLocation = null)",
+    'ModelNode("chair.glb", modelInstance = model)',
+    'AutoPlacementScene("chair.glb") { state -> observe(state) }',
+    "val status = AssetLoadState.Ready",
+    "val status = AssetLoadState.Failed",
+    "ModelNode(fileLocation = path, modelInstance = model)",
+    "SplatNode(fileLocation = path, splatCount = 1)",
+    "AutoPlacementScene(true)",
+    "AutoPlacementScene(assetReady = true, fileLocation = path)",
+  ])("rejects %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    "if (state == AssetLoadState.Failed) retry()",
+    "when (state) { AssetLoadState.Failed -> retry() }",
+  ])("explains how to inspect a failure in %s", (code) => {
+    const [issue] = validateCode(code);
+    expect(issue.message).toContain("is AssetLoadState.Failed");
+    expect(issue.message).toContain("state.error");
+  });
+
+  it("explains how to keep a path while adding interaction", () => {
+    const [tap] = validateCode('SceneView { ModelNode("chair.glb", onTap = {}) }');
+    expect(tap.message).toContain("onPartTap");
+    expect(tap.message).not.toContain("rememberModelInstance");
+    const [apply] = validateCode(
+      'SceneView { ModelNode("chair.glb").apply { isEditable = true } }'
+    );
+    expect(apply.message).toContain("ModelNode(path, isEditable = true, apply =");
+    const [cloud] = validateCode('SceneView { SplatNode("scan.spz", splatCount = 10) }');
+    expect(cloud.message).toContain("centerOrigin = Position(0f)");
+  });
+
+  it("suggests the short form alongside the instance form", () => {
+    const [issue] = validateCode("SceneView { ModelNode(scaleToUnits = 1f) }");
+    expect(issue.message).toContain("4.88");
+    expect(issue.message).toContain("ModelNode(fileLocation = path)");
+    expect(issue.message).toContain("modelInstance:");
+  });
+});
+
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 
@@ -1364,6 +1481,8 @@ describe("symbols/unknown-parameter", () => {
   });
 
   it("checks a composable with an opt-in annotation", () => {
+    expect(hasRule("SceneView { ShadowGround() }", RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround(position = Position(0f)) }", RULE)).toBe(false);
     expect(hasRule("SceneView { ShadowGround(radius = 1f) }", RULE)).toBe(true);
     expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
   });
@@ -1463,10 +1582,37 @@ ARSceneView {
         engine = engine, // onTap = later
         environment = rememberEnvironment(environmentLoader) { createEnvironment(environmentLoader) },
       ) {
-        TextNode(text = "a, b = c", fontSize = if (zoom == 2) 48f else 24f)
+        TextNode(text = "a, b = c", height = if (zoom == 2) 0.2f else 0.1f)
       }
     `;
     expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("recognizes measured text and catches the old pixel and ARGB arguments", () => {
+    expect(
+      hasRule(
+        'TextNode("Hi", color = Color.Red, height = 0.1f, maxWidth = 1f, rotation = tilt)',
+        RULE
+      )
+    ).toBe(false);
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.severity === "error")
+        .map((issue) => issue.message);
+    for (const old of [
+      'TextNode("Hi", fontSize = 48f, textColor = argb, widthMeters = 1f)',
+      'TextNode("Hi", 48f)',
+    ]) {
+      expect(said(old)).toHaveLength(1);
+      expect(said(old)[0]).toContain('TextNode("Hi", color = Color.Red, height = 0.2f)');
+    }
+    for (const argb of [
+      "color = android.graphics.Color.WHITE",
+      "backgroundColor = 0xCC000000.toInt()",
+    ]) {
+      expect(said(`TextNode("Hi", ${argb})`)[0]).toContain("androidx.compose.ui.graphics.Color");
+    }
+    expect(said("TextNode(name, tint, 0.2f, backgroundColor = Color(0xCC000000))")).toEqual([]);
   });
 
   it("does NOT judge a composable the snippet declares itself", () => {
@@ -2351,10 +2497,10 @@ describe("migration/old-api — SceneView held as an Android View", () => {
 describe("Android taps and frequently guessed calls", () => {
   it("accepts confirmed taps", () => {
     const code = `SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
-ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })
+ARSceneView(onTap = { it.createAnchorOrNull() }, onPlaneTap = { hit, plane -> place(hit, plane) })
 ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })
 ARSceneView(onTap = { place(it.x, it.y); val done: (Int) -> Unit = {} })
-ARSceneView(onTapOnPlane = { hit, _ -> anchor = hit.createAnchor() })`;
+ARSceneView(onPlaneTap = { hit, _ -> anchor = hit.createAnchor() })`;
     expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
   });
 
@@ -2365,7 +2511,7 @@ ARSceneView(onTapOnPlane = { hit, _ -> anchor = hit.createAnchor() })`;
         .map((issue) => issue.message)
         .join();
     expect(said("ARSceneView(onTap = { hitResult, _ -> place(hitResult) })")).toContain(
-      "onTapOnPlane = { hit, plane -> … }"
+      "onPlaneTap = { hit, plane -> … }"
     );
     expect(said("SceneView(onTap = { event, node -> select(node) })")).toContain("one `SceneTap`");
     expect(said("ARSceneView(onTap = { hit -> anchor = hit.createAnchor() })")).toContain(

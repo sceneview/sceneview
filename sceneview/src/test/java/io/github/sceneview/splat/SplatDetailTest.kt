@@ -255,7 +255,7 @@ class SplatDetailTest {
         assertFalse("Nothing to wait for until the camera turns to it", governor.isJudging)
         assertEquals("Not held by slowness: nothing to retry", -1L, governor.takeRetryDelayNanos())
 
-        // The camera turns to it: the next judgement, a second later, grows the budget.
+        // The camera turns to it: the next judgment, a second later, grows the budget.
         now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
         assertTrue(governor.wantsSample(now))
         assertTrue(governor.sample(16, 16, 16, limits = true))
@@ -372,7 +372,7 @@ class SplatDetailTest {
     }
 
     @Test
-    fun `a budget held by slow samples asks for three more judgements, further and further apart`() {
+    fun `a budget held by slow samples asks for three more judgments, further and further apart`() {
         val governor = SplatDetailGovernor(scan)
         governor.draw()
         val second = SplatDetailGovernor.WATCH_INTERVAL_NANOS
@@ -465,7 +465,7 @@ class SplatDetailTest {
             assertTrue(governor.sample(16, 16, 16, wantedPixels = 0.2e6))
         }
 
-        assertEquals("What the first frame towards the wall may blend", startPixels, governor.pixelBudget, 0.0)
+        assertEquals("What the first frame toward the wall may blend", startPixels, governor.pixelBudget, 0.0)
     }
 
     @Test
@@ -613,9 +613,9 @@ class SplatDetailTest {
     }
 
     @Test
-    fun `the end of a judgement cannot open the next from its own settle frames`() {
+    fun `the end of a judgment cannot open the next from its own settle frames`() {
         // A render-on-demand scene draws settle frames for SETTLE_DURATION_NANOS after its last
-        // activity, and a judgement's last sample may be OVERDUE_NANOS in coming. A watch
+        // activity, and a judgment's last sample may be OVERDUE_NANOS in coming. A watch
         // interval inside that window would have the node keep its own scene awake for ever.
         assertTrue(
             SplatDetailGovernor.WATCH_INTERVAL_NANOS >

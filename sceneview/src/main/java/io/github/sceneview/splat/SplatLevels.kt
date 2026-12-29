@@ -67,10 +67,10 @@ internal class SplatLevels(private val cloud: SplatCloud, private val textureSiz
      * @param keys Scratch of at least `cloud.count` longs.
      */
     fun of(budget: Int, shown: BooleanArray?, last: SplatLevel?, keys: LongArray): SplatLevel {
+        if (last != null && last.isMergedFor(budget, shown)) return last
         if (budget >= cloud.count || (shown != null && budget >= countShown(shown))) {
             return last?.takeIf { it.isWhole } ?: whole()
         }
-        if (last != null && last.isMergedFor(budget, shown)) return last
         val tree = tree ?: SplatTree(cloud, keys).also { tree = it }
         val merged = tree.merge(budget, shown)
         return SplatLevel(merged, isWhole = false, budget, shown, SplatTexels(merged, textureSize))

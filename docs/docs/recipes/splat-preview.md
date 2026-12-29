@@ -16,7 +16,7 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
-Needs SceneView 4.88 or later. Before it, `splatCount` left out the splats closest to the camera instead of merging them.
+This recipe uses the new behavior of `splatCount`. Through SceneView 4.88, lowering the count removed the splats closest to the camera and cut the scan open.
 
 You get a rainbow sphere of 8,000 splats, a small test file. To see your own scan, save it as `app/src/main/assets/splats/scan.spz` and call `SplatViewer("splats/scan.spz")`.
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberSplatCloud
 
 @Composable
@@ -48,7 +49,12 @@ fun SplatViewer(file: String = "https://sceneview.dev/web-demo/models/splats/rai
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
                 cloud?.let {
-                    SplatNode(splatCloud = it, scaleToUnits = 1f, splatCount = (it.count * share).toInt())
+                    SplatNode(
+                        splatCloud = it,
+                        splatCount = (it.count * share).toInt(),
+                        scaleToUnits = 1f,
+                        centerOrigin = Position(0f),
+                    )
                 }
             }
             if (cloud == null) CircularProgressIndicator()
@@ -60,11 +66,12 @@ fun SplatViewer(file: String = "https://sceneview.dev/web-demo/models/splats/rai
 
 ## What the slider changes
 
+- From 4.88, `SplatNode(file)` centers the scan. The slider uses a decoded cloud to read its count. Pass `centerOrigin = Position(0f)` to keep the same framing.
 - `scaleToUnits` sizes the longest side of the subject to one meter. The studio camera frames it and the node sorts the splats as you orbit.
-- `splatCount` says how many splats to draw. Fewer make the scan softer, not thinner: neighbors are merged into larger splats, so the subject stays whole at a tenth of them. The full cloud stays in memory.
-- `shownSplats` hides splats instead: a clipping box, a selection, a reveal. Pass a new `BooleanArray` to change it.
-- You can ship without the slider. On a phone that falls behind, `SplatNode` draws fewer splats by itself, the same way.
-- `rememberSplatCloud` also returns `null` when the file cannot be read, and the log says why. To tell the person, call `loadSplatCloud(context, file)` from a coroutine: it throws `IOException` or `SplatParseException`.
+- `splatCount` caps the number of splats. As you drag the slider down, neighboring splats merge into larger ones. The scan softens while keeping its shape. Zero hides it immediately. The full cloud stays in memory.
+- To hide part of the scan, pass a new `BooleanArray` to `shownSplats` with `false` for each splat you want to hide.
+- You can omit the slider. `SplatNode` also adjusts detail automatically when the GPU falls behind.
+- `rememberSplatCloud` also returns `null` on failure and logs the reason. To show an error in the UI, call `loadSplatCloud(context, file)` from a coroutine and catch `IOException` or `SplatParseException`.
 - If your PLY or SPLAT scan stands on its head, add `rotation = Rotation(x = 180f)` to `SplatNode`. SPZ files come out upright.
 - A PLY scan needs Gaussian attributes. For a PLY triangle mesh, use `rememberModelInstance(modelLoader, url)` and `ModelNode`.
 

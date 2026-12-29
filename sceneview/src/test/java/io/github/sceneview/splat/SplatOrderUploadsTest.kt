@@ -119,7 +119,7 @@ class SplatOrderUploadsTest {
         assertEquals(1, Regex("""(?<!fun )uploadOrder\(""").findAll(source).count())
         val sort = source.substringAfter("private fun maybeResort()").substringBefore("private fun sortCameraWorldPosition()")
         // The order travels with its count, the splats it numbers and the detail budget it was sorted for (#6058).
-        assertTrue(sort.contains("packedOrder, sorted, detailBudget = budget, level = next)"))
+        assertTrue(sort.contains("packedOrder, sorted, detailBudget = budget, level = next, shown = drawable)"))
         assertFalse("A pending count must not change the still-displayed order", sort.contains("showDrawSlots("))
         val issue = source.substringAfter("private fun uploadOrder(").substringBefore("private fun floatBufferOf(")
         // The splats go up before the order that numbers them, in the same step.

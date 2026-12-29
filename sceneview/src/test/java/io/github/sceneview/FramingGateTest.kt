@@ -493,10 +493,10 @@ class FramingGateTest {
         val gate = FramingGate()
         repeat(FramingGate.MAX_FRAMING_PASSES * 10) { frame ->
             val movedRootPosition = Position(frame.toFloat(), 0f, 0f)
-            val key = autoFitFramingKey(
-                ViewportPadding.Zero, 1.0, null, null,
-                tracksAutomaticCenter = false,
-                contentPosition = movedRootPosition,
+            val options = FramingOptions(DEFAULT_FRAMING_PADDING, null, null)
+            val key = FramingInputs(
+                options, null, ViewportPadding.Zero, 1.0, 46.4,
+                automaticCenterPosition = options.trackedCenter(false, movedRootPosition),
                 playback = emptyList(),
             )
             gate.rearmOnChange(key)
@@ -512,8 +512,9 @@ class FramingGateTest {
     fun playbackChangesRearmWithoutPuttingSampledEnvelopesInTheKey() {
         val gate = FramingGate()
         val model = System.identityHashCode(Any())
-        val resting = AutoFitFramingKey(
-            ViewportPadding.Zero, 1.0, null, null, null,
+        val resting = FramingInputs(
+            FramingOptions(DEFAULT_FRAMING_PADDING, null, null), null,
+            ViewportPadding.Zero, 1.0, 46.4, null,
             listOf(AutoFramingPlayback(model, emptyList()))
         )
         val playing = resting.copy(

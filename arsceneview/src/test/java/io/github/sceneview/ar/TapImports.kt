@@ -19,7 +19,7 @@ private fun tapCalls(place: (Anchor) -> Unit) {
     ARSceneView(onTap = { it.createAnchorOrNull()?.let(place) }, onGestureListener = gesture) {
         scan?.let { SplatNode(splatCloud = it) }
     }
-    ARSceneView(onTapOnPlane = { hit, plane ->
+    ARSceneView(onPlaneTap = { hit, plane ->
         if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let(place)
     })
     ARSceneView(onTap = { hit ->

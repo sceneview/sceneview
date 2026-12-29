@@ -4,6 +4,8 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
+import io.github.sceneview.model.RestPoseBounds
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShadowGroundNode
@@ -131,14 +133,27 @@ fun computeContentBounds(node: Node, relativeTo: Node): Aabb =
     computeContentBounds(listOf(node), relativeTo.worldToLocal)
 
 /** Measure directly in world space unless auto-centering requests a local coordinate system. */
-internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = null): Aabb {
+internal fun computeContentBounds(
+    roots: List<Node>,
+    worldToLocal: Transform? = null,
+    framing: FramingPoints? = null,
+): Aabb {
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
         val box = n.countedBox()
         if (box != null) {
             val world = n.worldTransform
-            acc.add(box, worldToLocal?.times(world) ?: world)
+            val transform = worldToLocal?.times(world) ?: world
+            acc.add(box, transform)
+            if (framing != null) {
+                val shape = when {
+                    n is ModelNode.RenderableNode && n.hasModelGeometry -> RestPoseBounds.shapes(n.model)?.get(box)
+                    n is SplatNode -> n.framingShape
+                    else -> null
+                }
+                framing.add(box, transform, shape)
+            }
         }
         n.childNodes.forEach { visit(it) }
     }

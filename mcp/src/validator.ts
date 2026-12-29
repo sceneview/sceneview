@@ -10,6 +10,7 @@ import {
   headersAround,
   LIGHT_BUILDER_CALL,
   lineOf,
+  openingBracket,
   SCENE_VIEW_AS_VIEW,
   splitArguments,
   withoutCallbacks,
@@ -66,6 +67,7 @@ interface ComposableCall {
   names: string[];
   /** The trailing lambda, braces included. */
   lambda?: string;
+  lambdaClose?: number;
   passesEngine: boolean;
   inScene: boolean;
   /** Offsets of the name and of the closing parenthesis, or of the name's end without one. */
@@ -93,12 +95,12 @@ function composableCalls(code: string): ComposableCall[] {
     ...findCalls(blanked, name).flatMap((call) => (call.lambda ? [call.lambda] : [])),
     ...bare.flatMap((call) => (new RegExp(`^(?:${name})$`).test(call.name) ? [call.lambda] : [])),
   ];
-  const sceneBlocks = lambdasOf("(?:AR)?Scene(?:View)?|AutoPlacementScene");
+  const sceneBlocks = lambdasOf("(?:AR)?Scene(?:View)?|AutoPlacementScene|ModelNode");
   const rememberBlocks = lambdasOf("remember\\w*");
 
   const calls: ComposableCall[] = [];
   for (const call of [...findCalls(blanked, "[A-Za-z]\\w*"), ...bare]) {
-    const overloads = composableOverloads(call.name);
+    let overloads = composableOverloads(call.name);
     if (!overloads || otherNames.has(call.name)) continue;
     // `fun create(): Scene {` returns Filament's own.
     if (DEPRECATED_SCENES[call.name] && /:\s*$/.test(blanked.slice(0, call.start))) continue;
@@ -112,6 +114,17 @@ function composableCalls(code: string): ComposableCall[] {
           )
         : [];
     const names = args.flatMap((arg) => /^(\w+)\s*=(?!=)/.exec(arg)?.[1] ?? []);
+    // Narrow only when the caller identifies the overload. A variable could hold either
+    // a path or an instance. A string literal identifies the file overload.
+    if (FILE_CALLS.has(call.name)) {
+      const path = names.includes("fileLocation") || /^"+\s*"+$/.test(args[0] ?? "");
+      const legacy =
+        names.some((name) => ["modelInstance", "splatCloud", "assetReady"].includes(name)) ||
+        (call.name === "AutoPlacementScene" && /^(true|false)$/.test(args[0] ?? ""));
+      if (path || legacy) {
+        overloads = overloads.filter((params) => (params[0]?.name === "fileLocation") === path);
+      }
+    }
     // `Scene(id = 3)` can be a type of the app.
     if (
       call.name === "Scene" &&
@@ -136,6 +149,7 @@ function composableCalls(code: string): ComposableCall[] {
       positional: args.length - names.length,
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
+      lambdaClose: call.lambda?.close,
       passesEngine,
       inScene,
       start: call.start,
@@ -164,23 +178,60 @@ function viewNodeCalls(code: string, blanked: string) {
     });
 }
 
+/** Keep every plausible overload, even when a variable hides the type of the first argument. */
+function matchingOverloads(call: ComposableCall, overloads: Parameter[][]) {
+  return overloads.filter(
+    (parameters) =>
+      call.positional <= parameters.length &&
+      call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+  );
+}
+
 /** What each overload that has room for the arguments of the call still requires. */
 function missingFrom(call: ComposableCall, overloads: Parameter[][]): Parameter[][] {
-  return overloads
-    .filter(
-      (parameters) =>
-        call.positional <= parameters.length &&
-        call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+  return matchingOverloads(call, overloads).map((parameters) =>
+    parameters.filter(
+      ({ name, optional }, i) =>
+        !optional &&
+        i >= call.positional &&
+        !call.names.includes(name) &&
+        !(call.lambda !== undefined && i === parameters.length - 1)
     )
-    .map((parameters) =>
-      parameters.filter(
-        ({ name, optional }, i) =>
-          !optional &&
-          i >= call.positional &&
-          !call.names.includes(name) &&
-          !(call.lambda !== undefined && i === parameters.length - 1)
-      )
+  );
+}
+
+function trailingParameters(call: ComposableCall) {
+  const candidates = matchingOverloads(call, [
+    ...call.overloads,
+    ...deprecatedOverloads(call.name),
+  ]);
+  return candidates.map((parameters) => parameters.at(-1));
+}
+
+/** A block that gives no `it` to what it holds. After another one, an `it` can be the outer one. */
+const GIVES_NO_IT =
+  /(?:\bfun\s+(?:\w+\.)?\w+|(?:^|[^\w.])(?:else|if|for|while|when|key|with|(?:AR)?SceneView|\w*Node|Column|Row|Box|Surface|setContent|\w*Theme))\s*$/;
+
+/**
+ * `Hotspot(point, "Crown") { notes += it }`, written for the note that opens. Only `Hotspot` once
+ * had such a block: elsewhere an `it` is the one of a lambda that the fragment leaves out, as it
+ * is in `Hotspot(it.point, it.name) { select(it) }`.
+ */
+function readsMissingIt(code: string, call: ComposableCall): boolean {
+  if (call.name !== "Hotspot" || /\bit\b/.test(call.args.join())) return false;
+  let own = call.lambda?.slice(1, -1) ?? "";
+  while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, "");
+  if (!/(?<![\w.@])it\b(?!\s*(?:\(|=(?!=)))/.test(own)) return false;
+  const blanked = blankCommentsAndStrings(code);
+  // `for (it in parts)`, `val it = …`, `fun show(it: Part)`: a name like any other.
+  if (/\bva[lr]\s+it\b|\bit\s*(?::|->|in\b)/.test(blanked)) return false;
+  const [, ...around] = headersAround(blanked, call.start);
+  return around.every((header) => {
+    const text = header.trimEnd();
+    return GIVES_NO_IT.test(
+      text.endsWith(")") ? text.slice(0, openingBracket(text, text.length - 1)) : text
     );
+  });
 }
 
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
@@ -204,10 +255,13 @@ function currentForm(call: ComposableCall, dropped: string): string {
   return `\`${call.name}(${form.map(declared).join(", ")})\``;
 }
 
-const DECLARE_NODES =
-  "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
+const FILE_CALLS = new Set(["ModelNode", "SplatNode", "AutoPlacementScene"]);
 
-const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
+const DECLARE_NODES =
+  "Declare each node in the block. From 4.88 use `SceneView { ModelNode(path) }`.";
+
+const VERTEX_COLOR_HINT =
+  " For vertex data, write `vertexColor = …, materialInstance = paint` or pass `materialInstance = null` for the default flat material.";
 
 /** Composables whose missing argument has a rule of its own, with a longer answer. */
 const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
@@ -218,7 +272,7 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   engine: "Pass `rememberEngine()`, hoisted at screen level and shared.",
   environmentLoader: "Pass `rememberEnvironmentLoader(engine)`.",
   materialLoader: "Pass `rememberMaterialLoader(engine)`.",
-  modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
+  modelInstance: "Load it with `rememberModelInstance(modelLoader, path)?.let { … }`.",
   modelLoader: "Pass `rememberModelLoader(engine)`.",
   viewContent: 'Use a trailing lambda, e.g. `ViewNode { Text("Hello") }`.',
 };
@@ -246,9 +300,7 @@ const READ_ONCE_FIXES: Record<string, string> = {
   scaleToUnits:
     "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
   autoAnimate:
-    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`, and give `SceneView` `frameRatePolicy = if (playing) FrameRatePolicy.Continuous() else FrameRatePolicy.OnDemand()`: a paused scene sleeps, and a new name does not wake it. To keep the time where it stopped, see "Animated model with pause and resume" in `sceneview://api`.',
-  animationSpeed:
-    "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
+    'For one clip, pass `animationName = "Walk", animationSpeed = if (playing) 1f else 0f`: it pauses and resumes at the same pose.',
   sessionConfiguration:
     "Use the typed parameter instead, such as `planeFindingMode`, `focusMode` or `flashMode`: those follow state.",
 };
@@ -266,6 +318,12 @@ function locallyDeclaredNames(code: string): Set<string> {
 /** The names above and those that an import takes from another package than SceneView's. */
 function namesFromElsewhere(code: string): Set<string> {
   const names = locallyDeclaredNames(code);
+  // A local value or a function parameter can itself be callable, including a composable.
+  for (const [, value, parameter] of code.matchAll(
+    /\b(?:val|var)\s+([A-Z]\w*)\b|[(,]\s*([A-Z]\w*)\s*:(?!:)/g
+  )) {
+    names.add(value ?? parameter);
+  }
   for (const [, path, alias] of code.matchAll(
     /^\s*import\s+(?!io\.github\.sceneview\.|com\.google\.ar\.sceneform\.)([\w.]+)(?:\s+as\s+(\w+))?\s*$/gm
   )) {
@@ -593,7 +651,7 @@ const RULES: Rule[] = [
           issues.push({
             severity: "warning",
             rule: "api/shared-model-instance",
-            message: `This loop gives \`${name}\`, one \`ModelInstance\`, to several \`ModelNode\`s. They move the same entities and draw a ghost. Load one per node, inside the loop: \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.`,
+            message: `This loop gives \`${name}\`, one \`ModelInstance\`, to several \`ModelNode\`s. They move the same entities and draw a ghost. Load one per node inside the loop. From 4.88 use \`ModelNode(path)\`. Earlier versions use \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.`,
             line: lineOf(code, open + use),
           });
           break;
@@ -853,7 +911,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "composable/prefer-remember-model-instance",
           message:
-            "`modelLoader.createModelInstance()` blocks the main thread. In composables, use `rememberModelInstance(modelLoader, path)` — it loads asynchronously, returns `null` while loading, and recomposes when ready.",
+            "`modelLoader.createModelInstance()` blocks the main thread. From 4.88 use `ModelNode(path)` in the scene. For the instance use `rememberModelInstance(modelLoader, path)` and guard the result with `?.let`.",
           line: lineOf(code, index),
         });
       }
@@ -1191,27 +1249,40 @@ const RULES: Rule[] = [
     id: "api/shape-color-type",
     severity: "error",
     check(code) {
-      if (!/\bcolor\s*=/.test(code)) return [];
+      if (!/\b(?:color|backgroundColor)\s*=/.test(code)) return [];
       const wrongImport =
         /^\s*import (?:android\.graphics|io\.github\.sceneview\.math)\.Color\s*$/m.test(code);
       const issues: ValidationIssue[] = [];
       for (const call of composableCalls(code)) {
-        if (!call.names.includes("color") || call.names.includes("materialInstance")) continue;
+        if (call.names.includes("materialInstance")) continue;
         const params = call.overloads.flat().map((p) => p.name);
-        if (!params.includes("materialInstance") || !params.includes("color")) continue;
-        const color = call.args.find((arg) => /^color\s*=/.test(arg))?.replace(/^color\s*=\s*/, "");
-        if (!color) continue;
-        const otherColor =
-          /^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
-          /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
-          /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
-          (wrongImport && /^Color\b/.test(color));
-        if (!otherColor) continue;
+        const label = call.name === "TextNode";
+        if (!label && !(params.includes("materialInstance") && params.includes("color"))) continue;
+        const name = (label ? ["color", "backgroundColor"] : ["color"]).find((name) => {
+          const prefix = new RegExp(`^${name}\\s*=\\s*`);
+          const color = call.args.find((arg) => prefix.test(arg))?.replace(prefix, "");
+          if (color === "null") {
+            // A positional engine could select the node class, whose vertex color is nullable.
+            if (call.positional || call.passesEngine) return false;
+            const types = [...call.overloads, ...deprecatedOverloads(call.name)]
+              .flat()
+              .filter((p) => p.name === name);
+            return types.length > 0 && types.every((p) => p.type === "Color");
+          }
+          return (
+            color !== undefined &&
+            (/^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
+              /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
+              /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
+              (wrongImport && /^Color\b/.test(color)))
+          );
+        });
+        if (!name) continue;
         const migration = params.includes("vertexColor") ? VERTEX_COLOR_HINT : "";
         issues.push({
           severity: "error",
           rule: "api/shape-color-type",
-          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`color = Color.Red\` or \`color = Color(0xFFFF0000)\`.${migration}`,
+          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`${name} = Color.Red\` or \`${name} = Color(0xFFFF0000)\`.${migration}`,
           line: call.line,
         });
       }
@@ -1520,7 +1591,7 @@ const RULES: Rule[] = [
           severity: "error",
           rule: "api/remember-model-missing-loader",
           message:
-            "`rememberModelInstance` requires a `ModelLoader`. Add `val modelLoader = rememberModelLoader(engine)` and pass it as the first parameter.",
+            "`rememberModelInstance` requires a `ModelLoader`. Use `rememberModelInstance(modelLoader, path)` in the scene, or simply `ModelNode(path)` from 4.88. Outside the scene use `val modelLoader = rememberModelLoader(engine)`.",
           line: lineOf(code, call.start),
         });
       }
@@ -1799,8 +1870,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `SurfaceType.TextureView`: an entry that sounds right and does not exist. Enums and sealed
-    // types are the closed lists of the API, so what follows the dot is known.
+    // `SurfaceType.TextureView`: an entry that sounds right and does not exist.
     id: "symbols/unknown-choice",
     severity: "error",
     check(code) {
@@ -1836,18 +1906,34 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       const otherNames = namesFromElsewhere(blanked);
       const value = /(?<![=!<>])=\s*(([A-Z]\w*)\.([A-Z]\w*))[^\S\n]*(?=[,)}\n]|$)/g;
-      return [...blanked.matchAll(value)].flatMap(([whole, written, type, entry], index, all) => {
-        const at = all[index]?.index ?? 0;
-        const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
-        const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
-        if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
-        return {
-          severity: "error" as const,
-          rule: "symbols/class-as-value",
-          message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
-          line: lineOf(code, at + whole.indexOf(written)),
-        };
-      });
+      const issues = [...blanked.matchAll(value)].flatMap(
+        ([whole, written, type, entry], index, all) => {
+          const at = all[index]?.index ?? 0;
+          const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
+          const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
+          if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
+          return {
+            severity: "error" as const,
+            rule: "symbols/class-as-value",
+            message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
+            line: lineOf(code, at + whole.indexOf(written)),
+          };
+        }
+      );
+      if (!otherNames.has("AssetLoadState")) {
+        const check =
+          /(?:[!=]==?\s*AssetLoadState\.Failed(?=\s*(?:[)}&|;]|$))|(?:^|[\n{;,])\s*AssetLoadState\.Failed\s*->)/g;
+        for (const match of blanked.matchAll(check)) {
+          issues.push({
+            severity: "error",
+            rule: "symbols/class-as-value",
+            message:
+              "Match failures with `is AssetLoadState.Failed` and read `state.error`. Include `else` in a `when` expression for future states.",
+            line: lineOf(code, match.index + match[0].indexOf("AssetLoadState")),
+          });
+        }
+      }
+      return issues;
     },
   },
 
@@ -1955,7 +2041,7 @@ const RULES: Rule[] = [
           if (/^\s*\{\s*(?:\w+|\(.*?\))(?:\s*:[^,{}>]+)?\s*,[^{}>]*->/.test(lambda))
             messages.push(
               name === "ARSceneView"
-                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onTapOnPlane = { hit, plane -> … }`."
+                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onPlaneTap = { hit, plane -> … }`."
                 : "`onTap` receives one `SceneTap`: `onTap = { hit -> … }`, with `hit.x`, `hit.y`, `hit.node` and `hit.worldPosition`."
             );
           if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda))
@@ -1991,9 +2077,42 @@ const RULES: Rule[] = [
           severity: "error" as const,
           rule: "api/model-node-apply",
           message:
-            "The ModelNode composable returns Unit. Pass properties to the call, for example `ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false })`.",
+            "The ModelNode composable returns Unit. From 4.88 use `ModelNode(path, isEditable = true, apply = { isScaleEditable = false })`. The instance form also takes `apply`.",
           line: call.line,
         }));
+    },
+  },
+
+  {
+    id: "api/hotspot-scope",
+    severity: "error",
+    check(code) {
+      if (!code.includes("Hotspot")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const calls = composableCalls(code);
+      return calls.flatMap((call): ValidationIssue[] => {
+        if (call.name !== "Hotspot" || /\.\s*$/.test(blanked.slice(0, call.start))) return [];
+        // Only judge a direct, known receiver. An intervening with(scope), an extension or a
+        // named content argument may itself supply a ModelScope.
+        const close = enclosingBlockEnd(blanked, call.start);
+        const parent = calls.find((outer) => outer.lambdaClose === close);
+        if (!parent) return [];
+        const blocks = trailingParameters(parent);
+        const excludesHotspot = (p?: Parameter) => {
+          const scope = /^\(?@Composable (\w+Scope)\.\(/.exec(p?.type ?? "")?.[1];
+          return scope && membersOfClass(scope)?.has(call.name) === false;
+        };
+        if (!blocks.length || !blocks.every(excludesHotspot)) return [];
+        return [
+          {
+            severity: "error",
+            rule: "api/hotspot-scope",
+            message:
+              "`Hotspot` needs a `ModelScope`. Declare it directly inside `ModelNode(…) { }` or `AutoPlacementScene(fileLocation = path) { }`.",
+            line: call.line,
+          },
+        ];
+      });
     },
   },
 
@@ -2029,6 +2148,42 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
+        if (
+          /^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "") ||
+          readsMissingIt(code, call)
+        ) {
+          const blocks = trailingParameters(call);
+          if (
+            blocks[0] &&
+            blocks.every((p) => /^\(*(?:@Composable )?(?:\w+\.)?\(\)->/.test(p?.type ?? ""))
+          ) {
+            const hint =
+              (parameters.has("onState")
+                ? " Observe loading with `onState = { state -> … }`."
+                : "") +
+              (parameters.has("onPartTap")
+                ? " Handle a part tap with `onPartTap = { hit -> … }`."
+                : "") +
+              (parameters.has("onOpenChange")
+                ? " Run code on a tap with `onClick = { … }`. Hear a note open and close with `onOpenChange = { open -> … }`."
+                : "");
+            report(
+              `The trailing block of \`${call.name}\` takes no parameter (\`${declared(blocks[0])}\`).${hint}`
+            );
+          }
+        }
+        if (
+          FILE_CALLS.has(call.name) &&
+          call.args.some(
+            (arg, index) =>
+              (index === 0 && arg === "null") ||
+              /^(fileLocation|modelInstance|splatCloud|assetReady)\s*=\s*null$/.test(arg)
+          )
+        ) {
+          report(
+            `\`${call.name}\` requires a non-null argument. Guard a nullable value with \`?.let\`.`
+          );
+        }
         if (isNode && call.passesEngine && !parameters.has("engine")) {
           report(
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
@@ -2048,8 +2203,19 @@ const RULES: Rule[] = [
             );
           }
         }
+        const fixedLabel = (name: string) =>
+          call.name === "TextNode" &&
+          ["fontSize", "textColor", "heightMeters", "widthMeters"].includes(name);
+        if (
+          call.names.some(fixedLabel) ||
+          (call.name === "TextNode" && call.positional > 1 && /^[\d.]+f?$/.test(call.args[1]))
+        ) {
+          report(
+            '`TextNode` fits its text since 4.88. Write `TextNode("Hi", color = Color.Red, height = 0.2f)`, with a Compose color for `textColor` and `backgroundColor`, and meters for `height` and `maxWidth`, which replace `fontSize`, `heightMeters` and `widthMeters`.'
+          );
+        }
         for (const name of call.names) {
-          if (parameters.has(name) || (isNode && name === "engine")) continue;
+          if (parameters.has(name) || (isNode && name === "engine") || fixedLabel(name)) continue;
           // Only deprecated overloads take these arguments. Their own rules explain the migration.
           if (name === "windowManager" && call.name === "ViewNode") continue;
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
@@ -2065,11 +2231,17 @@ const RULES: Rule[] = [
             continue;
           }
           const hint =
-            name === "childNodes"
-              ? ` ${DECLARE_NODES}`
-              : name === "planeDetection" && call.name === "ARSceneView"
-                ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
-                : didYouMean(name, parameters);
+            call.name === "ModelNode" && name === "onTap"
+              ? " To tap a part, use `onPartTap = { hit -> hit.part.setColor(Color.Red) }` with a path (4.88+) or an instance."
+              : call.name === "SplatNode" &&
+                  parameters.has("fileLocation") &&
+                  ["splatCount", "shownSplats", "apply", "cameraPositionProvider"].includes(name)
+                ? " Use `rememberSplatCloud(path)?.let { SplatNode(it, centerOrigin = Position(0f), …) }` to keep the path form's centering."
+                : name === "childNodes"
+                  ? ` ${DECLARE_NODES}`
+                  : name === "planeDetection" && call.name === "ARSceneView"
+                    ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
+                    : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
       }
@@ -2090,6 +2262,33 @@ const RULES: Rule[] = [
         if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
         const missing = missingArguments(call);
         if (!missing?.length) continue;
+        if (
+          FILE_CALLS.has(call.name) &&
+          missingFrom(call, call.overloads).some(
+            (args) => args.length === 1 && args[0].name === "fileLocation"
+          )
+        ) {
+          const full = call.overloads.find(
+            (params) =>
+              params[0].name !== "fileLocation" &&
+              call.names.every((name) => params.some((p) => p.name === name))
+          );
+          const alternative = full
+            ? " The full form takes " +
+              full
+                .filter((p) => !p.optional)
+                .map((p) => `\`${declared(p)}\``)
+                .join(" and ") +
+              "."
+            : "";
+          issues.push({
+            severity: "error",
+            rule: "symbols/missing-argument",
+            message: `Missing \`fileLocation: String\`. From 4.88 use \`${call.name}(fileLocation = path)\`.${alternative}`,
+            line: call.line,
+          });
+          continue;
+        }
         const list = missing.map((parameter) => `\`${declared(parameter)}\``);
         const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
         issues.push({

@@ -14,6 +14,8 @@ internal data class SplatOrderUpload(
     val isSorted: Boolean = true,
     val detailBudget: Int = Int.MAX_VALUE,
     val level: SplatLevel? = null,
+    /** Mask applied by this order. Merged levels already contain only the selected splats. */
+    val shown: BooleanArray? = null,
 )
 
 /**

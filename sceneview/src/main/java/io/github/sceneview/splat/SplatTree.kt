@@ -10,34 +10,31 @@ import kotlin.math.sqrt
  * A cloud that can be drawn with any number of splats and still look whole, only softer.
  *
  * Leaving splats out opens holes: each one covers a few pixels, and a tenth of them is a cloud of
- * specks. Here a budget of N draws N splats that stand for **all** of them: neighbours are merged
- * into one larger splat with their mean position, shape and colour, so the surface stays closed
+ * specks. Here a budget of N draws N splats that stand for **all** of them: neighbors are merged
+ * into one larger splat with their mean position, shape and color, so the surface stays closed
  * and what goes is the detail.
  *
  * ### How
  *
- * - The splats are put in the order of a Z-order curve, where neighbours in space are neighbours
+ * - The splats are put in the order of a Z-order curve, where neighbors in space are neighbors
  *   in the list. The cells of the curve make a binary tree whose every node is a **range** of that
  *   list, split at one position; a position splits one node only, so the whole tree is that order
  *   plus one number per position.
  * - Each split has an error: how much would be lost by drawing its range as one splat, its size
- *   times how much its colours differ. [splits] holds them worst first. The first N − 1 cut the
+ *   times how much its colors differ. [splits] holds them worst first. The first N − 1 cut the
  *   list in N ranges, and [merge] turns each into a splat. Detail goes first where it shows least.
  *
  * ### Cost
  *
- * Nothing of the cloud is copied: 8 bytes per splat, and only once a budget leaves splats out.
- * [merge] reads the cloud once. Built and used off the main thread, by one sort at a time.
- *
- * Fewer splats are cheaper for the vertex stage and the sort, not for the blending: a closed
- * surface has the same pixels to fill whatever it is made of. On the scan of the Photographic 3D
- * demo at 1080 x 2400, 8 192 merged splats blend three quarters of the pixels of the 232 483.
+ * The tree stores two integers per splat (8 bytes), allocated on the first merge. Building the
+ * tree and merging both run off the main thread, one sort at a time. Fewer splats reduce vertex
+ * and sorting costs. [SplatViewpoint] estimates pixel coverage separately.
  *
  * @param keys Scratch of at least `cloud.count` longs, free to use during the construction only.
  */
 internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongArray(cloud.count)) {
 
-    /** Every splat once, neighbours in space next to each other. */
+    /** Every splat once, neighbors in space next to each other. */
     private val order: IntArray
 
     /** Every position that splits a node of the tree, `1 until count`, the worst loss first. */
@@ -142,7 +139,7 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
      */
     private inner class Errors(private val keys: LongArray, private val errors: FloatArray) {
         // weight, weight·position (3), weight·|position|² with the splat's own spread,
-        // weight·colour (3), weight·|colour|²: one row per depth and side.
+        // weight·color (3), weight·|color|²: one row per depth and side.
         private val sums = Array(2 * (Long.SIZE_BITS + 1)) { DoubleArray(9) }
 
         /** @return the error of `[from, to)`, whose sums are left in the row of [depth] and [side]. */
@@ -320,7 +317,7 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
             val s = size * 3
             for (axis in 0 until 3) scales[s + axis] = sqrt(max(spread.values[axis], 0.0)).toFloat()
             // The light the range hides, spread over the face of the merged splat. Over 1 it does
-            // not fit under it: the splat grows instead, and closes the gap to its neighbours.
+            // not fit under it: the splat grows instead, and closes the gap to its neighbors.
             val coverage = weight / max(faceOf(scales, s), MIN_WEIGHT)
             if (coverage > 1.0) {
                 val growth = sqrt(min(coverage, MAX_GROWTH)).toFloat()
@@ -334,7 +331,7 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
             writeRotation(axes, rotations, size * 4)
         }
 
-        /** Adds `share · (R·S²·Rᵀ + d·dᵀ)` to [spread], `d` from the mean to the splat's centre. */
+        /** Adds `share · (R·S²·Rᵀ + d·dᵀ)` to [spread], `d` from the mean to the splat's center. */
         private fun addSpread(splat: Int, share: Double) {
             val q = splat * 4
             val x = cloud.rotations[q].toDouble()
@@ -365,7 +362,7 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
         private const val MAX_AXIS_BITS = 21
 
         /**
-         * What a range of one colour still loses, next to one whose colours differ by 1: without it
+         * What a range of one color still loses, next to one whose colors differ by 1: without it
          * a plain wall would come down to a handful of splats and lose its outline.
          */
         private const val CONTRAST_FLOOR = 0.15

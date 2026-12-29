@@ -13,8 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The first time a URL is loaded its bytes are persisted under a cache directory and reused on
  * every subsequent load — no repeated downloads, instant offline reuse. Entries are keyed by the
- * full URL; since 3D asset files are immutable there is no invalidation to worry about. Call
- * [clear] to reclaim disk space.
+ * full URL. Loaders can discard an unreadable response so the next attempt downloads the file
+ * again. Call [clear] to reclaim disk space.
  *
  * It is wired into [FileLoader.loadFileBuffer], so every http(s) model, environment and texture
  * load goes through it automatically. Set [enabled] to `false` to bypass it entirely.

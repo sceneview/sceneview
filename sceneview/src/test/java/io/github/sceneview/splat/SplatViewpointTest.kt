@@ -47,6 +47,19 @@ class SplatViewpointTest {
     }
 
     @Test
+    fun `moving the padded viewport changes which splats cost pixels`() {
+        val camera = camera()
+        val left = splat(-1.2f, 0f, -1f)
+        val top = splat(0f, 0.9f, -1f)
+        assertEquals(0.0, camera.pixels(left), 0.0)
+        assertTrue(camera.pixels(top) > 0)
+        assertTrue(camera.set(identity, 1f, 1f, 1000, 1000, offsetX = 0.5f, offsetY = 0.5f))
+        assertTrue(camera.pixels(left) > 0)
+        assertEquals(0.0, camera.pixels(top), 0.0)
+        assertFalse(camera.set(identity, 1f, 1f, 1000, 1000, offsetX = 0.5f, offsetY = 0.5f))
+    }
+
+    @Test
     fun `a splat in the face of the camera takes the screen, not more`() {
         assertEquals(1e6, camera().pixels(splat(0f, 0f, -0.01f, scale = 1f)), 0.1)
     }
@@ -90,6 +103,22 @@ class SplatViewpointTest {
         }
 
         assertEquals(1.0, camera().pixels(cloud) / all, 0.05)
+    }
+
+    @Test
+    fun `a regular mask cannot hide every sample of a visible scan`() {
+        val count = SplatViewpoint.SAMPLED * 4
+        val cloud = scan(count).apply {
+            for (i in positions.indices) positions[i] = if (i % 3 == 2) -1f else 0f
+            scales.fill(0.01f)
+            opacities.fill(1f)
+        }
+        val camera = camera()
+        val all = camera.pixels(cloud)
+        for (offset in 0..3) {
+            val mask = BooleanArray(count) { it % 4 == offset }
+            assertEquals(all / 4, camera.pixels(cloud, mask), 0.1)
+        }
     }
 
     private fun SplatCloud.part(from: Int, to: Int) = SplatCloud(

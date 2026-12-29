@@ -140,9 +140,9 @@ internal class SplatDetailGovernor(
 
     /**
      * Call on each frame-loop tick: whether the backend should be sampled on this one. Opens a
-     * new judgement when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
+     * new judgment when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
      * [pixelBudget] starts to shorten the splats: the camera came closer, and a phone that can
-     * should not wait for its picture. A judgement under way starts again when that changes: its
+     * should not wait for its picture. A judgment under way starts again when that changes: its
      * samples are of frames that drew something else.
      */
     fun wantsSample(nowNanos: Long, isLimitedByPixels: Boolean = false): Boolean {
@@ -160,7 +160,7 @@ internal class SplatDetailGovernor(
     }
 
     /**
-     * After a sample that ended a judgement: how long to wait before asking the scene for a
+     * After a sample that ended a judgment: how long to wait before asking the scene for a
      * frame, so that a budget held by slow samples is judged again without anyone touching the
      * screen. `-1` when there is nothing to retry: the budget was not held by slowness, or it
      * was retried [SLOW_HOLD_RETRIES] times already (a change of budget starts the count again).
@@ -204,7 +204,7 @@ internal class SplatDetailGovernor(
         val judgedPixels = pixels.value
         setLeastPixels()
         if (pixels.value > judgedPixels) {
-            // Proven enough for a step towards closed surfaces: nothing else before that is timed.
+            // Proven enough for a step toward closed surfaces: nothing else before that is timed.
             trial = null
             latencyBeforeCut = 0L
             judgeAgain()
@@ -401,7 +401,7 @@ internal class SplatDetailGovernor(
         /**
          * How long a budget that holds is left alone before it is judged again. Longer than the
          * settle frames a render-on-demand scene draws after its last activity plus the longest
-         * wait for a sample, or the end of one judgement would open the next and the scene would
+         * wait for a sample, or the end of one judgment would open the next and the scene would
          * never park.
          */
         const val WATCH_INTERVAL_NANOS = 1_000_000_000L

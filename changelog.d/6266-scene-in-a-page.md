@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **A scene no longer erases the page around it on Android 11 and earlier ([#6266](https://github.com/sceneview/sceneview/pull/6266)).** A `SceneView` or an `ARSceneView` that filled part of a page turned the rest black: the background and all that the app drew before the scene were gone. Only the default `SurfaceType.Surface` was affected, outside a `Card` or another clip. A `Modifier.clipToBounds()` you added for this can go.

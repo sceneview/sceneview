@@ -84,14 +84,9 @@ private const val QA_SPIN_DEGREES = 0f
 /** The stand turns once every 20 s, slowly enough to look at a shape as it passes. */
 private const val SPIN_DEGREES_PER_SECOND = 18f
 
-/**
- * Tessellation of the round shapes, set once at creation: the library defaults (24 sides) show
- * their facets on the silhouette of a mirror finish at this size.
- */
-private const val ROUND_SEGMENTS = 48
+/** The capsule has a fixed tessellation. The other round shapes adapt to the viewport. */
+private const val CAPSULE_SEGMENTS = 48
 
-/** The rim of the stand spans the screen: more sides than the shapes. */
-private const val STAND_SEGMENTS = 128
 private const val STAND_ROUGHNESS = 0.5f
 private val STAND_COLOR_DARK = Color(0xFF56607A)
 
@@ -244,7 +239,6 @@ fun GeometryDemo(onBack: () -> Unit) {
                     CylinderNode(
                         radius = GeometryLayout.STAND_RADIUS,
                         height = GeometryLayout.STAND_THICKNESS,
-                        sideCount = STAND_SEGMENTS,
                         color = if (isDark) STAND_COLOR_DARK else Color.White,
                         roughness = STAND_ROUGHNESS,
                         position = Position(y = -GeometryLayout.STAND_THICKNESS / 2f),
@@ -415,8 +409,6 @@ private fun SceneScope.GeometryShapes(
     if (GeometryShape.Sphere in visibleShapes) {
         SphereNode(
             radius = GeometryLayout.SPHERE_RADIUS,
-            stacks = ROUND_SEGMENTS,
-            slices = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Sphere),
             position = GeometryLayout.position(GeometryShape.Sphere),
         )
@@ -425,7 +417,6 @@ private fun SceneScope.GeometryShapes(
         CylinderNode(
             radius = GeometryLayout.CYLINDER_RADIUS,
             height = GeometryLayout.CYLINDER_HEIGHT,
-            sideCount = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Cylinder),
             position = GeometryLayout.position(GeometryShape.Cylinder),
         )
@@ -434,7 +425,6 @@ private fun SceneScope.GeometryShapes(
         ConeNode(
             radius = GeometryLayout.CONE_RADIUS,
             height = GeometryLayout.CONE_HEIGHT,
-            sideCount = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Cone),
             position = GeometryLayout.position(GeometryShape.Cone),
         )
@@ -443,8 +433,6 @@ private fun SceneScope.GeometryShapes(
         TorusNode(
             majorRadius = GeometryLayout.TORUS_MAJOR_RADIUS,
             minorRadius = GeometryLayout.TORUS_MINOR_RADIUS,
-            majorSegments = ROUND_SEGMENTS,
-            minorSegments = ROUND_SEGMENTS / 2,
             materialInstance = materials.getValue(GeometryShape.Torus),
             position = GeometryLayout.position(GeometryShape.Torus),
         )
@@ -453,7 +441,7 @@ private fun SceneScope.GeometryShapes(
         CapsuleNode(
             radius = GeometryLayout.CAPSULE_RADIUS,
             height = GeometryLayout.CAPSULE_HEIGHT,
-            sideSlices = ROUND_SEGMENTS,
+            sideSlices = CAPSULE_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Capsule),
             position = GeometryLayout.position(GeometryShape.Capsule),
             rotation = GeometryLayout.rotation(GeometryShape.Capsule),

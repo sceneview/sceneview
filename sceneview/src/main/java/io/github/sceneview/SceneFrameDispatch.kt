@@ -1,8 +1,11 @@
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
+import io.github.sceneview.node.GroundFit
+import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SplatNode
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -73,12 +76,15 @@ import java.util.concurrent.atomic.AtomicInteger
 class SceneFrameDispatch {
     private var planRoots: List<Node>? = null
     private var planEpoch = 0
+    private val grounds = mutableListOf<GroundFit>()
+    private val splats = mutableListOf<SplatNode>()
 
     /** The plan: one `kind to node` pair per step. Replaced as a whole, never edited. */
     private var steps: List<Pair<Byte, Node>> = emptyList()
 
     /** Set while [dispatch] runs, so a re-entrant call falls back to the plain walk. */
     private var dispatching = false
+    private val roundShapes = RoundShapeDetail()
 
     /**
      * Same effect as `roots.forEach { it.onFrame(frameTimeNanos) }`, at the cost of the nodes
@@ -102,21 +108,30 @@ class SceneFrameDispatch {
         dispatching = true
         try {
             replay(roots, epoch, frameTimeNanos)
+            roundShapes.update()
+            // Measure after every caster has moved, even when ShadowGround() was declared first.
+            for (index in grounds.indices) {
+                val fit = grounds[index]
+                if (fit.ground.isDestroyed) continue
+                if (FrameDispatchEpoch.current == epoch || isStillInTree(fit.ground, roots)) fit.update()
+            }
         } finally {
             dispatching = false
         }
     }
 
-    /**
-     * Call once the camera is where this frame is drawn from, when that comes after [dispatch]:
-     * how far the splats of a cloud reach depends on it.
-     */
-    internal fun onCameraPlaced() = steps.forEach { (_, node) -> (node as? SplatNode)?.fitReach() }
+    /** Recheck only the clouds after framing or orbit places the camera for this frame. */
+    internal fun onCameraPlaced() {
+        for (index in splats.indices) splats[index].fitReach()
+    }
 
     /** Lets go of every node. A node kept alive by its owner must not be kept by its old scene. */
     fun clear() {
         planRoots = null
         steps = emptyList()
+        grounds.clear()
+        splats.clear()
+        roundShapes.clear()
     }
 
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
@@ -160,19 +175,25 @@ class SceneFrameDispatch {
         node.parent != null || roots.any { it === node }
 
     private fun build(roots: List<Node>, epoch: Int) {
-        steps = buildList { roots.forEach { plan(it) } }
+        grounds.clear()
+        splats.clear()
+        roundShapes.clear()
+        steps = buildList { roots.forEach { plan(it, roots) } }
         planRoots = roots
         planEpoch = epoch
         buildCount++
     }
 
-    private fun MutableList<Pair<Byte, Node>>.plan(node: Node) {
+    private fun MutableList<Pair<Byte, Node>>.plan(node: Node, roots: List<Node>) {
+        if (node is ShadowGroundNode && node.automatic) grounds.add(GroundFit(node, roots))
+        if (node is SplatNode) splats.add(node)
         if (node.overridesOnFrame) {
             add(FRAME_STEP_OVERRIDE to node)
             return
         }
+        if (node is GeometryNode && node.adaptiveDetail) roundShapes.add(node)
         if (node.hasSmoothTransform) add(FRAME_STEP_SMOOTH to node)
-        node.childNodes.forEach { plan(it) }
+        node.childNodes.forEach { plan(it, roots) }
         if (node.hasFrameCallbacks) add(FRAME_STEP_CALLBACKS to node)
     }
 }

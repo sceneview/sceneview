@@ -13,15 +13,20 @@ From the repository root, with **JDK 21** (Android Studio's bundled JBR 21 works
 
 Or open the repository in Android Studio and run the `samples.android-starter` configuration.
 
-The whole app is [`MainActivity.kt`](src/main/java/io/github/sceneview/sample/starter/MainActivity.kt):
+The whole app is [`MainActivity.kt`](src/main/java/io/github/sceneview/sample/starter/MainActivity.kt). Loading by path needs SceneView 4.88 or later.
 
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize()) {
-    rememberModelInstance(modelLoader, MODEL_URL)?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = false)
-    }
+    ModelNode(
+        MODEL_URL,
+        autoAnimate = false,
+        scaleToUnits = 1f,
+        onPartTap = { it.part.setColor(Color.Red) },
+    )
 }
 ```
+
+Tap part of the car to paint it red (`androidx.compose.ui.graphics.Color`). On a model with a Walk clip, add `animationName = "Walk"`. Use `apply` for setup that runs once per node. The same call accepts `onState` for loading, availability and the cause of a failure.
 
 ## Use it in your own app
 
@@ -35,7 +40,7 @@ Gradle properties. The consumer-floor CI also tests that legacy configuration.
 
 For an existing app:
 
-1. Add the published artifact, at the version shown in the [repository README](../../README.md#quick-start),
+1. Add the published artifact, at version 4.88 or later,
    instead of `project(":sceneview")`:
 
    ```kotlin

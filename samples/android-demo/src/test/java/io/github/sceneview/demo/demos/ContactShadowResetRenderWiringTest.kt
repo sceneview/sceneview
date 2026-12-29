@@ -83,12 +83,8 @@ class ContactShadowResetRenderWiringTest {
     }
 
     @Test
-    fun comparisonLabelsAreMadeAgainAtTheSizeOfTheSurface() {
+    fun comparisonLabelsFollowTheSizeOfTheSurface() {
         val labels = source.substringAfter("private fun SceneScope.ComparisonLabels(").substringBefore("\n}\n")
-        assertTrue("The label's size must come from `width`.", labels.contains("widthMeters = width,"))
-        assertTrue(
-            "From the floor to the wall the labels grow: `width` belongs in their key.",
-            Regex("""key\(width, [^)]*\) \{\s*TextNode\(""").containsMatchIn(labels),
-        )
+        assertTrue("From the floor to the wall the labels grow with `width`.", labels.contains("maxWidth = width,"))
     }
 }

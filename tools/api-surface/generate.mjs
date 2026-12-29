@@ -7,9 +7,9 @@ import { isExtraCall, key, parseDumps } from "./dump.mjs";
 
 export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
-  `SceneScope ARSceneScope NodeScope SurfaceType SceneCameraState SceneTap ARTap PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
+  `SceneScope ARSceneScope NodeScope ModelScope SurfaceType SceneCameraState SceneTap ARTap PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
 AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
-Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
+Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState AssetLoadState
 Node ModelNode CameraNode AnchorNode ARCameraNode
 io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );
@@ -66,7 +66,7 @@ function select(source, exclusions) {
   for (const x of source.items) {
     if (x.hidden) continue;
     if (x.kind === "fun") {
-      if (!calls.has(x.name) && !/(Scene|Node)Scope$/.test(x.owner) && !isExtraCall(x.owner, x.name))
+      if (!calls.has(x.name) && !/(Scene|Node|Model)Scope$/.test(x.owner) && !isExtraCall(x.owner, x.name))
         continue;
       if (exclusions.includes(key(x))) continue;
       // The inline reified overload has no JVM ABI entry to verify, nor to read its type from.

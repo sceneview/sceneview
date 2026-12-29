@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -77,6 +78,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
+import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.ProvideHotspots
@@ -91,10 +93,10 @@ import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.SceneRenderer
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
-import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.ar.arcore.imagePixels
@@ -651,11 +653,14 @@ internal fun planeDepthConfigurationKey(
  * @param onTap                    A confirmed single tap, including a miss. See [ARTap] for the
  *                                 node, world position and plane. For example, with a state list
  *                                 of anchors: `onTap = { it.createAnchorOrNull()?.let(anchors::add) }`.
- *                                 A node blocks the plane behind it. Runs after [onGestureListener].
- * @param onTapOnPlane             Only confirmed taps on a tracked plane within five metres and
+ *                                 A visible, touchable node blocks the plane behind it.
+ *                                 Runs after [onGestureListener].
+ * @param onPlaneTap               Only confirmed taps on a tracked plane within five meters and
  *                                 inside its polygon. Runs after [onTap] with the same ARCore hit.
  *                                 Use `plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING` for floors
  *                                 and tables. Neither callback creates anchors on its own.
+ *                                 Each must stay enabled from finger down to confirmation.
+ *                                 Pausing the AR session cancels pending taps, including part taps.
  * @param onGestureListener        The first finger picks the node for a drag, twist or pinch.
  *                                 An empty-space tap still reports a null node.
  * @param onTouchEvent             The original event and the hit at its current position. Return
@@ -787,7 +792,7 @@ fun ARSceneView(
     planeDepthOcclusion: Boolean = true,
     objectExposure: Float = 0f,
     onTap: ((hit: ARTap) -> Unit)? = null,
-    onTapOnPlane: ((hit: ARHitResult, plane: Plane) -> Unit)? = null,
+    onPlaneTap: ((hit: ARHitResult, plane: Plane) -> Unit)? = null,
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -1279,14 +1284,7 @@ fun ARSceneView(
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    if (onTap != null || onTapOnPlane != null) {
-        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
-            val session = arCore.session
-            if (session != null && !session.isClosed && session.isResumed) {
-                dispatchARTap(down, hit, session.frame, onTap, onTapOnPlane)
-            }
-        }
-    }
+    ARTapEffect(gestureDetector, lifecycle, { arCore.session }, view::motionEventToRay, onTap, onPlaneTap)
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }
@@ -1301,7 +1299,7 @@ fun ARSceneView(
     val touchDispatcher = remember(gestureDetector) {
         arTouchDispatcher(
             gestureDetector,
-            { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            { event -> currentCollisionSystem.value.hitTest(event) },
             { event, hitResult -> currentOnTouchEvent.value?.invoke(event, hitResult) == true },
         )
     }
@@ -1319,7 +1317,7 @@ fun ARSceneView(
 
     // AR's clock is the camera, not the scene, so it does not use the dirty-flag gate that
     // [io.github.sceneview.SceneView] runs on — an AR view is never idle in the sense that one is,
-    // and its loop must never park: `session.update()` is what drives tracking, anchor resolution
+    // and its loop must stay awake with a surface. `session.update()` drives tracking, anchor resolution
     // and plane detection, and skipping it would stall the session rather than save power. What it
     // *can* skip is drawing the same picture twice.
     //
@@ -1352,9 +1350,9 @@ fun ARSceneView(
     // Starts the [STALE_CAMERA_COVER_TIMEOUT_NANOS] cap on waiting for a newer image.
     val coverResetFirstPresentNanos = remember(sceneRenderer, cameraStream) { AtomicLong(0L) }
 
-    // Virtual content changing between two camera images (#3108). The AR loop never parks — a live
-    // camera feed is never idle — so this gate is used for one thing only: the GPU submit. Without
-    // it `shouldPresent` was the ARCore timestamp alone, so a node animation, a material swap or a
+    // Virtual content changing between two camera images (#3108). A live camera feed is never
+    // idle, so this gate controls only the GPU submit. Without it `shouldPresent` was the ARCore
+    // timestamp alone, so a node animation, a material swap or a
     // `requestRender()` that landed between two images was simply not drawn, and the virtual
     // content ran at the *sensor's* rate. Invisible in `LATEST_CAMERA_IMAGE` on a bright scene,
     // where a new timestamp arrives nearly every vsync — and plainly visible the moment the sensor
@@ -1397,6 +1395,7 @@ fun ARSceneView(
     // Wire resize and surface callbacks — AR needs additional display geometry + plane renderer.
     SideEffect {
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
+        sceneRenderer.onSurfaceReady = { arFramesOwed.set(1) }
         sceneRenderer.onSurfaceResized = { width, height ->
             cameraNode.updateProjection()
             arCore.session?.setDisplayGeometry(display.rotation, width, height)
@@ -1448,20 +1447,28 @@ fun ARSceneView(
         }
     }
 
-    // The loop outlives a change of camera, environment or main light. Update the camera the
+    // The loop outlives a change of loader, camera, environment or main light. Update the camera the
     // view actually uses. The old camera or environment may already be destroyed.
+    val currentModelLoader by rememberUpdatedState(modelLoader)
     val currentCameraNode by rememberUpdatedState(cameraNode)
     val currentEnvironment by rememberUpdatedState(environment)
     val currentMainLightNode by rememberUpdatedState(mainLightNode)
     val currentBaselineColorRef by rememberUpdatedState(baselineMainLightColorRef)
     val currentBaselineIntensityRef by rememberUpdatedState(baselineMainLightIntensityRef)
     LaunchedEffect(engine, renderer, view, scene, cameraStream) {
+        val destroyQueue = EngineDestroyQueue.of(engine)
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
         while (true) {
             // Paused: park until ON_RESUME, then render on the very next vsync. Never poll here —
             // a 16 ms poll kept the main thread waking ~60x/s in the background (#5330).
             if (awaitHostResumed(isResumed)) lastFrameTimeNanos = 0L
+            // With no swap chain renderFrame skips even session.update(). Only destroys need ticks.
+            if (!sceneRenderer.isAttached && destroyQueue.size == 0) {
+                snapshotFlow { sceneRenderer.isAttached || destroyQueue.size > 0 }.first { it }
+                lastFrameTimeNanos = 0L
+                continue // The host may have paused while we waited.
+            }
             withFrameNanos { frameTimeNanos ->
                 // A lifecycle pause can arrive between queuing this vsync and running it.
                 if (!isResumed.value) return@withFrameNanos
@@ -1563,7 +1570,7 @@ fun ARSceneView(
                     // Before any node's onFrame, as in SceneView: animator commits then reindex
                     // nothing under the nodes' cached transform handles.
                     engine.sortTransformsIfUnsorted()
-                    modelLoader.updateLoad()
+                    currentModelLoader.updateLoad()
                     frameDispatch.dispatch(childNodes, frameTimeNanos)
 
                     // A drag / twist / pinch of an AR object still coasting after release: one
@@ -1594,7 +1601,7 @@ fun ARSceneView(
                                 // Not `progress < 1f`: a loader that was never asked for an async
                                 // load reports 0, which reads as "loading" forever — see
                                 // [io.github.sceneview.loaders.ModelLoader.isLoading].
-                                modelLoader.isLoading
+                                currentModelLoader.isLoading
                     )
                 }
 
@@ -1653,28 +1660,31 @@ fun ARSceneView(
     // white screen in light theme on the 3D Scan live view. Once the surface is up, the SurfaceView
     // punches its hole through this ground; a translucent view keeps whatever is composed beneath.
     Box(modifier = if (isOpaque) modifier.background(Color.Black) else modifier) {
-        when (surfaceType) {
-            // Clipped as in SceneView: up to Android 11, the hole of a SurfaceView would erase all
-            // that the app drew before the scene.
-            SurfaceType.Surface -> AndroidView(
-                modifier = Modifier.fillMaxSize().clipToBounds(),
-                factory = { ctx ->
-                    SurfaceView(ctx).also { sv ->
-                        sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                    }
-                },
-                update = {}
-            )
+        // The factory attaches one renderer. Keep the models outside its lifetime.
+        key(sceneRenderer) {
+            when (surfaceType) {
+                // Clipped as in SceneView: up to Android 11, the hole of a SurfaceView would erase all
+                // that the app drew before the scene.
+                SurfaceType.Surface -> AndroidView(
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                    factory = { ctx ->
+                        SurfaceView(ctx).also { sv ->
+                            sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
+                        }
+                    },
+                    update = {}
+                )
 
-            SurfaceType.TextureSurface -> AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    TextureView(ctx).also { tv ->
-                        sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                    }
-                },
-                update = {}
-            )
+                SurfaceType.TextureSurface -> AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        TextureView(ctx).also { tv ->
+                            sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
+                        }
+                    },
+                    update = {}
+                )
+            }
         }
 
         // ── DSL content ───────────────────────────────────────────────────────────────────────────────
@@ -1782,7 +1792,7 @@ private const val NOMINAL_INERTIA_FRAME_SECONDS = 1f / 60f
  * `surface-container`, dark-scheme value (`DESIGN.md`), in both themes: the cover stands in for
  * the camera image, and the coaching scrim and its dark-scheme accents ([CoachColors]) sit on it.
  */
-private val CameraStartupCoverColor = Color(0xFF1D2026)
+internal val CameraStartupCoverColor = Color(0xFF1D2026)
 
 /** Largest step one frame advances a node-edit coast by — a stall resumes, it never jumps. */
 private const val MAX_INERTIA_FRAME_SECONDS = 0.05f

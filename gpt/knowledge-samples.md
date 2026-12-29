@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.85.0)
+  Source of truth: /llms.txt  (SceneView 4.88.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.88.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -318,8 +318,8 @@ the card's resting world orientation and it turns away as you orbit.
 
 ### Animated model with pause and resume
 
-Select one looping clip at speed 1. This is the Android `animated-model` recipe.
-Fox is hosted by SceneView (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
+From 4.88, keep the same clip name and change its speed. This is the Android `animated-model` recipe.
+Fox is hosted by SceneView (CC BY 4.0, PixelMannen, tomkranis, AsoboStudio and scurest).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -336,7 +336,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -347,10 +346,7 @@ fun AnimatedModelViewer() {
     val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
-    val clip = 1 // Walk (Survey = 0, Run = 2)
-    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
     var isPlaying by remember(model) { mutableStateOf(true) }
-    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
@@ -358,46 +354,19 @@ fun AnimatedModelViewer() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.0f,
-                    autoAnimate = false,
-                    apply = {
-                        nodeRef[0] = this
-                        playAnimation(clip)
-                    },
+                    animationName = "Walk",
+                    animationSpeed = if (isPlaying) 1f else 0f,
                 )
             }
         }
         Button(
             enabled = model != null,
-            onClick = {
-                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
-                if (isPlaying) {
-                    val playing = node.playingAnimations[clip] ?: return@Button
-                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
-                    pauseAt(node, clip, pausedSeconds)
-                } else {
-                    resumeFrom(node, clip, pausedSeconds)
-                }
-                isPlaying = !isPlaying
-            },
+            onClick = { isPlaying = !isPlaying },
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) {
             Text(if (isPlaying) "Pause" else "Play")
         }
     }
-}
-
-// Single looping clip at normal speed. Call on the main thread.
-private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    node.playingAnimations.clear()
-    node.animator.applyAnimation(clip, seconds)
-    node.animator.updateBoneMatrices()
-    node.requestRender()
-}
-
-private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
-    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
-    node.requestRender()
 }
 ```
 
@@ -467,7 +436,7 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
 - **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
 - **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
-- **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
+- **Framing is automatic.** The thumbnail fits static mesh shapes when available and falls back to the rest box. It fits only the requested angle (`yawDegrees` and `pitchDegrees`, default 30° and 20°), with `padding` on each side (default 8%) and a 40 mm lens by default.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
 - **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.

@@ -236,10 +236,8 @@ describe("AR samples", () => {
     const sample = SAMPLES["ar-model-viewer"];
     expect(sample.recipeId).toBe("ar-tap-to-place");
     expect(sample.demoId).toBe("ar-placement");
-    expect(sample.code).toContain("AutoPlacementScene(");
-    expect(sample.code).toContain("assetReady = model != null");
-    expect(sample.code).toContain("AutoPlacementModel(");
-    expect(sample.code).toContain("PlacementSize.RealWorld");
+    expect(sample.code).toContain("AutoPlacementScene(modelUrl)");
+    expect(sample.code).not.toMatch(/rememberModel|assetReady|rememberEngine/);
     expect(sample.code).not.toMatch(/scaleToUnits|hitTest|onSingleTapConfirmed/);
   });
 });
@@ -374,6 +372,13 @@ describe("version interpolation (#3054)", () => {
 });
 
 describe("CI-compiled recipes integration", () => {
+  it("keeps the path for clips and part taps", () => {
+    expect(SAMPLES["animation-state"].code).toContain("animationName = currentAnim");
+    for (const id of ["model-parts", "hotspots"]) expect(SAMPLES[id].code).toContain("onPartTap =");
+    for (const id of ["animation-state", "model-parts", "hotspots"])
+      expect(SAMPLES[id].code).not.toContain("rememberModelInstance");
+  });
+
   it("serves every recipe in samples/recipes/*.md with its exact compiled Kotlin", () => {
     expect(GENERATED_RECIPES.length).toBeGreaterThanOrEqual(16);
     for (const recipe of GENERATED_RECIPES) {
@@ -398,7 +403,8 @@ describe("CI-compiled recipes integration", () => {
     expect(modelText).toContain(
       "https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md"
     );
-    expect(modelText).toContain("rememberModelLoadState");
+    expect(modelText).toContain('ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb"');
+    expect(modelText).not.toMatch(/rememberModelInstance|rememberModelLoader|rememberEngine/);
 
     // Recipe with extra Gradle dependency
     const askRes = await dispatchTool("get_sample", { scenario: "point-and-ask" });

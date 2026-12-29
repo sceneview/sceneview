@@ -65,11 +65,40 @@ export function withoutOlderOverloads(text: string): string {
   return kept.join("\n");
 }
 
-/** `// SurfaceType: Surface, TextureSurface` for the enums and sealed types that `text` takes. */
+/** The snapshot stays on the released version until publish. The validator already uses
+ * the current SDK symbols. Show its file overloads alongside the released ones. */
+function withPathOverloads(text: string): string {
+  for (const name of ["ModelNode", "SplatNode", "AutoPlacementScene"]) {
+    if (!text.includes(`fun ${name}(`) || text.includes(`fun ${name}(fileLocation:`)) continue;
+    const owner =
+      name === "AutoPlacementScene" ? "io.github.sceneview.ar" : "io.github.sceneview.SceneScope";
+    const forms = SYMBOLS.signatures[owner]?.[name] ?? [];
+    const path = forms.find((line) => line.includes(`fun ${name}(fileLocation:`));
+    if (!path) continue;
+    // Both model forms gained ModelScope together. Keep the instance form in sync while
+    // the embedded release snapshot still describes its old receiver.
+    const instance = forms.find((line) => line.includes("fun ModelNode(modelInstance:"));
+    if (instance) {
+      text = text.replace(/^( *)@Composable fun ModelNode\(modelInstance:.*$/m, `$1${instance}`);
+    }
+    const first = new RegExp(`^( *)@Composable fun ${name}\\(`, "m");
+    text = text.replace(
+      first,
+      `$1// From 4.88. onState receives io.github.sceneview.AssetLoadState.\n$1${path}\n$&`
+    );
+  }
+  return text;
+}
+
+/** `// SurfaceType: Surface, TextureSurface` for the choices that `text` takes. */
 function choicesIn(text: string): string[] {
-  const types = new Set([...text.matchAll(/[:<]([A-Z]\w*)/g)].map(([, type]) => type));
+  const types = new Set([...text.matchAll(/[:<](?:\(\()?([A-Z]\w*)/g)].map(([, type]) => type));
   return [...types].flatMap((type) => {
-    if (new RegExp(`\\b(?:enum class|sealed interface|sealed class) ${type}\\b`).test(text))
+    if (
+      new RegExp(`\\b(?:enum class|sealed interface|sealed class|abstract class) ${type}\\b`).test(
+        text
+      )
+    )
       return [];
     const choices = choiceForms(type);
     return choices.length ? [`// ${type}: ${choices.join(", ")}`] : [];
@@ -92,9 +121,23 @@ function shortHeader(text: string): string {
 
 /** The declaration of `name`, with what an agent asks for next: the choices and the members. */
 export function completeSurface(name: string, surface: string, pkg?: string): string {
-  const text = shortHeader(withoutOlderOverloads(surface));
+  const text = withPathOverloads(shortHeader(withoutOlderOverloads(surface)));
   const members = classMembers(name, pkg);
-  return [text, ...choicesIn(text), ...(members ? ["", members] : [])].join("\n");
+  const notes = choicesIn(text);
+  if (text.includes("onState:((AssetLoadState)")) {
+    notes.push(
+      "// Available can precede texture completion and AR placement. Match failures with is AssetLoadState.Failed and read its error. Include else in when expressions. Cancellation sends no final event."
+    );
+  }
+  if (name === "SplatNode" && text.includes("SplatNode(fileLocation:"))
+    notes.push(
+      "// The path centers the scan. Use SplatNode(cloud, centerOrigin = Position(0f)) to keep that framing."
+    );
+  if (name === "AutoPlacementScene" && text.includes("AutoPlacementScene(fileLocation:"))
+    notes.push(
+      "// The trailing block adds children to the model. Automatic sizing (null) keeps authored size up to 10 m and fits larger models into 1 m."
+    );
+  return [text, ...notes, ...(members ? ["", members] : [])].join("\n");
 }
 
 // ─── One package ─────────────────────────────────────────────────────────────
@@ -106,7 +149,7 @@ const PACKAGE_LIMIT = 12_000;
 export function packageAnswer(asked: string): string | undefined {
   const pkg = asked.replace(/^import\s+/, "").replace(/(?:\.\*)?;?$/, "");
   const surface = getApiSurface({ package: pkg });
-  const shown = surface.isError ? "" : surface.content[0].text;
+  const shown = surface.isError ? "" : withPathOverloads(surface.content[0].text);
   if (!packageNames().includes(pkg)) return shown || undefined;
   const lines = [shown || `// SceneView v${LATEST_SCENEVIEW_RELEASE}\npackage ${pkg}`];
   let size = lines[0].length;
@@ -180,15 +223,17 @@ export function surfaceIndex(): string {
   return [
     header,
     `// The declarations most screens start from. The rest is listed by name below: ask for several at once, \`name: "CubeNode, LightNode, Node"\`.`,
-    ...blocks,
+    ...blocks.map(withPathOverloads),
     [
       "// Every public type, composable and remember function, by package.",
       ...publicNames()
         .filter(([, names]) => names.length)
         .map(([pkg, names]) => `// ${pkg}: ${names.join(", ")}`),
       `// Scene block, no import: ${scopeNames().join(", ")}`,
-      ...(SYMBOLS.classes["io.github.sceneview.NodeScope"]?.members.includes("Hotspot")
-        ? ["// Inside ModelNode { } from 4.88, call Hotspot without an import to annotate a point."]
+      ...(SYMBOLS.classes["io.github.sceneview.ModelScope"]?.members.includes("Hotspot")
+        ? [
+            "// Inside ModelNode { } or AutoPlacementScene(path) { } from 4.88, call Hotspot without an import to annotate a point.",
+          ]
         : []),
     ].join("\n"),
   ].join("\n\n");
@@ -200,7 +245,12 @@ function scopeNames(): string[] {
     ...new Set(
       Object.entries(SYMBOLS.classes)
         .filter(([fqcn]) => fqcn.endsWith("SceneScope"))
-        .flatMap(([, { members }]) => members.filter((member) => /^[A-Z][a-z]/.test(member)))
+        .flatMap(([owner, { members }]) =>
+          members.filter(
+            (member) =>
+              /^[A-Z][a-z]/.test(member) && SYMBOLS.signatures[owner]?.[member]?.some(isCurrent)
+          )
+        )
     ),
   ];
 }

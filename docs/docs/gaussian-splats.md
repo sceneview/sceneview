@@ -7,7 +7,7 @@ description: "Open a 3D Gaussian splat scan, .splat, .spz or .ply, in Jetpack Co
 
 ## Answer
 
-Load the scan with `rememberSplatCloud("splats/scan.splat")` and declare `SplatNode(splatCloud = cloud)` inside `SceneView { }`, or inside `ARSceneView { }` for AR. The same two calls open `.splat`, Niantic `.spz` (v2–v4) and INRIA `.ply` files.
+From 4.88, write `SceneView { SplatNode("splats/scan.splat") }`. The same call inside `ARSceneView` opens a scan in AR. For earlier versions, use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`.
 
 Add `io.github.sceneview:sceneview:{{ sceneview_version }}` for 3D or `io.github.sceneview:arsceneview:{{ sceneview_version }}` for AR. `.splat` files need SceneView 4.84 or later; `.spz` and `.ply` also open with older versions.
 
@@ -22,20 +22,19 @@ SceneView decodes the file off the main thread, renders oriented 2D covariance e
 ## 3D viewer in Jetpack Compose
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberSplatCloud
 
 @Composable
 fun SplatScreen() {
-    val cloud = rememberSplatCloud("splats/scan.splat") // or .spz, .ply
-    SceneView(modifier = Modifier.fillMaxSize()) {
-        cloud?.let { SplatNode(splatCloud = it) }
-    }
+    SceneView(stage = SceneStage.Studio) { SplatNode("splats/scan.splat") }
 }
 ```
+
+**Switching to a decoded cloud can move the scan.** `SplatNode(path)` centers the subject for Studio. `SplatNode(cloud)` keeps the original pivot. To match the path form use `SplatNode(cloud, centerOrigin = Position(0f))` with `import io.github.sceneview.math.Position`. To keep the original pivot, pass `centerOrigin = null` in both forms.
+
+The previous scan stays visible until a replacement succeeds. Use `onState` for loading and `AssetLoadState.Failed.error`, as on [ModelNode](nodes.md#modelnode). Clear a separate indicator when removing the scan, since cancellation sends no final event. Calls load independently. To share the same decoded cloud between nodes, use `rememberSplatCloud`.
 
 `rememberSplatCloud` accepts an asset path (`"splats/scan.splat"` under `src/main/assets/`), an absolute file path, or a `file://`, `content://`, or `http(s)://` URI. It returns `null` while loading or on failure and logs errors under the `SceneView` tag. To handle errors yourself, call `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine.
 
@@ -73,7 +72,8 @@ fun ScanOnTheFloor() {
 
 - `scaleToUnits` replaces `scale`, which is then ignored.
 - `centerOrigin` makes that point the origin of the node. The scan turns and is scaled about it, by `rotation`, `scale` or two fingers, and `position` says where it goes.
-- A scan given either of them is touched, centered and fitted by the box of its subject, as a model is by its own: `SceneView` counts it in `autoCenterContent` and `autoFitContent`, and `apply = { isEditable = true }` lets two fingers turn and scale it. Without them, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
+- With either option, `SceneView` uses the subject box for centering and touch. On the cloud overload, set `apply = { isEditable = true }` to turn and scale the scan with two fingers. Without either option, the scan stays where the file places it and has no collision shape.
+- From 4.88, Studio and `autoFitContent` can frame the shape of that subject more closely. For scans with at least 1,000 splats they use sampled centers inside the subject box. Smaller scans keep the full box.
 - The size is the subject's. A scan always holds a few splats lost far away or under its floor, so the outermost 0.5% at each end of each axis are left out of the measure. They are still drawn.
 - If more than about 0.5% of the splats are lost under the floor, or 1% all around, the box grows to them. A capture that kept its surroundings is measured with them. Crop the scan first.
 - `centerOrigin` follows the axes of the file. For a Y-down file shown with `rotation = Rotation(x = 180f)`, the bottom is `Position(0f, 1f, 0f)`.
@@ -104,13 +104,17 @@ fun ARSplatScreen() {
 
 ## Adaptive detail
 
-Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. `SplatNode` therefore starts small and grows, on Android and on the web:
+Drawing hundreds of thousands of splats at once can stall the GPU. Android and web start with
+up to **8,192 splats** and increase detail while the GPU keeps up.
 
-- Starts at **8,192 splats**, measures how long the GPU takes to be ready for one more frame (WebGL 2 sync object on Web), and scales up while frames stay responsive.
-- On Android, the subject stays whole at any budget. A phone short of vertices draws fewer, larger splats, merged from their neighbors in their mean color: softer, not thinner. A phone short of pixels draws them all, each a little smaller, but never so small that the background shows through: its frames get slower instead, up to half a second. On the web, the splats over budget are left out.
-- `splatCount` merges to the count you choose. A tenth of the splats blends less than half of the pixels of the whole scan.
-- Reads the active count from `SplatNode.drawnSplatCount` (Android) or `handle.drawnSplatCount` (Web). On Android it grows across frames from 0/8,192, so observe it inside `SceneView(onFrame = { … })` rather than `apply = { … }`.
-- Disable adaptive detail for deterministic screenshot tests or benchmarks:
+**On Android after 4.88**, neighboring splats merge into larger ones so the scan keeps its shape
+at lower counts. When blending pixels is expensive, the renderer can also shorten each splat
+and increase its opacity. It favors closed surfaces over a higher frame rate. Very close views
+or a severely overloaded GPU can still leave gaps. The web viewer omits splats above its budget.
+
+- Use `splatCount` to cap the count on Android. The change appears after the next sort. Zero hides the scan immediately. To clip or reveal part of the scan, use [`shownSplats`](migration.md#splatcount-keeps-the-scan-whole-6265).
+- Read `SplatNode.drawnSplatCount` inside `SceneView(onFrame = { … })` to follow the actual count. A large scan starts at zero while the first sort runs. On the web, read `handle.drawnSplatCount`.
+- For screenshots and benchmarks, you can turn off automatic adjustments.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

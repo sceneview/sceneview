@@ -20,7 +20,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** A cloud drawn with fewer splats must stay whole, with its shape and its colours ([SplatTree]). */
+/** A cloud drawn with fewer splats must stay whole, with its shape and its colors ([SplatTree]). */
 class SplatTreeTest {
 
     private class Splat(
@@ -136,7 +136,7 @@ class SplatTreeTest {
 
     @Test
     fun `detail goes where it shows least`() {
-        // The left half is one colour, the right half a checkerboard.
+        // The left half is one color, the right half a checkerboard.
         val wall = wall(40) { x, y ->
             FloatArray(3) { if (x < 20) 0.5f else if ((x + y) % 2 == 0) 1f else 0f }
         }
@@ -148,7 +148,7 @@ class SplatTreeTest {
     }
 
     @Test
-    fun `the colour of a merged splat is the light of what it stands for`() {
+    fun `the color of a merged splat is the light of what it stands for`() {
         val white = Splat(0f, 0f, color = floatArrayOf(1f, 1f, 1f))
         val black = Splat(0.1f, 0f, color = floatArrayOf(0f, 0f, 0f))
         val faint = Splat(0.05f, 0f, color = floatArrayOf(0f, 1f, 0f), opacity = 0f)
