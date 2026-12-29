@@ -1,6 +1,7 @@
 package io.github.sceneview.node
 
 import androidx.compose.ui.graphics.Color
+import com.google.android.filament.Box
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.collision.PartPicker
@@ -17,6 +18,7 @@ import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.PickGeometry
+import kotlin.math.nextUp
 import kotlin.math.sqrt
 
 /**
@@ -185,12 +187,33 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private val skins by lazy(LazyThreadSafetyMode.NONE) {
         List(node.modelInstance.skinCount) { node.modelInstance.getJointsAt(it) }
     }
+    private val boxScratch = Box()
 
     /** A hidden mesh can also be a joint, so its matrix alone cannot tell us visibility. */
-    class Pose(
+    inner class Pose(
         val matrices: Map<Int, FloatArray>,
         val visible: Map<Int, Mesh>,
-    )
+    ) {
+        /** Only saved transforms and cached geometry are safe after destruction. */
+        fun mayBlock(ray: PickRay, distance: Double): Boolean {
+            val geometry = PickGeometries[node.model]
+            for (renderable in renderables) {
+                val entity = renderable.node.entity
+                val mesh = visible[entity] ?: continue
+                val shapes = renderable.position?.let { geometry?.nodes?.getOrNull(it)?.shapes }
+                if (mesh.original && shapes != null && shapes.all { it.mesh != null }) continue
+
+                // A skin can leave its rest box. A mesh with an empty box can still be drawn.
+                val box = mesh.box
+                if (node.hasSkins || box.any { !it.isFinite() } ||
+                    (0..2).any { box[it] > box[it + 3] } || (0..2).all { box[it] == box[it + 3] }
+                ) return true
+                val local = ray.into(matrices.getValue(entity)) ?: return true
+                if (local.boxEntry(box) <= distance) return true
+            }
+            return geometry != null && pick(ray, distance.nextUp(), this, anyHit = true).part != null
+        }
+    }
 
     class Mesh(val original: Boolean, val box: DoubleArray, val singleSided: BooleanArray)
 
@@ -270,12 +293,13 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private fun ModelNode.RenderableNode.isSingleSided(primitive: Int) =
         runCatching { getMaterialInstanceAt(primitive).cullingMode == Material.CullingMode.BACK }.getOrDefault(false)
 
-    private fun ModelNode.RenderableNode.box(): DoubleArray = axisAlignedBoundingBox.let { box ->
-        DoubleArray(6) {
-            val axis = it % 3
-            (box.center[axis] + if (it < 3) -box.halfExtent[axis] else box.halfExtent[axis]).toDouble()
+    private fun ModelNode.RenderableNode.box(): DoubleArray =
+        renderableManager.getAxisAlignedBoundingBox(renderableInstance, boxScratch).run {
+            doubleArrayOf(
+                (centerX - halfExtentX).toDouble(), (centerY - halfExtentY).toDouble(), (centerZ - halfExtentZ).toDouble(),
+                (centerX + halfExtentX).toDouble(), (centerY + halfExtentY).toDouble(), (centerZ + halfExtentZ).toDouble(),
+            )
         }
-    }
 
     private fun worldMatrix(entity: Int, pose: Pose?): FloatArray =
         pose?.matrices?.getValue(entity)

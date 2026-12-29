@@ -20,7 +20,7 @@ import io.github.sceneview.node.ModelPartPicking
 internal class PartAim(
     private val ray: Ray,
     private val models: Collection<ModelNode>,
-    blockers: List<CollisionShape>,
+    blockers: List<CollisionShape> = emptyList(),
     private var poses: Map<ModelNode, ModelPartPicking.Pose> = emptyMap(),
 ) {
 
@@ -110,6 +110,9 @@ internal class PartAim(
             if (picked.part != null) nearest = picked
         }
         val part = nearest?.part ?: return null
+        // A missing model can veto the result. Shortening the ray before picking would
+        // let a nearer fallback box replace the triangle the finger actually touched.
+        if (poses.any { (model, pose) -> !model.alive() && pose.mayBlock(pickRay, nearest.distance) }) return null
         return ModelPartHit(part, ray.origin + direction * nearest.distance.toFloat(), nearest.isExact)
     }
 }

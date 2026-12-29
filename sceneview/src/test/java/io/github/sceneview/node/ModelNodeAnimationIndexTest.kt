@@ -71,18 +71,30 @@ class ModelNodeAnimationIndexTest {
     }
 
     @Test
-    fun `a speed edit while the hidden scene is parked splits the elapsed interval`() {
-        val node = model()
+    fun `a speed edit while the hidden scene is parked splits the elapsed interval`() =
+        reverseParkedClip(model(), showFirst = false)
+
+    @Test
+    fun `reversing right after showing the model keeps the time it played forward`() =
+        reverseParkedClip(model(), showFirst = true)
+
+    @Test
+    fun `reversing right after showing the parent keeps the time it played forward`() =
+        reverseParkedClip(model().apply { parent = Node(engine) }, showFirst = true)
+
+    private fun reverseParkedClip(node: ModelNode, showFirst: Boolean) {
+        val hidden = node.parent ?: node
         // The last frame was two seconds ago. There is no frame at the speed change.
         val start = System.nanoTime() - 4 * SECOND
         val clip = ModelNode.PlayingAnimation(startTime = start, loop = false)
         node.playingAnimations[0] = clip
         node.onFrame(start + 2 * SECOND)
-        node.isVisible = false
+        hidden.isVisible = false
         val before = System.nanoTime()
+        if (showFirst) hidden.isVisible = true
         clip.speed = -1f
         val after = System.nanoTime()
-        node.isVisible = true
+        if (!showFirst) hidden.isVisible = true
         node.onFrame(after + SECOND)
 
         // Forward until the edit, then backward until the first visible frame.
@@ -90,6 +102,54 @@ class ModelNodeAnimationIndexTest {
         val latest = ((after - start - SECOND) / SECOND.toDouble()).toFloat()
         assertTrue("expected $earliest..$latest, got $appliedTime", appliedTime in earliest..latest)
         assertTrue(node.isFrameActive)
+    }
+
+    @Test
+    fun `a replacement reversed before its first frame starts at its own end`() {
+        val node = model()
+        node.playAnimation(0, loop = false)
+        node.isVisible = false
+        node.isVisible = true
+        // Even a value-equal replacement at the same index is a new play.
+        val replacement = node.playingAnimations.getValue(0).copy()
+        node.playingAnimations[0] = replacement
+        replacement.speed = -1f
+        node.onFrame(replacement.startTime + SECOND)
+        assertEquals(9f, appliedTime, 0f)
+    }
+
+    @Test
+    fun `showing a paused clip leaves the next clip free to start in reverse`() {
+        val node = model()
+        node.playAnimation(0, speed = 0f)
+        node.isVisible = false
+        node.isVisible = true
+        node.onFrame(System.nanoTime())
+        node.playAnimation(1, loop = false)
+        node.setAnimationSpeed(1, -1f)
+        node.onFrame(node.playingAnimations.getValue(1).startTime + SECOND)
+        assertEquals(9f, appliedTime, 0f)
+    }
+
+    @Test
+    fun `reversing after a hidden one-shot ended leaves each endpoint immediately`() {
+        durations = listOf(2f, 10f)
+        for (elapsed in listOf(5L, 20L)) for (speed in listOf(1f, -1f)) {
+            val node = model()
+            val play = ModelNode.PlayingAnimation(speed = speed, loop = false)
+            node.playingAnimations[0] = play
+            node.playingAnimations[1] = play
+            node.isVisible = false
+            val turn = play.startTime + elapsed * SECOND
+            node.onFrame(turn)
+            play.speed = -speed
+            node.isVisible = true
+            val frame = turn + SECOND
+            node.onFrame(frame)
+            val forward = minOf(elapsed, 10L) - 1f
+            assertEquals(if (speed > 0) forward else 10f - forward, appliedTime, 0f)
+            assertEquals(1.0, play.timeAt(frame, 2f), 0.0)
+        }
     }
 
     @Test

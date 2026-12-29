@@ -346,6 +346,7 @@ class SplatNodeSizeTest {
     class KeptTransforms {
         private val locals = HashMap<Int, Transform>()
         private val parents = HashMap<Int, Int>()
+        var childBuffer: IntArray? = null
 
         @Implementation
         fun getInstance(entity: Int): Int = entity
@@ -366,6 +367,7 @@ class SplatNodeSizeTest {
 
         @Implementation
         fun getChildren(instance: Int, out: IntArray, count: Int): Int {
+            childBuffer = out
             val children = parents.filterValues { it == instance }.keys.take(count)
             children.forEachIndexed { index, child -> out[index] = child }
             return children.size

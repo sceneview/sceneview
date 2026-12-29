@@ -14,6 +14,7 @@ import io.github.sceneview.Entity
 import io.github.sceneview.collision.PartPicker
 import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.collision.PickRay
+import io.github.sceneview.collision.alive
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.MaterialLoader
@@ -217,10 +218,12 @@ open class ModelNode(
         // Apps can retain the entry after stopping it or disposing the model, and share it.
         internal val owners: MutableSet<ModelNode> = Collections.newSetFromMap(WeakHashMap())
         private fun isPlayedBy(node: ModelNode) = node.playback.any { it.value === this }
+        private fun hasHiddenTime(node: ModelNode) = !node.isVisible || node.justShown.any { it === this }
 
         // Played so far, never wrapped: clips of different lengths can share this entry.
         private var seconds = 0.0
         private var startsAtEnd: Boolean? = null
+        private var offsetsByDuration: Map<Float, Double>? = null
         private var lastFrameNanos = if (speed == 0f) Long.MIN_VALUE else startTime
 
         var speed: Float = speed
@@ -228,8 +231,9 @@ open class ModelNode(
                 if (field.toBits() == value.toBits()) return
                 // A hidden scene can sleep through the change. Bank the time up to this
                 // edit at the old rate, even if the next frame is already visible.
-                if (field != 0f && owners.any { !it.isVisible && isPlayedBy(it) }) {
+                if (field != 0f && owners.any { isPlayedBy(it) && hasHiddenTime(it) }) {
                     advance(System.nanoTime())
+                    if (!loop && field * value <= 0f) trimOvershoot()
                 }
                 field = value
                 // There may be no frame at all between pause and resume.
@@ -237,12 +241,29 @@ open class ModelNode(
                 owners.forEach { if (isPlayedBy(it)) it.requestRender() }
             }
 
+        // A hidden one-shot can run past its end before a frame removes it. Discard that
+        // excess on pause or reversal, separately for each duration sharing this clock.
+        private fun trimOvershoot() {
+            val offsets = mutableMapOf<Float, Double>()
+            for (node in owners) {
+                if (!node.alive()) continue
+                for ((index, clip) in node.playback) {
+                    if (clip !== this || index !in 0 until node.animationCount) continue
+                    val duration = node.animator.getAnimationDuration(index)
+                    val start = if (startsAtEnd == true) duration.toDouble() else 0.0
+                    val offset = timeAt(lastFrameNanos, duration) - (start + seconds)
+                    if (offset != 0.0) offsets[duration] = offset
+                }
+            }
+            offsetsByDuration = offsets.takeIf { it.isNotEmpty() }
+        }
+
         // The progress observer runs before the animator. Reading the time must not advance it.
         internal fun timeAt(frameTimeNanos: Long, duration: Float): Double {
             if (duration <= 0f) return 0.0
             val played = playedAt(frameTimeNanos)
             val time = if (startsAtEnd ?: (speed < 0f)) duration + played else played
-            if (!loop) return time.coerceIn(0.0, duration.toDouble())
+            if (!loop) return (time + (offsetsByDuration?.get(duration) ?: 0.0)).coerceIn(0.0, duration.toDouble())
             if (played == 0.0) return time
             val wrapped = time % duration
             return if (wrapped < 0.0) wrapped + duration else wrapped
@@ -263,6 +284,7 @@ open class ModelNode(
         internal fun ended(time: Double) {
             if (owners.any(::isPlayedBy)) return
             seconds = time
+            offsetsByDuration = null
             startsAtEnd = false
         }
 
@@ -352,6 +374,8 @@ open class ModelNode(
      * is answered once those under the finger are read, or 2 seconds later with the boxes of those that
      * are not. A new tap takes its place. The visible meshes and listeners at finger down
      * determine the pick. Removing this listener or hiding the picked part cancels its tap.
+     * If a model from the displayed frame was destroyed, the tap is cancelled when that model
+     * could have covered the part.
      *
      * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
      * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
@@ -560,9 +584,22 @@ open class ModelNode(
             if (hadClips || value.isNotEmpty()) onAnimationChanged(null)
         }
 
+    // Between showing the model and its first visible frame, only clips that were
+    // moving at that transition can still owe time at the previous speed.
+    private var wasHidden = false
+    private var justShown = emptyList<PlayingAnimation>()
+
+    override fun updateVisibility() {
+        super.updateVisibility()
+        val visible = isVisible
+        if (wasHidden && visible) justShown = playback.values.filter { it.speed != 0f }
+        wasHidden = !visible
+    }
+
     // Removing even a paused clip changes the framing and ground shadow on the next frame.
     private fun onAnimationChanged(added: PlayingAnimation?) {
         added?.owners?.add(this)
+        if (justShown.isNotEmpty()) justShown = justShown.filter { clip -> playback.values.any { it === clip } }
         if (playingAnimations.isNotEmpty()) hasOwnFrameWork = true
         requestRender()
     }
@@ -1033,6 +1070,7 @@ open class ModelNode(
      * `onFrame` override, and only while [needsFrame] says there is a reason to.
      */
     override fun onOwnFrame(frameTimeNanos: Long) {
+        justShown = emptyList()
         if (isModelDestroyed) {
             // `rememberModelInstance` destroys the model when it leaves the composition, and the
             // node can detach from a child composition a frame later. The asset, its instance and

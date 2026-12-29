@@ -271,9 +271,9 @@ internal class PartFrame(val time: Long, private val viewport: ViewportCoordinat
     val blockers = mutableListOf<CollisionShape>()
 
     fun tap(event: MotionEvent): HeldAim? {
-        if (poses.keys.any { !it.alive() }) return null
+        if (viewport.width <= 0 || viewport.height <= 0) return null
         val pixel = viewport.toViewportPixels(event.x, event.y)
         val ray = viewToRay(Float2(pixel.x / viewport.width, pixel.y / viewport.height), projection, view)
-        return PartAim(ray, poses.keys, blockers, poses).hold()
+        return PartAim(ray, poses.keys.filter { it.alive() }, blockers, poses).hold()
     }
 }

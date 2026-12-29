@@ -246,6 +246,46 @@ class ModelCameraTest {
         assertEquals(meshPose, transforms.getWorldTransform(9))
     }
 
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class, Draw::class])
+    fun removingCameraScaleWorksWithoutChildren() {
+        val renderer = Renderer.wrap(1L, engine)
+        val transforms = engine.transformManager
+        transforms.setTransform(6, Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)))
+        transforms.setParent(7, 6)
+        val cameraPose = transforms.getWorldTransform(7)
+        Shadow.extract<Draw>(renderer).duringRender = {
+            assertEquals(Transform(Position(1f, 0f, 2f)), transforms.getWorldTransform(7))
+        }
+        renderer.renderUnscaled(view)
+        assertEquals(cameraPose, transforms.getWorldTransform(7))
+        val kept = Shadow.extract<SplatNodeSizeTest.KeptTransforms>(transforms)
+        assertNull(kept.childBuffer)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class, Draw::class])
+    fun removingCameraScaleReusesStorageWhenAChildLeaves() {
+        val renderer = Renderer.wrap(1L, engine)
+        val transforms = engine.transformManager
+        val kept = Shadow.extract<SplatNodeSizeTest.KeptTransforms>(transforms)
+        transforms.setTransform(7, Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)))
+        transforms.setParent(8, 7)
+        transforms.setParent(9, 7)
+        transforms.setTransform(9, Transform(Position(x = 2f)))
+        Shadow.extract<Draw>(renderer).duringRender = {
+            assertEquals(Transform(Position(1f, 0f, 2f)), transforms.getWorldTransform(7))
+            assertEquals(Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)), transforms.getWorldTransform(8))
+        }
+        renderer.renderUnscaled(view)
+        val buffer = checkNotNull(kept.childBuffer)
+        transforms.setParent(9, 0)
+        transforms.setTransform(9, Transform(Position(x = 4f)))
+        renderer.renderUnscaled(view)
+        assertSame(buffer, kept.childBuffer)
+        assertEquals(Transform(Position(x = 4f)), transforms.getWorldTransform(9))
+    }
+
     @Implements(Renderer::class)
     class Draw {
         lateinit var duringRender: () -> Unit

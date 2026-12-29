@@ -80,11 +80,17 @@ class SceneTapTest {
     @Suppress("UnusedParameter", "FunctionOnlyReturningConstant")
     @Implements(RenderableManager::class)
     class OnePart {
+        var lastBox: Box? = null
         @Implementation fun hasComponent(entity: Int) = true
         @Implementation fun getInstance(entity: Int) = 1
         @Implementation fun getPrimitiveCount(instance: Int) = 1
-        @Implementation fun getAxisAlignedBoundingBox(instance: Int, out: Box?) =
-            Box(0f, 0f, 0f, 0.1f, 0.1f, 0.1f)
+        @Implementation fun getAxisAlignedBoundingBox(instance: Int, out: Box?): Box {
+            lastBox = out
+            return (out ?: Box()).apply {
+                setCenter(0f, 0f, 0f)
+                setHalfExtent(0.1f, 0.1f, 0.1f)
+            }
+        }
     }
 
     private val engine = FilamentWithoutJni.engine()

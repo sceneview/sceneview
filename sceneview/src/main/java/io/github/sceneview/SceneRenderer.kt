@@ -3,6 +3,7 @@ package io.github.sceneview
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
+import android.opengl.Matrix
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -23,13 +24,12 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
-import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.PartFrames
-import io.github.sceneview.managers.getChildren
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
+import io.github.sceneview.math.copyColumnsInto
 import io.github.sceneview.math.toTransform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.utils.SurfaceMirrorer
@@ -772,8 +772,12 @@ internal const val SURFACE_RESIZE_WAIT_NANOS = 250_000_000L
 /** Reserved within the shared second for mirror release before the recorder surface (#4860). */
 internal const val MIRROR_RELEASE_RESERVE_NANOS = 250_000_000L
 
-/** Where [renderUnscaled] reads the camera, at every frame of every scene. Main thread only. */
+/** Scratch for [renderUnscaled]. Main thread only, shared across frames and scenes. */
 private val cameraMatrix = DoubleArray(16)
+private var cameraChildren = IntArray(0)
+private var childLocals = emptyArray<FloatArray>()
+private val childCorrection = FloatArray(16)
+private val correctedLocal = FloatArray(16)
 
 /**
  * Renders [view] from where its camera stands, without the scale of the nodes that carry it.
@@ -793,19 +797,28 @@ internal fun Renderer.renderUnscaled(view: View) {
     val correction = cameraMatrix.toTransform() * pose
     // Cancel the camera's correction at each direct child. Its whole branch then keeps
     // its authored world transform, including meshes and lights below the camera.
-    val children = transforms.getChildren(instance).associate { entity ->
-        val child = transforms.getInstance(entity)
-        child to transforms.getTransform(child)
+    val count = transforms.getChildCount(instance)
+    if (count > cameraChildren.size) {
+        cameraChildren = IntArray(count)
+        childLocals = Array(count) { FloatArray(16) }
+    }
+    val children = if (count == 0) 0 else transforms.getChildren(instance, cameraChildren, count)
+    if (children > 0) {
+        if (!Matrix.invertM(childCorrection, 0, correction.copyColumnsInto(correctedLocal), 0)) return render(view)
+        for (i in 0 until children) {
+            cameraChildren[i] = transforms.getInstance(cameraChildren[i])
+            transforms.getTransform(cameraChildren[i], childLocals[i])
+        }
     }
     try {
         transforms.setTransform(instance, local * correction)
-        if (children.isNotEmpty()) {
-            val undo = inverse(correction)
-            children.forEach { (child, transform) -> transforms.setTransform(child, undo * transform) }
+        for (i in 0 until children) {
+            Matrix.multiplyMM(correctedLocal, 0, childCorrection, 0, childLocals[i], 0)
+            transforms.setTransform(cameraChildren[i], correctedLocal)
         }
         render(view)
     } finally {
         transforms.setTransform(instance, local)
-        children.forEach { (child, transform) -> transforms.setTransform(child, transform) }
+        for (i in 0 until children) transforms.setTransform(cameraChildren[i], childLocals[i])
     }
 }

@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Android keeps time when you reverse a hidden animation.** Changing speed affects only the time after the change, even if the scene went to sleep. A one-shot no longer jumps to its start and stops.
+- **Android keeps time when you reverse a hidden animation.** Changing speed works even just after the model or its parent reappears. A one-shot that finished while hidden reverses immediately from its last pose.
