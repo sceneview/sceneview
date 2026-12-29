@@ -28,6 +28,24 @@ for 426 × 952 dp. Each run captures light and dark screenshots. Add `gestures=a
 to film interactions instead. Set `before=true` to capture the parent commit’s
 Android demo sources at the same size.
 
+### Film Canyon Flight
+
+Run `gh workflow run film.yml --ref <branch>` on a branch that includes the workflow.
+Download **canyon-flight** from the run or use `gh run download <run-id> -n canyon-flight`.
+The ZIP contains a silent 1080 × 1350, 60 fps H.264 film (`canyon-flight.mp4`), separate day
+and dusk loops, a PNG poster for each look and asset credits for sharing. The cut between
+looks falls on the flight's loop seam.
+
+`DemoFilmTest` opens the real `CameraPathDemo` in QA mode. After the sky, terrain and drone
+are ready, it seeks the paused player to each frame number divided by 60. A second surface
+receives only the 3D view, with the lens projected for the new aspect ratio. Each emulator
+waits for one image before requesting the next. [The encoder](../../tools/demo-film/film.py)
+joins the parts in order and checks every timestamp and the motion in the decoded film.
+
+For another demo with a camera path, follow the `LocalDemoFilm` call in `CameraPathDemo.kt`.
+Supply the same function that updates the scene when paused, mount the new screen in
+`DemoFilmTest` and choose its poster time and credits.
+
 ## Run
 
 ```bash
