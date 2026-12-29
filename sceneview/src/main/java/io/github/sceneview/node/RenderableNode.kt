@@ -176,7 +176,14 @@ open class RenderableNode(
      * [io.github.sceneview.FrameRatePolicy.OnDemand] — the default — nothing else would: a
      * Filament manager is write-only from here. A no-op while this node is not in a scene.
      */
-    override fun onComponentChanged() = requestRender()
+    override fun onComponentChanged() {
+        componentRevision++
+        requestRender()
+    }
+
+    /** Lets shadow receivers reuse local bounds and casting flags across camera moves. */
+    internal var componentRevision = 0
+        private set
 
     /**
      * Cached [RenderableManager] instance handle for this entity.
@@ -341,6 +348,10 @@ open class RenderableNode(
         bindGeometry(geometry, offsets, mergePrimitives)
     }
 
+    /** Replacing a material can change which surfaces appear in the stage's depth capture. */
+    internal var materialRevision = 0
+        private set
+
     /**
      * Rebinds the material of one primitive, and asks for the frame that shows it.
      *
@@ -361,6 +372,7 @@ open class RenderableNode(
      */
     override fun setMaterialInstanceAt(primitiveIndex: Int, materialInstance: MaterialInstance) {
         super.setMaterialInstanceAt(primitiveIndex, materialInstance)
+        materialRevision++
         if (this !is ModelNode.RenderableNode) materialInstance.matchToneMapInverse(collisionSystem?.view)
         requestRender()
     }

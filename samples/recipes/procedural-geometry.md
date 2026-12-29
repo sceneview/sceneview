@@ -9,6 +9,8 @@
 ## Android (Kotlin + Jetpack Compose)
 
 Needs SceneView 4.88 or later. Start with `SphereNode(color = Color.Red)`. Animate the color or change its alpha freely. SceneView manages the material.
+Omit subdivision counts to let spheres, cylinders, cones and tori adapt as the camera moves.
+For a hexagonal post, use `CylinderNode(sideCount = 6, color = Color.Red)`.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

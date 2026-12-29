@@ -1,5 +1,8 @@
 package io.github.sceneview.snapshot
 
+import io.github.sceneview.Aabb
+import io.github.sceneview.FitMode
+import io.github.sceneview.framingProbes
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,6 +73,18 @@ class ModelSnapshotFramingTest {
             val framing = frameSnapshot(center, half, yaw, pitch, vFov, aspect, padding)
             block(center, half, yaw, pitch, aspect, framing)
         }
+    }
+
+    @Test
+    fun aThumbnailFitsTheSuppliedPointsAtTheRequestedMargin() {
+        val box = Aabb(halfExtent = Position(1f))
+        // The visible mesh occupies only part of the asset box.
+        val half = Position(0.5f, 0.5f, 0.25f)
+        val points = Aabb(halfExtent = half).framingProbes(FitMode.Corners)
+        val framing = frameSnapshot(box.center, box.halfExtent, 30f, 20f, vFov, 1f, padding, points)
+        val p = project(framing, box.center, half, 1f)
+        assertEquals(1.0 - 2 * padding, max(p.maxX - p.minX, p.maxY - p.minY) / 2, 1e-4)
+        assertTrue(framing.near < p.minDepth && framing.far > p.maxDepth)
     }
 
     @Test

@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.85.0)
+  Source of truth: /llms.txt  (SceneView 4.88.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.88.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
@@ -50,13 +50,13 @@ SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
 // The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
-// is null; a SceneView always applies its own (LocalRenderQuality.current in 4.88).
+// is null; a SceneView always applies its own (LocalRenderQuality.current in 4.89).
 val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
 
-**Android 4.88, experimental.** Try `SceneView(renderQuality = RenderQuality.Adaptive)` for a
+**Android 4.89, experimental.** Try `SceneView(renderQuality = RenderQuality.Adaptive)` for a
 slow drag. Each scene starts at `Default` and learns from presented frames across short gestures.
 The next touch may use 67% or 50% resolution. Release restores full resolution in two presented
 frames. The target is 30 fps or a lower `maxFps`. A path or animation alone keeps full resolution.

@@ -410,7 +410,7 @@ internal object LinesPathsScene {
      */
     const val ELEVATION_METERS = -GROUND_Y
 
-    /** Width and height of the camera-facing curve identity pill (`4:1` matches `TextNode`'s bitmap). */
+    /** Maximum width and height of the camera-facing curve identity pill. */
     const val CURVE_LABEL_WIDTH = 0.76f
     const val CURVE_LABEL_HEIGHT = 0.19f
     private const val CURVE_LABEL_VERTEX_INDEX = 5
@@ -429,7 +429,7 @@ internal object LinesPathsScene {
         )
     }
 
-    /** Width and height of the vertical elevation dimension pill (`4:1` matches `TextNode`). */
+    /** Maximum width and height of the vertical elevation dimension pill. */
     const val ELEVATION_LABEL_WIDTH = 0.44f
     const val ELEVATION_LABEL_HEIGHT = 0.11f
     private const val ELEVATION_LABEL_X = 0.71f

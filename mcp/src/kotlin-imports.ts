@@ -29,7 +29,7 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "AdaptiveSavings ExperimentalSceneViewApi FrameRatePolicy LocalAdaptiveSavings LocalRenderQuality ModelLoadState RenderQuality SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
+    "AdaptiveSavings AssetLoadState ExperimentalSceneViewApi FrameRatePolicy LocalAdaptiveSavings LocalRenderQuality ModelLoadState RenderQuality SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
     "ARSceneView ARTap AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":
@@ -60,7 +60,11 @@ const IMPORTS = new Map(
 
 /** The import lines `code` needs, sorted, followed by an empty line. */
 export function kotlinImports(code: string): string[] {
-  const text = code.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, "");
+  const text = code
+    .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+    .replace(/\/\/.*$/gm, "")
+    // The `ARTap` of `onTap` has it as a member. The import is for the hit of ARCore.
+    .replace(/(\bonTap\s*=\s*\{\s*(\w+)\s*->\s*\2)\.createAnchorOrNull\(/g, "$1(");
   const found = new Set<string>();
   for (const [name] of text.matchAll(/\.\w+\(?|[A-Za-z_]\w*/g)) {
     const fqn = IMPORTS.get(name);
@@ -78,7 +82,11 @@ export function withKotlinImports(markdown: string): string {
     const own: string[] = code.match(/^import .*/gm) ?? [];
     const names = new Set(own.map((line) => /(\w+)\s*(?:\/\/.*)?$/.exec(line)?.[1]));
     const body = code.replace(/^import .*\n/gm, "").replace(/^\n+/, "");
-    const missing = kotlinImports(body).filter((line) => line && !names.has(line.split(".").pop()));
+    // `import androidx.compose.runtime.*` brings them all.
+    const missing = kotlinImports(body).filter(
+      (line) =>
+        line && !names.has(line.split(".").pop()) && !own.includes(line.replace(/\w+$/, "*"))
+    );
     if (missing.length === 0) return block;
     return `${fence}${[...own, ...missing].sort().join("\n")}\n\n${body}`;
   });

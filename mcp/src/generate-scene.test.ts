@@ -6,7 +6,7 @@ describe("generateScene", () => {
   it("generates a scene with a table and two chairs", () => {
     const result = generateScene("a room with a table and two chairs");
     expect(result.code).toContain("SceneView(");
-    expect(result.code).toContain("rememberEngine()");
+    expect(result.code).not.toContain("rememberEngine()");
     expect(result.code).toContain("CubeNode("); // table
     expect(result.code).toContain("models/chair.glb"); // chairs are ModelNode
     expect(result.code).not.toContain("scaleToUnits");
@@ -16,9 +16,7 @@ describe("generateScene", () => {
 
   it("generates AR scene when description mentions AR", () => {
     const result = generateScene("AR scene with a chair placed in real world");
-    expect(result.code).toContain("AutoPlacementScene(");
-    expect(result.code).toContain("state = placementState");
-    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).toContain('AutoPlacementScene("models/chair.glb")');
     expect(result.code).not.toContain("LightManager");
     expect(result.isAR).toBe(true);
     expect(result.dependencies[0]).toContain("arsceneview");
@@ -32,6 +30,12 @@ describe("generateScene", () => {
     "a star on a marble floor",
   ])("does not read AR inside another word: %s", (description) => {
     expect(generateScene(description).isAR).toBe(false);
+  });
+
+  it("leaves label sizing and camera facing to TextNode", () => {
+    const { code } = generateScene("a cube with a text label");
+    expect(code).toContain("TextNode(");
+    expect(code).not.toMatch(/fontSize|textColor|widthMeters|heightMeters/);
   });
 
   it("does not read text or a light inside another word", () => {
@@ -53,7 +57,7 @@ describe("generateScene", () => {
     const single = generateScene("AR scene with a chair, fit it into 0.3 m").code;
     expect(single).not.toContain("authored size");
     expect(single).toContain(
-      "AutoPlacementModel(placement, placementState, instance, scaleToUnits = 0.3f)"
+      'AutoPlacementScene("models/chair.glb", size = PlacementSize.FitInto(0.3f))'
     );
     const group = generateScene("AR scene with two chairs, scaleToUnits = 0.3f").code;
     expect(group).not.toContain("authored size");
@@ -66,23 +70,24 @@ describe("generateScene", () => {
     expect(code).toContain("type = LightManager.Type.POINT");
   });
 
-  it("waits for the model to load before asking to place it", () => {
-    const code = generateScene("AR scene with a chair").code;
-    expect(code).toContain('rememberModelInstance(modelLoader, "models/chair.glb")');
-    expect(code).toContain("assetReady = chairInstance != null");
-    expect(code).toContain("chairInstance?.let { instance ->");
-    expect(code).not.toMatch(/hitTest|onSingleTapConfirmed/);
+  it("delegates the single model to automatic placement", () => {
+    const { code, notes } = generateScene("AR scene with a chair");
+    expect(code).toContain('AutoPlacementScene("models/chair.glb")');
+    expect(code).not.toMatch(
+      /rememberModel|assetReady|rememberEngine|hitTest|onSingleTapConfirmed/
+    );
+    expect(notes.join(" ")).toContain("4.88");
   });
 
   it("imports what the scene uses, and the AR composables in AR scenes only", () => {
     const ar = generateScene("AR scene with a chair").code;
     expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementScene\n");
-    expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementModel\n");
-    expect(ar).toContain("import io.github.sceneview.ar.rememberAutoPlacementState\n");
+    expect(ar).not.toContain("import io.github.sceneview.ar.AutoPlacementModel\n");
+    expect(ar).not.toContain("import io.github.sceneview.ar.rememberAutoPlacementState\n");
 
     const scene = generateScene("a red sphere").code;
     expect(scene).toContain("import io.github.sceneview.SceneView\n");
-    expect(scene).toContain("import io.github.sceneview.rememberEngine\n");
+    expect(scene).not.toContain("import io.github.sceneview.rememberEngine\n");
     expect(scene).not.toContain("io.github.sceneview.ar.");
   });
 
@@ -136,7 +141,7 @@ describe("generateScene", () => {
 
   it.each(["floor", "ground", "plane"])("uses the real %s for AR placement", (surface) => {
     const result = generateScene(`AR with a chair on the ${surface}`);
-    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).toContain('AutoPlacementScene("models/chair.glb")');
     expect(result.code).not.toContain("PlaneNode(");
     expect(result.elements.map((element) => element.nodeType)).toEqual(["ModelNode"]);
   });
@@ -221,7 +226,11 @@ describe("version interpolation (#3054)", () => {
   });
 
   it("gives each model node its own instance", () => {
-    const { code } = generateScene("two chairs");
+    const two = generateScene("two chairs");
+    expect(two.code.split('ModelNode("models/chair.glb"')).toHaveLength(3);
+    expect(two.code).not.toContain("rememberModel");
+    expect(two.notes.join(" ")).toContain("4.88");
+    const { code } = generateScene("AR with two chairs");
     const instances = [...code.matchAll(/val (\w+) = rememberModelInstance/g)].map(
       ([, name]) => name
     );
@@ -298,7 +307,7 @@ describe("an object drawn as a shape that stands for it", () => {
   it("is named in the notes, with where to find the real one", () => {
     const { notes } = generateScene("AR scene with a sofa in the room");
     const note = notes.find((each) => each.includes("plain shape"));
-    expect(note).toContain("not as the object: sofa.");
+    expect(note).toContain("stands in for sofa.");
     expect(note).toContain('search_models("sofa")');
   });
 

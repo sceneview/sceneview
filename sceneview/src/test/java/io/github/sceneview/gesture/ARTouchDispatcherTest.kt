@@ -62,9 +62,9 @@ class ARTouchDispatcherTest {
         gestures,
         { event ->
             when (event.x) {
-                in 90f..110f -> HitResult(toy).apply { setDistance(event.x) }
-                in 190f..210f -> HitResult(other)
-                else -> null
+                in 90f..110f -> listOf(HitResult(toy).apply { setDistance(event.x) })
+                in 190f..210f -> listOf(HitResult(other))
+                else -> emptyList()
             }
         },
         { event, hit ->
@@ -166,7 +166,7 @@ class ARTouchDispatcherTest {
     @Test
     fun `one confirmation keeps the landing collider and coordinates for both listeners`() {
         val hits = mutableListOf<Pair<Float, HitResult?>>()
-        gestures.onSceneTap = { down, hit -> hits += down.x to hit }
+        gestures.onSceneTap = { down -> { hit, _ -> hits += down.x to hit } }
         send(MotionEvent.ACTION_DOWN, 109f)
         send(MotionEvent.ACTION_UP, 112f)
         assertEquals(0, hits.size)
@@ -189,7 +189,7 @@ class ARTouchDispatcherTest {
     fun `a drag long press double tap cancellation or consumed stream never taps the scene`() {
         var count = 0
         gestures.listener = null
-        gestures.onSceneTap = { _, _ -> count++ }
+        gestures.onSceneTap = { { _, _ -> count++ } }
         send(MotionEvent.ACTION_DOWN, 100f)
         send(MotionEvent.ACTION_MOVE, 170f)
         send(MotionEvent.ACTION_UP, 170f)

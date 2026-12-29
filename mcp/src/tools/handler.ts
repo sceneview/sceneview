@@ -130,7 +130,7 @@ const GUIDES = new Map([
 function adaptiveNote(signature: string): string[] {
   if (!/\b(RenderQuality|AdaptiveSavings)\b/.test(signature)) return [];
   return [
-    "// Android 4.88+ with @OptIn(ExperimentalSceneViewApi::class). SceneView can inherit RenderQuality.Adaptive from LocalRenderQuality. ARSceneView ignores the provider and never adapts.",
+    "// Android 4.89+ with @OptIn(ExperimentalSceneViewApi::class). SceneView can inherit RenderQuality.Adaptive from LocalRenderQuality. ARSceneView ignores the provider and never adapts.",
   ];
 }
 
@@ -421,7 +421,7 @@ export async function dispatchTool(
       meta.push(`**Tags:** ${sample.tags.join(", ")}`);
       if (language === "kotlin") {
         meta.push(
-          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs; rememberModelInstance accepts HTTPS directly."
+          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs. From 4.88, ModelNode(url) accepts HTTPS directly."
         );
       }
       const lines = [`## ${sample.title}`, "", ...meta, "", ...dependencyLines(sample)];

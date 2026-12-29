@@ -29,13 +29,36 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## SceneView 4.87.x → 4.88 (Android)
+## SceneView 4.88.x → 4.89 (Android)
 
 ### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
 
 If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
 `RenderQuality.Default` for the initial look. Mark code that names the new entry with
 `@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
+
+---
+
+## SceneView 4.87.x → 4.88 (Android)
+
+If you defined `fun SceneScope.ModelNode(path: String, …)` or `fun SceneScope.SplatNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
+
+### Shape colors and materials ([#6277](https://github.com/sceneview/sceneview/pull/6277))
+
+Shapes now default to light gray, with shading wherever the mesh has normals. Pass
+`materialInstance = null` for the previous flat gray. For a solid color, import
+`androidx.compose.ui.graphics.Color` and use `ShapeNode(polygonPath = points, color = Color.Red)`.
+
+If you passed vertex data of type `io.github.sceneview.math.Color`, rename `color` to
+`vertexColor` and supply `materialInstance`. Keep your custom material if you had one.
+
+```kotlin
+// 4.87
+ShapeNode(polygonPath = points, color = vertexData)
+
+// 4.88
+ShapeNode(polygonPath = points, vertexColor = vertexData, materialInstance = null)
+```
 
 ### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
@@ -46,6 +69,25 @@ In both scenes, existing listeners still work. If the last argument was a positi
 lambda inside the parentheses, name it `content =` or move it outside the parentheses.
 Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
 For a custom ray, a center reticle or depth-only placement, keep your own hit test.
+
+`onTap` skips a node hidden with `isVisible = false` on it or any parent. Existing
+`onGestureListener` and node `onSingleTapConfirmed` callbacks still pick hidden colliders.
+To give `onTap` a target that draws nothing, use a plain node with its default visibility,
+for example `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
+To enlarge a model's touch area, set `collisionShape` on the model itself.
+
+`onTap`, `onPlaneTap` and `onPartTap` each have to stay enabled from finger down to delivery.
+Recomposition can update an active callback. Hiding or destroying the target cancels its tap
+without passing it to the object or plane behind it. Pausing the scene or the AR session
+cancels pending taps, including `onPartTap` while the mesh loads. Existing `onGestureListener`
+and node callbacks still arrive.
+
+### Hidden and paused models ([#6303](https://github.com/sceneview/sceneview/pull/6303))
+
+The scene now rests while its animated models are hidden or paused.
+
+- To resume from the paused pose, call `node.setAnimationSpeed(clip, 1f)` or set `node.playingAnimations[clip]?.speed = 1f`. Both wake the scene. In Compose, change `animationSpeed` while keeping the same `animationName`.
+- A model hidden with `isVisible = false` no longer moves its bones until it shows again, at the pose it would have reached. If something else follows those bones, such as a node or your `onFrame`, hide the mesh alone with `setLayerVisible(false)`.
 
 ### Frame stats and model thumbnails
 
@@ -69,6 +111,19 @@ A trailing lambda still works.
 `AudioListener(AudioListenerSource.Anchor(node))` now follows the node's world pose.
 `setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
 Use `AudioListener()` in a scene to return to its camera.
+
+### The camera orbits by the size of the view
+
+A drag as long as the shorter side of the view is about half a turn. It used to depend on the pixels.
+A 1080 px phone does not change. In a small card the same swipe now turns further, and a manipulator
+of your own keeps its speed.
+
+### A new orbit starts the gesture again
+
+When `rememberCameraManipulator` rebuilds its orbit, or when `cameraManipulator` becomes `null` or
+comes back, the drag or pinch under way ends and starts again where the fingers are. A fling, a
+`recenter()` or a double-tap zoom of the old orbit stops there. Keep a `DefaultCameraManipulator` that
+you build yourself in `remember`: a new one at each recomposition ends the drag each time.
 
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
@@ -95,6 +150,43 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### The first shadow on `SceneStage.Studio`
+
+On Android in 4.88, a chair casts a soft ellipse from its first visible frame on both light
+and dark backgrounds. The ellipse weakens with height, so a marker held above the floor starts
+with a faint shadow. Lifting an object weakens its shadow immediately.
+
+Once an object's shape has held for 250 ms and its textures are ready, the stage captures its
+silhouette from below. Over the next 220 ms, the ellipse blends into the silhouette. Contact
+appears under the chair's feet. A ring lying flat briefly has a spot in its open center that
+fades as the rim comes into focus. An animated or skinned model, a changing shape or an object
+whose capture fails keeps the ellipse.
+
+For screenshots, wait for the blend to finish. Capture can take seconds on a slow GPU.
+A missing texture delays only its own object's capture. A theme change in the same scene
+reuses the captured heights. A new scene starts with the ellipse again.
+
+### Text labels
+
+Replace `TextNode("Hi", fontSize = 48f, textColor = argb, heightMeters = 0.2f, widthMeters = 0.6f)`
+with `TextNode("Hi", color = Color(argb), height = 0.2f, maxWidth = 0.6f)`. Convert `backgroundColor`
+to Compose `Color` too. Omit `maxWidth` to fit the line at full height. Labels now face the camera
+by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. A library compiled
+against the old call keeps working.
+The low-level bitmap constructor stays unchanged.
+
+### Round shapes
+
+For the previous fixed grids, set `stacks = 24, slices = 24` on spheres, `sideCount = 24`
+on cylinders and cones, or `majorSegments = 32, minorSegments = 16` on tori.
+Omit the counts to let Compose choose the detail level.
+
+### Directional shadows
+
+Use `ShadowGround(size = Size(10f, 0f, 10f))` for the previous fixed extent at the origin.
+Omit `size` to fit the casters. Both modes fade at the edges. Without a `position`, the ground stays
+under the lowest caster, so it rises with an object that jumps: pass `position = Position(0f)` there.
+
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 
 When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit
@@ -117,9 +209,10 @@ SceneView(
 ) { ModelNode(instance) }
 ```
 
-- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too:
-  leave `autoFitContent` to `false` while a camera must stay where you placed it. A stage frames only
-  a camera that you have not placed, and `SceneStage(framing = false)` frames none.
+- **With `autoFitContent = true` and no manipulator,** SceneView fits a replacement perspective
+  camera to the content. Leave `autoFitContent` off to keep a pose you chose. A stage frames
+  only an unplaced perspective camera. Use `SceneStage(framing = false)` to disable framing.
+  An orthographic camera keeps its pose. Adjust its projection bounds to change the visible area.
 - **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
   view, and a gesture under way goes on from one to the other. Pass one manipulator per camera to
   keep a view for each.
@@ -172,8 +265,19 @@ If your code corrected this by writing their `position` or `transform` in the fr
 that code, or write `worldTransform` instead. A camera or a light directly under the scene of the file
 does not change.
 
-A camera under a scaled node also draws without that scale, as glTF asks: its `near` and `far` are in
-meters, whatever the scale above it.
+A camera under a scaled node uses its world position and rotation for drawing, taps and hotspots.
+Its `near` and `far` stay in meters. Switching to another camera keeps the first camera's children
+in the scene for as long as their model is there.
+
+An embedded camera now keeps the file's lens and clipping planes. Remove any workaround that
+reapplied them after a rotation. SceneView keeps the full frame visible, showing more above and
+below on a narrower screen and more on the sides on a wider one. A missing aspect ratio gives
+a square reference frame. Orthographic views keep parallel lines parallel.
+
+To replace the lens, assign `camera.focalLength = 28.0` (millimeters) or call
+`camera.setProjection(fovInDegrees = 60.0)` on the camera node. Reading `focalLength` gives the
+effective focal length in meters, or positive infinity for an orthographic camera. Setting only
+`near` or `far` preserves the framing.
 
 ---
 
@@ -419,7 +523,7 @@ scene but the silhouette of each object, darker where it touches the ground, and
 screen the floor around it is lit a little more. Nothing changes in your code. If you compare
 screenshots of a staged scene with reference images, record them again, and take them a second
 after the last thing moved: the silhouette is taken once the object's shape has held for a
-quarter of a second and fades in over the ellipse.
+quarter of a second and fades in over the ellipse. [See how height affects the first shadow in 4.88](#the-first-shadow-on-scenestagestudio).
 
 ### Turning a glTF part keeps it in place (Android)
 
@@ -1278,9 +1382,9 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   background upload rather than calling across. Before a `PixelCopy` or a screenshot, request a
   frame and then **wait for your next `onFrame`**: the request is fire-and-forget, and there is no
   "await one frame" API.
-- **`ARSceneView` does not take this parameter, and its loop never parks.** A live camera feed is
-  never idle, so there is no idle frame to skip. What it does do is skip the *GPU submit* on a
-  vsync where ARCore hands back a duplicate `Frame.timestamp` and nothing in the scene changed —
+- **`ARSceneView` does not take this parameter.** With a surface, its loop follows the live
+  camera. It skips the *GPU submit* when ARCore returns a duplicate `Frame.timestamp` and
+  nothing in the scene changed —
   `session.update()` still runs every vsync, so tracking, anchors and plane detection are
   unaffected.
 

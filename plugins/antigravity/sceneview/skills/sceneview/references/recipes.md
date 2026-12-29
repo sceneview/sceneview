@@ -50,7 +50,9 @@ patterns name the demo to read before you write code.
 
 ### Loading, error and your own background
 
-`rememberModelInstance` is `null` while the model loads and also when it fails.
+From 4.88 use `SceneView(stage = SceneStage.Studio) { ModelNode(url) }`. For errors pass
+`onState = { if (it is AssetLoadState.Failed) showError(it.error) }`. Use the following
+form for texture progress. `rememberModelInstance` alone is `null` until the first success.
 `rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
 your background. From 4.88 it still does with your own lights or camera. Before, pass
 `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
@@ -113,12 +115,12 @@ fun ProductModel(url: String) {
 [`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo: pass a custom `cameraManipulator =` to `SceneView`, or `null` to lock the camera. Its `StudioCameraManipulator` owns a spherical pose, so it can also coast on release and fly between framings — things Filament's own `Manipulator` cannot express.
 
 ## 3. Automatic AR model placement
-Use `AutoPlacementScene` and `AutoPlacementModel` in the [placement recipe](#place-a-model-in-ar).
+From 4.88, use `AutoPlacementScene("models/chair.glb")` as in the [placement recipe](#place-a-model-in-ar).
 The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt).
 
 ### One object per tap
 
-`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onTapOnPlane` as below.
+`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onPlaneTap` as below.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -135,7 +137,6 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.Plane
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ChairsOnTheFloor() {
@@ -145,7 +146,7 @@ fun ChairsOnTheFloor() {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
             onSessionFailure = { anchors.clear() },
-            onTapOnPlane = { hit, plane ->
+            onPlaneTap = { hit, plane ->
                 if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
                     hit.createAnchorOrNull()?.let { anchors.add(it) }
                 }
@@ -155,9 +156,7 @@ fun ChairsOnTheFloor() {
                 key(anchor) {
                     AnchorNode(anchor = anchor) {
                         // Inside the loop: each chair needs its own instance.
-                        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-                            ModelNode(modelInstance = it)
-                        }
+                        ModelNode("models/chair.glb")
                     }
                 }
             }
@@ -298,11 +297,13 @@ fun GlassesFilter() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) — the "Movable Light" mode of the consolidated Lighting demo: `LightNode(type = LightManager.Type.POINT, intensity = 30_000f, direction, position, color, apply = { falloff(6f) })`. Disable default main light via `mainLightNode = null` for clean drag effect.
 
 ## 7. Multi-model and animation
-[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` plays the animation that `animationName` names and follows its changes. `autoAnimate` is read once, when the node is created; `animationLoop` and `animationSpeed` when `animationName` changes.
+[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` reads `autoAnimate` on creation and `animationLoop` when `animationName` changes. From 4.88, changing `animationSpeed` keeps the current pose.
 
 ### Switch animations
 
-A button for each clip, and one that pauses and resumes at the same frame.
+For a known clip, use `ModelNode("models/Fox.glb", animationName = "Walk", scaleToUnits = 1f)`
+from 4.88. The screen below keeps an instance to list its clips and build one button per clip.
+A second control pauses and resumes at the same frame.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -317,7 +318,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeType // the class, to name the type
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -332,9 +332,7 @@ fun AnimatedFox() {
         fox?.animator?.let { animator -> List(animator.animationCount) { animator.getAnimationName(it) } }.orEmpty()
     }
     var clip by remember { mutableStateOf("Walk") }
-    val node = remember(fox) { arrayOfNulls<ModelNodeType>(1) }
-    // While paused: the index of the clip, and for how many nanoseconds it had played.
-    var paused by remember(fox, clip) { mutableStateOf<Pair<Int, Long>?>(null) }
+    var paused by remember(fox, clip) { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.weight(1f), engine = engine, modelLoader = modelLoader) {
@@ -343,8 +341,8 @@ fun AnimatedFox() {
                     modelInstance = it,
                     autoAnimate = false,
                     animationName = clip, // a new name stops the previous clip
+                    animationSpeed = if (paused) 0f else 1f,
                     scaleToUnits = 1f,
-                    apply = { node[0] = this },
                 )
             }
         }
@@ -352,18 +350,9 @@ fun AnimatedFox() {
             clips.forEach { name ->
                 Button(onClick = { clip = name }, enabled = name != clip) { Text(name) }
             }
-            Button(onClick = {
-                val playing = node[0]?.playingAnimations ?: return@Button
-                val held = paused
-                if (held == null) {
-                    paused = playing.entries.firstOrNull()?.let { it.key to System.nanoTime() - it.value.startTime }
-                    playing.clear() // the model holds its pose
-                } else {
-                    playing[held.first] = ModelNodeType.PlayingAnimation(startTime = System.nanoTime() - held.second)
-                    node[0]?.requestRender()
-                    paused = null
-                }
-            }) { Text(if (paused == null) "Pause" else "Resume") }
+            Button(enabled = fox != null, onClick = { paused = !paused }) {
+                Text(if (paused) "Resume" else "Pause")
+            }
         }
     }
 }
@@ -427,8 +416,13 @@ Apple, end of life at 4.68.0: [`cheatsheet-ios.md` at the last release](https://
 
 ## Place a model in AR
 
-Use `AutoPlacementScene` with `AutoPlacementModel`. The model appears at its authored
-size and accepts gestures anywhere on screen. There is no reticle.
+From 4.88, `AutoPlacementScene("models/chair.glb")` handles the camera, coaching and placement
+at authored size. Import `io.github.sceneview.ar.AutoPlacementScene`. Use
+`AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` to attach a note.
+The trailing block adds children in model coordinates. Pass `onState` by name to observe loading.
+
+Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` for exact
+dimensions. For custom sessions or versions before 4.88 use the full form below.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

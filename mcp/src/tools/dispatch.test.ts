@@ -171,7 +171,9 @@ it("says which version a sample needs, next to a dependency that may be older", 
   const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
   expect(parts.content[0].text).toContain("- SceneView 4.88 or later for the marker color");
   const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
-  expect(viewer.content[0].text).not.toContain("or later:");
+  expect(viewer.content[0].text).toContain(
+    "- SceneView 4.88 or later for `ModelNode(fileLocation)`"
+  );
 });
 
 it("says that a raw .splat file needs 4.84, where an agent reads how to load a scan", async () => {
@@ -187,7 +189,7 @@ it("says that a raw .splat file needs 4.84, where an agent reads how to load a s
 describe("get_api_surface", () => {
   it("explains how to opt into adaptive quality before the release snapshot includes it", async () => {
     const result = await dispatchTool("get_api_surface", { name: "RenderQuality.Adaptive" });
-    expect(result.content[0].text).toContain("4.88");
+    expect(result.content[0].text).toContain("4.89");
     expect(result.content[0].text).toContain("@OptIn(ExperimentalSceneViewApi::class)");
     expect(result.content[0].text).toContain("SceneView(renderQuality = RenderQuality.Adaptive)");
     const provider = await dispatchTool("get_api_surface", { name: "LocalRenderQuality" });
@@ -204,7 +206,7 @@ describe("get_api_surface", () => {
       "AdaptiveSavings",
     ]) {
       const { content } = await dispatchTool("get_api_surface", { name });
-      expect(content[0].text, name).toContain("4.88");
+      expect(content[0].text, name).toContain("4.89");
       expect(content[0].text, name).toContain("RenderQuality.Adaptive");
       expect(content[0].text, name).toContain("@OptIn(ExperimentalSceneViewApi::class)");
       expect(content[0].text, name).toContain("ARSceneView ignores");
@@ -253,7 +255,8 @@ describe("get_api_surface", () => {
     expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
     const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
     expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
-    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+    // ARCore's comes under an alias from 4.88, where a tap returns it.
+    expect(scene.content[0].text).not.toMatch(/^import com\.google\.ar\.core\.HitResult$/m);
   });
 
   it("keeps loader members and placement variants inside their declaring types", async () => {

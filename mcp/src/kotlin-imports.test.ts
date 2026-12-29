@@ -78,6 +78,25 @@ describe("withKotlinImports", () => {
     expect(withKotlinImports(own)).toBe(own);
   });
 
+  it("adds nothing that a wildcard brings, nor the anchor extension to a tap that has it", () => {
+    const own = block(
+      "import androidx.compose.runtime.*",
+      "import com.google.ar.core.Anchor",
+      "import io.github.sceneview.ar.ARSceneView",
+      "",
+      "@Composable",
+      "fun Place() {",
+      "    var anchor by remember { mutableStateOf<Anchor?>(null) }",
+      "    ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { }",
+      "}"
+    );
+    expect(withKotlinImports(own)).toBe(own);
+    const planeTap = own.replace("onTap = { hit ->", "onPlaneTap = { hit, _ ->");
+    expect(withKotlinImports(planeTap)).toContain(
+      "import io.github.sceneview.ar.arcore.createAnchorOrNull"
+    );
+  });
+
   it("leaves a finished file and an excerpt alone", () => {
     const file = block("package com.example", "", "@Composable", "fun Screen() { SceneView { } }");
     const excerpt = block("SceneView { }");

@@ -15,10 +15,13 @@ import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.createView
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
 import io.github.sceneview.safeDestroy
 import io.github.sceneview.utils.projectionTransform
+import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.shift
 import io.github.sceneview.utils.viewToRay
+import io.github.sceneview.utils.worldToScreen
 import io.github.sceneview.utils.worldToView
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -131,6 +134,27 @@ class CameraNodeContentPaddingTest {
             val hitX = ray.origin.x + ray.direction.x * t
             val hitY = ray.origin.y + ray.direction.y * t
             assertTrue("ray misses the subject: x=$hitX y=$hitY", hitX * hitX + hitY * hitY < 1e-4f)
+        }
+    }
+
+    @Test
+    fun aPaddedPixelAndItsRayStayOnTheSubjectUnderANonuniformScale() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            filamentView.camera = cameraNode.camera
+            cameraNode.contentPadding = sheet
+            val point = Position(0.75f, 0.3f, 0f)
+            val expected = checkNotNull(filamentView.worldToScreen(point))
+            val carrier = Node(engine).apply { scale = Scale(2f, 1f, 1f) }
+            cameraNode.parent = carrier
+            val pixel = checkNotNull(filamentView.worldToScreen(point))
+            assertEquals(expected.x, pixel.x, 0.01f)
+            assertEquals(expected.y, pixel.y, 0.01f)
+            val ray = checkNotNull(filamentView.screenToRay(expected.x, expected.y))
+            val hit = ray.origin + ray.direction * (-ray.origin.z / ray.direction.z)
+            assertEquals(point.x, hit.x, 1e-3f)
+            assertEquals(point.y, hit.y, 1e-3f)
+            cameraNode.parent = null
+            carrier.destroy()
         }
     }
 

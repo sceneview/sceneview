@@ -16,7 +16,7 @@ Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play
 
 ## Multi-anchor hit-testing with `ARSceneView`
 
-Keep one anchor and one model instance per placement. The scene supplies `modelLoader`.
+Keep one anchor and one model instance per placement. Each `ModelNode(path)` uses the scene loader and shares the cached download.
 Removing an item makes its `AnchorNode` leave composition and detach the anchor.
 
 ```kotlin
@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun RecommendedFurnitureArScreen() {
@@ -42,9 +41,7 @@ fun RecommendedFurnitureArScreen() {
         anchors.forEach { anchor ->
             key(anchor) {
                 AnchorNode(anchor) {
-                    rememberModelInstance(modelLoader, "models/model.glb")?.let {
-                        ModelNode(modelInstance = it)
-                    }
+                    ModelNode("models/model.glb")
                 }
             }
         }
@@ -53,10 +50,16 @@ fun RecommendedFurnitureArScreen() {
 ```
 
 `onTap` runs after a confirmed single tap. A drag, long press, double tap or a touch consumed
-by a button places nothing. A touchable node blocks the plane behind it. On empty space,
-SceneView tests the current frame at the original pixel. Only a tracked plane within five meters
+by a button places nothing. A visible, touchable node blocks the plane behind it. Hide a model
+or its parent with `isVisible = false` to place another object there. On empty space, SceneView
+tests the current frame at the original pixel. Only a tracked plane within five meters
 and inside its polygon qualifies. Depth points and feature points are skipped. On a miss, loss
 of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
+
+Use `onPlaneTap = { hit, plane -> … }` to receive only valid plane hits. Import
+`io.github.sceneview.ar.arcore.createAnchorOrNull` for the ARCore hit. If both callbacks
+are enabled, they share one hit test. Create the anchor in just one of them.
+Turning on placement after the finger lands takes effect on the next tap.
 
 Detection covers walls too by default, and an object anchored on a wall lies along it: hence
 `planeFindingMode`. To accept both and sort them, leave it out and read the plane, with
@@ -94,7 +97,7 @@ dependencies {
 }
 ```
 
-- Place your 3D file at `app/src/main/assets/models/model.glb` (or pass a public `https://` GLB URL directly to `rememberModelInstance`).
+- Place your 3D file at `app/src/main/assets/models/model.glb` (or pass a public `https://` GLB URL directly to `ModelNode`).
 - Declare `android.permission.CAMERA` and `<uses-feature android:name="android.hardware.camera.ar" />`, and request the camera permission at runtime before mounting the AR composable.
 - For an AR-required app, set `<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />`. `arsceneview` already declares it `optional`, so without `tools:replace` (and `xmlns:tools` on `<manifest>`) the manifest merger fails. Keep `optional` for AR-optional apps. ([AR required setup](../quickstart.md#ar-manifest))
 - For an AR-optional app, also set `android:required="false"` on the camera AR feature and provide a fallback on unsupported devices.

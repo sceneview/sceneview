@@ -43,10 +43,9 @@ Without \`animationName\`, \`autoAnimate = true\` (the default) plays **all** th
 
 ### Pause and resume one clip
 
-Clearing playback stops the clip; playing it again starts at zero. For a true pause,
-hold its pose with pauseAt and resume from the saved elapsed time with resumeFrom.
-Keep the node in a plain remembered holder because apply runs during composition.
-The complete recipe uses a looping clip at speed 1 and a button:
+Set \`animationSpeed = 0f\` to pause and \`1f\` to resume from the same pose. Any change of speed
+keeps the pose, and a negative speed plays backward. Setting \`animationName = null\` stops the
+clip instead: naming it again starts it from the beginning. The complete recipe:
 
 \`\`\`kotlin
 ${SAMPLES["animated-model"].code}

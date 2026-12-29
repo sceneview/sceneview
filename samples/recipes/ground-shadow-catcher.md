@@ -12,6 +12,9 @@ This example casts the helmet's shadow to one side. Change `lightDirection` to m
 ## Android (Kotlin + Jetpack Compose)
 
 Use SceneView 4.88 or later to keep the stage's background and framing with your own light.
+The ground fits the helmet when it loads. It follows the lowest visible shadow caster
+and fades out at the edges. Use `ShadowGround(position = Position(0f))` to anchor the floor
+during a jump. Pass `size = Size(10f, 0f, 10f)` for a fixed span at the origin.
 Place the model in `src/main/assets/models/helmet.glb`.
 
 ```kotlin

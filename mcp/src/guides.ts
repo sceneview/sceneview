@@ -272,7 +272,7 @@ ${ANDROID_TOOLCHAIN}
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
 - Keep the default \`FrameRatePolicy.OnDemand()\`
-- On Android 4.88+, try \`SceneView(renderQuality = RenderQuality.Adaptive)\` for slow drags with \`@OptIn(ExperimentalSceneViewApi::class)\`. The next touch can start at a lower resolution. Release restores full detail. For several 3D scenes, provide \`LocalRenderQuality\`. AR ignores it.
+- On Android 4.89+, try \`SceneView(renderQuality = RenderQuality.Adaptive)\` for slow drags with \`@OptIn(ExperimentalSceneViewApi::class)\`. The next touch can start at a lower resolution. Release restores full detail. For several 3D scenes, provide \`LocalRenderQuality\`. AR ignores it.
 - Lighten the rendering: \`SceneView(renderQuality = RenderQuality.Performance)\` turns shadows, SSAO and bloom off and adds dynamic resolution
 - Profile with Android GPU Inspector
 

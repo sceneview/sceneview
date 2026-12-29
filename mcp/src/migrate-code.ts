@@ -250,7 +250,7 @@ const MIGRATION_RULES: MigrationRule[] = [
 ];
 
 const ON_TAP_AR_PLANE_EXPLANATION =
-  "`.onTapArPlane` removed. Use `ARSceneView(onTapOnPlane = { hit, plane -> … })`. To create an anchor from that ARCore hit, import `io.github.sceneview.ar.arcore.createAnchorOrNull`.";
+  "`.onTapArPlane` removed. Use `ARSceneView(onPlaneTap = { hit, plane -> … })`. To create an anchor from that ARCore hit, import `io.github.sceneview.ar.arcore.createAnchorOrNull`.";
 
 /** `LightNode(…) { intensity(…) }` → `LightNode(…, apply = { intensity(…) })`. */
 function moveLightNodeBlocks(code: string, changes: MigrationChange[]): string {
@@ -288,7 +288,7 @@ function removeOnTapArPlane(code: string, changes: MigrationChange[]): string {
     if (end < 0) return result;
     const before = result.slice(match.index, end + 1);
     const after =
-      "/* onTapArPlane removed — use ARSceneView(onTapOnPlane = { hit, plane -> hit.createAnchorOrNull()?.let { anchor = it } }) with import io.github.sceneview.ar.arcore.createAnchorOrNull */";
+      "/* onTapArPlane removed — use ARSceneView(onPlaneTap = { hit, plane -> hit.createAnchorOrNull()?.let { anchor = it } }) with import io.github.sceneview.ar.arcore.createAnchorOrNull */";
     changes.push({
       line: lineOf(result, match.index),
       before,

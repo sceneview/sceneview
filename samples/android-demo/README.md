@@ -60,7 +60,7 @@ in release builds, and resets to false on the next intent that omits it. Use the
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
 Adaptive quality is off in the published demo and on normal debug launches. Lighting keeps
-`Cinematic`. In a 4.88 debug build, pass `--es quality default` or `--es quality adaptive` to
+`Cinematic`. In a 4.89 debug build, pass `--es quality default` or `--es quality adaptive` to
 compare the same starting settings, including in Lighting. A launch without the extra clears it.
 To hold a single change under the finger, pass `67` or `50` (resolution in percent, 25–100),
 `shadows` (PCF), `ssao` (off) or `aa` (FXAA or the stage's MSAA off). Combine with `+`.

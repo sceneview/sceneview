@@ -24,6 +24,7 @@ object ProductConfiguratorFragment : DemoFragment {
         icon = Icons.Filled.Tune,
         order = 7,
         addedIn = "4.84.0",
+        updatedIn = "4.88.0",
         tags = setOf(
             "product configurator",
             "configurator",

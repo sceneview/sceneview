@@ -284,7 +284,7 @@ Measure the real cost on your target devices with Android GPU Inspector.
     low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
-### Adaptive quality on Android (4.88, experimental)
+### Adaptive quality on Android (4.89, experimental)
 
 If turning a model feels slow, try `SceneView(renderQuality = RenderQuality.Adaptive)`.
 Each scene starts at `Default` and measures the time between frames it presents under the
@@ -518,6 +518,11 @@ no GPU frame *and* no periodic CPU wake-up.
 The wake-up is immediate, not one poll tick later: the snapshot apply that publishes the change
 resumes the loop directly, so a touch on a parked scene reaches the screen on the next vsync.
 
+Pausing all clips or hiding a model lets an otherwise idle scene sleep. A hidden model catches
+up to the elapsed animation time on its first visible frame. Playback continues while hidden
+if the file contains lights or the scene uses one of its cameras. An app's `node.onFrame`
+callback still asks for frames even when the node is hidden.
+
 !!! warning "Direct Filament edits are the one thing `OnDemand` cannot see"
     Setting a `MaterialInstance` parameter with Filament's own `setParameter`, changing a light
     through `LightManager`, or otherwise mutating a Filament object happens **below** the library's
@@ -559,9 +564,9 @@ resumes the loop directly, so a touch on a parked scene reaches the screen on th
     else — the `isDirty` state, the `dirtyToken`, the `LaunchedEffect { delay(200) }` window the
     old parameter needed — is now the library's job: **delete it**, do not translate it.
 
-`ARSceneView` takes **no** `frameRatePolicy` parameter and its loop never parks: a live camera
-feed is never idle, so there is nothing to park. It gained the other half of the mechanism
-instead — the GPU submit is skipped on a vsync where ARCore hands back a duplicate
+Without a surface, both `SceneView` and `ARSceneView` finish pending resource destruction and
+wait for the next surface. With a surface, `ARSceneView` keeps up with the live camera and
+takes **no** `frameRatePolicy` parameter. It skips the GPU submit when ARCore returns a duplicate
 `Frame.timestamp` **and** nothing in the virtual scene changed. The ARCore session is still
 updated every vsync, so tracking, anchors and plane detection are unaffected. What this removes
 is the duplicate frame drawn when ARCore returns the same image twice, which is what happens

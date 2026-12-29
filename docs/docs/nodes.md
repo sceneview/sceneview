@@ -419,10 +419,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),
     environment = rememberEnvironment(environmentLoader)
 ) {
-    // ─ nodes go here ─
-    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1f)
-    }
+    // From 4.88, use the loader above directly from the scene.
+    ModelNode("models/helmet.glb", scaleToUnits = 1f)
 }
 ```
 
@@ -600,7 +598,7 @@ Key consequences:
 
 ## Node
 
-Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `TextNode`).
+Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `BillboardNode`).
 
 <p class="sv-no-preview-note">No standalone preview capture: <code>Node</code> has no mesh of its own and is only visible when it wraps child nodes.</p>
 
@@ -636,11 +634,41 @@ fun Node(
 
 ## ModelNode
 
-glTF/GLB models with optional animation playback.
+From 4.88, `SceneView { ModelNode("models/chair.glb") }` loads an asset, absolute file path, file or content URI, or HTTP(S) URL. The same call works inside `ARSceneView` and `AnchorNode`. For automatic placement, use `AutoPlacementScene("models/chair.glb")`.
+
+Change the path in place to keep the current model while the next file loads and if it fails. Each call owns one instance and releases it on exit. Copies share the HTTP download. There is no placeholder. Failures go to Logcat.
+
+The previous model keeps its `scaleToUnits`, `centerOrigin`, animation and `apply` settings. It still responds to changes in `position`, `rotation`, `scale`, `isVisible` and `isEditable`. As usual, `scaleToUnits` takes precedence over `scale`. Turning or hiding the model preserves the size the user set with a pinch.
+
+Its children and notes disappear and part taps stop until the next model loads. Put a stand, light or panel that belongs to the scene alongside `ModelNode` under a common `Node`. `onState` follows the requested file throughout.
+
+Pass `onState = { status = it }` to receive `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `is AssetLoadState.Failed` with `error`. Use an `else` branch in a `when` expression. Clear any screen indicator when removing the node because a canceled request has no final callback. `Available` means the node can use the file. For texture progress, use `rememberModelLoadState`.
+
+Both forms take `animationName`, `onPartTap` and `apply`. The trailing lambda declares children in a `ModelScope`. It extends `NodeScope`, so your existing extensions and child blocks still work. Before 4.88 or to share the instance with the rest of the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ### Signature
 
 ```kotlin
+// From 4.88
+fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    animationName: String? = null,
+    animationLoop: Boolean = true,
+    animationSpeed: Float = 1f,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null
+)
+
 fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -656,13 +684,13 @@ fun ModelNode(
     isEditable: Boolean = false,
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
 
-Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `scaleToUnits`, `centerOrigin`.
 
-`autoAnimate`, `scaleToUnits`, and `centerOrigin` are construction settings; `animationLoop` and `animationSpeed` are sampled when `animationName` starts a named animation.
+`autoAnimate`, `scaleToUnits`, and `centerOrigin` apply on creation. A named clip reads `animationLoop` when it starts. From 4.88, changing `animationSpeed` keeps the current pose. Use `0f` to pause, `1f` to resume, or `-1f` to play backward.
 
 ### How big is the model when playback starts?
 
@@ -707,63 +735,59 @@ on `scaleToUnits` there. Nothing else reads this box.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val statue = rememberModelInstance(
-    modelLoader,
-    "models/polyhaven_gothic_statue.glb"
+// From 4.88
+ModelNode(
+    "models/polyhaven_gothic_statue.glb",
+    scaleToUnits = 1.7f,
+    centerOrigin = Position(y = -1f)
 )
-
-statue?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1.7f,
-        centerOrigin = Position(y = -1f)
-    )
-}
 ```
 
 </div>
 </div>
 
-Drive animations reactively by state (`autoAnimate = false`):
+From 4.88, keep the same path to change clips, tint a material on creation and highlight the part you tap. The clip names must match your file.
 
 ```kotlin
-val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
-var walking by remember { mutableStateOf(false) }
+import androidx.compose.ui.graphics.Color
 
-instance?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1f,
-        autoAnimate = false,
-        animationName = if (walking) "Walk" else "Idle",
-        position = Position(0f, 0f, -2f)
-    )
-}
+var walking by remember { mutableStateOf(false) }
+ModelNode(
+    "models/robot.glb",
+    animationName = if (walking) "Walk" else "Idle",
+    scaleToUnits = 1f,
+    onPartTap = {
+        walking = !walking
+        it.part.setColor(Color.Red)
+    },
+    apply = {
+        parts.filter { it.materialName == "Body" }.forEach { it.setColor(Color.Blue, keepTexture = true) }
+    },
+)
 ```
 
 ### Gotchas
 
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
-- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
+- **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` picks the origin of the node:** a point of the bounding box, `-1..1` per axis, `0` being its center. `Position(0f, 0f, 0f)` centers the model on its node, `Position(0f, -1f, 0f)` stands it there, `null` keeps the pivot of the file. Since 4.85, that point is the origin of the node: `rotation`, `scale` and two fingers turn and scale the model about it, and `position` says where it goes, with nothing added. Read once, when the node is created, like `scaleToUnits`. Up to 4.84 the node itself was moved: see [Migration](migration.md).
 - **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
-- **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
+- **`autoAnimate` applies only at creation.** Set it to `false` to start with a still model when `animationName` is `null`. From 4.88, switching to `"Walk"` stops the other automatic clips. Returning to `null` stops the named clip without restarting the others. Other clips started explicitly with `playAnimation` keep playing.
+- **Pause and resume an existing clip** with `node.setAnimationSpeed(clip, 0f)` and `node.setAnimationSpeed(clip, 1f)`. Editing `node.playingAnimations[clip]?.speed` has the same effect. Calling `playAnimation` again restarts the clip at the speed you pass, and `animationSpeed` no longer drives it.
 
 ---
 
 ## Hotspot
 
 From 4.88 on Android, add a point of interest directly inside a `ModelNode` in
-`SceneView` or `ARSceneView`. A tap opens a note next to the button. The target stays 48 dp
-across when you zoom, and TalkBack reads its text.
+`SceneView` or `ARSceneView`, or in the trailing block of `AutoPlacementScene(path)`. A tap opens a note next to the button, or runs
+your code if you pass `onClick`. The target stays 48 dp across when you zoom, and TalkBack reads its text.
 
 ```kotlin
 SceneView(stage = SceneStage.Studio) {
     val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
-    rememberModelInstance(modelLoader, url)?.let { watch ->
-        ModelNode(watch, scaleToUnits = 1f) {
-            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
-        }
+    ModelNode(url, scaleToUnits = 1f) {
+        Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
     }
 }
 ```
@@ -775,16 +799,21 @@ SceneView(stage = SceneStage.Studio) {
     number: Int? = null,                    // a plain dot without it
     part: String? = null,
     onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
 )
 ```
 
 - `position` is local to the model, before centering and scaling. With `part`, it is local
   to the uniquely named glTF node. It follows that node's animation, including a named joint.
   Skinning and morphs can move individual vertices away from the point.
-- `onOpenChange` runs when the note opens and when it closes, whatever closed it. Tap the button
+- `onOpenChange` runs when the note opens and when it closes, whatever closed it. To select the
+  part as its note opens, write `onOpenChange = { open -> if (open) select("Crown") }`. Tap the button
   or note to close it. The note stays inside `contentPadding`. The button leaves the screen and
   TalkBack when the model hides the point or the 48 dp target no longer fits, and an open note
   comes back with it.
+- `onClick` takes the place of the note: `Hotspot(position, "Crown", onClick = { showSheet = true })`.
+  `text` is then only what TalkBack reads. For a price or a name in plain sight, declare a
+  [TextNode](#textnode) away from the point, which the dot covers: `TextNode("$129", position = position + Position(y = 0.3f))`.
 - Occlusion uses this model's own triangles, including glass. Other objects and AR depth do
   not hide it. A Draco or meshopt file has no triangles to read: the button stays in front, and
   Logcat says so. On a translucent surface,
@@ -809,25 +838,30 @@ Hardware-instanced 3D Gaussian splat renderer for `.spz`, INRIA `.ply`, and `.sp
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val cloud = rememberSplatCloud(
-    "splats/raccoon_family.spz"
-)
-
-cloud?.let {
-    SplatNode(
-        splatCloud = it,
-        splatCount = it.count,
-        position = Position(0f, 0f, -2f)
-    )
-}
+// From 4.88
+SplatNode("splats/raccoon_family.spz", position = Position(0f, 0f, -2f))
 ```
 
 </div>
 </div>
 
+`SplatNode(path)` centers the subject for Studio. `SplatNode(cloud)` keeps the original pivot. Switching to a cloud can move the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` to keep it centered or pass `centerOrigin = null` in both forms to keep the original pivot. As with `ModelNode`, `onState` reports each request and a replacement keeps the last successful scan. Use the cloud form to share a decoded scan or adjust the number of splats.
+
 ### Signature {#splatnode-signature}
 
 ```kotlin
+// From 4.88
+fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun SplatNode(
     splatCloud: SplatCloud,
     cameraPositionProvider: (() -> Position)? = null,
@@ -1190,8 +1224,6 @@ A smooth UV sphere centered on `center`.
 ```kotlin
 SphereNode(
     radius = 0.35f,
-    stacks = 24,
-    slices = 24,
     color = Color.LightGray, metallic = 1f, roughness = 0.1f
 )
 ```
@@ -1205,15 +1237,20 @@ SphereNode(
 fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
-    slices: Int = Sphere.DEFAULT_SLICES,   // vertical subdivisions
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
 
-Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes to `stacks` / `slices` rebuild the mesh.
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
 
 ---
 
@@ -1236,7 +1273,6 @@ A cylinder along the Y axis with top and bottom caps.
 CylinderNode(
     radius = 0.25f,
     height = 0.65f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color.Gray, metallic = 0.6f, roughness = 0.35f
 )
@@ -1252,7 +1288,7 @@ fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1280,7 +1316,6 @@ A cone pointing upward along the Y axis with a circular base cap. Useful for arr
 ConeNode(
     radius = 0.35f,
     height = 0.7f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color(0xFFEAECEF), roughness = 0.45f
 )
@@ -1296,7 +1331,7 @@ fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
-    sideCount: Int = 24,                   // polygon resolution
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1339,8 +1374,8 @@ fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
-    majorSegments: Int = 32,               // ring resolution
-    minorSegments: Int = 16,               // tube cross-section resolution
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1447,7 +1482,8 @@ fun PlaneNode(
 ## ShadowGround
 
 **From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
-directional-light shadow. Place it at the model's floor height. It does not intercept touches.
+directional-light shadow. From 4.88, it fits the visible shadow casters in its group,
+follows their lowest point and fades to transparent at its edges. It does not intercept touches.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1460,26 +1496,19 @@ directional-light shadow. Place it at the model's floor height. It does not inte
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-SceneView {
+SceneView(stage = SceneStage(groundShadow = false)) {
     SphereNode(radius = 0.5f, color = Color.White)
-    LightNode(
-        type = LightManager.Type.DIRECTIONAL,
-        apply = {
-            direction(-0.5f, -1f, -0.5f)
-            intensity(100_000f)
-            castShadows(true)
-        }
-    )
-    ShadowGround(
-        size = Size(10f, 0f, 10f),
-        position = Position(0f, -0.5f, 0f),
-        shadowIntensity = 0.6f
-    )
+    ShadowGround()
 }
 ```
 
 </div>
 </div>
+
+Use `position = Position(0f)` to keep the floor still under a jumping object.
+A fixed `size = Size(10f, 0f, 10f)` skips fitting and defaults to the origin.
+Adjust `shadowIntensity` between 0 and 1 (default 0.6). For grazing light, choose a
+larger size to keep a long shadow fully visible.
 
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically
@@ -1768,21 +1797,26 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 fun TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
 
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
 
 ### Example
 
@@ -1797,19 +1831,14 @@ Read once by `TextNode`: `widthMeters`, `heightMeters`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val engine = rememberEngine()
-val cameraNode = rememberCameraNode(engine)
-
-SceneView(engine = engine, cameraNode = cameraNode) {
+SceneView {
+    TextNode("Hello")
     TextNode(
-        text = "Hello 3D",
-        fontSize = 64f,
-        widthMeters = 1.5f,
-        heightMeters = 0.375f,
-        position = Position(0f, 1.5f, -2f),
-        cameraPositionProvider = {
-            cameraNode.worldPosition
-        }
+        "Entrance",
+        color = Color.White,
+        height = 0.08f,
+        position = Position(y = -0.3f),
+        rotation = Rotation(x = -90f)
     )
 }
 ```
@@ -1819,10 +1848,10 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 ### Gotchas
 
-- **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
-  keeps its parent's orientation. There is no `rotation` parameter — wrap `TextNode` inside `Node(rotation = Rotation(y = …))` to mount text flat on a wall.
-- **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
-  512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
+- `cameraPositionProvider = null` keeps the label aligned with its parent. A custom provider can
+  keep an off-center label parallel to the screen. See [camera facing](#what-facing-the-camera-means).
+- The bitmap is measured once per string and typeface. A change of texture resolution recreates
+  the node and runs `apply` again. Moving the label or changing its height reuses the texture.
 
 For multi-line or styled text, prefer [ViewNode](#viewnode) with a `Text()` inside — it supports typography, rich formatting, layout.
 
@@ -1954,8 +1983,8 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-[ViewNode](#viewnode) uses the active camera or your `cameraPositionProvider` when `rotation` is null.
-An explicit rotation fixes the panel. On `BillboardNode`, `TextNode` and the deprecated
+[ViewNode](#viewnode) and [TextNode](#textnode) use the active camera or your `cameraPositionProvider` when `rotation` is null.
+An explicit rotation fixes the panel. On `BillboardNode` and the deprecated
 `ViewNode(windowManager = …)`, the provider defaults to `null` and takes precedence over rotation
 when set.
 
@@ -2443,8 +2472,7 @@ ModelNode(
     // This label follows the ship too, and turns toward the camera.
     TextNode(
         text = "SS SceneView",
-        position = Position(0f, 2.5f, 0f),
-        cameraPositionProvider = { cameraNode.worldPosition }
+        position = Position(0f, 2.5f, 0f)
     )
 }
 ```

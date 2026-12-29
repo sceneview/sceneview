@@ -86,17 +86,9 @@ describe("Android first project", () => {
 
   it("serves one clip with real pause and resume, without writing state in apply", async () => {
     const animation = SAMPLES["animated-model"].code;
-    expect(animation).toContain("autoAnimate = false");
-    expect(animation).toContain("playAnimation(clip)");
-    expect(animation).toContain(
-      "node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)"
-    );
-    expect(animation).toContain("node.animator.applyAnimation(clip, seconds)");
-    expect(animation).toContain("node.animator.updateBoneMatrices()");
-    expect(animation).toContain("node.requestRender()");
-    expect(animation).toContain("nodeRef[0] = this");
-    expect(animation).not.toContain("until node.animationCount");
-    expect(animation).not.toContain("modelNode = this");
+    expect(animation).toContain('animationName = "Walk"');
+    expect(animation).toContain("animationSpeed = if (isPlaying) 1f else 0f");
+    expect(animation).not.toContain("apply = {");
     expect(await text("get_animation_guide")).toContain(animation);
     expect(await text("get_sample", { scenario: "animated-model" })).toContain(animation);
   });

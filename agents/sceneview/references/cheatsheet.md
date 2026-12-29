@@ -8,8 +8,8 @@ the "Packages" table of `SKILL.md`; the nodes need no import.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.85.0` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.85.0` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.88.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.88.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -31,7 +31,7 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
-    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance / Adaptive (4.88)
+    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance / Adaptive (4.89)
     onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // Android 4.88
     onFrame = { frameTimeNanos -> /* after each drawn frame; it does not keep the scene drawing */ },
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
@@ -42,7 +42,7 @@ For a model in a screen, a card or a list, write `SceneView(stage = SceneStage.S
 background, soft shadow, three-quarter framing. From 4.88, each argument above replaces its own part of the stage
 and keeps the rest; before, `environment`, `isOpaque`, a light or a camera turned it off.
 
-From Android 4.88, omit `renderQuality` to inherit `LocalRenderQuality` (initially `Default`).
+From Android 4.89, omit `renderQuality` to inherit `LocalRenderQuality` (initially `Default`).
 Use `@OptIn(ExperimentalSceneViewApi::class)` for that provider or `RenderQuality.Adaptive`.
 Adaptive learns across touches and restores full resolution after release. AR stays unchanged.
 
@@ -79,11 +79,13 @@ There is **no `rememberARSession`** helper — configure via the
 
 ## AR placement UX kit (#2241, v4.19+)
 
-**Place a model in AR.** Use `AutoPlacementScene` with `rememberAutoPlacementState()` and
-`AutoPlacementModel`. The model places itself at authored size and takes gestures across the screen.
+**Place a model in AR.** From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`
+adds a note to the placed model. Pass `onState` by name for loading. For custom sessions use
+`AutoPlacementScene(assetReady = …)` with `rememberAutoPlacementState()` and
+`AutoPlacementModel`. Automatic sizing keeps authored size up to 10 m and fits larger models into 1 m.
 This scene draws no reticle. After 600 ms of tracked search without a usable horizontal plane,
 the scene tries an estimated floor. Even a settled estimate may have no plane.
-Read `placement.planeOrNull`, from the `placement` its content receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
+Read `placement.planeOrNull`, from the `placement` the `assetReady` form receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
 to drag beyond the edge. A soft contact shadow is on by default from 4.83 (before, set `state.showsContactShadow = true`).
 For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
@@ -204,14 +206,16 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `ModelNode(modelInstance, scaleToUnits, centerOrigin, isEditable)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
+| `ModelNode("models/chair.glb")` (4.88) | [Model viewer](references/recipes.md) | Asset, file or URL. Takes `animationName`, `onPartTap` and `apply`. Use `onState` for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear your indicator on removal. |
+| `SplatNode("scan.spz")` (4.88) | [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) | Centers the subject. When switching to a decoded cloud, use `SplatNode(cloud, centerOrigin = Position(0f))` to keep that framing. |
+| `ModelNode(modelInstance, scaleToUnits = 1f, isEditable = true)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
 | `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
 | `DynamicSkyNode(timeOfDay, turbidity, sunIntensity)` | `LightingDemo.kt` | A sun that follows the hour (0–24). Pass `mainLightNode = null, fillLightNode = null` to the scene. It draws no sky. `import io.github.sceneview.node.DynamicSkyNode` |
 | `FogNode(view, density, height, color)` | `LightingDemo.kt` | `view` is the scene's own: `val view = rememberView(engine)`, also passed as `SceneView(view = view)`. `import io.github.sceneview.node.FogNode` |
 | `CubeNode / SphereNode / CylinderNode / PlaneNode / CapsuleNode / TorusNode / ConeNode` | `GeometryDemo.kt`, `LightingDemo.kt` (Sphere) | From 4.88, `SphereNode(radius = 0.3f, color = Color.Red, metallic = 1f, roughness = 0.3f)`. Omit `color` for gray or pass a custom `materialInstance`. A floor is `PlaneNode(size = Size(x = 4f, z = 4f))`: with `x` and `y` it stands upright |
 | `BillboardNode` | `PointAndAskDemo.kt` | Always faces the camera — but ONLY when handed a `cameraPositionProvider`. Without one it never turns. Full look-at (yaw + pitch, no roll); the provider follows recomposition |
 | `ImageNode` | `ARImageDemo.kt`, `TwoDInThreeDDemo.kt` | 2D image quad. `size = null` keeps the bitmap's aspect ratio, with a diagonal of 1 unit |
-| `TextNode` | `ARMeasureDemo.kt` | 3D text. Uses `widthMeters` / `heightMeters`, NOT `scaleToUnits`. Billboards only with a `cameraPositionProvider`, same as `BillboardNode` |
+| `TextNode` | `ARMeasureDemo.kt` | 4.88+ `TextNode("Hi", height = 0.1f, color = Color.Red)` faces the camera. Use `rotation` to fix it or `maxWidth` to fit a slot. |
 | `ViewNode` | `TwoDInThreeDDemo.kt`, `PointAndAskDemo.kt` | From 4.87, `ViewNode { Button(onClick = onClick) { Text("Use gold") } }` in 3D or AR inherits the theme, faces the camera, ignores scene lighting and measures 250 dp per meter in 3D or 600 dp per meter in AR, including under anchors. Pass `rotation = Rotation(y = 30f)` to fix its angle. At the AR root, omit `position` to place the panel one meter in front of the camera on its first tracked frame and keep it at that world position. For scene-level taps use `apply = { isTouchForwardingEnabled = false }`. Draw last with `materialInstance.setDepthCulling(false)` and `setPriority(PRIORITY_LAST)`. The deprecated manager overload keeps the old defaults. |
 | `TubeNode(points, radius, closed, capStyle)` | `LinesPathsDemo.kt` | A polyline with a **real width** — the one to reach for. Sweeps a cross-section of `radius` metres along `points` |
 | `LineNode / PathNode` | — | `PrimitiveType.LINES`: a 1-device-pixel hairline with no width control, invisible at phone density (#3397). Debug gizmos only — use `TubeNode` for anything a user sees |
