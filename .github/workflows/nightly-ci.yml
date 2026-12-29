@@ -66,13 +66,13 @@ jobs:
 
   checks:
     needs: plan
-    if: contains(fromJSON('["all", "checks"]'), needs.plan.outputs.part)
+    if: contains(fromJSON('["all", "checks", "minified"]'), needs.plan.outputs.part)
     permissions:
       contents: read
       checks: read
     uses: ./.github/workflows/ci.yml
     with:
-      checks: all
+      checks: ${{ needs.plan.outputs.part == 'minified' && 'consumer' || 'all' }}
     secrets: inherit
 
   render:
@@ -162,27 +162,11 @@ jobs:
       cores: 4
       command: bash .github/checks/ar-gestures.sh
 
-  # An app that minifies itself with the rules our libraries give it: one 3D scene, one AR scene.
-  minified-build:
-    needs: plan
-    if: contains(fromJSON('["all", "minified"]'), needs.plan.outputs.part)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-gradle
-      - run: bash .github/checks/consumer.sh
-        env:
-          ONLY: minified
-      - uses: actions/upload-artifact@v7
-        with:
-          name: minified-apk
-          path: tools/consumer-floor/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
-
+  # The app that the `consumer` check minified with the rules our libraries give it: one 3D scene, one
+  # AR scene. Another red check does not stop it.
   minified:
-    needs: minified-build
+    needs: [plan, checks]
+    if: ${{ !cancelled() && contains(fromJSON('["all", "minified"]'), needs.plan.outputs.part) }}
     uses: ./.github/workflows/ar-emulator-bench.yml
     with:
       apk-artifact: minified-apk
@@ -292,7 +276,7 @@ jobs:
       - run: bash .github/checks/${{ matrix.check }}.sh
 
   report:
-    needs: [plan, checks, render, ar-build, ar, gestures, minified-build, minified, app, internal, apple]
+    needs: [plan, checks, render, ar-build, ar, gestures, minified, app, internal, apple]
     if: ${{ always() && github.event_name == 'schedule' && needs.plan.outputs.part != 'nothing' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

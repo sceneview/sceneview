@@ -9,15 +9,13 @@ class has from the debug APK, so this check follows a Filament upgrade on its ow
 what it names to sceneview/consumer-rules.pro.
 
 It cannot see a class that native code reaches through an object instead of its name (MaterialProvider,
-Scene$ForEachCallback, Stream$Builder, AutomationEngine): .github/checks/minified.sh runs those.
+Scene$ForEachCallback, Stream$Builder, AutomationEngine), nor a constructor without parameters, whose name
+and signature are in every library: .github/checks/minified.sh runs those.
 """
 import re
 import struct
 import sys
 import zipfile
-
-# Names that say nothing here: every class has a constructor, and enum constants are read by position.
-SKIPPED = re.compile(r"<init>|<clinit>|[A-Z][A-Z0-9_]*")
 
 
 def holds(code, name):
@@ -31,7 +29,7 @@ def holds(code, name):
 
 
 def dex_members(dex):
-    """{class: {(name, signature)}} for the Filament classes that a dex file defines. A field has no signature."""
+    """{class: {(name, JNI signature)}} for the Filament classes that a dex file defines."""
     u32 = lambda at: struct.unpack_from("<I", dex, at)[0]
     u16 = lambda at: struct.unpack_from("<H", dex, at)[0]
 
@@ -53,7 +51,8 @@ def dex_members(dex):
         for i in range(count):
             owner = types[u16(table + 8 * i)][1:-1]
             if owner in classes:
-                described = signature(u16(table + 8 * i + 2)) if is_method else None
+                index = u16(table + 8 * i + 2)
+                described = signature(index) if is_method else types[index]
                 classes[owner].add((string(u32(table + 8 * i + 4)), described))
     return classes
 
@@ -78,12 +77,13 @@ for library, code in libraries.items():
         if name not in minified:
             missing.add(f"{library} looks up {name}, which R8 removed or renamed")
             continue
-        kept = {member for member, _ in minified[name]}
-        for member, described in original.get(name, set()):
-            if member in kept or SKIPPED.fullmatch(member):
+        # An enum read through values() needs no constant by its name.
+        by_position = holds(code, f"()[L{name};")
+        for member, described in original.get(name, set()) - minified[name]:
+            if (member, described) == ("<init>", "()V") or by_position and described == f"L{name};":
                 continue
-            if holds(code, member) and (described is None or holds(code, described)):
-                missing.add(f"{library} looks up {name}.{member}, which R8 removed or renamed")
+            if holds(code, member) and holds(code, described):
+                missing.add(f"{library} looks up {name}.{member} {described}, which R8 removed or renamed")
 
 for line in sorted(missing):
     print(f"::error::{line}")

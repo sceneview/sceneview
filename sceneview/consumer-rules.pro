@@ -58,6 +58,17 @@
 -keepclassmembers class com.google.android.filament.utils.AutomationEngine$CameraSettings { <fields>; }
 
 # ── SceneView ────────────────────────────────────────────────────────────────
+# NodeAnimator animates the properties "x", "y", "z" and "w": Android's PropertyValuesHolder finds
+# their accessors by name, and only logs a warning when they are gone. The node then stays still.
+-keepclassmembers class dev.romainguy.kotlin.math.Float3 {
+    float getX(); float getY(); float getZ();
+    void setX(float); void setY(float); void setZ(float);
+}
+-keepclassmembers class dev.romainguy.kotlin.math.Quaternion {
+    float getX(); float getY(); float getZ(); float getW();
+    void setX(float); void setY(float); void setZ(float); void setW(float);
+}
+
 # Render-on-demand reads, once per Node class, whether the class overrides `isFrameActive`
 # (#3724). Renaming the getter does not break anything — the lookup then falls back to asking
 # every node of that class in full — but keeping the name keeps the fast path.

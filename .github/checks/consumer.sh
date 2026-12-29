@@ -4,7 +4,7 @@
 #   consumer.sh            builds this branch's publications first
 #   consumer.sh <folder>   takes a folder made by .github/release/maven-bundle.sh
 #
-# With ONLY=minified, only the minified app, for .github/checks/minified.sh.
+# At night, the minified app then runs on an emulator (.github/checks/minified.sh).
 source "$(dirname "$0")/lib.sh"
 work="$(mktemp -d)"
 if [ $# = 0 ]; then
@@ -33,7 +33,6 @@ apks=tools/consumer-floor/app/build/outputs/apk
 minified="$apks/release/app-release.apk"
 python3 tools/consumer-floor/check-native-names.py "$minified" "$apks/debug/app-debug.apk"
 unzip -lv "$minified" | awk '/classes[0-9]*[.]dex$/ { size += $1 } END { print "Minified app: " size " bytes of DEX" }'
-[ "${ONLY:-}" != minified ] || exit 0
 consumer tools/consumer-floor :app:assembleDebug :app:checkDependencyMetadata "${floor[@]}"
 consumer tools/consumer-floor :app:assembleDebug "${floor[@]}" -Pjvm=11
 # The API reference inside the AARs stays out of the app.

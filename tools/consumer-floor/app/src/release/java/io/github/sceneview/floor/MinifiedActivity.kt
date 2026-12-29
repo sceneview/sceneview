@@ -30,15 +30,25 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
+import com.google.android.filament.utils.AutomationEngine
+import com.google.android.filament.utils.ImageDiff
+import com.google.android.filament.utils.ImageDiff.Result.Status
 import com.google.ar.core.Anchor
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.distance
+import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.firstByTypeOrNull
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.ImageNode
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -50,6 +60,7 @@ import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.environment.rememberHDREnvironment
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.filament.Box as FilamentBox
@@ -58,6 +69,7 @@ private const val TAG = "Minified"
 private const val MODEL = "robot_expressive.glb"
 private const val DRACO_MODEL = "khronos_fox.glb"
 private const val RECORDING = "bundled-pixel9-sample.mp4"
+private val PANEL = Position(x = -0.25f, y = -0.45f)
 
 /**
  * The release build of this app: R8 in full mode, and no rule of its own. It goes through what
@@ -96,6 +108,7 @@ private fun Minified3D() {
     val hdr = rememberHDREnvironment(environmentLoader, "neutral.hdr")
     val robot = rememberModelInstance(modelLoader, MODEL)
     val fox = rememberModelInstance(modelLoader, DRACO_MODEL)
+    var panel by remember { mutableStateOf<ImageNode?>(null) }
     val picture = remember { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2E7D32.toInt()) } }
     SceneView(
         modifier = Modifier.fillMaxSize(),
@@ -111,7 +124,7 @@ private fun Minified3D() {
         robot?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, position = Position(x = -0.25f)) }
         fox?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f, position = Position(x = 0.25f)) }
         TextNode(text = "Minified", position = Position(y = 0.55f))
-        ImageNode(bitmap = picture, size = Size(0.2f, 0.2f), position = Position(x = -0.25f, y = -0.45f))
+        ImageNode(bitmap = picture, size = Size(0.2f, 0.2f), position = PANEL, apply = { panel = this })
         ViewNode(position = Position(x = 0.25f, y = -0.45f)) {
             Box(Modifier.size(48.dp).background(Color.Red))
         }
@@ -124,6 +137,8 @@ private fun Minified3D() {
         val after = listOf(robot, fox).map { pose(engine, it.entities) }
         check(before[0] != after[0]) { "The robot does not move" }
         check(before[1] != after[1]) { "The Draco fox does not move" }
+        checkNodeAnimations(checkNotNull(panel))
+        checkImageDiffAndAutomation(picture)
         checkNativeLookups(engine, materialLoader, renderer, scene, view, robot.entities)
     }
 }
@@ -132,6 +147,33 @@ private fun pose(engine: Engine, entities: IntArray): List<Float> {
     val transforms = engine.transformManager
     return entities.filter { transforms.hasComponent(it) }
         .flatMap { transforms.getTransform(transforms.getInstance(it), FloatArray(16)).toList() }
+}
+
+/** The green panel goes up and turns by 45 degrees: Android finds the accessors that move it by name. */
+private suspend fun checkNodeAnimations(panel: Node) {
+    val up = PANEL + Position(y = 0.1f)
+    val turned = Quaternion.fromAxisAngle(Float3(z = 1f), 45f)
+    // One value: the animator reads the start by name too.
+    val animators = listOf(panel.animatePositions(up), panel.animateQuaternions(panel.quaternion, turned))
+    animators.forEach { it.setDuration(500).start() }
+    while (animators.any { it.isRunning }) withFrameNanos { }
+    val failures = listOfNotNull(
+        "position ${panel.position}".takeIf { distance(panel.position, up) > 0.001f },
+        "quaternion ${panel.quaternion}".takeIf { abs(dot(panel.quaternion, turned)) < 0.999f },
+    )
+    check(failures.isEmpty()) { "Node animations that do not move the node: $failures" }
+}
+
+/** What filament-utils looks up. SceneView does not use it, but it is in every app that has SceneView. */
+private fun checkImageDiffAndAutomation(picture: Bitmap) {
+    val other = picture.copy(Bitmap.Config.ARGB_8888, true).apply { eraseColor(0xFFFF0000.toInt()) }
+    val small = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+    val statuses = listOf(picture, other, small).map { ImageDiff.compareBasic(picture, it, ImageDiff.Config(), null).status }
+    check(statuses == listOf(Status.PASSED, Status.PIXEL_DIFFERENCE, Status.SIZE_MISMATCH)) { "ImageDiff: $statuses" }
+
+    val automation = AutomationEngine()
+    check(automation.viewerOptions.cameraFrameRate > 0f) { "ViewerOptions" }
+    check(automation.cameraSettings.focalLength > 0f) { "CameraSettings" }
 }
 
 private fun checkNativeLookups(
@@ -209,7 +251,7 @@ private fun MinifiedAR(recording: File?) {
                 if (anchor != null) frames++
                 // What the camera looks at, so that the pictures show the model.
                 else anchor = frame.hitTest(screen.width / 2f, screen.height / 2f)
-                    .firstOrNull { (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                    .firstByTypeOrNull(planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING))
                     ?.createAnchor()
             }
         },
