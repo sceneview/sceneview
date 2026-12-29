@@ -22,10 +22,10 @@
 
 # Material.cpp, Material.getParameters(): created in native code, enums read through values().
 -keep class com.google.android.filament.Material$ParameterInfo { <init>(); <fields>; }
--keep class com.google.android.filament.Material$ParameterType { static ** values(); }
--keep class com.google.android.filament.Material$SamplerType { static ** values(); }
--keep class com.google.android.filament.Material$SubpassType { static ** values(); }
--keep class com.google.android.filament.Material$Precision { static ** values(); }
+-keep class com.google.android.filament.Material$ParameterType { static **[] values(); }
+-keep class com.google.android.filament.Material$SamplerType { static **[] values(); }
+-keep class com.google.android.filament.Material$SubpassType { static **[] values(); }
+-keep class com.google.android.filament.Material$Precision { static **[] values(); }
 
 # AssetLoader.cpp calls the material provider back. The interface is annotated, its methods are not.
 -keepclassmembers class com.google.android.filament.gltfio.MaterialProvider {
