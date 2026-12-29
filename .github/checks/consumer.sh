@@ -3,6 +3,8 @@
 #
 #   consumer.sh            builds this branch's publications first
 #   consumer.sh <folder>   takes a folder made by .github/release/maven-bundle.sh
+#
+# With ONLY=minified, only the minified app, for .github/checks/minified.sh.
 source "$(dirname "$0")/lib.sh"
 work="$(mktemp -d)"
 if [ $# = 0 ]; then
@@ -25,6 +27,12 @@ consumer() { # <folder> <task and options>...
 
 # The top row of the compatibility matrix (README.md), then the same row on JVM 11.
 floor=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false -Psv="$version")
+# The same app through R8, with the rules our libraries carry and none of its own.
+consumer tools/consumer-floor :app:assembleRelease "${floor[@]}"
+minified=tools/consumer-floor/app/build/outputs/apk/release/app-release.apk
+python3 tools/consumer-floor/check-native-names.py "$minified"
+unzip -lv "$minified" | awk '/classes[0-9]*[.]dex$/ { size += $1 } END { print "Minified app: " size " bytes of DEX" }'
+[ "${ONLY:-}" != minified ] || exit 0
 consumer tools/consumer-floor :app:assembleDebug :app:checkDependencyMetadata "${floor[@]}"
 consumer tools/consumer-floor :app:assembleDebug "${floor[@]}" -Pjvm=11
 # The API reference inside the AARs stays out of the app.
