@@ -13,7 +13,7 @@ prompt only has to place it, which is why it stays short.
 ```text
 Add a cinematic, scroll-driven 3D hero to the top of my app's home screen with SceneView.
 
-1. In the app module: add implementation("io.github.sceneview:sceneview:4.87.0") and
+1. In the app module: add implementation("io.github.sceneview:sceneview:4.88.0") and
    set compileSdk = 37 for Filament (keep minSdk and targetSdk). The library already declares
    the INTERNET permission it downloads the model with.
 2. Find the home screen's scrolling list (LazyColumn, LazyVerticalGrid, or Column with
