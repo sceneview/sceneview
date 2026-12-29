@@ -27,8 +27,8 @@ internal class CanyonFlight : CameraTimeline {
     // Metres from the middle of the river, then metres over the water.
     private val beats = listOf(
         -0.5f to 0.95f, 0.5f to 1.0f, 0.6f to 1.6f, -0.6f to 3.2f,
-        0.3f to 1.3f, 0.6f to 1.0f, -0.5f to 4.2f, -0.2f to 11.2f,
-        0.6f to 14.6f, 0.4f to 7.4f, 0.8f to 1.1f, -0.2f to 0.9f,
+        0.3f to 1.3f, 0.6f to 1.0f, -0.45f to 4.0f, -0.2f to 10.4f,
+        0.55f to 12.8f, 0.35f to 6.6f, 0.75f to 1.1f, -0.2f to 0.9f,
     )
     val keyframes = beats.mapIndexed { index, (offset, height) ->
         CanyonTerrain.riverPoint(CanyonTerrain.turn(index.toFloat()), offset, height)
@@ -64,12 +64,28 @@ internal class CanyonFlight : CameraTimeline {
         val eye = positionAt(time - CHASE_SECONDS) + UP * CHASE_HEIGHT
         val target = positionAt(time + 0.16f) + UP * 0.46f
         val camera = CameraPose.lookingAt(eye, target, bankedUp(normalize(target - eye), bankAt(time - 0.06f, 0.36f) * 0.7f))
-        val drone = CameraPose.lookingAt(
-            position, position + direction - UP * 0.16f, bankedUp(direction, bank + rollAt(time)),
-        )
         val speed = length(positionAt(time + 0.18f) - positionAt(time - 0.18f)) / 0.36f
+        val noseDrop = 0.11f + 0.18f * canyonSmoothstep(10f, 19f, speed)
+        val drone = CameraPose.lookingAt(
+            position, position + direction - UP * noseDrop, bankedUp(direction, bank + rollAt(time)),
+        )
         val focalLength = 17.5 - 3.5 * canyonSmoothstep(10f, 19f, speed)
         return CanyonFlightFrame(camera, drone, focalLength, bank)
+    }
+
+    /** World-space rear rotor tips at [seconds], purely from the timeline, for slipstream trails. */
+    fun wingtipPositions(
+        seconds: Float,
+        spanHalf: Float = 0.132f,
+        upOffset: Float = 0.048f,
+        backOffset: Float = 0.115f,
+    ): Pair<Position, Position> {
+        val frame = sample(seconds)
+        val forward = frame.drone.forward
+        val right = frame.drone.right
+        val up = cross(right, forward)
+        val rear = frame.drone.position - forward * backOffset + up * upOffset
+        return (rear - right * spanHalf) to (rear + right * spanHalf)
     }
 
     /** The lean of a coordinated turn. Symmetric time windows need no frame history. */
