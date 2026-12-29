@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **On Android, an object that an app moves, turns or resizes now stops exactly where it should ([#6324](https://github.com/sceneview/sceneview/pull/6324)).** It stopped a hair before. With the animations turned off in the phone's settings, it did not move at all: it now goes straight to its place. For developers: this is `node.animatePositions()`, `animateRotations()` and the others. An update listener that you add still runs after the node moved, and now finds it on the value of the frame, no longer on the one before.
