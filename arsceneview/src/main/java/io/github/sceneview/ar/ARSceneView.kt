@@ -1446,8 +1446,9 @@ fun ARSceneView(
         }
     }
 
-    // The loop outlives a change of camera, environment or main light. Update the camera the
+    // The loop outlives a change of loader, camera, environment or main light. Update the camera the
     // view actually uses. The old camera or environment may already be destroyed.
+    val currentModelLoader by rememberUpdatedState(modelLoader)
     val currentCameraNode by rememberUpdatedState(cameraNode)
     val currentEnvironment by rememberUpdatedState(environment)
     val currentMainLightNode by rememberUpdatedState(mainLightNode)
@@ -1568,7 +1569,7 @@ fun ARSceneView(
                     // Before any node's onFrame, as in SceneView: animator commits then reindex
                     // nothing under the nodes' cached transform handles.
                     engine.sortTransformsIfUnsorted()
-                    modelLoader.updateLoad()
+                    currentModelLoader.updateLoad()
                     frameDispatch.dispatch(childNodes, frameTimeNanos)
 
                     // A drag / twist / pinch of an AR object still coasting after release: one
@@ -1599,7 +1600,7 @@ fun ARSceneView(
                                 // Not `progress < 1f`: a loader that was never asked for an async
                                 // load reports 0, which reads as "loading" forever — see
                                 // [io.github.sceneview.loaders.ModelLoader.isLoading].
-                                modelLoader.isLoading
+                                currentModelLoader.isLoading
                     )
                 }
 

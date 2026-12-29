@@ -34,9 +34,10 @@ internal class HeadlessComposition(private val scope: TestScope, content: @Compo
     }
 
     /** One frame: pending state writes are recomposed, then frame-awaiting effects resume. */
-    fun frame() {
+    fun frame(nanos: Long = 1L) {
         settle()
-        clock.sendFrame(frameTime++)
+        clock.sendFrame(frameTime)
+        frameTime += nanos
         settle()
     }
 

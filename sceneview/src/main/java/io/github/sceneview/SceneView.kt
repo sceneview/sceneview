@@ -896,6 +896,8 @@ fun SceneView(
     val frameDispatch = remember { SceneFrameDispatch() }
     DisposableEffect(frameDispatch) { onDispose { frameDispatch.clear() } }
 
+    // A new renderer brings a new gate. Restarting this collector would frame the scene again.
+    val currentFrameRateGate by rememberUpdatedState(frameRateGate)
     LaunchedEffect(nodeManager, autoCenterContent, contentRoot) {
         var prevNodes = emptyList<Node>()
         snapshotFlow { scopeChildNodes.toList() }.collect { newNodes ->
@@ -932,7 +934,7 @@ fun SceneView(
             // `onSurfaceResized`/`onSurfaceReady` did, so a node added to a parked scene loaded
             // and reported bounds but was never drawn until an unrelated resize (even 1px)
             // incidentally woke the loop — recomposition alone never reached `withFrameNanos`.
-            frameRateGate.requestRender()
+            currentFrameRateGate.requestRender()
         }
     }
 
@@ -1213,6 +1215,8 @@ fun SceneView(
         }
     }
 
+    // The loop outlives a change of loader. The new one finishes its textures here.
+    val currentModelLoader by rememberUpdatedState(modelLoader)
     LaunchedEffect(engine, renderer, view, scene) {
         while (true) {
             when {
@@ -1273,7 +1277,7 @@ fun SceneView(
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
-                                isLoading = modelLoader.isLoading,
+                                isLoading = currentModelLoader.isLoading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
                                 hasAnimationFrame = currentOnAnimationFrame.value != null ||
                                     currentCameraPath.value?.needsFrames == true,
@@ -1319,7 +1323,7 @@ fun SceneView(
                         // Before any node's onFrame: the animator commits this frame then find the
                         // TransformManager already sorted and reindex nothing (Engine.kt).
                         engine.sortTransformsIfUnsorted()
-                        modelLoader.updateLoad()
+                        currentModelLoader.updateLoad()
                         frameDispatch.dispatch(childNodesRef.get(), frameTimeNanos)
 
                         // One time step for everything this loop advances itself: capped, so a
