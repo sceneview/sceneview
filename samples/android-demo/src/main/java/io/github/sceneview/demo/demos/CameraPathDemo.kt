@@ -439,14 +439,6 @@ private const val HEADLIGHT_CANDELA = 1_350_000f
 private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
 private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
 
-private val ROCK_SAMPLER = TextureSampler(
-    TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
-    TextureSampler.MagFilter.LINEAR,
-    TextureSampler.WrapMode.REPEAT,
-    TextureSampler.WrapMode.CLAMP_TO_EDGE,
-    TextureSampler.WrapMode.CLAMP_TO_EDGE,
-)
-
 /** Rock, river, and speed motes: three draw calls, two procedural textures. */
 @Composable
 private fun SceneScope.Canyon(
@@ -454,13 +446,22 @@ private fun SceneScope.Canyon(
     dark: Boolean,
     requestRender: () -> Unit,
 ) {
+    val rockSampler = remember(engine) {
+        TextureSampler(
+            TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+            TextureSampler.MagFilter.LINEAR,
+            TextureSampler.WrapMode.REPEAT,
+            TextureSampler.WrapMode.CLAMP_TO_EDGE,
+            TextureSampler.WrapMode.CLAMP_TO_EDGE,
+        )
+    }
     val rockMaterial = rememberTexturedMaterial(
         engine = engine,
         materialLoader = materialLoader,
         pixels = canyon.rockPixels,
     ) { rock ->
         materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.88f, reflectance = 0.35f).apply {
-            setTexture(rock, ROCK_SAMPLER)
+            setTexture(rock, rockSampler)
         }
     }
     val waterMaterial = rememberTexturedMaterial(
