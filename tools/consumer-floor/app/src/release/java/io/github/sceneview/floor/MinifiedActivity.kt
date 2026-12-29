@@ -22,6 +22,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -35,12 +36,13 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderer
@@ -84,6 +86,7 @@ class MinifiedActivity : ComponentActivity() {
 private fun Minified3D() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val view = rememberView(engine)
     val renderer = rememberRenderer(engine)
@@ -98,6 +101,7 @@ private fun Minified3D() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
+        materialLoader = materialLoader,
         environmentLoader = environmentLoader,
         view = view,
         renderer = renderer,
@@ -120,7 +124,7 @@ private fun Minified3D() {
         val after = listOf(robot, fox).map { pose(engine, it.entities) }
         check(before[0] != after[0]) { "The robot does not move" }
         check(before[1] != after[1]) { "The Draco fox does not move" }
-        checkNativeLookups(engine, modelLoader, renderer, scene, view, robot.entities)
+        checkNativeLookups(engine, materialLoader, renderer, scene, view, robot.entities)
     }
 }
 
@@ -132,7 +136,7 @@ private fun pose(engine: Engine, entities: IntArray): List<Float> {
 
 private fun checkNativeLookups(
     engine: Engine,
-    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
     renderer: Renderer,
     scene: Scene,
     view: View,
@@ -144,10 +148,12 @@ private fun checkNativeLookups(
     val box = renderables.getAxisAlignedBoundingBox(renderable, FilamentBox())
     check(box.halfExtent.any { it > 0f }) { "Box: ${box.halfExtent.toList()}" }
 
-    val parameters = modelLoader.materialProvider.materials.first().parameters
-    check(parameters.any { it.name == "baseColorFactor" && it.type != null && it.precision != null }) {
-        "ParameterInfo: ${parameters.size}"
+    val material = materialLoader.createColorInstance(Color.Red)
+    val parameters = material.material.parameters
+    check(parameters.any { it.name == "color" && it.type != null && it.precision != null }) {
+        "ParameterInfo: ${parameters.map { it.name }}"
     }
+    materialLoader.destroyMaterialInstance(material)
 
     val light = EntityManager.get().create()
     LightManager.Builder(LightManager.Type.DIRECTIONAL)
@@ -189,7 +195,8 @@ private fun MinifiedAR(recording: File?) {
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, MODEL)
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var frames by remember { mutableStateOf(0) }
+    var frames by remember { mutableStateOf(0) }  // Since the model was placed.
+    val screen = LocalView.current
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
@@ -197,12 +204,13 @@ private fun MinifiedAR(recording: File?) {
         playbackDataset = recording,
         onSessionFailed = { throw it },
         onPlaybackFailed = { throw it },
-        onSessionUpdated = { session, frame ->
-            if (frame.camera.trackingState == TrackingState.TRACKING) frames++
-            if (anchor == null) {
-                anchor = session.getAllTrackables(Plane::class.java)
-                    .firstOrNull { it.trackingState == TrackingState.TRACKING && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
-                    ?.let { it.createAnchor(it.centerPose) }
+        onSessionUpdated = { _, frame ->
+            if (frame.camera.trackingState == TrackingState.TRACKING && model != null) {
+                if (anchor != null) frames++
+                // What the camera looks at, so that the pictures show the model.
+                else anchor = frame.hitTest(screen.width / 2f, screen.height / 2f)
+                    .firstOrNull { (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                    ?.createAnchor()
             }
         },
     ) {
@@ -212,7 +220,7 @@ private fun MinifiedAR(recording: File?) {
             }
         }
     }
-    LaunchedEffect(anchor != null && model != null && frames >= 5) {
-        if (anchor != null && model != null) Log.i(TAG, "AR works: $frames tracked frames, model placed on a plane")
+    LaunchedEffect(frames >= 5) {
+        if (frames >= 5) Log.i(TAG, "AR works: $frames tracked frames with the model on a plane")
     }
 }

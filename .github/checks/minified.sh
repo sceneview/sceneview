@@ -20,8 +20,10 @@ opens() { # <screen> <line that says it works> <seconds>
     fi
     sleep 5
   done
-  sleep 20
-  adb exec-out screencap -p > "$AR_OUT/$1.png"
+  for picture in 1 2 3 4; do  # The recorded camera moves on, and the model leaves the picture.
+    adb exec-out screencap -p > "$AR_OUT/$1-$picture.png"
+    sleep 3
+  done
   adb shell pidof "$package" >/dev/null || { echo "::error::The $1 screen closed after it opened."; return 1; }
 }
 failed=0
