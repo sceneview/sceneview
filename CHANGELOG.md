@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## v4.87.0 — 2026-12-29
+
+### Added
+
+- **Put a Compose button in 3D or AR with `ViewNode { Button(onClick = onClick) { Text("Use gold") } }`.** In 4.87 the scene opens one shared window on demand. The panel inherits your theme, faces the camera unless you set `rotation` and ignores scene lighting. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView` uses 600 dp per meter, including under anchors. At the AR root, a panel without `position` appears one meter in front of the camera and stays there until a new AR session starts. An explicit `pxPerUnits` still takes precedence. The deprecated `ViewNode(windowManager = …)` keeps its previous defaults.
+
+### Changed
+
+- **Demo app: Unified HUD controls, settings sheets, and spacious landscape Home ([#6255](https://github.com/sceneview/sceneview/pull/6255)).** Every 3D and AR control slider shares one continuous track and thumb, choice strips and themed studio mode switches use one monochrome capsule style distinct from blue active dock toggles, active dock icons breathe with a clearer gap, the Reflections and Reset icons show what they do, overflowing chip rows fade cleanly at clipped edges, settings sheets share uniform sections, spaced switches, concise hints, header Reset buttons, and capped portrait height so the live scene stays visible above while editing, the landscape product configurator fits parts, finishes, swatches, and credit together above the dock, and landscape Home frames its 3D scene cleanly below floating top navigation tabs.
+- **`preview.yml` can show the demo in French.** `language=fr` starts the emulator in French, for stills and for gestures.
+
+### Fixed
+
+- **Button presses in a `ViewNode` now show up in 3D and AR.** The panel refreshes through the ripple on press, release and cancellation, then stops drawing when idle.
+- **Demo app: four 3D scenes get a floor, a light and a name ([#6258](https://github.com/sceneview/sceneview/pull/6258)).** Built-in shapes turn on a stand that takes their shadows. Camera & object controls opens on the front of the camera, and its floor is pale in the light theme: it was charcoal, as in the picture-in-picture view. Contact shadows writes "Contact shadow" and "No shadow" in front of the two vases, over floors where the shadow shows in both themes. Photographic 3D shows its scan without the dark cloud around it, on the light or dark background of the app.
+- **Demo app: the French reads like French.** About 700 texts were rewritten, the same word names the same thing on every screen, camera views are translated, and sliders read 0,45 instead of 0.45. English texts now use American spelling throughout.
+- **A scene no longer erases the page around it on Android 11 and earlier ([#6266](https://github.com/sceneview/sceneview/pull/6266)).** A `SceneView` or an `ARSceneView` that filled part of a page turned the rest black: the background and all that the app drew before the scene were gone. Only the default `SurfaceType.Surface` was affected, outside a `Card` or another clip. A `Modifier.clipToBounds()` you added for this can go.
+- **Docs and `validate_code` say what `isOpaque = false` does ([#6267](https://github.com/sceneview/sceneview/pull/6267)).** On the default surface it shows the app behind the scene, and the model covers the buttons and labels drawn in front of it. Add `surfaceType = SurfaceType.TextureSurface` when there are any. Both used to say that the default surface stays black.
+- **Closing or pausing a scene no longer freezes the panels of another scene that shares its `viewNodeWindowManager` ([#6270](https://github.com/sceneview/sceneview/pull/6270)).** The window stays attached until the last scene that uses it pauses or leaves. A manager from `rememberViewNodeManager()` keeps it until the activity stops, so panels that still use `ViewNode(windowManager = manager)` keep drawing too.
+- **Demo app: every setting does what it shows ([#6271](https://github.com/sceneview/sceneview/pull/6271)).** In Lighting, the ambient occlusion, MSAA, FXAA and dithering switches change the picture. In Contact shadows, the arrow keys lift the object from the surface, and the labels fit the wall. In Rolling balls, Reset in the settings also restores the board, the ball and the tilt. Switching between light and dark no longer frees a material that the scene still draws with.
+- **A scene that arrives on a page already on screen now draws right away ([#6311](https://github.com/sceneview/sceneview/pull/6311)).** With `key(id) { SceneView(…) }`, `if (a) SceneView(…) else SceneView(…)`, or a scene that comes back on a page, the new scene could stay blank until a touch, a scroll or an animation. It happened inside a parent of fixed size, such as `Box(Modifier.fillMaxSize())`, when nothing else moved. `SceneView`, `ARSceneView` and a `SurfaceView` you attach to a `SceneRenderer` now ask for the missing draw themselves. If you added an `invalidate()` or a small animation to work around it, you can remove it.
+
 ## v4.86.0 — 2026-12-29
 
 ### Added
