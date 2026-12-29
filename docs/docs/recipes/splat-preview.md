@@ -16,7 +16,7 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
-This recipe uses the new behavior of `splatCount`. Through SceneView 4.88, lowering the count removed the splats closest to the camera and cut the scan open.
+Needs SceneView 4.89 or later for the way `splatCount` thins a scan. Through 4.88, lowering the count removed the splats closest to the camera and cut the scan open.
 
 You get a rainbow sphere of 8,000 splats, a small test file. To see your own scan, save it as `app/src/main/assets/splats/scan.spz` and call `SplatViewer("splats/scan.spz")`.
 

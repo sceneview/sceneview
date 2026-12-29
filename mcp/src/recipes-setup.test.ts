@@ -20,7 +20,7 @@ describe("served recipes carry their setup", () => {
     ["multi-model-scene", "4.88"],
     ["custom-geometry", "4.86"],
     ["hotspots", "4.88"],
-    ["splat-preview", "4.85"],
+    ["splat-preview", "4.89"],
     ["two-d-in-three-d", "4.88"],
     ["procedural-geometry", "4.88"],
     ["autopilot-demo", "4.88"],
