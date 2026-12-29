@@ -14,15 +14,29 @@
 ## Render Quality
 
 ```kotlin
-enum class RenderQuality { Cinematic, Default, Performance }
+enum class RenderQuality { Cinematic, Default, Performance, @ExperimentalSceneViewApi Adaptive }
+
+@ExperimentalSceneViewApi
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>  // RenderQuality.Default
+@ExperimentalSceneViewApi
+val LocalAdaptiveSavings: ProvidableCompositionLocal<AdaptiveSavings?>  // null
+@ExperimentalSceneViewApi
+data class AdaptiveSavings(
+    val resolutionScale: Float = 1f,
+    val hardShadows: Boolean = false,
+    val noAmbientOcclusion: Boolean = false,
+    val noAntiAliasing: Boolean = false,
+)
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
-| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the SceneView default: a premium product shot at mid-range cost (Adreno 618 class, 60 fps) |
+| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the default for 3D |
+| `Adaptive` | soft (DPCF) | MEDIUM | 0.10 | FXAA | MEDIUM | experimental, lower resolution on slow drags |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
+On a see-through stage, `Default`, `Adaptive` and `Cinematic` use 4× MSAA with FXAA off.
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
 feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
@@ -36,11 +50,42 @@ SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
 // The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
-// is null; a SceneView always applies its own (Default if you pass none).
+// is null; a SceneView always applies its own (LocalRenderQuality.current in 4.89).
 val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
+
+**Android 4.89, experimental.** Try `SceneView(renderQuality = RenderQuality.Adaptive)` for a
+slow drag. Each scene starts at `Default` and learns from presented frames across short gestures.
+The next touch may use 67% or 50% resolution. Release restores full resolution in two presented
+frames. The target is 30 fps or a lower `maxFps`. A path or animation alone keeps full resolution.
+An explicit preset overrides the provider. AR, software rendering and direct `applyRenderQuality`
+calls skip adaptation. A visible `SplatNode` that adjusts its own detail keeps the scene at
+full resolution, even with `LocalAdaptiveSavings`. Small scans drawn in full and scans with
+`adaptiveDetail = false` leave resolution control to `Adaptive`.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.LocalRenderQuality
+import io.github.sceneview.RenderQuality
+import io.github.sceneview.SceneView
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProductViewer() {
+    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+        SceneView { /* Your nodes */ }
+    }
+}
+```
+
+For comparisons, add `LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.67f)`
+to the same provider. A scale of 0.25 to 1 is per dimension. Try `hardShadows = true` (PCF),
+`noAmbientOcclusion = true` (SSAO off) or `noAntiAliasing = true` (FXAA or MSAA off) individually.
+The settings hold during each touch. Omit the override to learn again.
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
 when the scene starts and each time it changes, so a `bloomOptions.strength` written in
@@ -49,7 +94,7 @@ shadow settings in a `LaunchedEffect(view, …)` placed **after** the `SceneView
 `requestRender()`: see "Post-processing effects". `isPostProcessingEnabled`, `colorGrading`,
 `depthOfFieldOptions` and `vignetteOptions` are not part of a preset.
 
-The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. Only `Cinematic` and `Performance` write them.
+The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. On a reused 3D view, `Adaptive` clears the shadow, SSAO and scaler overrides left by `Cinematic` or `Performance` if you kept their values.
 
 ---
 

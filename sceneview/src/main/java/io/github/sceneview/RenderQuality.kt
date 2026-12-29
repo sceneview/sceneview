@@ -1,10 +1,22 @@
+@file:OptIn(ExperimentalSceneViewApi::class)
+
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.QualityLevel
 import com.google.android.filament.View.ShadowType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Rendering quality preset for a [SceneView].
@@ -14,9 +26,8 @@ import com.google.android.filament.View.ShadowType
  * dynamic resolution, etc. individually.
  *
  * Choose the preset based on what the user is doing in the scene:
- * - [Default] — the out-of-the-box look: a single product model reads as a studio product shot
- *   (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping) at a cost a mid-range
- *   phone (Adreno 618 class) holds at 60 fps.
+ * - [Default] gives a model soft shadows, tuned SSAO, subtle bloom and PBR Neutral tone mapping.
+ * - [Adaptive] (experimental) starts with [Default] and can lower resolution during a gesture.
  * - [Cinematic] for hero shots and marketing captures on flagship GPUs: 4× MSAA, high-quality
  *   SSAO, contact-hardening shadows, a HIGH HDR buffer.
  * - [Performance] for low-end Android devices, many-model scenes or battery-sensitive flows —
@@ -65,8 +76,8 @@ enum class RenderQuality {
      * The shadow filter and the SSAO quality/upsampling are **creation defaults**, not preset
      * values: [createView] and `createARView` set them once, and this preset leaves them as they
      * are, so a `view.setShadowType(...)` or an `ambientOcclusionOptions` quality made before or
-     * after it survives. Only [Cinematic] and [Performance] write those three fields — a view
-     * moved from either back to [Default] keeps their values.
+     * after it survives. A view moved from [Cinematic] or [Performance] back to [Default]
+     * keeps their values. [Adaptive] clears those preset overrides.
      */
     Default,
 
@@ -82,6 +93,54 @@ enum class RenderQuality {
      * - Tone mapping: unchanged
      */
     Performance,
+
+    /**
+     * Starts at [Default]. Each Android [SceneView] times frames during touches. If frames
+     * repeatedly miss the target (30 fps or a lower [FrameRatePolicy.maxFps]), the next gesture
+     * can start at a lower resolution. Release restores full resolution over two presented
+     * frames, even if an animation keeps the scene awake. A visible scan that adjusts its own
+     * detail keeps the entire scene at full resolution, including during comparisons.
+     * A trial that saves too little time gives way to the last useful setting.
+     *
+     * On a reused view, restores creation defaults for settings left by [Performance] or
+     * [Cinematic]. Adaptation respects custom shadow filters, SSAO settings and scaling applied
+     * after the preset. An edit identical to the current setting cannot be detected.
+     * Software rendering, `ARSceneView` and direct [applyRenderQuality] calls skip adaptation.
+     */
+    @ExperimentalSceneViewApi
+    Adaptive,
+}
+
+/** Default for the current Android [SceneView] overload. AR and deprecated overloads ignore it. */
+@ExperimentalSceneViewApi
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = staticCompositionLocalOf { RenderQuality.Default }
+
+@Composable
+internal fun rememberAdaptiveQuality(
+    quality: RenderQuality,
+    scene: Scene,
+    view: View,
+    stagedSeeThrough: Boolean,
+    policy: FrameRatePolicy,
+    gate: FrameRateGate,
+    probe: (() -> Boolean)? = null,
+): AdaptiveQuality? {
+    if (quality != RenderQuality.Adaptive || view in filmicViews) return null
+    val supported = produceState(false) {
+        value = probe?.invoke() ?: withContext(Dispatchers.Default) { hardwareRendering }
+        logQuality("Hardware probe: $value")
+    }
+    if (!supported.value) return null
+    val held = LocalAdaptiveSavings.current
+    val adaptive = remember(scene, view, stagedSeeThrough, gate, policy.maxFps, held) {
+        AdaptiveQuality(policy.maxFps, ViewQuality(view)::write, held)
+    }
+    // Continuous bypasses the gate. Switching back must still present a sharp frame.
+    LaunchedEffect(adaptive, policy) { gate.requestRender() }
+    DisposableEffect(adaptive) {
+        onDispose { adaptive.restore() }
+    }
+    return adaptive
 }
 
 /**
@@ -118,7 +177,34 @@ fun View.applyRenderQuality(quality: RenderQuality) {
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 fun View.applyRenderQuality(quality: RenderQuality, isArView: Boolean) {
-    applyRenderQualitySpec(quality.spec(isArView = isArView))
+    applyPreset(quality, isArView, stagedSeeThrough = false)
+}
+
+private fun View.applyPreset(quality: RenderQuality, isArView: Boolean, stagedSeeThrough: Boolean) {
+    val spec = quality.spec(isArView)
+    if (!isArView && quality == RenderQuality.Adaptive) {
+        // Check the shadow filter and both SSAO settings together on entry to Adaptive.
+        // Fixed presets need no bookkeeping on behalf of this one.
+        val ao = ambientOcclusionOptions
+        val preset = when (shadowType) {
+            ShadowType.PCF -> PERFORMANCE_SPEC
+            ShadowType.PCSS -> CINEMATIC_SPEC
+            else -> null
+        }
+        if (preset != null && ao.quality == preset.ssaoQuality && ao.upsampling == preset.ssaoUpsampling) {
+            shadowType = CREATION_SHADOW_TYPE
+            ao.quality = CREATION_SSAO_QUALITY
+            ao.upsampling = CREATION_SSAO_QUALITY
+        }
+        // Performance leaves this pair behind even across a switch to Default or Cinematic.
+        dynamicResolutionOptions.apply {
+            if (homogeneousScaling && this.quality == QualityLevel.MEDIUM) {
+                homogeneousScaling = false
+                this.quality = QualityLevel.LOW
+            }
+        }
+    }
+    applyRenderQualitySpec(if (stagedSeeThrough) spec.seeThrough(quality) else spec)
 }
 
 /**
@@ -167,16 +253,11 @@ internal fun RenderQualitySpec.seeThrough(quality: RenderQuality): RenderQuality
  * after it stays.
  */
 internal fun View.applyStagedRenderQuality(quality: RenderQuality, stagedSeeThrough: Boolean) {
-    val spec = quality.spec(isArView = this in filmicViews)
-    applyRenderQualitySpec(if (stagedSeeThrough) spec.seeThrough(quality) else spec)
+    applyPreset(quality, isArView = this in filmicViews, stagedSeeThrough = stagedSeeThrough)
 }
 
 /**
- * Shadow filter a view gets at creation ([createView], `createARView`): soft shadows from one
- * blocker search over the same shadow map, so the edge of a cast shadow reads as studio light
- * instead of a pixel-sharp cut-out, for a few taps more than Filament's PCF. Set at creation
- * rather than by [RenderQuality.Default], so re-applying the preset never overwrites a
- * `view.setShadowType(...)` made by the caller.
+ * Set the soft shadow filter at creation so [RenderQuality.Default] preserves caller overrides.
  */
 internal val CREATION_SHADOW_TYPE = ShadowType.DPCF
 
@@ -209,7 +290,7 @@ internal fun View.applyCreationRenderDefaults() {
 internal fun RenderQuality.spec(isArView: Boolean = false): RenderQualitySpec {
     val base = when (this) {
         RenderQuality.Cinematic -> CINEMATIC_SPEC
-        RenderQuality.Default -> DEFAULT_SPEC
+        RenderQuality.Default, RenderQuality.Adaptive -> DEFAULT_SPEC
         RenderQuality.Performance -> PERFORMANCE_SPEC
     }
     return if (isArView) base.copy(ssao = false, bloom = false) else base
