@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.environment.rememberHDREnvironment
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.android.filament.Box as FilamentBox
@@ -172,7 +174,7 @@ private fun checkImageDiffAndAutomation(picture: Bitmap) {
     check(statuses == listOf(Status.PASSED, Status.PIXEL_DIFFERENCE, Status.SIZE_MISMATCH)) { "ImageDiff: $statuses" }
 
     val automation = AutomationEngine()
-    check(automation.viewerOptions.cameraFrameRate > 0f) { "ViewerOptions" }
+    check(automation.viewerOptions.groundShadowStrength > 0f) { "ViewerOptions" }
     check(automation.cameraSettings.focalLength > 0f) { "CameraSettings" }
 }
 
@@ -237,7 +239,7 @@ private fun MinifiedAR(recording: File?) {
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, MODEL)
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var frames by remember { mutableStateOf(0) }  // Since the model was placed.
+    var frames by remember { mutableIntStateOf(0) }  // Since the model was placed.
     val screen = LocalView.current
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
@@ -246,13 +248,23 @@ private fun MinifiedAR(recording: File?) {
         playbackDataset = recording,
         onSessionFailed = { throw it },
         onPlaybackFailed = { throw it },
-        onSessionUpdated = { _, frame ->
-            if (frame.camera.trackingState == TrackingState.TRACKING && model != null) {
-                if (anchor != null) frames++
+        onSessionUpdated = { session, frame ->
+            // The floor is the lowest plane: a seat and a table face up too. The first planes, still small, move.
+            val floor = session.getAllTrackables(Plane::class.java)
+                .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
+                .filter { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                .minByOrNull { it.centerPose.ty() }
+                ?.takeIf { minOf(it.extentX, it.extentZ) >= 1f }
+            val placed = anchor
+            if (frame.camera.trackingState == TrackingState.TRACKING && model != null && floor != null) {
                 // What the camera looks at, so that the pictures show the model.
-                else anchor = frame.hitTest(screen.width / 2f, screen.height / 2f)
-                    .firstByTypeOrNull(planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING))
+                if (placed == null) anchor = frame.hitTest(screen.width / 2f, screen.height / 2f)
+                    .firstByTypeOrNull(planeTypes = setOf(floor.type), predicate = { it.trackable == floor })
                     ?.createAnchor()
+                else if (++frames % 20 == 0) {
+                    val height = ((placed.pose.ty() - floor.centerPose.ty()) * 100).roundToInt()
+                    Log.i(TAG, "AR works: $frames tracked frames with the model, $height cm above the floor")
+                }
             }
         },
     ) {
@@ -261,8 +273,5 @@ private fun MinifiedAR(recording: File?) {
                 model?.let { ModelNode(modelInstance = it, scaleToUnits = 0.4f) }
             }
         }
-    }
-    LaunchedEffect(frames >= 5) {
-        if (frames >= 5) Log.i(TAG, "AR works: $frames tracked frames with the model on a plane")
     }
 }

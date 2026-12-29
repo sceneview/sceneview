@@ -24,6 +24,7 @@ opens() { # <screen> <line that says it works> <seconds>
     adb exec-out screencap -p > "$AR_OUT/$1-$picture.png"
     sleep 3
   done
+  adb logcat -d > "$log"
   adb shell pidof "$package" >/dev/null || { echo "::error::The $1 screen closed after it opened."; return 1; }
 }
 failed=0
