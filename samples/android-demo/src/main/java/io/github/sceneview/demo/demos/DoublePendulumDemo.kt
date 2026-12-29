@@ -7,21 +7,16 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,7 +57,6 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
@@ -218,11 +212,20 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         themedStage = true,
+        onResetSettings = {
+            length1 = PENDULUM_DEFAULT_LENGTH_1
+            length2 = PENDULUM_DEFAULT_LENGTH_2
+            gravity = PENDULUM_DEFAULT_GRAVITY
+            showTrail = true
+            grabHintDismissed = true
+            generation++
+            camera.recenter()
+        },
         // Restart and Trail live cleanly in the dock so the pendulum sculpture claims the full
         // stage without stacking another pill row above the Rolling Balls mode switcher.
         dock = listOf(
             DockItem(
-                icon = Icons.Filled.Refresh,
+                icon = Icons.AutoMirrored.Outlined.Undo,
                 label = stringResource(R.string.demo_double_pendulum_release),
                 onClick = {
                     grabHintDismissed = true
@@ -262,26 +265,14 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 valueText = "${"%.1f".format(LocalLocale.current.platformLocale, gravity)} m/s²",
             )
 
-            // Toggleable on the whole row so the label is part of the target — the same
-            // contract every other demo switch uses.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = showTrail, onValueChange = { showTrail = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.demo_double_pendulum_trail),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    HintText(stringResource(R.string.demo_double_pendulum_trail_hint))
-                }
-                Switch(checked = showTrail, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.demo_double_pendulum_trail),
+                checked = showTrail,
+                hint = stringResource(R.string.demo_double_pendulum_trail_hint),
+                onCheckedChange = { showTrail = it },
+            )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
@@ -685,20 +676,23 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             // Opening hint drawn over the scene (never in a band that resizes it), dismissed on
             // the first touch and hidden under TalkBack (where dragging a moving bob is not
             // available and Restart in the dock is the accessible action).
-            AnimatedVisibility(
-                visible = !grabHintDismissed && !frame.compactHeight && !touchExplorationEnabled,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = SceneViewTokens.Space.md)
-                    .padding(bottom = frame.contentPadding.calculateBottomPadding() + SceneViewTokens.Space.sm),
-                enter = fadeIn(SceneViewTokens.Motion.fade()),
-                exit = fadeOut(SceneViewTokens.Motion.fade()),
+                    .fillMaxSize()
+                    .padding(frame.contentPadding),
             ) {
-                GlassPill {
+                AnimatedVisibility(
+                    visible = !grabHintDismissed && !isDemoShortAndNarrow() && !touchExplorationEnabled,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                    enter = fadeIn(SceneViewTokens.Motion.fade()),
+                    exit = fadeOut(SceneViewTokens.Motion.fade()),
+                ) {
                     Text(
                         text = stringResource(R.string.demo_double_pendulum_grab_hint),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalStageChrome.current.onGlass,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalStageChrome.current.onGlassMuted,
                         textAlign = TextAlign.Center,
                     )
                 }

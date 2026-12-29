@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_product_configurator_title">Configurateur</string>
-    <string name="demo_product_configurator_subtitle">Touchez une pièce pour changer sa couleur ou sa matière</string>
+    <string name="demo_product_configurator_subtitle">Touchez une pièce pour changer sa couleur ou sa finition</string>
     <string name="product_configurator_loading">Chargement du chronographe…</string>
     <string name="product_configurator_tap_hint">Touchez une pièce de la montre</string>
     <string name="product_configurator_part_selected">%1$s</string>

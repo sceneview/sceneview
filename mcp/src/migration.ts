@@ -96,12 +96,11 @@ PlaneNode(size = Size(x = 4f, z = 4f)) { // the floor
 
 ## 7. Compose UI in the Scene
 
-\`ViewNode\` replaces \`ViewRenderable\`.
+\`ViewNode\` replaces \`ViewRenderable\`. From 4.87 it inherits the theme and faces the camera by default.
 
 \`\`\`kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
+SceneView {
+    ViewNode {
         Card { Text("Hello 3D world") }
     }
 }

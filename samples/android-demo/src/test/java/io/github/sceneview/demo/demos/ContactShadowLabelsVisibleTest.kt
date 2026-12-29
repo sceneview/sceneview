@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,7 +20,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -118,6 +122,27 @@ class ContactShadowLabelsVisibleTest {
         }
         composeRule.waitForIdle()
         assertTrue("The object must follow the finger (got $gap m)", gap > CONTACT_MAX_MANUAL_GAP_METERS * 0.4f)
+    }
+
+    @Test
+    fun arrowKeysLiftTheObjectFromTheSurfaceAndPutItBack() {
+        var gap by mutableFloatStateOf(0f)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(modifier = Modifier.width(328.dp)) {
+                    LiftScrubberBar(gapMeters = { gap }, onGapChange = { gap = liftHeight(requested = it, shown = gap) })
+                }
+            }
+        }
+
+        val slider = composeRule.onNodeWithContentDescription("Hauteur").requestFocus()
+        repeat(5) { slider.performKeyInput { pressKey(Key.DirectionRight) } }
+        composeRule.waitForIdle()
+        assertEquals("Five presses lift by 5 % of the track", CONTACT_MAX_MANUAL_GAP_METERS * 0.05f, gap, 1e-5f)
+
+        repeat(5) { slider.performKeyInput { pressKey(Key.DirectionLeft) } }
+        composeRule.waitForIdle()
+        assertEquals("The last millimeters down are a touchdown", 0f, gap, 0f)
     }
 
     @Test

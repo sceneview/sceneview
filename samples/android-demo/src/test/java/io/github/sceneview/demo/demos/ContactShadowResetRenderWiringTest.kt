@@ -12,6 +12,7 @@ import java.io.File
  * - Only `SceneView(onFrame = ...)` may register `onFrame`, never a `Node` (#4450).
  * - Every `ContactShadow` must pass a constant `size` so animation scales the node on GPU instead
  *   of reconstructing its Filament material and vertex buffer 60 times a second.
+ * - The labels are made again when their size changes: a `TextNode` keeps the one it was made with.
  */
 class ContactShadowResetRenderWiringTest {
 
@@ -79,5 +80,15 @@ class ContactShadowResetRenderWiringTest {
                 sizeLine.contains("spread") || sizeLine.contains("gap"),
             )
         }
+    }
+
+    @Test
+    fun comparisonLabelsAreMadeAgainAtTheSizeOfTheSurface() {
+        val labels = source.substringAfter("private fun SceneScope.ComparisonLabels(").substringBefore("\n}\n")
+        assertTrue("The label's size must come from `width`.", labels.contains("widthMeters = width,"))
+        assertTrue(
+            "From the floor to the wall the labels grow: `width` belongs in their key.",
+            Regex("""key\(width, [^)]*\) \{\s*TextNode\(""").containsMatchIn(labels),
+        )
     }
 }

@@ -158,8 +158,7 @@ const FORMER_NAMES: Record<string, string> = {
   ShapeFactory: "the CubeNode, SphereNode and CylinderNode composables.",
   TransformableNode: "ModelNode(isEditable = true): pinch scales, a two-finger twist rotates.",
   TransformationSystem: "isEditable = true on the node.",
-  ViewRenderable:
-    "ViewNode(windowManager = rememberViewNodeManager()) { … }, which holds Compose content.",
+  ViewRenderable: "ViewNode { … }, which holds Compose content in 3D or AR from 4.87.",
   loadModelGlbAsync: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
   onTapArPlane: `onSingleTapConfirmed in rememberOnGestureListener. ${PLACE_IN_AR}`,
 };

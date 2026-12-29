@@ -6,17 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +25,7 @@ import kotlin.math.roundToInt
  *
  * Every demo needs this control and, before this existed, every demo re-typed it: 37 sliders
  * across 21 files, each pairing a hand-written `Text("Name: ${"%.2f".format(...)}")` with a
- * bare [Slider]. They drifted — different decimal counts for the same kind of quantity,
+ * bare [StudioSlider]. They drifted — different decimal counts for the same kind of quantity,
  * different typography, a unit sometimes inside the format string and sometimes appended, and
  * a label that grows into the track's width on a small screen because nothing constrained it.
  *
@@ -47,14 +40,14 @@ import kotlin.math.roundToInt
  * @param modifier Applied to the whole control (label row + track).
  * @param enabled Whether the user can move the track. A disabled control dims both rows, so a
  * value that no longer applies does not read as active.
- * @param steps Number of discrete stops *between* the ends, as in [Slider]. `0` is continuous.
+ * @param steps Number of discrete stops *between* the ends, as in [StudioSlider]. `0` is continuous.
  * @param decimals Digits after the decimal point in the rendered value. Ignored when
  * [valueText] is supplied.
  * @param unit Appended to the rendered value after a thin space, e.g. `"m"` or `"m/s²"`.
  * Ignored when [valueText] is supplied.
  * @param valueText Fully-formatted value, for the cases [decimals]/[unit] cannot express —
  * an enum-like readout, or a value plus a derived word (`"6.0 h · Morning"`).
- * @param onValueChangeFinished Called once the drag gesture ends, as in [Slider].
+ * @param onValueChangeFinished Called once the drag gesture ends, as in [StudioSlider].
  */
 @Composable
 fun LabeledSlider(
@@ -71,7 +64,7 @@ fun LabeledSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val rendered = valueText ?: formatSliderValue(value, decimals, unit)
-    // The track is the control's one node to a screen reader, and it keeps everything [Slider]
+    // The track is the control's one node to a screen reader, and it keeps everything [StudioSlider]
     // publishes — the slider role, the `SetProgress` action TalkBack's swipe up/down drives, and
     // the disabled state (#3721). The label row is hidden instead, and its two strings move onto
     // the track: the name as its description, the readout as its state, which replaces the
@@ -103,24 +96,9 @@ fun LabeledSlider(
                 ),
             )
         }
-        // Semantic haptics (M3 Expressive): one SegmentTick per stop crossed on a stepped
-        // track, and one when a continuous track hits either end — never a buzz per pixel.
-        val haptics = LocalHapticFeedback.current
-        var lastStop by remember(steps, valueRange) {
-            mutableIntStateOf(sliderHapticStop(value, valueRange, steps))
-        }
-        Slider(
+        StudioSlider(
             value = value,
-            onValueChange = { new ->
-                val stop = sliderHapticStop(new, valueRange, steps)
-                if (stop != lastStop) {
-                    if (steps > 0 || stop != 0) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    }
-                    lastStop = stop
-                }
-                onValueChange(new)
-            },
+            onValueChange = onValueChange,
             modifier = Modifier.semantics {
                 contentDescription = label
                 stateDescription = rendered

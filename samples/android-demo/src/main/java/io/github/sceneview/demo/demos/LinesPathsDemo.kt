@@ -10,7 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +20,7 @@ import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScatterPlot
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,13 +55,14 @@ import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.METERS_PER_FOOT
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -204,7 +203,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val routeColor = if (isDark) ROUTE_DARK else ROUTE_LIGHT
 
     DemoScaffold(
@@ -215,7 +213,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = if (compactHeight) null else stringResource(R.string.demo_lines_paths_peek),
+        peekHeader = if (isDemoShortAndNarrow()) null else stringResource(R.string.demo_lines_paths_peek),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM
@@ -254,17 +252,16 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             recenterDockItem(recenter),
         ),
         controls = {
-            Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
+            SettingsSection(stringResource(R.string.ui_curve), first = true)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
                 CurveKind.entries.forEach { kind ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(kind.label),
                         selected = curve == kind,
                         onClick = { curve = kind },
-                        label = { Text(stringResource(kind.label)) },
                     )
                 }
             }
@@ -284,17 +281,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 },
             )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_lines_paths_labels), showLabels) { showLabels = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(
                 stringResource(R.string.demo_lines_paths_face_camera),
                 faceCamera,
                 enabled = showLabels,
             ) { faceCamera = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
@@ -605,10 +599,11 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     GlassChipBar(sideVerticalSpacing = 0.dp) {
         CurveKind.entries.forEach { kind ->
-            FilterChip(
+            GlassChip(
+                label = stringResource(kind.label),
                 selected = curve == kind,
+                toggle = false,
                 onClick = { onSelect(kind) },
-                label = { Text(stringResource(kind.label)) },
             )
         }
     }

@@ -56,6 +56,7 @@ import io.github.sceneview.demo.demos.homeLockupFits
 import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.demos.viewerModelBand
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isLandscapeHome
 import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.OpenSource
@@ -179,7 +180,7 @@ internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier, 
 @Composable
 private fun homeStillAlignment(): Alignment {
     // Sideways, the still has its own shape and the camera no chrome to aim around.
-    if (isDemoCompactHeight()) return Alignment.Center
+    if (isDemoCompactHeight() || isLandscapeHome()) return Alignment.Center
     val modelOffset = viewerModelBand(home = true).modelOffset
     return HomeStillAlignment(
         liveOffsetPx = with(LocalDensity.current) { modelOffset.toPx() },

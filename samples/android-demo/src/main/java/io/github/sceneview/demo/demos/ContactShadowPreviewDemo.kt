@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,12 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.rounded.Height
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,8 +77,10 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.ShowroomPalette
 import io.github.sceneview.demo.theme.withAtelierMono
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.StageModePill
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
@@ -387,11 +386,11 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     var wasElevatedBySlider by remember { mutableStateOf(false) }
     val bounceActive = demoState.motionEnabled && demoState.manualHeightMeters <= MANUAL_GAP_EPSILON
     val onLiftScrub: (Float) -> Unit = { rawGap ->
-        val snapped = if (rawGap < TOUCHDOWN_SNAP_METERS) 0f else rawGap
+        val snapped = liftHeight(requested = rawGap, shown = readEffectiveGap())
         if (snapped == 0f && wasElevatedBySlider) {
             haptic.medium()
             wasElevatedBySlider = false
-        } else if (snapped > 0f) {
+        } else if (snapped >= TOUCHDOWN_SNAP_METERS) {
             wasElevatedBySlider = true
         }
         demoState.motionEnabled = false
@@ -406,7 +405,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        onReset = {
+        onResetSettings = {
             motionState.clearTransientMotion()
             demoState.reset()
         },
@@ -560,6 +559,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                         shadowIntensity = demoState.intensity,
                     )
                 }
+
+                ComparisonLabels(
+                    onWall = demoState.surfaceMode == ContactShadowSurfaceMode.Wall,
+                    shadowsEnabled = demoState.shadowsEnabled,
+                    isDark = isDark,
+                )
             }
 
             // Compose AFTER SceneView inside BoxWithConstraints so this runs after SceneView's
@@ -613,13 +618,15 @@ internal fun ContactShadowControls(
         .padding(horizontal = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg)
         .absorbRemainingPointerEvents()
     val selector: @Composable (Modifier) -> Unit = { modifier ->
-        ConnectedChoiceRow(
-            options = ContactShadowSurfaceMode.entries,
-            selected = mode,
-            onSelect = onSelect,
-            label = { stringResource(it.labelRes) },
-            modifier = modifier,
-        )
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            StageModePill(
+                options = ContactShadowSurfaceMode.entries,
+                selected = mode,
+                onSelect = onSelect,
+                label = { stringResource(it.labelRes) },
+                adaptive = true,
+            )
+        }
     }
     val spacing = Arrangement.spacedBy(SceneViewTokens.Space.sm)
     if (isDemoShortAndNarrow()) {
@@ -635,7 +642,6 @@ internal fun ContactShadowControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LiftScrubberBar(
     gapMeters: () -> Float,
@@ -648,14 +654,7 @@ internal fun LiftScrubberBar(
     val liftLabel = stringResource(R.string.contact_shadow_lift_label)
     val clampedGap = gapMeters().coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
     val formattedGap = formatMeasureLength(clampedGap, locale)
-
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = chrome.accent,
-        activeTrackColor = chrome.accent,
-        inactiveTrackColor = chrome.onGlass.copy(alpha = 0.22f),
-    )
-    val sliderState = remember { SliderState(clampedGap, 0, 0f..CONTACT_MAX_MANUAL_GAP_METERS) }
-    if (abs(sliderState.value - clampedGap) > 1e-4f) sliderState.value = clampedGap
+    val sliderColors = stageSliderColors()
 
     val labelContent: @Composable (Modifier) -> Unit = { labelModifier ->
         Row(
@@ -690,24 +689,15 @@ internal fun LiftScrubberBar(
         )
     }
     val trackSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
-        Slider(
-            state = sliderState,
-            onValueChange = { next ->
-                sliderState.value = next
-                onGapChange(next)
-            },
+        StudioSlider(
+            value = clampedGap,
+            onValueChange = onGapChange,
+            valueRange = 0f..CONTACT_MAX_MANUAL_GAP_METERS,
             modifier = sliderModifier.semantics {
                 contentDescription = liftLabel
                 stateDescription = formattedGap
             },
             colors = sliderColors,
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = sliderColors,
-                    drawStopIndicator = {},
-                )
-            },
         )
     }
 
@@ -1018,16 +1008,63 @@ private fun SceneScope.WallComparisonPair(
     }
 }
 
+/**
+ * Says which of the twins has the shadow, in letters painted on the surface: under each clock on
+ * the wall, in front of each vase on the floor and the table. There they are stretched like road
+ * markings, to look right from the low angle they are read from.
+ */
+@Composable
+private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean, isDark: Boolean) {
+    val without = stringResource(R.string.contact_shadow_label_without)
+    val with = if (shadowsEnabled) stringResource(R.string.contact_shadow_label_with) else without
+    // On the floor, a phone in portrait crops anything wider.
+    val width = if (onWall) 0.33f else 0.28f
+    val halfX = if (onWall) CONTACT_CLOCK_PAIR_HALF_X_METERS else CONTACT_PAIR_HALF_X_METERS
+    Node(
+        position = if (onWall) CONTACT_WALL_LABEL_POSITION else CONTACT_FLOOR_LABEL_POSITION,
+        rotation = Rotation(x = if (onWall) 0f else -90f),
+        scale = Scale(1f, if (onWall) 1f else CONTACT_FLOOR_LABEL_STRETCH, 1f),
+    ) {
+        // Keyed on the width: a TextNode keeps the size it was made with.
+        for ((text, x) in listOf(with to -halfX, without to halfX)) key(width, x < 0f) {
+            TextNode(
+                text = text,
+                fontSize = CONTACT_LABEL_FONT_PX,
+                textColor = if (isDark) CONTACT_LABEL_DARK else CONTACT_LABEL_LIGHT,
+                backgroundColor = android.graphics.Color.TRANSPARENT,
+                widthMeters = width,
+                heightMeters = width / 4f, // the text's picture is 4:1
+                position = Position(x = x),
+                apply = {
+                    isShadowCaster = false
+                    isShadowReceiver = false
+                    isHittable = false
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Mid tones, where a shadow has room to darken. The viewers' white studio is so bright that the
+ * tone mapper hides the start of the fade and draws the rest as a ring, and on their charcoal the
+ * shadow is black on black.
+ */
 private fun contactShowroomPalette(isDark: Boolean): ShowroomPalette =
     if (isDark) {
         ShowroomPalette(
-            top = Color(0xFF090C11),
-            horizon = Color(0xFF171D26),
-            floor = Color(0xFF1F2631),
-            pool = Color(0xFF5A667A),
+            top = Color(0xFF0C1016),
+            horizon = Color(0xFF242C38),
+            floor = Color(0xFF364152),
+            pool = Color(0xFF7D8BA3),
         )
     } else {
-        SceneViewTokens.Showroom.Light
+        ShowroomPalette(
+            top = Color(0xFFCAD2DF),
+            horizon = Color(0xFFD9DFE9),
+            floor = Color(0xFFD5DCE8),
+            pool = Color(0xFFE2E7F1),
+        )
     }
 
 private data class StageSurfaceColors(
@@ -1056,6 +1093,14 @@ private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean):
             pedestalAlbedo = Color(0.20f, 0.19f, 0.18f),
         )
     }
+
+/**
+ * Where the object seen at [shown] goes when the Height slider asks for [requested], in meters: on
+ * its way down, the last millimeters are a touchdown. On its way up they are not: an arrow key moves
+ * it by 1.8 mm, and it would never leave the ground.
+ */
+internal fun liftHeight(requested: Float, shown: Float): Float =
+    if (requested < TOUCHDOWN_SNAP_METERS && requested < shown) 0f else requested
 
 private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (mode) {
     ContactShadowSurfaceMode.Floor -> 0f
@@ -1140,3 +1185,10 @@ private const val SPOT_FALLOFF_METERS: Float = 5.0f
 private const val MANUAL_GAP_EPSILON: Float = 0.0001f
 private const val TOUCHDOWN_SNAP_METERS: Float = 0.004f
 private const val LARGE_FONT_STACK_THRESHOLD: Float = 1.3f
+
+private const val CONTACT_LABEL_FONT_PX: Float = 52f
+private const val CONTACT_LABEL_LIGHT: Int = 0xFF2C3950.toInt()
+private const val CONTACT_LABEL_DARK: Int = 0xFFE6EEFC.toInt()
+private const val CONTACT_FLOOR_LABEL_STRETCH: Float = 1.9f
+private val CONTACT_FLOOR_LABEL_POSITION = Position(y = 0.006f, z = 0.25f)
+private val CONTACT_WALL_LABEL_POSITION = Position(y = -0.07f, z = 0.006f)

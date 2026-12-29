@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_rolling_balls_title">Balles en mouvement</string>
-    <string name="demo_rolling_balls_subtitle">Inclinez une planche de bois et faites rouler les balles</string>
-    <string name="demo_rolling_balls_counts">Balles : %1$d · chocs : %2$d</string>
+    <string name="demo_rolling_balls_title">Jeu de billes</string>
+    <string name="demo_rolling_balls_subtitle">Inclinez un plateau de bois et faites rouler les billes</string>
+    <plurals name="demo_rolling_balls_count_balls">
+        <item quantity="one">%1$d bille</item>
+        <item quantity="other">%1$d billes</item>
+    </plurals>
+    <plurals name="demo_rolling_balls_count_bounces">
+        <item quantity="one">%1$d rebond</item>
+        <item quantity="other">%1$d rebonds</item>
+    </plurals>
     <string name="demo_rolling_balls_reset">Réinitialiser</string>
-    <string name="demo_rolling_balls_drop">Laisser tomber</string>
+    <string name="demo_rolling_balls_drop">Lâcher</string>
     <string name="demo_rolling_balls_burst">Rafale ×5</string>
-    <string name="demo_rolling_balls_drop_ten">Laisser tomber 10</string>
+    <string name="demo_rolling_balls_drop_ten">Lâcher 10</string>
     <string name="demo_rolling_balls_ball_rubber">Caoutchouc</string>
-    <string name="demo_rolling_balls_ball_steel">Chromé</string>
+    <string name="demo_rolling_balls_ball_steel">Chrome</string>
     <string name="demo_rolling_balls_ball_brass">Laiton</string>
     <string name="demo_rolling_balls_ball_glass">Verre</string>
     <string name="demo_rolling_balls_ball_gold">Or</string>
@@ -17,13 +24,13 @@
     <string name="demo_rolling_balls_board_smoked">Chêne fumé</string>
     <string name="demo_rolling_balls_board_hinoki">Hinoki et ébène</string>
     <string name="demo_rolling_balls_board_chip">Bois</string>
-    <string name="demo_rolling_balls_explainer">PhysicsBody.step fournit la gravité et le rebond au sol ; cette démo ajoute les chocs entre sphères, pondérés par leur masse, à un pas fixe de 120 Hz. Les balles roulent comme des sphères pleines : 5/7 de l\'attraction de la pente, moins un peu de résistance au roulement. Le caoutchouc rebondit, l\'acier est lourd et rebondit à peine, le laiton et le verre se situent entre les deux, et l\'or est le plus lourd de tous. Appuyez sur le plateau pour y déposer une balle ; faites glisser une balle pour la déplacer, lâchez-la en plein mouvement pour la lancer : la balle tenue repousse les autres. Réinitialiser rejoue la même ouverture.</string>
-    <string name="demo_rolling_balls_tilt_label">Inclinez le plateau</string>
-    <string name="demo_rolling_balls_tilt_drag">Inclinaison</string>
+    <string name="demo_rolling_balls_explainer">Touchez le plateau pour lâcher une bille, ou lancez-en une d\'un geste.</string>
+    <string name="demo_rolling_balls_tilt_label">Incliner le plateau</string>
+    <string name="demo_rolling_balls_tilt_drag">Incliner</string>
     <string name="demo_rolling_balls_tilt_level">Remettre à plat</string>
     <string name="demo_rolling_balls_tilt_pitch">Tangage · vers vous</string>
     <string name="demo_rolling_balls_tilt_roll">Roulis · gauche et droite</string>
-    <string name="demo_rolling_balls_tilt_hint">Faites glisser le plateau pour le faire basculer · appuyez pour laisser tomber une balle</string>
-    <string name="demo_rolling_balls_orbit_hint">Faites glisser pour faire le tour du plateau · appuyez pour laisser tomber une balle</string>
-    <string name="demo_rolling_balls_tilt_explainer">Le plateau est suspendu à un nœud pivot, jusqu\'à 35° dans chaque sens. À chaque image il suit le glissement du doigt, et le vecteur de gravité tourne avec l\'inclinaison affichée : le sol et les bords restent plats dans la simulation pendant que les balles roulent sur la pente à l\'écran.</string>
+    <string name="demo_rolling_balls_tilt_hint">Glissez pour incliner · touchez pour lâcher une bille</string>
+    <string name="demo_rolling_balls_orbit_hint">Glissez pour tourner · touchez pour lâcher une bille</string>
+    <string name="demo_rolling_balls_tilt_explainer">La gravité suit l\'inclinaison du plateau jusqu\'à 35° dans chaque sens.</string>
 </resources>

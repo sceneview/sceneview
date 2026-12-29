@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.material.setColor
 import io.github.sceneview.material.setMetallic
 import io.github.sceneview.material.setReflectance
 import io.github.sceneview.material.setRoughness
@@ -28,9 +29,9 @@ import io.github.sceneview.material.setRoughness
  *     SceneViewColors.Primary)
  * ```
  *
- * `materialLoader` and the `key` are observed — a change to either swaps
- * the instance (destroying the old one) so re-keyable previews work
- * without leaks.
+ * [color] may change while nodes draw with the instance, as on a theme switch: the same instance is
+ * recolored. Another one would be destroyed before the nodes let go of it. So keep a color opaque
+ * or see-through for good: that picks another Filament material, hence another instance.
  *
  * @param materialLoader the [MaterialLoader] to allocate against. Usually
  *   obtained from `rememberMaterialLoader(engine)`.
@@ -48,18 +49,17 @@ fun rememberMaterialInstance(
     roughness: Float = 0.4f,
     reflectance: Float = 0.5f,
 ): MaterialInstance {
-    // Do NOT put `metallic / roughness / reflectance` in the key: sliders move them at 60 Hz, and
-    // every tick would destroy and re-allocate the instance. The effect below applies them.
-    val instance = remember(materialLoader, color) {
+    // Neither the color nor `metallic / roughness / reflectance` in the key: the nodes that draw
+    // with the instance outlive a change, and sliders move at 60 Hz.
+    val instance = remember(materialLoader, color.alpha == 1f) {
         materialLoader.createColorInstance(color, metallic, roughness, reflectance)
     }
-    // Reflect dynamic PBR updates without churning the instance.
-    DisposableEffect(instance, metallic, roughness, reflectance) {
+    DisposableEffect(instance, color, metallic, roughness, reflectance) {
+        instance.setColor(color)
         instance.setMetallic(metallic)
         instance.setRoughness(roughness)
         instance.setReflectance(reflectance)
-        onDispose { /* parameter setters are no-op on destroy; instance cleanup is the
-                       outer onDispose below */ }
+        onDispose { /* the effect below destroys the instance */ }
     }
     DisposableEffect(instance) {
         onDispose { materialLoader.destroyMaterialInstance(instance) }
@@ -68,7 +68,7 @@ fun rememberMaterialInstance(
 }
 
 /**
- * Unlit variant of [rememberMaterialInstance]. Same disposal contract,
+ * Unlit variant of [rememberMaterialInstance]. Same contract,
  * different shader path — see `MaterialLoader.createUnlitColorInstance`.
  *
  * Picks `unlit` materials for overlays / UI billboards where you DON'T
@@ -80,8 +80,12 @@ fun rememberUnlitMaterialInstance(
     materialLoader: MaterialLoader,
     color: Color,
 ): MaterialInstance {
-    val instance = remember(materialLoader, color) {
+    val instance = remember(materialLoader, color.alpha == 1f) {
         materialLoader.createUnlitColorInstance(color)
+    }
+    DisposableEffect(instance, color) {
+        instance.setColor(color)
+        onDispose { /* the effect below destroys the instance */ }
     }
     DisposableEffect(instance) {
         onDispose { materialLoader.destroyMaterialInstance(instance) }

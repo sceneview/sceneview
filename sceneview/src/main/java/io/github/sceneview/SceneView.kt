@@ -39,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -206,8 +207,9 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
- * @param viewNodeWindowManager The window manager given to each [SceneScope.ViewNode], from
- *                              [rememberViewNodeManager]. Its window then follows [lifecycle].
+ * @param viewNodeWindowManager Optional shared window for [SceneScope.ViewNode]. By default the first
+ *                              panel creates one. The scene uses a supplied window while [lifecycle]
+ *                              is resumed and leaves its destruction to the caller.
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
@@ -280,7 +282,8 @@ fun SceneView(
      * renders inline, supports alpha blending).
      *
      * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
-     * see-through.
+     * see-through. With `isOpaque = false` and no stage it stays a `SurfaceView`, which then lies
+     * over the window: the scene also covers what Compose draws in front of it.
      */
     surfaceType: SurfaceType? = null,
     /**
@@ -502,8 +505,7 @@ fun SceneView(
     cameraManipulator: CameraGestureDetector.CameraManipulator? =
         rememberStageCameraManipulator(cameraNode),
     /**
-     * Used for [SceneScope.ViewNode] composables — manages the off-screen window attachment.
-     * Obtain with [rememberViewNodeManager].
+     * Optional override for the off-screen window shared by [SceneScope.ViewNode] composables.
      */
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     /**
@@ -936,10 +938,7 @@ fun SceneView(
     val isResumed = remember {
         MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
-    // Reference to the owner View (SurfaceView/TextureView) that the scene is attached to.
-    // Used by viewNodeWindowManager.resume() to locate the parent window for off-screen attachment.
-    val ownerViewRef = remember { AtomicReference<android.view.View?>(null) }
-    DisposableEffect(lifecycle, viewNodeWindowManager) {
+    DisposableEffect(lifecycle) {
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 isResumed.value = true
@@ -952,25 +951,16 @@ fun SceneView(
                 // showed; on the paths where neither happens — a dialog dismissed over a still
                 // -attached surface — the scene stayed parked on a stale frame.
                 frameRateGate.requestRender()
-                // Attach the ViewNode off-screen window on resume. Without this, ViewNode instances
-                // render only a black rectangle because their backing Layout is never attached to
-                // android.view.WindowManager, meaning onLayout is never called and the
-                // SurfaceTexture stays at 0x0. See sceneview/sceneview#801.
-                ownerViewRef.get()?.let { ownerView ->
-                    viewNodeWindowManager?.resume(ownerView)
-                }
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
                 // A paused scene is not on screen: no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
-                viewNodeWindowManager?.pause()
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            viewNodeWindowManager?.pause()
         }
     }
 
@@ -1484,15 +1474,15 @@ fun SceneView(
     // ── Surface view ──────────────────────────────────────────────────────────────────────────────
 
     when (surfaceType) {
+        // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+        // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+        // drew before the scene is erased. It comes last, so the caller's modifier still draws
+        // outside the bounds.
         SurfaceType.Surface -> AndroidView(
-            modifier = modifier,
+            modifier = modifier.clipToBounds(),
             factory = { ctx ->
                 SurfaceView(ctx).also { sv ->
                     sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                    // Record the owner view so the ViewNode off-screen WindowManager can attach to
-                    // its parent window once the lifecycle is RESUMED.
-                    ownerViewRef.set(sv)
-                    if (isResumed.value) viewNodeWindowManager?.resume(sv)
                 }
             },
             update = {}
@@ -1503,8 +1493,6 @@ fun SceneView(
             factory = { ctx ->
                 TextureView(ctx).also { tv ->
                     sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                    ownerViewRef.set(tv)
-                    if (isResumed.value) viewNodeWindowManager?.resume(tv)
                 }
             },
             update = {}
@@ -1513,7 +1501,8 @@ fun SceneView(
 
     // ── DSL content ───────────────────────────────────────────────────────────────────────────────
 
-    if (content != null) {
+    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
+        if (content == null) return@ProvideViewNodeHost
         val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
             SceneScope(
                 engine = engine,
@@ -2432,20 +2421,12 @@ fun rememberCameraManipulator(
 )
 
 /**
- * Creates and remembers a [ViewNode.WindowManager] required by [SceneScope.ViewNode].
+ * Creates a separate off-screen window for [SceneScope.ViewNode]. Usually just write
+ * `ViewNode { Button(onClick = onClick) { Text("Use gold") } }`. To share a custom manager,
+ * pass it once to `SceneView(viewNodeWindowManager = manager)` or to `ARSceneView`.
  *
- * `ViewNode` renders Compose UI content onto a 3D plane by attaching an off-screen `Window`
- * to the window manager. This helper creates that window manager and destroys it on disposal.
- *
- * ```kotlin
- * val windowManager = rememberViewNodeManager()
- *
- * SceneView {
- *     ViewNode(windowManager = windowManager) {
- *         Card { Text("Hello from 3D!") }
- *     }
- * }
- * ```
+ * The deprecated `ViewNode(windowManager = manager)` overload keeps the pre-4.87 defaults.
+ * This helper attaches the window to the activity and destroys it on disposal.
  *
  * @param context Android context used to attach the off-screen window. Defaults to [LocalContext].
  * @param creator Factory for the window manager.

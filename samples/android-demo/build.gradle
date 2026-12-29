@@ -400,8 +400,6 @@ dependencies {
     // models runs as a WorkManager job. Literal coordinate, like the other demo-only extras
     // kept out of the shared catalogue.
     implementation "androidx.work:work-runtime-ktx:2.12.0"
-    // Material 3 Expressive APIs (alpha, newer than BOM's stable release)
-    implementation libs.androidx.compose.material3.expressive
 
     // Compose @Preview annotation — needed at compile time so the AS preview pane
     // can discover @Preview functions on the demos.

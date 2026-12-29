@@ -48,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.material.EmissiveScale
@@ -76,6 +77,8 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
+import io.github.sceneview.ProvideViewNodeHost
+import io.github.sceneview.SceneScope
 import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.SceneFrameActivity
 import io.github.sceneview.SceneFrameDispatch
@@ -596,8 +599,9 @@ internal fun planeDepthConfigurationKey(
  *                                 `emissiveStrength` itself, which this overwrites each time the
  *                                 room's light changes; turning it off puts the authored glow back.
  * @param collisionSystem          Hit-testing and collision system. Use [rememberCollisionSystem].
- * @param viewNodeWindowManager    Not used. Give the manager to each [SceneScope.ViewNode]: the one from
- *                                 [io.github.sceneview.rememberViewNodeManager] attaches its window itself.
+ * @param viewNodeWindowManager    Optional window shared by [SceneScope.ViewNode] panels, including
+ *                                 those under anchors. By default the first panel creates one.
+ *                                 A supplied manager follows [lifecycle] and remains caller-owned.
  * @param onSessionCreated         Called once when the ARCore [Session] is ready.
  * @param onSessionResumed         Called each time the session is resumed.
  * @param onSessionPaused          Called each time the session is paused.
@@ -1626,8 +1630,10 @@ fun ARSceneView(
     // punches its hole through this ground; a translucent view keeps whatever is composed beneath.
     Box(modifier = if (isOpaque) modifier.background(Color.Black) else modifier) {
         when (surfaceType) {
+            // Clipped as in SceneView: up to Android 11, the hole of a SurfaceView would erase all
+            // that the app drew before the scene.
             SurfaceType.Surface -> AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 factory = { ctx ->
                     SurfaceView(ctx).also { sv ->
                         sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
@@ -1679,7 +1685,11 @@ fun ARSceneView(
     // content first, so its disposals still see an open session. `Compat2xARChildNodes` releases
     // the 2.x `childNodes` anchors there; composed earlier, they would be detached through a closed
     // session (#5216, crash class of #4026).
-    if (content != null) {
+    ProvideViewNodeHost(
+        viewNodeWindowManager, lifecycle, cameraNode,
+        trackedSession = { cameraNode.trackedSession },
+    ) {
+        if (content == null) return@ProvideViewNodeHost
         val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
             ARSceneScope(
                 engine = engine,

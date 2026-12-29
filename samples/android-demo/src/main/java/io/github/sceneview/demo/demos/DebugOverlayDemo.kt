@@ -22,8 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -237,7 +237,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 selected = stressRunning,
             ),
             DockItem(
-                icon = Icons.Rounded.Refresh,
+                icon = Icons.AutoMirrored.Outlined.Undo,
                 label = stringResource(R.string.demo_debug_overlay_reset),
                 onClick = resetPreset,
             ),

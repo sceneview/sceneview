@@ -785,7 +785,7 @@ class DemoInteractionTest {
         tap("Front"); screenshot("60c_cameraGestures_view_front")
         tap("Side"); screenshot("60d_cameraGestures_view_side")
         tap("Close"); screenshot("60e_cameraGestures_view_close")
-        tap("Hero"); screenshot("60f_cameraGestures_view_hero")
+        tap(context.getString(R.string.camera_gestures_view_hero)); screenshot("60f_cameraGestures_view_hero")
 
         // Dock: Move hands the same gestures to the focused object instead of the camera,
         // Cinematic hands the camera to the turntable, Recenter flies back to the hero shot of

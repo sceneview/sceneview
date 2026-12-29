@@ -202,6 +202,7 @@ class SceneRenderer(
             makeRendererCallback(viewHeight = { surfaceView.height }, votable = true)
         uiHelper.attachTo(surfaceView)
         renderViewRef = WeakReference(surfaceView)
+        surfaceView.addOnLayoutChangeListener(SurfaceOnStillPage)
 
         onTouch?.let { dispatch ->
             surfaceView.setOnTouchListener(makeTouchListener(dispatch))
@@ -587,6 +588,35 @@ class SceneRenderer(
             }
         }
     }
+}
+
+/**
+ * Gets a [SurfaceView] its surface on a page where nothing else moves.
+ *
+ * A [SurfaceView] creates its surface before the window draws, once it has a size. In a parent of
+ * fixed size, Compose lays a new view out while the window is drawing: too late for that draw, and
+ * nothing asks for another one. The view stayed blank until a touch, a scroll or an animation.
+ * A modifier with a layer, such as the clip of [SceneView], happens to ask for that other draw.
+ *
+ * The check is posted, so it runs after the draw in progress. A view that has its surface by then,
+ * as on most pages, costs no redraw. Only a layout leads to a check, and a redraw is not one.
+ */
+private object SurfaceOnStillPage : android.view.View.OnLayoutChangeListener {
+
+    override fun onLayoutChange(
+        v: android.view.View, left: Int, top: Int, right: Int, bottom: Int,
+        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+    ) {
+        if (!lacksSurface(v)) return
+        // The root of the view's own window, which is a dialog's or a sheet's when it is in one.
+        // Compose does not pass on the `invalidate()` of a view it hosts.
+        v.post { if (lacksSurface(v)) v.rootView.invalidate() }
+    }
+
+    private fun lacksSurface(v: android.view.View): Boolean =
+        v is SurfaceView && v.isAttachedToWindow && v.width > 0 && v.height > 0 &&
+            v.windowVisibility == android.view.View.VISIBLE && v.isShown &&
+            v.holder.surface?.isValid != true
 }
 
 /**

@@ -18,8 +18,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,8 +61,8 @@ private fun ThemeSampler() {
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                FilterChip(selected = true, onClick = {}, label = { Text(stringResource(R.string.ui_selected)) }, shape = MaterialTheme.shapes.extraLarge)
-                FilterChip(selected = false, onClick = {}, label = { Text(stringResource(R.string.ui_unselected)) }, shape = MaterialTheme.shapes.extraLarge)
+                DemoChoiceChip(label = stringResource(R.string.ui_selected), selected = true, onClick = {})
+                DemoChoiceChip(label = stringResource(R.string.ui_unselected), selected = false, onClick = {})
             }
 
             Spacer(modifier = Modifier.height(12.dp))

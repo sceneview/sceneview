@@ -6,21 +6,15 @@ import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.OpenWith
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +68,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -81,6 +76,7 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /**
@@ -188,6 +184,15 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
+    // From the left, so that the shadow lies beside the subject in the opening shot.
+    val keyLight = rememberMainLightNode(engine) { lightDirection = KEY_LIGHT_DIRECTION }
+    LaunchedEffect(keyLight) {
+        // The shadow map covers the floor in view: over all of it, the subject gets a few blurred
+        // texels. This reaches the subject from the farthest the camera goes.
+        keyLight.updateShadowOptions { shadowFar = SHADOW_FAR }
+        renderInvalidator.requestRender()
+    }
+
     // The floor is what makes a camera move legible: orbit swings its perspective lines, pan
     // slides them, and a dolly changes how much of it is in frame. A subject alone on an empty
     // field gives a drag nothing to move *against*.
@@ -211,7 +216,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     }
     val stageHeight = subjectExtents.values.maxOf { it.y }
     val stageWidth = subjectExtents.values.maxOf { maxOf(it.x, it.z) }
-    val sceneTarget = Position(0f, stageHeight * 0.46f, 0f)
+    val sceneTarget = Position(0f, stageHeight * CameraRig.AIM_HEIGHT, 0f)
     val sceneFit = rememberFitOrbitRadius(
         extentX = stageWidth, extentY = stageHeight, extentZ = stageWidth,
         elevationDegrees = CameraView.Hero.elevationDegrees,
@@ -334,7 +339,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.camera_gestures_loading),
-        onReset = resetAll,
+        onResetSettings = resetAll,
         // The stage sky follows the theme, so the chrome over it does too (`DESIGN.md` → Themed
         // stage): light glass on the light sky, the media glass on the dark one.
         themedStage = true,
@@ -374,33 +379,17 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 value = sensitivity,
                 onValueChange = { sensitivity = it },
                 valueRange = CameraRig.MIN_SENSITIVITY..CameraRig.MAX_SENSITIVITY,
-                valueText = "${(sensitivity * 100f).roundToInt()}%",
+                valueText = NumberFormat.getPercentInstance(LocalLocale.current.platformLocale).format(sensitivity),
             )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            // Toggleable on the whole row so the label is part of the target and UiAutomator finds
-            // one clickable ancestor — the same contract every other demo switch uses.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = inertia, onValueChange = { inertia = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.camera_gestures_control_inertia),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.camera_gestures_control_inertia_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = inertia, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.camera_gestures_control_inertia),
+                hint = stringResource(R.string.camera_gestures_control_inertia_hint),
+                checked = inertia,
+                onCheckedChange = { inertia = it },
+            )
         },
         topOverlay = {
             CameraHud(
@@ -428,6 +417,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment,
+                mainLightNode = keyLight,
                 renderInvalidator = renderInvalidator,
                 // The three subjects are placed *as a composition*: re-centring their union on the
                 // origin would move the stage every time an async model finished loading, and the
@@ -547,6 +537,11 @@ private class FloorDrag : NodeEditingListener {
  */
 private const val FLOOR_SIZE: Float = 90f
 
+private val KEY_LIGHT_DIRECTION = Direction(0.7f, -1f, -0.1f)
+
+/** Distance from the camera, in meters, up to which the floor shows shadows. */
+private const val SHADOW_FAR: Float = 15f
+
 /**
  * What the HUD prints, sampled from the rig at most once per displayed frame.
  *
@@ -640,7 +635,7 @@ private fun CameraHud(
             )
             readout.gesture?.let { gesture ->
                 Text(
-                    text = gesture.label,
+                    text = stringResource(gesture.label),
                     style = SceneViewTokens.Type.caption,
                     color = chrome.onGlass,
                     textAlign = TextAlign.Center,
@@ -666,7 +661,7 @@ private fun CameraViewChips(
     ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
         CameraView.entries.forEach { view ->
             GlassChip(
-                label = view.label,
+                label = stringResource(view.label),
                 selected = view == selected,
                 toggle = false,
                 onClick = { onSelect(view) },

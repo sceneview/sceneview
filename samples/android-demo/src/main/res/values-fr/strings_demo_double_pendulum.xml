@@ -5,9 +5,9 @@
     <string name="demo_double_pendulum_trailing_arm">Bras inférieur</string>
     <string name="demo_double_pendulum_gravity">Gravité</string>
     <string name="demo_double_pendulum_release">Relancer</string>
-    <string name="demo_double_pendulum_explainer">Un pendule chaotique à deux bras animé par sceneview-core (KMP partagé). Attrapez la boule violette pour la tirer et la lancer, ou faites glisser le fond pour tourner autour du support.</string>
-    <string name="demo_double_pendulum_trail">Tracer l’extrémité</string>
+    <string name="demo_double_pendulum_explainer">Lancez la boule violette, ou glissez sur le fond pour tourner autour.</string>
+    <string name="demo_double_pendulum_trail">Tracer l\'extrémité</string>
     <string name="demo_double_pendulum_trail_dock">Traînée</string>
-    <string name="demo_double_pendulum_trail_hint">Dessine le trajet de l’extrémité du pendule</string>
+    <string name="demo_double_pendulum_trail_hint">Dessine le trajet de l\'extrémité du pendule</string>
     <string name="demo_double_pendulum_grab_hint">Attrapez la boule violette et lâchez-la</string>
 </resources>

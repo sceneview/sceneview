@@ -59,6 +59,8 @@ function findLines(lines: string[], pattern: RegExp): number[] {
 interface ComposableCall {
   name: string;
   overloads: Parameter[][];
+  /** Arguments with comments and string contents blanked, excluding the trailing lambda. */
+  args: string[];
   /** How many arguments come without a name, then the names of the others. */
   positional: number;
   names: string[];
@@ -129,6 +131,7 @@ function composableCalls(code: string): ComposableCall[] {
     calls.push({
       name: call.name,
       overloads,
+      args,
       positional: args.length - names.length,
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
@@ -139,6 +142,24 @@ function composableCalls(code: string): ComposableCall[] {
     });
   }
   return calls;
+}
+
+/** A positional first argument is either a position (4.87) or the legacy manager. */
+function viewNodeCalls(code: string, blanked: string) {
+  const managers = new Set(["windowManager", "manager"]);
+  for (const [, name] of blanked.matchAll(/\bval\s+(\w+)\s*=\s*rememberViewNodeManager\s*\(/g)) {
+    managers.add(name);
+  }
+  return composableCalls(code)
+    .filter((call) => call.name === "ViewNode" && !call.passesEngine)
+    .map((call) => {
+      const first = call.args[0] ?? "";
+      const legacy =
+        call.names.includes("windowManager") ||
+        managers.has(first) ||
+        /^(?:rememberViewNodeManager|ViewNode\.WindowManager)\s*\(/.test(first);
+      return { call, legacy };
+    });
 }
 
 /** What each overload that has room for the arguments of the call still requires. */
@@ -195,7 +216,7 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   materialLoader: "Pass `rememberMaterialLoader(engine)`.",
   modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
   modelLoader: "Pass `rememberModelLoader(engine)`.",
-  windowManager: "Pass `rememberViewNodeManager()`, kept in a `val` outside the scene.",
+  viewContent: 'Use a trailing lambda, e.g. `ViewNode { Text("Hello") }`.',
 };
 
 /** The nodes that ARCore poses. They have no collision shape of their own. */
@@ -981,6 +1002,67 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/view-node-window-manager",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (!legacy) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-window-manager",
+          message:
+            "From 4.87, use `ViewNode { … }` without `windowManager`. It inherits the theme, ignores scene lighting and faces the camera unless you set `rotation`. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView` uses 600 dp per meter, including under anchors. To match the old 250 pixels per meter, remove the `1f / density` factor or multiply a fixed scale by the test phone's density. In AR, multiply the result by 2.4. `cameraPositionProvider` no longer takes `null`: keep the provider and pass `rotation = if (faceCamera) null else Rotation(y = 30f)`. At the `ARSceneView` root, a panel without `position` appears one meter in front of the camera: pass `position = Position(z = 0f)` for the world origin of the old form.",
+          line: call.line,
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/view-node-ar-depth",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ARSceneView") || !code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (legacy) continue;
+        const parent = headersAround(blanked, call.start).find((header) =>
+          /\b(?:\w*Node|(?:AR)?SceneView)\s*(?:\([\s\S]*\))?\s*$/.test(header)
+        );
+        if (!parent || !/\bARSceneView\b/.test(parent)) continue;
+        const position =
+          call.args.find((arg) => /^position\s*=/.test(arg))?.replace(/^position\s*=\s*/, "") ??
+          call.args[0];
+        if (!position) continue;
+        const [point] = findCalls(position, "Position");
+        if (
+          point?.start !== 0 ||
+          point.close !== position.length - 1 ||
+          argumentOf(position, point, "z")
+        )
+          continue;
+        const coords = splitArguments(position, point.open, point.close);
+        if (!coords.length || coords.length > 2) continue;
+        // Position(value) fills all three axes. Position(y = value) leaves z at zero.
+        if (coords.length === 1 && !/^\s*[xy]\s*=/.test(position.slice(point.open + 1))) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-ar-depth",
+          message:
+            "At the `ARSceneView` root, an explicit `position` sets all three world coordinates, with `z` defaulting to zero. Omit `position` to place the panel one meter in front of the camera on its first tracked frame.",
+          line: call.line,
+        });
+      }
+      return issues;
+    },
+  },
+
   // ─── BillboardNode that never turns ──────────────────────────────────────
   {
     id: "api/billboard-missing-camera",
@@ -1205,9 +1287,9 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── A transparent scene on the surface that hides what is behind it ────
+  // ─── A transparent scene on the surface that covers what is in front of it ────
   {
-    // A SurfaceView cuts a hole in the window: what Compose draws there is not shown.
+    // Filament puts a see-through SurfaceView over the window, in front of what Compose draws there.
     id: "api/transparent-scene-surface",
     severity: "warning",
     check(code) {
@@ -1222,7 +1304,7 @@ const RULES: Rule[] = [
             severity: "warning",
             rule: "api/transparent-scene-surface",
             message:
-              "`isOpaque = false` alone shows black: the default `SurfaceType.Surface` hides what Compose draws behind the scene. Add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+              "`isOpaque = false` on the default `SurfaceType.Surface` puts the scene over the window: the model covers the buttons and labels drawn in front of it. If there are any, add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
             line: lineOf(code, call.start),
           },
         ];
@@ -1784,7 +1866,8 @@ const RULES: Rule[] = [
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
-          // Only its deprecated overloads take it. The exposure rule handles them.
+          // Only deprecated overloads take these arguments. Their own rules explain the migration.
+          if (name === "windowManager" && call.name === "ViewNode") continue;
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
           const deprecated = deprecatedOverloads(call.name);
           if (deprecated.flat().some((parameter) => parameter.name === name)) {
@@ -1806,7 +1889,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ViewNode { … }`, `rememberModelLoader()`: an argument without a default is left out, and no
+    // `ViewNode()`, `rememberModelLoader()`: an argument without a default is left out, and no
     // overload takes the call.
     id: "symbols/missing-argument",
     severity: "error",

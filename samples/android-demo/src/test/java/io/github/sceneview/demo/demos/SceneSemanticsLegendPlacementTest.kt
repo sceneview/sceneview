@@ -134,7 +134,7 @@ class SceneSemanticsLegendPlacementTest {
             ScaledDensity(fontScale) {
                 SceneViewDemoTheme(darkTheme = false) {
                     DemoScaffold(
-                        title = "Recognise outdoor surfaces",
+                        title = "Recognize outdoor surfaces",
                         onBack = {},
                         topOverlay = {
                             SceneSemanticsTopBand(legendShown = true) {

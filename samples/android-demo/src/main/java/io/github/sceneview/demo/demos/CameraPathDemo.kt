@@ -16,8 +16,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -74,6 +72,8 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Tube
@@ -554,14 +554,7 @@ private fun CameraPathTimeline(
         if (player.isPlaying) R.string.camera_path_pause else R.string.camera_path_play,
     )
     val timelineLabel = stringResource(R.string.camera_path_timeline)
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = chrome.accent,
-        activeTrackColor = chrome.accent,
-        inactiveTrackColor = chrome.track,
-        disabledThumbColor = chrome.onGlassMuted,
-        disabledActiveTrackColor = chrome.onGlassMuted,
-        disabledInactiveTrackColor = chrome.track,
-    )
+    val sliderColors = stageSliderColors()
     GlassSurface(modifier = modifier) {
         Row(
             modifier = Modifier.padding(
@@ -583,7 +576,7 @@ private fun CameraPathTimeline(
                     tint = if (enabled) chrome.onGlass else chrome.onGlassMuted,
                 )
             }
-            Slider(
+            StudioSlider(
                 value = player.progress,
                 onValueChange = { fraction ->
                     if (player.isPlaying) {

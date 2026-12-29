@@ -134,11 +134,9 @@ fun ProceduralScene() {
 ```kotlin
 @Composable
 fun ComposeIn3D() {
-    val engine = rememberEngine()
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        ViewNode(windowManager = windowManager) {
+    // From 4.87
+    SceneView {
+        ViewNode {
             Card { Text("Hello from 3D!") }
         }
     }

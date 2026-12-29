@@ -7,4 +7,7 @@
     <string name="contact_shadow_motion_toggle">Continuous bounce</string>
     <string name="contact_shadow_lift_label">Lift</string>
     <string name="contact_shadow_intensity_label">Shadow intensity</string>
+    <!-- Painted on the floor in front of each vase: 16 characters at most. -->
+    <string name="contact_shadow_label_with">Contact shadow</string>
+    <string name="contact_shadow_label_without">No shadow</string>
 </resources>

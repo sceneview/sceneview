@@ -5,9 +5,14 @@ import android.content.res.Configuration as AndroidConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +20,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -26,11 +32,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DeepLinkRouter
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.sponsors.SponsorsFeed
@@ -47,6 +58,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-night-440dpi")
@@ -216,14 +228,76 @@ class SamplesRootNavigationTest {
         rule.onNodeWithTag("root-tab-backdrop").assertDoesNotExist()
     }
 
-    private fun showRoot(dark: Boolean, arRequested: Boolean = false) {
+    @Test
+    @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
+    fun `sideways Home floats root tabs in top bar and puts dock in bottom end corner`() {
+        showRoot(dark = false)
+        val identity = rule.onNodeWithTag(DemoScaffoldTestTags.IDENTITY_ROW).getUnclippedBoundsInRoot()
+        val tabs = rule.onNodeWithTag("root-tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Floating tabs $tabs should live inside top identity row $identity",
+            tabs.top >= identity.top && tabs.bottom <= identity.bottom)
+
+        val accent = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK_ACCENT).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("CTA $accent should stack above compact dock $dock", accent.bottom <= dock.top)
+        assertTrue("Corner dock $dock should sit on trailing half of landscape window", dock.left >= 400.dp)
+
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        waitForDisplayed(hasTestTag(HomeTestTags.GRID))
+        val bottomTabs = rule.onNodeWithTag("root-tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Samples tab keeps root NavigationBar at bottom", bottomTabs.top > identity.bottom)
+
+        rule.onNodeWithTag("root-tab-Home").performClick()
+        rule.waitForIdle()
+        val restoredTabs = rule.onNodeWithTag("root-tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Returning to Home restores floating top tabs", restoredTabs.bottom <= identity.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w851dp-h393dp-land-notnight-440dpi")
+    fun `sideways French Home floating tabs clear code pill at 2x font scale`() {
+        showRoot(dark = false, fontScale = 2f)
+        val tabs = rule.onNodeWithTag("root-tabs").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val codeButton = rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Tabs $tabs must not overlap code button $codeButton at 2x text", tabs.right <= codeButton.left)
+        listOf("root-tab-Home", "root-tab-Samples", "root-tab-About").forEach { tag ->
+            rule.onNodeWithTag(tag).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w600dp-h360dp-land-notnight-440dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `narrow landscape Home keeps the complete French About label reachable at double text size`() {
+        // A side navigation bar reduces the space left for the tabs and code button.
+        showRoot(dark = false, fontScale = 2f, modifier = Modifier.padding(end = 48.dp))
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("À propos", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertEquals("À propos".length, layout.getLineEnd(0))
+        assertTrue(layout.getLineRight(0) <= layout.size.width + 1)
+        val about = rule.onNodeWithTag("root-tab-About").performScrollTo().assertIsDisplayed()
+        val tabs = rule.onNodeWithTag("root-tabs").getUnclippedBoundsInRoot()
+        assertTrue(about.getUnclippedBoundsInRoot().right <= tabs.right)
+        about.performClick()
+        rule.onNodeWithTag("root-tab-About").assertIsSelected()
+    }
+
+    private fun showRoot(dark: Boolean, arRequested: Boolean = false, fontScale: Float = 1f, modifier: Modifier = Modifier) {
         val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loaded(emptyList()))
         rule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(
+                LocalInspectionMode provides true,
+                LocalDensity provides Density(baseDensity.density, fontScale),
+            ) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-                    RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
-                        sceneActive = false, arCatalogueRequested = arRequested)
+                    Box(modifier) {
+                        RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
+                            sceneActive = false, arCatalogueRequested = arRequested)
+                    }
                 }
             }
         }

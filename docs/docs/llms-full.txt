@@ -23,7 +23,7 @@ Add nodes inside the `SceneView { }` content block.
 - Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
 - An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
 - glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
-- `stage = SceneStage.Studio` does nothing in a call that also passes `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, `null` included. There, a see-through scene takes both `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`.
+- `stage = SceneStage.Studio` does nothing in a call that also passes `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, `null` included. There, a see-through scene takes `isOpaque = false`, and `surfaceType = SurfaceType.TextureSurface` too if the app draws a button or a label in front of it.
 - `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
 
 ## Documentation
@@ -328,9 +328,9 @@ fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
 
 ### Compose UI in the scene
 ```kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) { Card { Text("Hello 3D!") } }
+// From 4.87, also under AnchorNode in ARSceneView
+SceneView {
+    ViewNode { Card { Text("Hello 3D!") } }
 }
 ```
 
