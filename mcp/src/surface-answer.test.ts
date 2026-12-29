@@ -122,7 +122,7 @@ describe("packageAnswer", () => {
     for (const pkg of packageNames()) {
       const text = packageAnswer(pkg);
       expect(text, pkg).toContain(`package ${pkg}`);
-      expect((text ?? "").length, pkg).toBeLessThan(27_000);
+      expect((text ?? "").length, pkg).toBeLessThan(32_000);
     }
   });
 

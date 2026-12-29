@@ -229,7 +229,8 @@ describe("get_api_surface", () => {
     expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
     const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
     expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
-    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+    // ARCore's comes under an alias from 4.88, where a tap returns it.
+    expect(scene.content[0].text).not.toMatch(/^import com\.google\.ar\.core\.HitResult$/m);
   });
 
   it("keeps loader members and placement variants inside their declaring types", async () => {
