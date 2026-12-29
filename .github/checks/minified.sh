@@ -16,13 +16,15 @@ opens() { # <screen> <line that says it works> <seconds>
       adb exec-out screencap -p > "$AR_OUT/$1.png" || true
       grep -A30 -E "FATAL EXCEPTION|>>> $package <<<" "$log" || true
       echo "::error::The minified app does not open its $1 screen. The log is in the captures artifact."
-      exit 1
+      return 1
     fi
     sleep 5
   done
   sleep 20
   adb exec-out screencap -p > "$AR_OUT/$1.png"
-  adb shell pidof "$package" >/dev/null || { echo "::error::The $1 screen closed after it opened."; exit 1; }
+  adb shell pidof "$package" >/dev/null || { echo "::error::The $1 screen closed after it opened."; return 1; }
 }
-opens 3d "3D works" 180
-opens ar "AR works" 420
+failed=0
+opens 3d "3D works" 180 || failed=1
+opens ar "AR works" 420 || failed=1
+exit "$failed"
