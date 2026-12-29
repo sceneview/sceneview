@@ -106,7 +106,7 @@ class CameraErrorCardPlaceTest {
         val card = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD).getUnclippedBoundsInRoot()
         val title = rule.onNodeWithTag(DemoScaffoldTestTags.IDENTITY_ROW).getUnclippedBoundsInRoot()
         val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
-        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.bottom <= dock.top)
+        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.right <= dock.left)
         rule.onNodeWithText("Réessayez").assertIsDisplayed()
         rule.runOnIdle { availability = ARCoreAvailability.SessionFailed }
         rule.onNodeWithText("Réessayez").assertDoesNotExist()
@@ -129,7 +129,7 @@ class CameraErrorCardPlaceTest {
         val visibleHeight = message.fetchSemanticsNode().boundsInRoot.height
         assertTrue("A whole line must be visible", visibleHeight >= layouts.single().getLineBottom(0))
         val card = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD).getUnclippedBoundsInRoot()
-        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.bottom <= dock.top)
+        assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.right <= dock.left)
         val retry = rule.onNodeWithTag(PlacementTestTags.PLACEMENT_CARD_PRIMARY).assertIsDisplayed()
         val action = retry.getUnclippedBoundsInRoot()
         assertTrue(action.bottom - action.top >= 48.dp && action.right - action.left >= 48.dp)

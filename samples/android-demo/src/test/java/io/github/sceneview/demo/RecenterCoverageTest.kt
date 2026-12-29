@@ -5,6 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+/** One `rememberSceneCameraState()`, on the Recenter control and on the `SceneView` both. */
+private val CAMERA_STATE = Regex(
+    """val (\w+) = rememberSceneCameraState\(\)[\s\S]*recenterDockItem\(\1::recenter\)[\s\S]*cameraState = \1,""",
+)
+
 /**
  * Every 3D screen whose camera the user can drag, pinch or pan away from its subject offers the
  * way back (29/11 QA: "on peut se perdre, et rien pour revenir").
@@ -12,10 +17,11 @@ import java.io.File
  * The screens are named here rather than discovered: whether a camera is user-orbitable is not
  * something the source spells in one place (a scripted path, a turntable with gestures off, an
  * AR camera). What this pins is that each screen on the list wires its Recenter both ways — a
- * control in its chrome, and a camera that is actually rebuilt on it — so a refactor that drops
- * either half fails here instead of on the next QA video.
+ * control in its chrome, and a camera that actually answers it — so a refactor that drops either
+ * half fails here instead of on the next QA video.
  *
- * [CameraRecenter] is the shared path; the Model Viewer, Geometry and Camera & Gestures keep
+ * `rememberSceneCameraState()` is the shared path, [CameraRecenter] the one of the screens whose
+ * camera is rebuilt; the Model Viewer, Geometry and Camera & Gestures keep
  * their own, older Recenter and are pinned by their own tests.
  */
 class RecenterCoverageTest {
@@ -26,31 +32,31 @@ class RecenterCoverageTest {
     private fun source(name: String): String =
         sourceRoot.walkTopDown().single { it.isFile && it.name == name }.readText()
 
-    /** Screen file → what its camera is keyed on for Recenter. */
+    /** Screen file → how Recenter reaches its camera. */
     private val shared: Map<String, Regex> = mapOf(
-        "SplatPreviewDemo.kt" to Regex("""remember\(framing, recenter\.generation\)"""),
+        "SplatPreviewDemo.kt" to CAMERA_STATE,
         "RollingBallsDemo.kt" to Regex("""remember\(recenter\.generation\)\s*\{\s*TrayCameraManipulator"""),
         "GalleryModelViewerScreen.kt" to Regex(Regex.escape("onClick = { viewerCamera[0]?.invoke() }")),
-        "PickingAndCollisionDemo.kt" to Regex("""key = recenter\.generation"""),
+        "PickingAndCollisionDemo.kt" to CAMERA_STATE,
         "LightingDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
         "LinesPathsDemo.kt" to Regex("""key = recenter\.generation"""),
-        "CustomGeometryDemo.kt" to Regex("""key = recenter\.generation"""),
-        "SpatialAudioDemo.kt" to Regex("""key = recenter\.generation"""),
-        "TwoDInThreeDDemo.kt" to Regex("""remember\(home, recenter\.generation\)"""),
-        "DoublePendulumDemo.kt" to Regex("""remember\(shot, recenter\.generation\)"""),
-        "DebugOverlayDemo.kt" to Regex("""key = recenter\.generation"""),
-        "FingerDrawingDemo.kt" to Regex("""key = recenter\.generation"""),
+        "CustomGeometryDemo.kt" to CAMERA_STATE,
+        "SpatialAudioDemo.kt" to CAMERA_STATE,
+        "TwoDInThreeDDemo.kt" to Regex("""key\(recenter\.generation\)"""),
+        "DoublePendulumDemo.kt" to CAMERA_STATE,
+        "DebugOverlayDemo.kt" to CAMERA_STATE,
+        "FingerDrawingDemo.kt" to CAMERA_STATE,
         "AnimationPhysicsDemo.kt" to
             Regex("""LaunchedEffect\(recenter\.generation\) \{[^}]*resumeScriptedSource\(\)"""),
     )
 
     @Test
-    fun `every listed screen shows a Recenter control and rebuilds its camera on it`() {
+    fun `every listed screen shows a Recenter control and wires its camera to it`() {
         shared.forEach { (file, keyed) ->
             val text = source(file)
             assertTrue("$file: no Recenter control", text.contains("recenterDockItem(") ||
                 text.contains("R.string.demo_recenter"))
-            assertTrue("$file: Recenter does not rebuild the camera ($keyed)", keyed.containsMatchIn(text))
+            assertTrue("$file: Recenter does not reach the camera ($keyed)", keyed.containsMatchIn(text))
         }
     }
 

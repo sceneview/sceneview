@@ -292,12 +292,18 @@ class ARReplayHarnessTest {
         // two pictures, and let it go on.
         val provesModel = ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && entryFailure == null
         var drawn: ReplayModelDrawn? = null
+        var inSightSince = 0L
         if (provesModel && cameraProbe != null) onMain {
             cameraProbe.holdAfterFrames = if (item.demoId in OCCLUSION_DEMOS) SETTLED_DEPTH_FRAMES else 2
             cameraProbe.holdWhen = { sight ->
                 val obs = cameraProbe.replay.observe()
                 val ready = if (ARReplayCheck.ANCHOR in checks) obs.trackedAnchors > 0 else obs.visibleModels > 0
-                ready && sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+                val inSight = ready && sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+                val now = SystemClock.uptimeMillis()
+                if (inSight && inSightSince == 0L) inSightSince = now
+                // A floor ARCore has just found can be too small to tap beside the model.
+                inSight && (item.demoId !in SURFACE_TAP_DEMOS || sight.surfaceTapPoints.isNotEmpty() ||
+                    now - inSightSince >= TAPPABLE_FLOOR_WAIT_MILLIS)
             }
         }
 
@@ -1017,6 +1023,8 @@ class ARReplayHarnessTest {
         /** Demos where tapping a contoured surface must move the plane-hosted model. */
         private val SURFACE_TAP_DEMOS = setOf("ar-plane-node")
         private const val SURFACE_TAP_WAIT_MILLIS = 1_600L
+        /** How long the recording may go on for the floor to grow past the model. */
+        private const val TAPPABLE_FLOOR_WAIT_MILLIS = 5_000L
         private const val MIN_SURFACE_TAP_MOVE_METERS = 0.05f
         /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
         private const val SETTLED_DEPTH_FRAMES = 5

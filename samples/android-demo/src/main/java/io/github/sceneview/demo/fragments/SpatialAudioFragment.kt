@@ -13,6 +13,7 @@ object SpatialAudioFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(
         id = "spatial-audio",
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/SpatialAudioDemo.kt",
+        recipe = "spatial-audio",
         titleRes = R.string.demo_spatial_audio_title,
         subtitleRes = R.string.demo_spatial_audio_subtitle,
         category = DemoCategory.CREATE,

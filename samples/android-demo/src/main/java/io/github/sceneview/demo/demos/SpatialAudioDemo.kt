@@ -39,7 +39,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -76,15 +75,15 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -104,6 +103,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -168,7 +168,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
 
@@ -274,7 +274,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             dragTarget = null
             pathAngleRad = SpatialAudioStage.START_ANGLE_RAD
             pathReach = 1f
-            recenter.recenter()
+            camera.recenter()
         },
         dock = listOf(
             DockItem(
@@ -296,7 +296,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 onClick = { autoOrbit = !autoOrbit },
                 selected = autoOrbit,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         bottomOverlay = {
             SpatialAudioHudPill(
@@ -318,23 +318,14 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = SpatialAudioStage.FOCAL_LENGTH_MM }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitHome = remember(frame.restingAspect) {
                 SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(frame.restingAspect))
             }
-            val cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = orbitHome,
-                targetPosition = SpatialAudioStage.CAMERA_TARGET,
-                key = recenter.generation,
-            )
 
             /** The point under the finger, on the plane the speaker slides on. */
             fun stagePointUnder(event: MotionEvent): Position? =
@@ -343,7 +334,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 engine = engine,
                 view = view,
@@ -352,7 +343,11 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = studioEnvironment,
                 cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = orbitHome,
+                    targetPosition = SpatialAudioStage.CAMERA_TARGET,
+                ),
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 autoCenterContent = false,
@@ -684,7 +679,9 @@ private fun SpatialAudioHudPill(
     onSelectFalloff: (FalloffMode) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    // The side column scrolls. Let the volume wrap beside the curve switch without clipping it.
+    val side = isDemoSideLayout()
+    val shape = RoundedCornerShape(if (side) SceneViewTokens.Radius.lg else SceneViewTokens.Radius.full)
     Row(
         modifier = Modifier
             .widthIn(max = HUD_MAX_WIDTH)
@@ -703,7 +700,7 @@ private fun SpatialAudioHudPill(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlass,
-                maxLines = 2,
+                maxLines = if (side) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             // One bar per ear, filling from the middle outward: the side that hears the bell is the side

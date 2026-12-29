@@ -12,10 +12,13 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * QA only (debug builds): gestures `adb shell input` cannot make — a pinch, a double tap, a
+ * QA only (debug builds): gestures `adb shell input` cannot make — a pinch, a twist, a double tap, a
  * two-finger tap — played on the app's window as real [MotionEvent]s, so a device with no
  * multi-touch injection still films them (`camera.md`: the scan result's camera is judged on a
  * Pixel 4a video).
@@ -23,12 +26,13 @@ import kotlin.math.sqrt
  * ```
  * adb shell am broadcast -p io.github.sceneview.demo.qa -a io.github.sceneview.demo.QA_GESTURE \
  *     --es gesture pinch --ef scale 2.0      # fingers spread to twice their gap: zoom in
+ * adb shell am broadcast ... --es gesture twist --ef degrees 120
  * adb shell am broadcast ... --es gesture doubletap
  * adb shell am broadcast ... --es gesture twotap
  * ```
  *
  * `x` and `y` (shares of the window, default the middle of its upper part) place the gesture;
- * `ms` is a pinch's length. Never registered in a release build.
+ * `ms` is the duration of a pinch or twist. Never registered in a release build.
  */
 internal object QaGestures {
     const val ACTION = "io.github.sceneview.demo.QA_GESTURE"
@@ -58,6 +62,10 @@ internal object QaGestures {
                         scale = intent.getFloatExtra("scale", 2f),
                         durationMs = intent.getLongExtra("ms", PINCH_MS),
                     )
+                    "twist" -> twist(
+                        x, y, min(width, height) * 0.1f, intent.getFloatExtra("degrees", 120f),
+                        intent.getLongExtra("ms", PINCH_MS),
+                    )
                     "doubletap" -> doubleTap(x, y)
                     "twotap" -> twoFingerTap(x, y, gap = min(width, height) * PINCH_GAP)
                     else -> return
@@ -84,15 +92,27 @@ internal object QaGestures {
      * stays put, so it reads as a pinch, never as a two-finger drag.
      */
     fun pinch(x: Float, y: Float, fromGap: Float, scale: Float, durationMs: Long = PINCH_MS): List<Touch> {
-        fun fingers(gap: Float): List<Pair<Float, Float>> {
+        return twoFingers(durationMs) { fraction ->
+            val gap = fromGap * (1f + (scale - 1f) * fraction)
             val half = gap / 2f / SQRT2
-            return listOf(x - half to y - half, x + half to y + half)
+            listOf(x - half to y - half, x + half to y + half)
         }
-        val start = fingers(fromGap)
+    }
+
+    /** A constant span and midpoint isolate the twist from both pinch and pan. */
+    fun twist(x: Float, y: Float, radius: Float, degrees: Float, durationMs: Long) =
+        twoFingers(durationMs) { fraction ->
+            val a = degrees * PI.toFloat() / 180f * fraction
+            val dx = radius * cos(a)
+            val dy = radius * sin(a)
+            listOf(x - dx to y - dy, x + dx to y + dy)
+        }
+
+    private fun twoFingers(durationMs: Long, fingers: (Float) -> List<Pair<Float, Float>>): List<Touch> {
+        val start = fingers(0f)
         val steps = (durationMs / STEP_MS).coerceAtLeast(1L).toInt()
         val moves = (1..steps).map { i ->
-            val gap = fromGap * (1f + (scale - 1f) * i / steps)
-            Touch(DOWN_GAP_MS + i * STEP_MS, MotionEvent.ACTION_MOVE, fingers(gap))
+            Touch(DOWN_GAP_MS + i * STEP_MS, MotionEvent.ACTION_MOVE, fingers(i.toFloat() / steps))
         }
         val end = moves.last().pointers
         val last = moves.last().atMs

@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.ui.platform.LocalLocale
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.demoSceneFrame
 import java.util.Locale
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -431,19 +433,13 @@ internal fun DollhousePreview(
         onDispose { }
     }
     BoxWithConstraints(modifier.background(chrome.ground)) {
-        // What the chrome leaves of this view at rest — under the recording's chip, above the dock
-        // and the sheet's peek, between the window's safe sides — less a gutter: the room opens
-        // whole in there (#4492). The camera is aimed for it; the surface keeps the whole view, so
-        // the stage's ground still runs under the glass and a drag pans at the speed it always did.
-        //
-        // A phone held sideways has no such band: the chip and the dock stack up the middle of a
-        // view barely taller than they are. There the chip stands in the top end corner and the
-        // room is framed in the band beside the chrome, at the start (#4527). In full screen
-        // nothing covers the view: the room takes the window's safe area.
+        // A narrow split window can still need the old corner beside the bottom dock (#4527).
+        // The side column already holds the recording picker and the entire dock.
         val direction = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val cover = when {
-            !isDemoCompactHeight() -> demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
+            !isDemoCompactHeight() || demoChromeEndInset() > 0.dp ->
+                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             LocalDemoFullScreen.current -> safe
             else -> dollhouseSideBand(
                 width = maxWidth,

@@ -180,7 +180,9 @@ import { ModelViewer } from "sceneview-web/react";
 <ModelViewer src="/models/chair.glb" alt="Chair" studio="light" style={{ height: 480 }} />
 ```
 
-Without React, import `sceneview-web/viewer`. See the [web guide](https://sceneview.dev/docs/quickstart-web/).
+Without React, import `sceneview-web/viewer`. For 3MF and, from 4.86, STL, OBJ and PLY meshes,
+use the [main entry](https://sceneview.dev/docs/quickstart-web/#show-a-part-on-your-page)
+with `import { createViewer } from "sceneview-web"`.
 
 <p align="center">
   <a href="https://sceneview.dev/web-demo/">
@@ -312,7 +314,7 @@ Replace the old scene and node APIs with these 4.x composables.
 - [Quick start](https://sceneview.dev/docs/quickstart/) — installation, assets, loading and AR setup.
 - [Nodes](https://sceneview.dev/docs/nodes/) and [recipes](https://sceneview.dev/docs/recipes/) — node reference and practical examples.
   The [complete API reference](llms.txt) also covers `WallPlacementScene`, `NodeEditingOverlay`, `ContactShadow`, `GroundContact`, `ShadowReceiverPlane`, `DimensionMarks`, `SpatialAudioNode` / `AudioListener` and `TubeNode` with per-point radii.
-- [Model formats](https://sceneview.dev/docs/formats/) — Android GLB, glTF, STL, OBJ, PLY and 3MF through `rememberModelInstance(modelLoader, path)`; `ModelFormat.sniff` detects formats from bytes. Web support differs; follow [web format support](https://github.com/sceneview/sceneview/issues/3491).
+- [Model formats](https://sceneview.dev/docs/formats/) — Open GLB, glTF, STL, OBJ, PLY meshes and 3MF with `rememberModelInstance(modelLoader, path)` on Android or `viewer.loadModel(url)` in the main `sceneview-web` entry from 4.86.
 - [AR recording and debugging](https://sceneview.dev/docs/ar-recording/) — ARCore datasets, replay and Rerun; [complete API reference](llms.txt) covers `playbackDatasetUri` (`content://`) and `SceneRecorder` camera-plus-content recording.
 - [Architecture](https://sceneview.dev/docs/architecture/) — Android uses a shared engine per process and suspends rendering in the background.
 - [Samples](samples/README.md) (including Android Auto and recipes).

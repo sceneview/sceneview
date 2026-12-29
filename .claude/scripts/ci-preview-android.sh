@@ -152,7 +152,7 @@ for spec in "${IDS[@]}"; do
     elif [ "$modifier" = tablet ]; then
       adbt shell wm size 1600x2000 >/dev/null
     else
-      adbt shell wm size 1080x2400 >/dev/null
+      adbt shell wm size "${PREVIEW_SIZE:-1080x2400}" >/dev/null
     fi
     if [ "$modifier" = font200 ]; then
       adbt shell settings put system font_scale 2.0 >/dev/null
@@ -186,7 +186,7 @@ for spec in "${IDS[@]}"; do
   [ -n "$done_id" ] || [ -n "$lost" ] || lost="$spec (framework restarted twice)"
   [ -z "$lost" ] || break
 done
-alive && adbt shell wm size 1080x2400 >/dev/null 2>&1 || true
+alive && adbt shell wm size reset >/dev/null 2>&1 || true
 alive && adbt shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 alive && adbt shell cmd uimode night no >/dev/null 2>&1 || true
 

@@ -529,6 +529,7 @@
         .credit-title { font: var(--md-sys-typescale-title-small); overflow-wrap: anywhere; }
         .credit-meta { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); overflow-wrap: anywhere; }
         .credit-license { color: var(--md-sys-color-primary); }
+        .credit-note { margin-top: var(--s-1); }
         .credit-ext { color: var(--md-sys-color-on-surface-variant); }
 
         /* ---- Stage: the 3D view and what floats on it ---- */
@@ -1537,6 +1538,12 @@
             meta.appendChild(lic);
             body.appendChild(title);
             body.appendChild(meta);
+            if (asset.note) { // CC-BY asks to say when a model was modified
+              var note = document.createElement('div');
+              note.className = 'credit-meta credit-note';
+              note.textContent = asset.note.replace(/`/g, '');
+              body.appendChild(note);
+            }
             card.appendChild(icon);
             card.appendChild(body);
             if (asset.sourceUrl) {

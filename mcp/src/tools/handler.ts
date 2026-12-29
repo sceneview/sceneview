@@ -87,6 +87,7 @@ import {
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
 import {
+  MODEL_UNITS,
   WIDGET_3D_VIEWER_URI,
   WIDGET_MODEL_ORIGINS,
   WIDGET_SHOW_IN_SPACE_URI,
@@ -700,8 +701,12 @@ export async function dispatchTool(
       const modelUrl = text(args?.modelUrl);
       if (!modelUrl) {
         return failure(
-          "view_3d_model requires a `modelUrl` argument (a public HTTPS URL to a .glb, .gltf or .3mf file)."
+          "view_3d_model requires a public HTTPS modelUrl for a GLB, glTF, 3MF, STL, OBJ or PLY mesh."
         );
+      }
+      const unit = args?.unit;
+      if (unit !== undefined && (typeof unit !== "string" || !MODEL_UNITS.includes(unit))) {
+        return failure("Unknown model unit. Use mm, cm, m or in.");
       }
       const title = text(args?.title) || "3D model";
       const ar = args?.ar !== false;
@@ -723,6 +728,7 @@ export async function dispatchTool(
         ),
         structuredContent: {
           modelUrl,
+          ...(unit ? { unit } : {}),
           title,
           autoRotate: args?.autoRotate !== false,
           ar,

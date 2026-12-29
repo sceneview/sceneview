@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
@@ -107,13 +108,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
-import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberView
 import io.github.sceneview.model.model
 import io.github.sceneview.Aabb
@@ -139,12 +140,13 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
 import io.github.sceneview.demo.common.CatalogueProducts
 import io.github.sceneview.demo.common.rememberFileModelInstance
+import io.github.sceneview.demo.common.ModelRetry
+import io.github.sceneview.demo.common.rememberModelSelection
+import io.github.sceneview.demo.hdpack.HdAsset
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.telemetry.LocalSampleId
-import io.github.sceneview.demo.telemetry.ModelLoadFailure
-import io.github.sceneview.demo.telemetry.logModelLoadFailed
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPack
@@ -196,7 +198,6 @@ import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.PhoenixFlight
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
-import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.demos.internal.PARK_HEIGHT
 import io.github.sceneview.demo.demos.internal.PARK_LAWN_RADIUS
@@ -233,16 +234,12 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.sample.ui.LabeledSlider
-import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.google.ar.core.ArCoreApk
@@ -530,7 +527,11 @@ private fun bundledSubject(
 /** Bundled subjects open three-quarter like their picker thumbnails. */
 private const val CATALOGUE_FRONT_YAW = -30f
 
-private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS
+/** An opened file owns the slot even before its URL is ready. */
+internal fun viewerModelLocation(opened: String?, stream: String?, hd: String?, bundled: String?): String? =
+    if (opened != null) stream?.takeIf { it == opened } else stream ?: hd ?: bundled
+
+private data class ViewerFile(val location: String, val owner: BundledViewerModel?, val hd: HdAsset?)
 
 /** The section a scene card of the Models sheet opens. */
 private fun ViewerScene.mode(): ModelViewerMode = when (this) {
@@ -810,7 +811,6 @@ private fun SingleModelSection(
     val loadedUnit by file.loadedUnit
     var unitAnswered by file.unitAnswered
     var fileAttempt by remember { mutableStateOf(0) }
-    var fileRejected by remember(openedFile, fileAttempt) { mutableStateOf(false) }
 
     // `DemoSettings.cameraDistance` is process-global — Geometry, Camera & Gestures and the Park
     // section all read it. Until #3426 only the slider could write it, which is a deliberate act;
@@ -836,43 +836,7 @@ private fun SingleModelSection(
     }
     SideEffect { if (arSupported != null) homeState?.arSupported = arSupported }
 
-    // The streamed model is loaded via the URL overload. This MUST be called
-    // unconditionally — wrapping a @Composable in `streamedFileUrl?.let { }`
-    // makes the composer group appear/disappear with `streamedFileUrl`, so the
-    // `produceState` inside `rememberModelInstance` lands in an unstable slot.
-    // The State it returns then fails to invalidate the scope that reads
-    // `streamedModelInstance` when the load completes, leaving `assetSource`
-    // pinned at `Streaming` for the whole session even though the model is
-    // loaded and interactive (#1464). `rememberStreamedModelInstance` keeps the
-    // call site stable and simply returns null while no stream is active. It hands a model
-    // over only once its textures are in and its bounds are sane (#4034).
     val renderInvalidator = rememberRenderInvalidator()
-    val streamedModel = key(fileAttempt) {
-        rememberStreamedModelInstance(
-            modelLoader,
-            streamedFileUrl,
-            wakeRenderLoop = renderInvalidator::requestRender,
-        ) { rejected ->
-            if (openedFile?.location == rejected) fileRejected = true
-        }
-    }
-    val streamedModelInstance = streamedModel?.instance
-    // The selected bundled model (the leather armchair at launch). Loaded
-    // eagerly so the first frame after launch shows the hero shot.
-    // A Museum & Space entry has no bundled stand-in: nothing to load until its HD file is in.
-    // Called unconditionally, for the reason above (#1464): a null path is a value, not a
-    // missing call.
-    val bundledModel = rememberBundledModel(
-        modelLoader,
-        selectedModel.assetPath.takeIf { openedFile == null },
-        wakeRenderLoop = renderInvalidator::requestRender,
-    )
-    val bundledModelInstance = bundledModel?.instance
-
-    // HD pack (2026-09-29). An HD entry shows its bundled stand-in at once and swaps to the
-    // downloaded file when it is on disk — read from `filesDir`, never re-fetched. It rides the
-    // same loader as the streamed models, so the swap waits for its textures and the stand-in
-    // stays up meanwhile: no untextured frame, no black stage.
     val hdStore = rememberHdPackStore()
     val hdReadyIds by remember(hdStore) {
         hdStore?.readyIds ?: kotlinx.coroutines.flow.MutableStateFlow(emptySet<String>())
@@ -883,64 +847,29 @@ private fun SingleModelSection(
     val hdAssetStatus by rememberHdAssetStatus(hdStore, hdAsset?.id)
     val hdFileLocation = hdAsset?.takeIf { it.id in hdReadyIds }
         ?.let { android.net.Uri.fromFile(hdStore?.fileFor(it)).toString() }
-    // A file that times out or has no framable bounds is dropped: the stand-in stays and the
-    // pill turns to "HD · download failed" (tap = retry) instead of spinning forever.
-    var hdRejectedLocation by remember { mutableStateOf<String?>(null) }
-    val hdLoadFailed = hdFileLocation != null && hdFileLocation == hdRejectedLocation
-    // HD scans run to ~300 MB each once decoded: the previous one is released before the next
-    // is read, never held alongside it. The stand-in (or the poster) covers the load.
-    // Leaving a scan for a bundled model is the other way round: the scan stays up until that
-    // model is ready. Released first, it left the stage empty through the whole decode and
-    // material link — seconds of black on a slow GPU (Apollo 11 → Toy Car). The hold ends once
-    // that model's load has finished either way: a bundled file that fails to load must not
-    // leave the scan up under the new model's title.
-    val hdModel = rememberStreamedModelInstance(
-        modelLoader,
-        hdFileLocation?.takeIf { !hdLoadFailed },
-        wakeRenderLoop = renderInvalidator::requestRender,
-        releasePreviousFirst = true,
-        holdPrevious = selectedModel.assetPath != null && bundledModel?.assetPath != selectedModel.assetPath,
-        onRejected = { hdRejectedLocation = it },
-    )
-    val hdShown = hdFileLocation != null && !hdLoadFailed && hdModel?.location == hdFileLocation
+    // Large HD scans cost about 300 MB each decoded. One slot across all sources limits
+    // the overlap to two scans (about 600 MB), with no third model loaded as a stand-in.
+    val location = viewerModelLocation(openedFile?.location, streamedFileUrl, hdFileLocation, selectedModel.assetPath)
+    val request = location?.let {
+        ViewerFile(it, selectedModel.takeIf { streamedFileUrl == null }, hdAsset?.takeIf { hdFileLocation != null })
+    }
+    val selection = rememberModelSelection(modelLoader, request, location, fileAttempt)
+    val activeModelInstance = selection.shown?.instance
+    val onStage = selection.shown?.key
+    val cameraModelKey = onStage?.location
+    val stageOwner = onStage?.owner
+    val hdAssetOnStage = onStage?.hd
+    val stageShowsSelection = onStage != null && onStage == request
+    val hdLoadFailed = hdFileLocation != null && selection.failed
+    val hdShown = hdFileLocation != null && stageShowsSelection
     val hdPillShown = hdAsset != null && !hdShown
     var hdDialogOpen by remember { mutableStateOf(false) }
-
-    val activeModelInstance = viewerModelInstance(
-        openedFile?.location, streamedModel?.location, streamedModelInstance,
-        hdModel?.instance ?: bundledModelInstance,
-    )
-    // Use the loaded asset's identity: the selection can already name the next model.
-    // Asset keys survive disposal/reloading of native instances on a tab round trip.
-    val cameraModelKey = when {
-        streamedModelInstance != null -> streamedModel?.location
-        hdModel?.instance != null -> hdModel.location
-        bundledModelInstance != null -> bundledModel?.assetPath
-        else -> null
-    }
-    // The HD file on stage, when the instance presented is one. Read from the file actually
-    // presented, not from the selection, which changes before its file is on screen.
-    val hdAssetOnStage = remember(activeModelInstance, hdStore) {
-        val location = hdModel?.location
-            ?.takeIf { streamedModelInstance == null && activeModelInstance === hdModel?.instance }
-        location?.let { loc ->
-            hdStore?.manifest?.assets
-                ?.firstOrNull { android.net.Uri.fromFile(hdStore.fileFor(it)).toString() == loc }
-        }
-    }
+    val fileRejected = selection.failed && !hdLoadFailed
     // Every model opens in the showroom of the current theme — a car, a sneaker and the pale,
     // matte Museum scans alike (the neutral studio shows them as the museum does, as iOS does,
     // where the garden's canopy tinted them green). A lighting the user picked stays. One default
     // for every model also retires the per-model switch of #4171 and its "yellow flash".
     val requestedEnvironment = userEnvironment ?: viewerEnvironments.first()
-    // Whether the instance on stage is the one the current selection asked for, rather than the
-    // previous model kept up while the next one loads.
-    val stageShowsSelection = when {
-        activeModelInstance == null -> false
-        streamedModelInstance != null -> streamedModel?.location == streamedFileUrl
-        activeModelInstance === hdModel?.instance -> hdShown
-        else -> streamedFileUrl == null && bundledModel?.assetPath == selectedModel.assetPath
-    }
     // A model whose clips are a rig rather than a performance (Perseverance) opens still; every
     // other one plays its first clip, as before. Each new model starts from its first clip.
     // The reset waits for the new model to be on stage: run at the pick, the previous model's
@@ -955,14 +884,10 @@ private fun SingleModelSection(
         lastAnimationReset = animationSelection
         selectedAnimation = activeModelInstance?.animator?.let(::defaultClipIndex) ?: 0
         animationProgress = 0f
-        animationPlaying = streamedModelInstance != null || selectedModel.autoplayAnimations
+        animationPlaying = streamedFileUrl != null || selectedModel.autoplayAnimations
     }
     // Debug builds log how long a pick takes to reach a finished frame (HD pack QA).
-    val perfTargetReached = when {
-        streamedFileUrl != null -> false
-        hdFileLocation != null -> hdShown
-        else -> bundledModelInstance != null
-    }
+    val perfTargetReached = streamedFileUrl == null && stageShowsSelection
     androidx.compose.runtime.SideEffect { if (perfTargetReached) HdPackPerfProbe.instanceReady() }
     // The dock's model actions (Animate and its bar) follow the model the user SEES (#4171). The
     // instance is handed over in composition, but its first frame can sit behind the backend's
@@ -1004,6 +929,7 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
+    val modelPending = selection.loading || (stageShowsSelection && !stagePresented)
     LaunchedEffect(activeModelInstance, selectedAnimation, clipPlaying, homeVisible, homeStagePresented.value) {
         if (!homeVisible) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
@@ -1056,13 +982,6 @@ private fun SingleModelSection(
     // Read from the entry that owns the instance on stage, not from the pick: the model still up
     // while the next one loads keeps its own turn instead of taking the next model's (the helmet
     // spun 180° for Soldier's sake between a Surprise model and Soldier).
-    val stageOwner = remember(activeModelInstance, hdAssetOnStage) {
-        when {
-            activeModelInstance == null || streamedModelInstance != null -> null
-            hdAssetOnStage != null -> ALL_VIEWER_MODELS.firstOrNull { it.hdAssetId == hdAssetOnStage.id }
-            else -> ALL_VIEWER_MODELS.firstOrNull { it.assetPath == bundledModel?.assetPath }
-        }
-    }
     val frontYaw = stageOwner?.frontYaw ?: 0f
     // Metres per model unit of the instance on screen: an HD file authored in centimetres (the
     // Apollo 11 scans) is shown at its real size, a bundled one by its entry's `scale`.
@@ -1115,7 +1034,9 @@ private fun SingleModelSection(
     // Settle drop — the model rises the last few centimetres into its resting pose.
     // Driven, with the camera entrance below, by one effect gated on the first frame
     // that actually shows the model.
-    val animateEntrance = homeState == null && viewerOpeningMoveEnabled()
+    // A replacement is framed on its first draw. Only the initial model flies in.
+    val firstSubject = remember(activeModelInstance) { presentedInstance == null }
+    val animateEntrance = firstSubject && homeState == null && viewerOpeningMoveEnabled()
     val liveAnimateEntrance = androidx.compose.runtime.rememberUpdatedState(animateEntrance)
     val initialProgress = if (animateEntrance) 0f else 1f
     val fitProgress = remember { Animatable(homeState?.fitProgress ?: initialProgress) }
@@ -1160,8 +1081,8 @@ private fun SingleModelSection(
         // The user's own file is neither streamed nor bundled: its origin is the title bar,
         // which names the file. A "Streamed" chip over a local file would simply be false.
         openedFile != null -> null
-        streamedFileUrl == null -> null
-        streamedModel?.location != streamedFileUrl -> AssetSourceState.Streaming
+        streamedFileUrl == null || selection.failed -> null
+        !stageShowsSelection -> AssetSourceState.Streaming
         else -> AssetSourceState.Streamed
     }
 
@@ -1245,10 +1166,8 @@ private fun SingleModelSection(
 
     // The backend can finish before TextureView acquires a usable buffer. Count only time
     // spent waiting on the visible home tab. A late good frame clears the retry state.
-    val homeReady = homeStagePresented.value && homeCapture?.hasPresentedFrame == true &&
-        stagePresented && stageShowsSelection
-    val modelFailed = bundledModel != null && bundledModel.assetPath == selectedModel.assetPath &&
-        bundledModel.instance == null && activeModelInstance == null
+    val homeReady = homeStagePresented.value && homeCapture?.hasPresentedFrame == true
+    val modelFailed = selection.failed && activeModelInstance == null
     var homeTimedOut by remember(selectedModel, homeVisible, homeReady) { mutableStateOf(false) }
     LaunchedEffect(homeState, selectedModel, homeVisible, homeReady) {
         homeTimedOut = awaitHomeTimeout(visible = homeState != null && homeVisible, ready = homeReady)
@@ -1272,7 +1191,10 @@ private fun SingleModelSection(
     // The showroom is drawn unless the user shows the map itself as the background. Gated on the
     // skybox actually being there, not on the toggle alone: turning the environment on reloads
     // the HDR with its skybox, and the one still on screen meanwhile has none.
-    val showroomStaged = !(showEnvironment && loadedEnvironment?.skybox != null)
+    val skyOnScreen = loadedEnvironment?.skybox != null
+    val showroomStaged = !skyOnScreen
+    val lightingPending = !lightingFailed &&
+        (litEnvironmentPath != requestedEnvironment.assetPath || showEnvironment != skyOnScreen)
     LaunchedEffect(viewerEnvironment, iblIntensity, litEnvironmentPath) {
         viewerEnvironment.indirectLight?.intensity = ShowroomMath.baseIntensity(litEnvironmentPath) * iblIntensity
         // `IndirectLight` is a raw Filament object — the SDK hands it out and never sees it
@@ -1305,7 +1227,7 @@ private fun SingleModelSection(
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
     val unitSheetSuggestion = unitSheetSuggestion(
-        suggestedUnit, modelPresented, unitAnswered || file.converting, qaMode = DemoSettings.qaMode,
+        suggestedUnit, modelPresented && stageShowsSelection, unitAnswered || file.converting, qaMode = DemoSettings.qaMode,
     )
     LaunchedEffect(bounds, recenterGeneration, modelPresented, animateEntrance) {
         if (bounds == null) return@LaunchedEffect
@@ -1354,8 +1276,11 @@ private fun SingleModelSection(
     )
 
     // Draw from the offline showcase models in shuffle-bag order, avoiding the current model.
+    var surprisePath by remember { mutableStateOf<String?>(null) }
+    val rolling = modelPending && surprisePath != null && surprisePath == location
     val rollSurprise: () -> Unit = {
         SurpriseRolls.next(selectedModel.assetPath)?.let { path ->
+            surprisePath = path
             onSelectModel(BUNDLED_VIEWER_MODELS.first { it.assetPath == path })
         }
     }
@@ -1387,7 +1312,7 @@ private fun SingleModelSection(
             {
                 AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
                     HomeComposeLockup(
-                        modelName = codeNameOf(selectedModel.takeIf { streamedFileUrl == null }),
+                        modelName = codeNameOf(if (onStage == null) request?.owner else stageOwner),
                         onSnippetShown = { snippetShown = it },
                     )
                 }
@@ -1433,10 +1358,10 @@ private fun SingleModelSection(
         dock = listOf(
             DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
                 modelPicker.open = true; logControl("models")
-            }),
+            }, loading = modelPending && !hdPillShown && !rolling),
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
-            }),
+            }, loading = lightingPending),
         ) + (
             if (dockAnimates(animationNames, home = homeState != null, presented = presentedInstance != null)) listOf(
             DockItem(
@@ -1512,7 +1437,7 @@ private fun SingleModelSection(
                     onClick = {
                         // A file on disk that failed to load retries the load; anything else
                         // asks to download now, size first.
-                        if (hdLoadFailed) hdRejectedLocation = null else hdDialogOpen = true
+                        if (hdLoadFailed) fileAttempt++ else hdDialogOpen = true
                     },
                     loading = hdPillBusy,
                     progress = ownFraction?.takeIf { hdFileLocation == null },
@@ -1523,7 +1448,7 @@ private fun SingleModelSection(
             }
             if (homeState == null) {
                 GlassActionPill(
-                    icon = Icons.Filled.Shuffle,
+                    icon = if (rolling) Icons.Outlined.HourglassEmpty else Icons.Filled.Shuffle,
                     label = stringResource(R.string.demo_model_viewer_surprise),
                     onClick = { logControl("surprise"); rollSurprise() },
                     contentDescription = stringResource(R.string.demo_model_viewer_surprise_hint),
@@ -1586,9 +1511,7 @@ private fun SingleModelSection(
         // under them. The framing below fits the band above the sheet, and `EasedFraming` flies
         // the camera there and back as the sheet opens and closes — the model is never moved.
         //
-        // #4326 — that is the upright window. On a phone held sideways the band is a strip:
-        // aiming past the model to lift it there tilts the shot, and the model ended half behind
-        // the dock. There the cover goes to the SDK as `contentPadding` instead — see below.
+        // A sideways phone uses the actual free rectangle for both projection and picking.
         val compactHeight = isDemoCompactHeight()
         val topInset = LocalDemoChromeTopInset.current
         val homeChrome = LocalHomeChromeState.current
@@ -1601,6 +1524,7 @@ private fun SingleModelSection(
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
+        LaunchedEffect(fullScreen) { if (fullScreen) environmentSheetOpen = false }
         val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val modelBand = viewerModelBand(home = homeState != null)
         val bottomInset = if (fullScreen) {
@@ -1777,9 +1701,8 @@ private fun SingleModelSection(
                 homeTarget = livePivot,
                 key = activeModelInstance,
                 contentReady = activeModelInstance != null && framing != null,
-                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
-                framingAlreadyEased = snappedForFit || easedFraming.isEasing(framingBlend.value),
-                onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
+                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
+                framingAlreadyEased = !stagePresented || snappedForFit || easedFraming.isEasing(framingBlend.value),
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,
                 minZoomFactor = VIEWER_MIN_ZOOM_FACTOR,
@@ -1798,9 +1721,7 @@ private fun SingleModelSection(
                     } ?: pitched
                 },
             )
-            // A new model on stage: what a rebuilt manipulator used to start from — no orbit, no
-            // captured flight, the content it frames. Applied with the node, so the first frame
-            // that draws the model is aimed for it.
+            // Keep the orbit and publish the new framing with the node, before the next draw.
             SideEffect {
                 if (manipulatorInstance.get() !== activeModelInstance) {
                     // The zoom belongs to the model it was set on. `DemoSettings.cameraDistance` is
@@ -1813,7 +1734,6 @@ private fun SingleModelSection(
                     }
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
-                    io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, roundTripRef.value?.snapshot()?.shown?.position)
                     if (shouldRestoreViewerOrbit(cameraModelKey, restoredOrbit[0], homeState?.cameraSnapshotModelKey)) {
                         homeState?.eye?.let { eye ->
                             entranceOwner.set(bounds)
@@ -1884,7 +1804,8 @@ private fun SingleModelSection(
             val reflectionAllowed = remember(context) {
                 context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != true
             }
-            val settleLift = fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
+            val settled = if (animateEntrance) fitProgress.value else 1f
+            val settleLift = fitRadius * 0.02f * (1f - settled).coerceAtLeast(0f)
             val reflectionOn = reflectionAllowed && showroomStaged
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
@@ -2010,7 +1931,7 @@ private fun SingleModelSection(
                             halfDepth = footprint.z,
                             yawDegrees = yaw,
                             showFloor = showroomStaged,
-                            shadowAlpha = fitProgress.value,
+                            shadowAlpha = settled,
                             contactCore = stageOwner?.airborne != true,
                         )
                     }
@@ -2060,6 +1981,7 @@ private fun SingleModelSection(
                         )
                     }
                 }
+                selection.Applied()
                 // Only this BoxWithConstraints subcomposition has applied SceneView's new HDR.
                 ReleaseRetiredViewerLighting(loadedEnvironment, retiredLighting, environmentLoader::destroyEnvironment)
                 if (homeState != null) {
@@ -2094,7 +2016,7 @@ private fun SingleModelSection(
             // card's image, made from the same GLB) stands in, under the pill that says how far
             // the download is — never a spinner over an empty stage, never another model. It stays
             // until the scan's first frame is presented, not merely handed to the scene (#4171).
-            val poster = selectedModel.takeIf { !stagePresented && it.assetPath == null }
+            val poster = selectedModel.takeIf { presentedInstance == null && it.assetPath == null }
                 ?.let { ModelThumbnails.resourceFor(it.thumbnailName) }
             if (homeError) {
                 ViewerLoadError(
@@ -2103,6 +2025,8 @@ private fun SingleModelSection(
                     message = stringResource(R.string.demo_loading_stalled_body),
                     onRetry = onRetryHome,
                 )
+            } else if (fileRejected && activeModelInstance != null) {
+                ModelRetry(Modifier.align(Alignment.TopCenter).padding(top = topInset)) { fileAttempt++ }
             } else if (fileRejected) {
                 ViewerLoadError(
                     testTag = ModelViewerTestTags.FILE_REJECTED,
@@ -2133,17 +2057,15 @@ private fun SingleModelSection(
     modelPicker.Sheet(
         homeState = homeState,
         selectedKey = selectedModel.key.takeIf { streamedFileUrl == null },
+        loading = modelPending,
         snapshotEngine = engine,
         onModeChange = onModeChange,
         onSelectModel = {
+            surprisePath = null
             HdPackPerfProbe.start(it.key)
-            if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
-                roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
-            }
+            if (it.key == selectedModel.key && selection.failed) fileAttempt++
             onSelectModel(it)
-            // A catalogue entry with no stand-in is only its card's still render until its file is
-            // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
-            // tap the user has no reason to look for (see HdPack.fetchOnWifi).
+            // Start the download while the previous subject stays on screen.
             val hdId = it.hdAssetId
             if (it.assetPath == null && hdId != null) HdPack.fetchOnWifi(context, hdId)
         },
@@ -2182,6 +2104,8 @@ private fun SingleModelSection(
     }
     if (environmentSheetOpen) EnvironmentSheet(
         environments = viewerEnvironments,
+        loading = lightingPending,
+        failed = lightingFailed,
         selectedPath = requestedEnvironment.assetPath, intensity = iblIntensity, showEnvironment = showEnvironment,
         // "Showroom" is the default rather than a pick: it follows the theme, white or charcoal.
         onSelect = { picked -> userEnvironment = picked.takeUnless { ShowroomMath.isShowroom(it.assetPath) } },
@@ -2202,6 +2126,7 @@ internal class SingleModelPicker {
     fun Sheet(
         homeState: HomeModelViewerState?,
         selectedKey: String?,
+        loading: Boolean = false,
         snapshotEngine: com.google.android.filament.Engine?,
         onModeChange: (ModelViewerMode) -> Unit,
         onSelectModel: (BundledViewerModel) -> Unit,
@@ -2210,6 +2135,7 @@ internal class SingleModelPicker {
         ModelPickerSheet(
             models = BUNDLED_VIEWER_MODELS,
             selectedKey = selectedKey,
+            loading = loading,
             currentScene = null,
             scenes = if (homeState != null) emptyList() else ViewerScene.available(),
             snapshotEngine = snapshotEngine,
@@ -2227,174 +2153,6 @@ internal class SingleModelPicker {
     }
 }
 
-/**
- * Loads the streamed Sketchfab model for [streamedFileUrl], or returns `null`
- * when no stream is active (`streamedFileUrl == null`).
- *
- * Why a dedicated helper instead of `streamedFileUrl?.let { rememberModelInstance(...) }`:
- * a `@Composable` invoked inside `?.let` is a **conditional** call — the
- * composer group for `rememberModelInstance`'s internal `produceState` only
- * exists while `streamedFileUrl` is non-null. When the load finishes and
- * `produceState` emits the loaded instance, the snapshot State sits in that
- * conditionally-present group and does not reliably invalidate the caller that
- * reads the result. The `assetSource` chip therefore stayed stuck on
- * `Streaming` even after the model was fully loaded and interactive (#1464).
- *
- * Calling it unconditionally keeps its `produceState` in a fixed slot, so the State
- * invalidates the caller correctly and the chip transitions `Streaming → Streamed` the
- * moment the model is ready.
- *
- * Since #4034 it loads the model itself rather than through `rememberModelInstance`, to hand
- * it over only when it can be shown: textures uploaded, bounds finite and non-empty. Until
- * then the previous model stays on screen, and a file that fails either test is reported to
- * [onRejected] and never shown. The result carries the location it was loaded from, so the
- * caller can tell the new model from the previous one.
- *
- * With [holdPrevious], a null [streamedFileUrl] keeps the model presented until the flag drops
- * (the caller's replacement is ready) instead of releasing it at once.
- */
-@Composable
-private fun rememberStreamedModelInstance(
-    modelLoader: io.github.sceneview.loaders.ModelLoader,
-    streamedFileUrl: String?,
-    wakeRenderLoop: () -> Unit,
-    releasePreviousFirst: Boolean = false,
-    holdPrevious: Boolean = false,
-    onRejected: (location: String) -> Unit = {},
-): StreamedModel? {
-    val rejected = androidx.compose.runtime.rememberUpdatedState(onRejected)
-    val telemetrySampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
-    // Only a key while there is no URL: flipping it must never re-read a file being shown.
-    val holding = streamedFileUrl == null && holdPrevious
-    // One `produceState` in a stable slot, whatever the URL (#1464). It keeps its last value
-    // across a key change, so the model on screen stays there while the next one loads —
-    // unless [releasePreviousFirst], for files too big to hold two of.
-    val presented = produceState<StreamedModel?>(initialValue = null, modelLoader, streamedFileUrl, holding) {
-        val location = streamedFileUrl ?: run {
-            if (!holding) value = null
-            return@produceState
-        }
-        if (releasePreviousFirst && value != null) {
-            value = null
-            // Two frames: the first recomposes without the model and runs the DisposableEffect
-            // below, which destroys it; only then is the next file read.
-            repeat(2) { withFrameNanos { } }
-        }
-        var loaded: io.github.sceneview.model.ModelInstance? = null
-        try {
-            loaded = runCatching { modelLoader.loadModelInstance(location) }.getOrNull()
-            currentCoroutineContext().ensureActive()
-            // #4103 — a masked material cut off at 1.0 is discarded whole by Filament: the
-            // Fantasy Butterfly framed as an empty stage. See [drawFullyOpaqueMaskedMaterials].
-            loaded?.drawFullyOpaqueMaskedMaterials()
-            // #4034 — the model is handed over once gltfio has uploaded its textures, not
-            // before: a streamed model shown mid-upload is untextured blocks on the default
-            // material, which is the "garbled model" of the report. The previous model stays
-            // on screen meanwhile. The frame loop keeps pumping the upload whether or not the
-            // model is in the scene (`ModelLoader.updateLoad`), but only while it runs: a model
-            // that is not in the scene yet does not wake an on-demand loop, which then parked with
-            // the upload half done until the timeout. Asking for a frame wakes it, and
-            // `isLoading` keeps it awake from there.
-            if (loaded != null) {
-                withTimeoutOrNull(STREAMED_TEXTURES_TIMEOUT_MS) {
-                    while (modelLoader.isLoading) {
-                        wakeRenderLoop()
-                        delay(SURPRISE_POLL_MS)
-                    }
-                }
-            }
-            if (loaded != null && loaded.hasFramableBounds()) {
-                value = StreamedModel(location, loaded)
-                loaded = null
-            } else {
-                val reason = if (loaded == null) ModelLoadFailure.DecodeFailed else ModelLoadFailure.NoBounds
-                logModelLoadFailed(telemetrySampleId, reason)
-                rejected.value(location)
-            }
-        } finally {
-            // Cancelled mid-load, or rejected: this instance never reached the screen.
-            loaded?.let { modelLoader.destroyModel(it.model) }
-        }
-    }.value
-    // `produceState` has no per-key disposal: destroy the previous model once it is replaced,
-    // after the node that showed it has detached (#2459, #2424).
-    androidx.compose.runtime.DisposableEffect(presented) {
-        onDispose { presented?.let { modelLoader.destroyModel(it.instance.model) } }
-    }
-    return if (streamedFileUrl == null && !holding) null else presented
-}
-
-/**
- * The bundled model at [assetPath] (under `assets/`), or `null` for an entry with no bundled
- * file (Museum & Space). Same load as `rememberModelInstance`, but it takes a nullable path so
- * the call stays in one slot whatever the entry: switching from a Museum model to a bundled one
- * never makes the `produceState` appear or disappear (#1464). A new path keeps the previous
- * model until the next is ready; a null path releases it. The result names the path it was
- * loaded from, so the caller can tell the previous model from the next one; a load that failed
- * reports its path with no instance.
- *
- * A model is reported only once it can draw: gltfio has finished its texture upload and one
- * frame has gone by. A caller holding a previous model until this one is reported (the HD scan
- * held until the next bundled model is ready, #4171) therefore never leaves the stage empty —
- * reported straight after `createModelInstance`, the Soldier took over while its upload was still
- * running and the stage stayed black for seconds.
- */
-@Composable
-private fun rememberBundledModel(
-    modelLoader: io.github.sceneview.loaders.ModelLoader,
-    assetPath: String?,
-    wakeRenderLoop: () -> Unit,
-): BundledModel? {
-    val context = LocalContext.current
-    val telemetrySampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
-    val loaded = produceState<BundledModel?>(null, modelLoader, assetPath) {
-        val path = assetPath ?: run {
-            value = null
-            return@produceState
-        }
-        // File bytes on IO, Filament back on Main (produceState's context).
-        val buffer = withContext(Dispatchers.IO) {
-            runCatching { context.assets.readBuffer(path) }.getOrNull()
-        }
-        var created: io.github.sceneview.model.ModelInstance? = null
-        try {
-            created = buffer?.let { runCatching { modelLoader.createModelInstance(it) }.getOrNull() }
-            if (created != null) {
-                io.github.sceneview.demo.common.muteShowcasePlantLights(path, created)
-                // The frame loop pumps the upload (`ModelLoader.updateLoad`) only while it runs,
-                // and a model not in the scene yet does not wake an on-demand loop: ask for frames
-                // until the upload is done, as the streamed loader does (#4034).
-                withTimeoutOrNull(STREAMED_TEXTURES_TIMEOUT_MS) {
-                    while (modelLoader.isLoading) {
-                        wakeRenderLoop()
-                        delay(SURPRISE_POLL_MS)
-                    }
-                }
-                wakeRenderLoop()
-                withFrameNanos { }
-            }
-            if (created == null) {
-                val reason = if (buffer == null) ModelLoadFailure.AssetMissing else ModelLoadFailure.DecodeFailed
-                logModelLoadFailed(telemetrySampleId, reason)
-            }
-            value = BundledModel(path, created)
-            created = null
-        } finally {
-            // Cancelled before it was reported (the user picked again): it never reached the screen.
-            created?.let { modelLoader.destroyModel(it.model) }
-        }
-    }.value
-    // `produceState` has no per-key disposal: destroy the previous model once replaced (#2459).
-    androidx.compose.runtime.DisposableEffect(loaded) {
-        onDispose { loaded?.instance?.let { modelLoader.destroyModel(it.model) } }
-    }
-    return loaded
-}
-
-/** A bundled model and the asset path it was loaded from; [instance] is `null` when it failed. */
-private class BundledModel(val assetPath: String, val instance: io.github.sceneview.model.ModelInstance?)
-
-/** The toolbar arrow and Android Back use the same innermost action. */
 internal fun viewerBackAction(
     closePanel: (() -> Unit)?,
     previousLevel: (() -> Unit)?,
@@ -2520,14 +2278,6 @@ internal fun <T : Any> ReleaseRetiredViewerLighting(
     }
 }
 
-/** Only ordinary streams may use a stand-in. A file owns the stage even during decoding. */
-internal fun <T> viewerModelInstance(
-    openedLocation: String?,
-    streamedLocation: String?,
-    streamed: T?,
-    fallback: T?,
-): T? = if (openedLocation == null) streamed ?: fallback else streamed.takeIf { streamedLocation == openedLocation }
-
 internal object ModelViewerTestTags {
     const val HOME_STALLED = "viewer-home-stalled"
     const val FILE_REJECTED = "viewer-file-rejected"
@@ -2576,21 +2326,6 @@ private fun BoxScope.ViewerLoadError(
 }
 
 /** A streamed model on screen and the location it was loaded from. */
-private class StreamedModel(val location: String, val instance: io.github.sceneview.model.ModelInstance)
-
-/** Whether the model measures a finite, non-empty box the viewer can frame. */
-private fun io.github.sceneview.model.ModelInstance.hasFramableBounds(): Boolean = runCatching {
-    val box = model.restPoseBoundingBox
-    val half = box.halfExtent
-    val center = box.center
-    (half + center).all { it.isFinite() } && half.any { it > 0f }
-}.getOrDefault(false)
-
-/** Longest the viewer keeps the previous model up while a streamed one uploads its textures. */
-private const val STREAMED_TEXTURES_TIMEOUT_MS = 20_000L
-
-private const val SURPRISE_POLL_MS = 100L
-
 /** The Park's garden: Poly Haven's "Chinese Garden" (CC0), the viewer's first environment too. */
 private const val PARK_ENVIRONMENT = "environments/chinese_garden_2k.hdr"
 
@@ -3087,7 +2822,10 @@ internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning
  * Lighting sheet where it is taller than the dock — a sheet the scaffold does not know about.
  */
 internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp): PaddingValues =
-    PaddingValues(
+    // A side sheet replaces the dock. Ignore any bottom height still easing out after rotation.
+    if (chrome.calculateLeftPadding(LayoutDirection.Ltr) > 0.dp ||
+        chrome.calculateRightPadding(LayoutDirection.Ltr) > 0.dp
+    ) chrome else PaddingValues(
         top = chrome.calculateTopPadding(),
         bottom = maxOf(chrome.calculateBottomPadding(), lightingCover),
     )

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -180,6 +181,7 @@ fun ModelPickerSheet(
     catalogueShelves: List<CatalogueShelf> = emptyList(),
     scenes: List<ViewerScene> = ViewerScene.available(),
     snapshotEngine: com.google.android.filament.Engine? = null,
+    loading: Boolean = false,
 ) {
     // As in the AR picker, a grid of packaged thumbnails needs no Filament renderer.
     val needsSnapshot = remember(models, catalogueShelves, museumModels) {
@@ -237,7 +239,7 @@ fun ModelPickerSheet(
                 }
             }
             PickerSectionHeader(R.string.demo_model_picker_models, top = SceneViewTokens.Space.lg)
-            ModelGrid(models, selectedKey, selectModel, snapshot)
+            ModelGrid(models, selectedKey, selectModel, snapshot, loading)
             // HD pack (2026-09-29): museum scans downloaded after install. Their own shelf, after
             // the bundled models, so a card that needs a download is never mistaken for one that
             // opens at once — each card's caption says so.
@@ -245,11 +247,11 @@ fun ModelPickerSheet(
             // reason as the museum shelf: every card here downloads before it opens.
             catalogueShelves.forEach { shelf ->
                 PickerSectionHeader(shelf.title, top = SceneViewTokens.Space.lg)
-                ModelGrid(shelf.models, selectedKey, selectModel, snapshot)
+                ModelGrid(shelf.models, selectedKey, selectModel, snapshot, loading)
             }
             if (museumModels.isNotEmpty()) {
                 PickerSectionHeader(R.string.demo_model_picker_museum, top = SceneViewTokens.Space.lg)
-                ModelGrid(museumModels, selectedKey, selectModel, snapshot)
+                ModelGrid(museumModels, selectedKey, selectModel, snapshot, loading)
             }
             Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.md))
         }
@@ -304,6 +306,7 @@ private fun ModelGrid(
     selectedKey: String?,
     onSelect: (BundledViewerModel) -> Unit,
     snapshot: ModelSnapshot?,
+    loading: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
         models.chunked(2).forEach { row ->
@@ -345,6 +348,11 @@ private fun ModelGrid(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center),
                     )
+                    if (loading && model.key == selectedKey) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            Modifier.align(Alignment.TopEnd).size(20.dp), strokeWidth = 2.dp,
+                        )
+                    }
                 }
             }
         }

@@ -7,7 +7,7 @@
 preview.yml calls it. Gestures are `auto` (AUTO below) or a list. A comma waits for the screen to come
 to rest, a `+` does not. Places are percents of the screen, a pinch above 1 spreads the fingers:
 
-    tap 50 43, drag 50 43 80 43 + drag 50 43 20 43, pinch 2
+    tap 50 43, drag 50 43 80 43 + drag 50 43 20 43, pinch 2, twist 120
 
 QA mode stops the simulations, so its captures cannot show a scene that never calms down. Here each
 gesture is followed by a wait: three seconds without a change, and the screen is at rest. The out
@@ -29,7 +29,8 @@ import time
 AUTO = ("tap 50 33, tap 50 43, tap 50 53, drag 50 43 80 43, drag 50 43 80 43 + drag 50 43 20 43, "
         "drag 10 62 45 62, pinch 2, pinch 0.5")
 PACKAGE = "io.github.sceneview.demo.qa"
-WIDTH, HEIGHT = 360, 800  # The screen of the emulator. At the size of a phone, a frame takes two seconds.
+SIZE = os.environ.get("PREVIEW_SIZE")
+WIDTH, HEIGHT = map(int, (SIZE or "360x800").split("x"))
 OPENING = 45  # Seconds before the first gesture: a first Filament frame on a software GPU.
 REST = 3.0  # Seconds without a change.
 # How long a scene may move after the finger left. The software GPU draws a few frames per second, and a
@@ -47,14 +48,26 @@ def parse(text):
     for step in (AUTO if text.strip() == "auto" else text).split(","):
         moves = []
         for move in step.split("+"):
-            match = re.fullmatch(r"\s*(tap|drag|pinch)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
+            match = re.fullmatch(r"\s*(tap|drag|pinch|twist)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
             name, numbers = (match[1], [float(n) for n in match[2].split()]) if match else ("", [])
-            top = 5 if name == "pinch" else 100
-            if len(numbers) != {"tap": 2, "drag": 4, "pinch": 1}.get(name) or not all(0 < n < top for n in numbers):
-                raise ValueError(f"`{move.strip()}` is not a gesture: tap X Y, drag X Y X Y (percents) or pinch SCALE")
+            top = {"pinch": 5, "twist": 360}.get(name, 100)
+            count = {"tap": 2, "drag": 4, "pinch": 1, "twist": 1}.get(name)
+            if len(numbers) != count or not all(0 < n < top for n in numbers):
+                raise ValueError(f"Unknown gesture `{move.strip()}`. "
+                                 "Use tap X Y, drag X Y X Y (percents), pinch SCALE or twist DEGREES")
             moves.append((name, *numbers))
         steps.append(moves)
     return steps
+
+
+def edit_steps(xml):
+    """Move gives the centered model the touches that would otherwise orbit the camera."""
+    move = re.search(r'<node [^>]*(?:text|content-desc)="Move"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if not move:
+        raise ValueError("No Move button on camera-gestures")
+    left, top, right, bottom = map(int, move.groups())
+    tap = [("tap", (left + right) * 50 / WIDTH, (top + bottom) * 50 / HEIGHT)]
+    return [tap, *parse("twist 120"), tap]
 
 
 def write(step):
@@ -72,6 +85,8 @@ def command(step):
             # `input` has one finger: the debug app plays the second one (QaGestures.kt).
             "pinch": lambda: f"am broadcast -p {PACKAGE} -a io.github.sceneview.demo.QA_GESTURE --es gesture pinch "
                              f"--ef scale {n[0]} --el ms {DRAG_MS} >/dev/null; sleep {DRAG_MS / 1000 + 0.2}",
+            "twist": lambda: f"am broadcast -p {PACKAGE} -a io.github.sceneview.demo.QA_GESTURE --es gesture twist "
+                             f"--ef degrees {n[0]} --ef y 0.5 --el ms 3000 >/dev/null; sleep 3.2",
         }[name]())
     return "; ".join(lines)
 
@@ -132,7 +147,8 @@ def picture():
 
 def difference(before, after):
     from PIL import ImageChops
-    before, after = (image.crop((0, HEIGHT // 25, WIDTH, HEIGHT)).reduce(4) for image in (before, after))  # No clock.
+    top = 24 if SIZE else HEIGHT // 25  # Skip the clock, including on a short landscape screen.
+    before, after = (image.crop((0, top, WIDTH, HEIGHT)).reduce(4) for image in (before, after))
     return sum(ImageChops.difference(before, after).convert("L").histogram()[7:])
 
 
@@ -225,14 +241,15 @@ class Screen:
 
 
 def board(rows, path):
-    """Two gestures per line: five pictures each, then how much moved over time, in red when the finger left."""
+    """Five frames per gesture and a motion graph. Each landscape sequence gets its own line."""
     from PIL import Image, ImageDraw
-    width, height, head, foot = 180, 400, 38, 46
+    width, height, head, foot = WIDTH // 2, HEIGHT // 2, 38, 46
+    columns = 1 if WIDTH > HEIGHT else 2
     block, line = 5 * width + 20, head + height + foot
-    sheet = Image.new("RGB", (2 * block, -(-len(rows) // 2) * line), (13, 17, 23))
+    sheet = Image.new("RGB", (columns * block, -(-len(rows) // columns) * line), (13, 17, 23))
     draw = ImageDraw.Draw(sheet)
     for n, row in enumerate(rows):
-        x, y = n % 2 * block, n // 2 * line
+        x, y = n % columns * block, n // columns * line
         draw.text((x + 4, y + 2), f"{n}. {write(row['step']) or 'before any gesture'}   at rest: {row['rest']}",
                   (230, 237, 243), font_size=15)
         draw.text((x + 4, y + 20), "; ".join(row["alerts"]), (255, 123, 114), font_size=14)
@@ -268,7 +285,7 @@ def main(demos, gestures, apk=None, out=None):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run(["adb", "install", "-r", "-g", apk], check=True, timeout=300)
-    for line in ("wm density 140", "cmd uimode night no",
+    for line in ("wm density 160" if SIZE else "wm density 140", "cmd uimode night no",
                  # The emulator starts without animations, and the demo keeps still when they are off.
                  *(f"settings put global {name} 1" for name in
                    ("animator_duration_scale", "transition_animation_scale", "window_animation_scale"))):
@@ -279,13 +296,18 @@ def main(demos, gestures, apk=None, out=None):
         crash, screen = "", Screen(demo, out)
         try:
             lively = not screen.play([])
-            for step in steps:
+            turns = []
+            if gestures.strip() == "auto" and demo == "camera-gestures":
+                turns = edit_steps(adb("shell", "uiautomator dump /sdcard/move.xml >/dev/null && cat /sdcard/move.xml"))
+            for step in turns + steps:
                 if crash := screen.crash():
                     break
                 screen.play(step, lively)
             crash = crash or screen.crash()
         except Lost:
             crash = "The emulator went away, which says nothing about the screen: run it again"
+        except ValueError as wrong:
+            crash = str(wrong)
         adb("emu", "screenrecord", "stop")
         time.sleep(2)  # The film is closed.
         if screen.rows:

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The MCP server and its packages: API signatures, lint, types, tests.
 source "$(dirname "$0")/lib.sh"
-# On a release commit the signatures come from the commit itself: its tag does not exist yet.
+# The signatures are those of the version this checkout says it is, not of the newest one: a release
+# turned every open branch red. On a release commit they come from the commit: it has no tag yet.
 version="$(sed -n 's/^VERSION_NAME=//p' gradle.properties)"
-ref=(--ref HEAD)
-if git ls-remote --exit-code --tags origin "v$version" >/dev/null; then ref=(); else export API_SURFACE_REF=HEAD; fi
-node tools/api-surface/generate.mjs --check "${ref[@]}"
+export API_SURFACE_REF="v$version"
+git ls-remote --exit-code --tags origin "v$version" >/dev/null || API_SURFACE_REF=HEAD
+node tools/api-surface/generate.mjs --check --ref "$API_SURFACE_REF"
 (cd tools/api-surface && npm test)
 
 cd mcp

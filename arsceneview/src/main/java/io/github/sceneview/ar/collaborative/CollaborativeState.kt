@@ -99,8 +99,8 @@ public constructor(
     private val participantsById = LinkedHashMap<String, Participant>()
     private val nodesByKey = LinkedHashMap<String, PlacedNode>()
 
-    // The write that set each placed node — same keys as nodesByKey.
-    private val liveVersions = HashMap<String, NodeVersion>()
+    // Keep the original numbered write for replay, in placement order.
+    private val liveVersions = LinkedHashMap<String, NodeVersion>()
 
     // Removed keys with the write that removed them, oldest removal first.
     // A key is in nodesByKey or here, never both.
@@ -140,12 +140,27 @@ public constructor(
     }
 
     /** [apply] with an injected wall clock for [CollaborativeSession] and tests. */
-    internal fun applyRemote(message: CollaborativeMessage, nowEpochMs: Long): Boolean {
-        // A peer never tracks itself as a remote participant or re-applies its
-        // own placements — the local scene graph is already the source of
-        // truth for anything this device originated.
-        if (message.peerId == localPeerId) return false
+    internal fun applyRemote(
+        message: CollaborativeMessage,
+        nowEpochMs: Long,
+        replay: Boolean = false,
+    ): Boolean {
+        // A restart can recover this device's own writes from a peer. They
+        // still go through the remote clock and size limits. Anchors have
+        // no version, so history may only supply a missing ID.
+        if (replay) {
+            if (message is CollaborativeMessage.SharedAnchor && sharedAnchor != null) return false
+        } else if (message.peerId == localPeerId) return false
         return applyMessage(message, nowEpochMs = nowEpochMs)
+    }
+
+    /** One independent write per key. A legacy placement's synthetic clock is local only. */
+    internal fun replayWrites(): List<CollaborativeMessage> = buildList {
+        sharedAnchor?.let { add(it) }
+        for ((key, version) in tombstones) {
+            add(CollaborativeMessage.NodeRemoval(version.peerId, key, version.logicalClock))
+        }
+        liveVersions.values.mapNotNullTo(this) { it.placement }
     }
 
     /**
@@ -172,6 +187,8 @@ public constructor(
 
     /** `true` while [nodeKey] is placed — not removed, not unknown. */
     internal fun isPlaced(nodeKey: String): Boolean = nodeKey in nodesByKey
+
+    internal fun hasParticipant(peerId: String): Boolean = peerId in participantsById
 
     private fun applyMessage(
         message: CollaborativeMessage,
@@ -247,13 +264,14 @@ public constructor(
         val placed = PlacedNode(
             nodeKey = key,
             modelKey = message.modelKey,
-            translation = message.translation,
-            quaternion = message.quaternion,
-            scale = message.scale,
+            // The app holds this one and may write in its arrays. The message is replayed as it came.
+            translation = message.translation.copyOf(),
+            quaternion = message.quaternion.copyOf(),
+            scale = message.scale.copyOf(),
             ownerPeerId = message.peerId,
         )
         val version = if (message.logicalClock > 0L) {
-            NodeVersion(message.logicalClock, message.peerId)
+            NodeVersion(message.logicalClock, message.peerId, message)
         } else {
             // No counter: a peer that predates it. Nothing orders this write,
             // so it lands in arrival order, as it did before the counter
@@ -356,8 +374,11 @@ public constructor(
      * first, then peer ids as plain strings. Total, and the same on every
      * device.
      */
-    private class NodeVersion(val logicalClock: Long, val peerId: String) :
-        Comparable<NodeVersion> {
+    private class NodeVersion(
+        val logicalClock: Long,
+        val peerId: String,
+        val placement: CollaborativeMessage.NodeState? = null,
+    ) : Comparable<NodeVersion> {
         override fun compareTo(other: NodeVersion): Int {
             val clockOrder = logicalClock.compareTo(other.logicalClock)
             return if (clockOrder != 0) clockOrder else peerId.compareTo(other.peerId)

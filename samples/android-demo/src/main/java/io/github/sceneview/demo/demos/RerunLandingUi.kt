@@ -86,9 +86,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.LocalDemoBottomChromeCover
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
-import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.demos.internal.ScanCopy
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -138,10 +137,10 @@ internal class RerunLandingActions(
 @Composable
 internal fun RerunLanding(state: RerunLandingState, actions: RerunLandingActions) {
     val listState = rememberLazyListState()
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(stage.ground).padding(end = demoChromeEndInset())) {
         SessionsSection(state, actions, listState)
-        // Full screen hides the settings button: nothing to keep clear, so no band either.
-        if (!LocalDemoFullScreen.current) {
+        // The list needs a fade only when the dock is over it.
+        if (LocalDemoBottomChromeCover.current > 0.dp) {
             BottomChromeFade(listState, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -306,7 +305,6 @@ private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActio
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .background(stage.ground)
             .testTag(SESSIONS_LIST_TAG)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(top = RerunHeaderClearance),
@@ -603,14 +601,10 @@ internal val RerunHeaderClearance = SceneViewTokens.Layout.touchTarget + Space.m
 
 /**
  * What a 3D Scan page keeps clear at the bottom, above the system bar: everything the scaffold
- * floats there and a gutter. In full screen the scaffold floats nothing, and the gutter is left.
+ * floats there and a gutter. Only the gutter remains in full screen or with a side column.
  */
 @Composable
-internal fun rerunBottomClearance(): Dp = if (LocalDemoFullScreen.current) {
-    Space.md
-} else {
-    maxOf(SETTINGS_FAB_RESERVED_SPACE, LocalDemoBottomChromeCover.current) + Space.md
-}
+internal fun rerunBottomClearance(): Dp = LocalDemoBottomChromeCover.current + Space.md
 
 /** The widest a Room Scan page of text is laid out: the landing's and the plan's. */
 internal val RerunPageMaxWidth = 560.dp

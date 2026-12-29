@@ -16,7 +16,12 @@ import {
 } from "./kotlin-scan.js";
 import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
-import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
+import {
+  composableOverloads,
+  DEPRECATED_SCENES,
+  deprecatedOverloads,
+  type Parameter,
+} from "./signatures.js";
 import {
   choiceForms,
   choiceParameters,
@@ -109,7 +114,9 @@ function composableCalls(code: string): ComposableCall[] {
       call.name === "Scene" &&
       "open" in call &&
       !/^\s*import\s+io\.github\.sceneview\.(?:Scene|\*)\s*$/m.test(code) &&
-      !overloads.flat().some(({ name }) => names.includes(name))
+      ![...overloads, ...(composableOverloads(DEPRECATED_SCENES.Scene) ?? [])]
+        .flat()
+        .some(({ name }) => names.includes(name))
     ) {
       continue;
     }
@@ -134,25 +141,44 @@ function composableCalls(code: string): ComposableCall[] {
   return calls;
 }
 
+/** What each overload that has room for the arguments of the call still requires. */
+function missingFrom(call: ComposableCall, overloads: Parameter[][]): Parameter[][] {
+  return overloads
+    .filter(
+      (parameters) =>
+        call.positional <= parameters.length &&
+        call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+    )
+    .map((parameters) =>
+      parameters.filter(
+        ({ name, optional }, i) =>
+          !optional &&
+          i >= call.positional &&
+          !call.names.includes(name) &&
+          !(call.lambda !== undefined && i === parameters.length - 1)
+      )
+    );
+}
+
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
 function missingArguments(call: ComposableCall): Parameter[] | undefined {
-  let fewest: Parameter[] | undefined;
-  for (const parameters of call.overloads) {
-    if (call.positional > parameters.length) continue;
-    if (call.names.some((name) => !parameters.some((parameter) => parameter.name === name))) {
-      continue;
-    }
-    const missing = parameters.filter(
-      ({ name, optional }, i) =>
-        !optional &&
-        i >= call.positional &&
-        !call.names.includes(name) &&
-        !(call.lambda !== undefined && i === parameters.length - 1)
-    );
-    if (!missing.length) return undefined;
-    if (!fewest || missing.length < fewest.length) fewest = missing;
-  }
-  return fewest;
+  const current = missingFrom(call, call.overloads);
+  const deprecated = missingFrom(call, deprecatedOverloads(call.name));
+  if ([...current, ...deprecated].some((missing) => !missing.length)) return undefined;
+  return (current.length ? current : deprecated).sort((a, b) => a.length - b.length)[0];
+}
+
+/** `node: Node`. The sources import some types under another name, `NodeImpl`. */
+const declared = ({ name, type }: Parameter) => `${name}: ${type.replace(/Impl\b/g, "")}`;
+
+/** `TubeNode(points: List<Position>, …)`, the current overload that takes the rest of the call. */
+function currentForm(call: ComposableCall, dropped: string): string {
+  const others = call.names.filter((name) => name !== dropped);
+  const form =
+    call.overloads.find((overload) =>
+      others.every((name) => overload.some((parameter) => parameter.name === name))
+    ) ?? call.overloads[0];
+  return `\`${call.name}(${form.map(declared).join(", ")})\``;
 }
 
 const DECLARE_NODES =
@@ -1135,14 +1161,17 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       return findCalls(blanked, "AR(?:Scene|SceneView)").flatMap((call): ValidationIssue[] => {
         const value = argumentOf(blanked, call, "cameraExposure")?.trim();
+        const mixed =
+          value !== undefined && argumentOf(blanked, call, "objectExposure") !== undefined;
         // A wrapper that passes its own parameter on decides nothing.
-        if (!value || value === "null" || value === "cameraExposure") return [];
+        if (!mixed && (!value || value === "null" || value === "cameraExposure")) return [];
         return [
           {
-            severity: "warning",
+            severity: mixed ? "error" : "warning",
             rule: "ar/camera-exposure-scale",
-            message:
-              "Remove `cameraExposure`: every value draws lit objects at least 1,700 times too bright, and none changes the camera image. It is an absolute exposure, neither stops nor a multiplier. For brighter or darker objects, set the exposure of your own `cameraNode` in stops, as in `get_sample` `camera-exposure`.",
+            message: mixed
+              ? "Remove `cameraExposure`. Only the overload with `objectExposure` takes stops."
+              : "`cameraExposure` uses Filament's absolute scale and can turn lit objects white. In 4.86+, start with `ARSceneView(objectExposure = 0f)` in stops. Try `1f` for twice the exposure or `-1f` for half. The camera image stays the same.",
             line: lineOf(code, call.start),
           },
         ];
@@ -1731,9 +1760,8 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has.
-    // The parameters come from the generated API surface, and a composable it does not hold is
-    // not checked.
+    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has, or
+    // that only a deprecated one has.
     id: "symbols/unknown-parameter",
     severity: "error",
     check(code) {
@@ -1756,6 +1784,19 @@ const RULES: Rule[] = [
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
+          // Only its deprecated overloads take it. The exposure rule handles them.
+          if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
+          const deprecated = deprecatedOverloads(call.name);
+          if (deprecated.flat().some((parameter) => parameter.name === name)) {
+            const compiles = missingFrom(call, deprecated).length > 0;
+            issues.push({
+              severity: compiles ? "warning" : "error",
+              rule: "symbols/deprecated-parameter",
+              message: `Only a deprecated overload of \`${call.name}\` has \`${name}\`${compiles ? ": it compiles with a warning" : ", and it does not take the rest of this call"}. The current form is ${currentForm(call, name)}.`,
+              line: call.line,
+            });
+            continue;
+          }
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
@@ -1777,7 +1818,7 @@ const RULES: Rule[] = [
         if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
         const missing = missingArguments(call);
         if (!missing?.length) continue;
-        const list = missing.map(({ name, type }) => `\`${name}: ${type.replace("Impl.", ".")}\``);
+        const list = missing.map((parameter) => `\`${declared(parameter)}\``);
         const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
         issues.push({
           severity: "error",

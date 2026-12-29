@@ -253,6 +253,7 @@ fun placementModelLabel(model: PlacementModel): String =
 fun PlacementModelPickerSheet(
     models: List<PlacementModel>,
     picker: PlacementPickerState,
+    loading: Boolean = false,
 ) {
     if (!picker.isSheetOpen) return
 
@@ -291,6 +292,7 @@ fun PlacementModelPickerSheet(
                     PlacementModelCard(
                         model = model,
                         selected = model.id == armedId,
+                        loading = loading && model.id == armedId,
                         onClick = {
                             picker.selectedId = model.id
                             scope.launch {
@@ -326,6 +328,7 @@ internal fun placementThumbnailScaleFor(assetSlug: String): Float =
 internal fun PlacementModelCard(
     model: PlacementModel,
     selected: Boolean,
+    loading: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
@@ -395,6 +398,9 @@ internal fun PlacementModelCard(
                 } else {
                     PlacementGlyph()
                 }
+                if (loading) androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.align(Alignment.TopEnd).size(20.dp), strokeWidth = 2.dp,
+                )
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             Text(

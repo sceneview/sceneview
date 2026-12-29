@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { closingBracket, splitArguments } from "./kotlin-scan.js";
 import { SAMPLES } from "./samples.js";
-import { composableOverloads } from "./signatures.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -551,6 +552,29 @@ describe("ar/anchor-detached-on-dispose", () => {
 describe("ar/camera-exposure-scale", () => {
   const RULE = "ar/camera-exposure-scale";
 
+  it("accepts stops on both AR scenes and in the slider recipe", () => {
+    expect(validateCode("ARSceneView(objectExposure = -0.5f) { }")).toEqual([]);
+    expect(
+      validateCode("AutoPlacementScene(assetReady = true, objectExposure = stops) { }")
+    ).toEqual([]);
+    const { code } = SAMPLES["camera-exposure"];
+    expect(code).toContain("objectExposure = stops");
+    expect(code).not.toContain("setExposure(");
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it("points old calls to stops without suggesting the same number on the new scale", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = 0.00006f) { }");
+    expect(issues.map(({ rule }) => rule)).toEqual([RULE]);
+    expect(issues[0].message).toContain("objectExposure");
+    expect(issues[0].message).toContain("stops");
+  });
+
+  it("rejects mixing the two overloads even when the old argument is null", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = null, objectExposure = 1f) { }");
+    expect(issues.some((issue) => issue.rule === RULE && issue.severity === "error")).toBe(true);
+  });
+
   it("flags every value, the ones our docs advised first", () => {
     for (const value of ["0.5f", "2.0f", "-1f", "exposure", "if (dark) 2f else null"]) {
       const code = `ARSceneView(cameraExposure = ${value}) { }`;
@@ -1065,6 +1089,90 @@ describe("api/dynamic-sky-outside-scene", () => {
 
 // ─── symbols/unknown-parameter ──────────────────────────────────────────────
 
+describe("symbols/deprecated-parameter", () => {
+  const RULE = "symbols/deprecated-parameter";
+
+  /** Every composable overload of the index: its name, its parameters and those it requires. */
+  const overloads = Object.values(SYMBOLS.signatures)
+    .flatMap((declared) => Object.values(declared).flat())
+    .flatMap((signature) => {
+      const [head, name] =
+        /@Composable .*?\bfun (?:<[^>]+> )?(?:[\w.<>]+\.)?(\w+)\(/.exec(signature) ?? [];
+      if (!head) return [];
+      const open = signature.indexOf(head) + head.length - 1;
+      const parameters = splitArguments(signature, open, closingBracket(signature, open)).flatMap(
+        ({ start, end }) => {
+          const text = signature.slice(start, end).replace(/@\w+(?:\([^)]*\))?\s*/g, "");
+          const parameter = /^\s*(?:vararg )?(\w+)\s*:/.exec(text)?.[1];
+          return parameter ? [{ parameter, required: !/[^=]=[^=]|^vararg/.test(text) }] : [];
+        }
+      );
+      return [{ name, parameters, deprecated: signature.startsWith("@Deprecated") }];
+    });
+
+  it("lets through every call that a deprecated overload takes, and says so", () => {
+    const deprecated = overloads.filter((each) => each.deprecated);
+    expect(deprecated.length).toBeGreaterThan(5);
+    for (const { name, parameters } of deprecated) {
+      const current = overloads.filter((each) => each.name === name && !each.deprecated);
+      const kept = current.flatMap((each) => each.parameters.map(({ parameter }) => parameter));
+      const dropped = parameters
+        .map(({ parameter }) => parameter)
+        .filter((parameter) => current.length && !kept.includes(parameter));
+      const everything = parameters.map(({ parameter }) => parameter);
+      const least = parameters
+        .filter(({ parameter, required }) => required || dropped.includes(parameter))
+        .map(({ parameter }) => parameter);
+      for (const names of [everything, least]) {
+        const call = `${name}(${names.map((each) => `${each} = given`).join(", ")})`;
+        const issues = validateCode(/^(?:AR)?Scene/.test(name) ? call : `SceneView { ${call} }`);
+        expect(
+          issues.filter(
+            ({ rule, severity }) => rule.startsWith("symbols/") && severity === "error"
+          ),
+          call
+        ).toEqual([]);
+        for (const parameter of dropped) {
+          const said = issues.filter(({ message }) => message.includes(`\`${parameter}\``));
+          expect(said, `${call}: ${parameter}`).toHaveLength(1);
+          expect(said[0].severity).toBe("warning");
+        }
+      }
+    }
+  });
+
+  it("shows the current form", () => {
+    const [caps, ...others] = validateCode("SceneView {\n  TubeNode(caps = true)\n}");
+    expect(others).toEqual([]);
+    expect(caps).toMatchObject({ rule: RULE, severity: "warning", line: 2 });
+    expect(caps.message).toContain("`caps`");
+    expect(caps.message).toContain("capStyle: Tube.CapStyle");
+
+    const issues = validateCode("PhysicsNode(node = ball, mass = 1f, radius = 0.15f)");
+    expect(issues).toMatchObject([{ rule: RULE, severity: "warning" }]);
+    expect(issues[0].message).toContain("PhysicsNode(node: Node, restitution: Float");
+  });
+
+  it("leaves `cameraExposure` to its own rule", () => {
+    expect(ruleIds("ARSceneView(cameraExposure = 0.5f) { }")).toEqual(["ar/camera-exposure-scale"]);
+    expect(validateCode("ARSceneView(cameraExposure = null) { }")).toEqual([]);
+  });
+
+  it("still refuses what no overload takes", () => {
+    const errors = (code: string) =>
+      validateCode(code).flatMap(({ severity, message }) =>
+        severity === "error" ? [message] : []
+      );
+    const [mixed, ...others] = errors(
+      "SceneView { TubeNode(caps = true, capStyle = Tube.CapStyle.Round) }"
+    );
+    expect(others).toEqual([]);
+    expect(mixed).toContain("`caps`");
+    expect(errors("SceneView { TubeNode(caps = true, bogus = 1f) }").join()).toContain("`bogus`");
+    expect(errors("PhysicsNode(mass = 1f, radius = 0.15f)").join()).toContain("`node: Node`");
+  });
+});
+
 describe("symbols/unknown-parameter", () => {
   const RULE = "symbols/unknown-parameter";
 
@@ -1087,24 +1195,43 @@ describe("symbols/unknown-parameter", () => {
     expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
   });
 
-  it("takes what the next release adds, in the overload that gets it", () => {
+  it("takes what the last release does not have yet", () => {
     const recorded =
       "AutoPlacementScene(assetReady = true, surfaceMirrorer = recorder.surfaceMirrorer) { }";
     expect(validateCode(recorded)).toEqual([]);
     const sized = "SplatNode(cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))";
     expect(hasRule(sized, RULE)).toBe(false);
+    const recentered = "SceneView(stage = SceneStage.Studio, cameraState = camera) { }";
+    expect(validateCode(recentered)).toEqual([]);
+  });
 
-    const around = (name: string, parameter: string) =>
-      (composableOverloads(name) ?? [])
-        .map((overload) => overload.map(({ name }) => name))
-        .filter((names) => names.includes(parameter))
-        .map((names) => names.slice(names.indexOf(parameter) - 1, names.indexOf(parameter) + 2));
-    expect(around("AutoPlacementScene", "surfaceMirrorer")).toEqual([
-      ["sceneContent", "surfaceMirrorer", "content"],
-    ]);
-    expect(around("SplatNode", "scaleToUnits")).toEqual([
-      ["shownSplats", "scaleToUnits", "centerOrigin"],
-    ]);
+  it("gives the 2.x names their own parameters, not those of their replacement", () => {
+    const unknown = (code: string) =>
+      validateCode(code)
+        .filter((i) => i.rule === RULE)
+        .map((i) => /no parameter `(\w+)`/.exec(i.message)?.[1]);
+    expect(unknown("ARScene(objectExposure = 1f) { }")).toEqual(["objectExposure"]);
+    expect(unknown("Scene(cameraState = camera) { }")).toEqual(["cameraState"]);
+    expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
+    expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
+    expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("checks the composables the compact surface leaves out", () => {
+    const issue = validateCode("SpatialAudioNode(source = sound, handleFocus = true)").find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain(
+      "`SpatialAudioNode` has no parameter `handleFocus`. Did you mean `handleAudioFocus`?"
+    );
+    expect(validateCode("SpatialAudioNode(source = sound, handleAudioFocus = true)")).toEqual([]);
+    expect(hasRule("FogNode(view = view, thickness = 1f)", RULE)).toBe(true);
+  });
+
+  it("proposes no parameter that only a deprecated overload has", () => {
+    const issue = validateCode("ARSceneView(exposure = 1f) { }").find((i) => i.rule === RULE);
+    expect(issue?.message).toContain("Did you mean `objectExposure`?");
+    expect(issue?.message).not.toContain("cameraExposure");
   });
 
   it("fires on an engine passed to a node composable", () => {
@@ -1737,6 +1864,7 @@ fun WallDemo() {
     WallPlacementScene(
         engine = engine,
         onSeamChanged = { seam -> },
+        onPlaced = { anchor -> },
     )
 }
 `;

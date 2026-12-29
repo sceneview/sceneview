@@ -80,8 +80,8 @@ import io.github.sceneview.ar.node.AnchorNode as AnchorNodeImpl
  * The drags run on the bundled recording. The takes run on the live camera, since ARCore refuses to
  * record while it plays a dataset back: on a phone, they film the room.
  *
- * Everything is measured on ARCore's frames and logged under `ARGestures`. An emulator's screen is
- * seconds late, so a capture proves nothing here.
+ * Measure motion on ARCore's frames and log it under `ARGestures`. The pictures are for inspection
+ * because the emulator can display a frame several seconds late.
  */
 @RunWith(AndroidJUnit4::class)
 class ARGesturesAndRecordingTest {
@@ -123,11 +123,24 @@ class ARGesturesAndRecordingTest {
     @Test
     fun ownAnchorNode_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = true)
 
+    private var boxSize = io.github.sceneview.math.Size(0.3f, 0.3f, 0.3f)
+    private val middle get() = Position(y = boxSize.y / 2f)
+    private val hits = mutableListOf<Int>()
+
+    @Test
+    fun smallObject_movesEvenWhenTheFingerLeavesItBeforeSlop() {
+        // An app's own anchor has no empty-space edit target to mask a missed drag.
+        boxSize = TOY
+        dragAside(ownAnchorNode = true)
+    }
+
     private fun dragAside(ownAnchorNode: Boolean) {
         place(ownAnchorNode)
+        if (boxSize == TOY) photo("toy-before")
         val (before, held, later, finger) =
             drag(untilAccepted = true) { it.copy(x = if (it.x > 0.5f) it.x - DRAG else it.x + DRAG) }
 
+        if (boxSize == TOY) photo("toy-after")
         assertTrue("It moved", distance(before.position, held.position) > 0.08f)
         // The object keeps the distance to the finger that it had when the drag began: same distance
         // in the room, so a larger one in the view once the object is closer.
@@ -163,13 +176,7 @@ class ARGesturesAndRecordingTest {
         // The camera of the recording walks on: the video has to run while the object is in view.
         assertTrue("It records: ${sceneRecorder.lastError}", onMain { sceneRecorder.startRecording() })
         // An emulator shows the object seconds after ARCore placed it, and a person taps once they see it.
-        firstThatShows(
-            "photo",
-            generateSequence {
-                SystemClock.sleep(200)
-                runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
-            },
-        )
+        photo("photo")
         val shownAt = onMain { sceneRecorder.elapsedMillis }
         SystemClock.sleep(HOLD_MILLIS)
         val video = checkNotNull(onMain { sceneRecorder.stopRecording() }) { "No video: ${sceneRecorder.lastError}" }
@@ -181,6 +188,11 @@ class ARGesturesAndRecordingTest {
             release()
         }
     }
+
+    private fun photo(name: String) = firstThatShows(name, generateSequence {
+        SystemClock.sleep(200)
+        runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
+    })
 
     private fun firstThatShows(name: String, images: Sequence<Bitmap>) {
         val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
@@ -208,7 +220,8 @@ class ARGesturesAndRecordingTest {
         val mean = light.average()
         val contrast = sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size)
         Log.i(TAG, "$name: ${image.width} x ${image.height}, box ${box.size} px, room $mean +- $contrast")
-        assertTrue("The object is in the $name", box.size > pixels.size / 500)
+        val minimum = if (boxSize == TOY) 40 else pixels.size / 500
+        assertTrue("The object is in the $name", box.size > minimum)
         assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
     }
 
@@ -243,7 +256,7 @@ class ARGesturesAndRecordingTest {
         val node = box ?: return@onMain null
         val anchor = anchorNode?.anchor ?: placed?.anchor ?: return@onMain null
         val position = node.worldPosition
-        val grip = live.project(position + MIDDLE) ?: return@onMain null
+        val grip = live.project(position + middle) ?: return@onMain null
         val phase = sceneState?.phase ?: return@onMain null
         Stand(position, grip, distance(position, live.camera), node, anchor, phase, live.isOnSurface(position))
     }
@@ -301,6 +314,10 @@ class ARGesturesAndRecordingTest {
                 isRotationEditable = false
                 isScaleEditable = false
                 box = this
+                if (boxSize == TOY) onTouch = { event, _ ->
+                    hits += event.actionMasked
+                    false
+                }
             }
             SideEffect {
                 sceneState = state
@@ -318,12 +335,12 @@ class ARGesturesAndRecordingTest {
                             moveHitTest = { frame, e -> surface(this, frame, e).also { isMoveRefused = it == null } }
                         },
                     ) {
-                        CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                        CubeNode(size = boxSize, center = middle, materialInstance = red, apply = handOver)
                     }
                 }
             } else {
-                AutoPlacementNode(placement, state, size = BOX, onInvalidMove = { isMoveRefused = it }) {
-                    CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                AutoPlacementNode(placement, state, size = boxSize, onInvalidMove = { isMoveRefused = it }) {
+                    CubeNode(size = boxSize, center = middle, materialInstance = red, apply = handOver)
                 }
             }
         }
@@ -345,6 +362,11 @@ class ARGesturesAndRecordingTest {
                 end = to(it.grip)
                 from = it.grip + (end - it.grip) * (DRAG_BEGINS / (end - it.grip).getDistance())
                 touch(MotionEvent.ACTION_DOWN, it.grip)
+                if (boxSize == TOY) {
+                    val dx = if (end.x > it.grip.x) 30f else -30f
+                    touch(MotionEvent.ACTION_MOVE, it.grip.copy(x = it.grip.x + dx / viewport.width))
+                    assertEquals("Down hit the toy but 30 px already missed", listOf(MotionEvent.ACTION_DOWN), hits)
+                }
                 touch(MotionEvent.ACTION_MOVE, from)
             }
         }
@@ -653,9 +675,7 @@ class ARGesturesAndRecordingTest {
     private companion object {
         const val TAG = "ARGestures"
 
-        /** Wide enough on a small screen for the finger to be still on it when the drag begins. */
-        val BOX = io.github.sceneview.math.Size(0.3f, 0.3f, 0.3f)
-        val MIDDLE = Position(y = BOX.y / 2f)
+        val TOY = io.github.sceneview.math.Size(0.06f, 0.06f, 0.06f)
 
         /** Shares of the view. `MoveGestureDetector` waits for 32 pixels before a drag begins. */
         const val DRAG = 0.25f

@@ -469,7 +469,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 @scope (:root:has(body[data-sheet-credits])) {
 .credits-note{max-width:none;margin:0 0 var(--space-32);}
 
-.credits-card,.credits-card.app-card{display:flex;flex-direction:row;align-items:flex-start;gap:var(--space-16);padding:var(--space-16);}
+.credits-card,.credits-card.app-card{display:flex;flex-flow:row wrap;align-items:flex-start;align-content:flex-start;gap:var(--space-16);padding:var(--space-16);}
 }/* Layout from assets/pages/geometry-demo.css; appearance is shared below. */
 
 @scope (:root:has(body[data-sheet-geometry-demo])) {

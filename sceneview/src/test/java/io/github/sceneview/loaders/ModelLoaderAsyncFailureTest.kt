@@ -393,6 +393,7 @@ class ModelLoaderAsyncFailureTest {
         val uri = fileUri(".gltf", """{"asset":{"version":"2.0"},
             "buffers":[{"uri":"mesh.bin","byteLength":18}],"bufferViews":[{"buffer":0,"byteLength":18}],
             "accessors":[{"bufferView":0,"componentType":5122,"type":"VEC3","count":3}],
+            "nodes":[{"mesh":0}],
             "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""".encodeToByteArray())
 
         assertNull(awaitSuspend { loader.loadModel(uri) }.getOrThrow())

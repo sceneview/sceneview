@@ -150,7 +150,9 @@ private fun HomeDockTool(item: DockItem, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        if (item.loading) androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(18.dp), color = color, strokeWidth = 2.dp,
+        ) else Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Text(item.caption, color = color, style = MaterialTheme.typography.labelSmall,
             maxLines = 1, softWrap = false)
     }

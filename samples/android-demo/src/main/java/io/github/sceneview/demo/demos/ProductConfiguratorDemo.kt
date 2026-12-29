@@ -93,6 +93,7 @@ import io.github.sceneview.demo.demos.internal.configuratorShouldKeepTexture
 import io.github.sceneview.demo.demos.internal.configuratorTargetParts
 import io.github.sceneview.demo.demos.internal.resolveTappedConfiguratorPart
 import io.github.sceneview.demo.fitOrbitRadius
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -587,7 +588,13 @@ private fun ConfiguratorBottomPanel(
         else -> stringResource(R.string.product_configurator_part_selected, selectedPartLabel)
     }
 
-    Box(Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.md), contentAlignment = Alignment.Center) {
+    val side = isDemoSideLayout()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (side) 0.dp else SceneViewTokens.Space.md),
+        contentAlignment = Alignment.Center,
+    ) {
         Surface(
             modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().testTag("configurator-panel"),
             shape = RoundedCornerShape(SceneViewTokens.Radius.xl),
@@ -642,7 +649,11 @@ private fun ConfiguratorBottomPanel(
                 val chipShape = RoundedCornerShape(SceneViewTokens.Radius.full)
                 when (activeTab) {
                     ConfiguratorTrayTab.Parts -> Column {
-                        ScrollingChipRow(Modifier.selectableGroup(), spacing = SceneViewTokens.Space.xs) {
+                        ScrollingChipRow(
+                            Modifier.selectableGroup(),
+                            spacing = SceneViewTokens.Space.xs,
+                            verticalSpacing = 0.dp,
+                        ) {
                             ConfiguratorPartRole.entries.forEach { role ->
                                 FilterChip(
                                     selected = activeRole == role,
@@ -653,7 +664,11 @@ private fun ConfiguratorBottomPanel(
                                 )
                             }
                         }
-                        ScrollingChipRow(Modifier.selectableGroup(), spacing = SceneViewTokens.Space.xs) {
+                        ScrollingChipRow(
+                            Modifier.selectableGroup(),
+                            spacing = SceneViewTokens.Space.xs,
+                            verticalSpacing = 0.dp,
+                        ) {
                             ConfiguratorFinish.entries.forEach { finish ->
                                 FilterChip(
                                     selected = selectedOverride.finish == finish,
@@ -664,7 +679,11 @@ private fun ConfiguratorBottomPanel(
                                 )
                             }
                         }
-                        ScrollingChipRow(Modifier.selectableGroup(), spacing = 0.dp) {
+                        ScrollingChipRow(
+                            Modifier.selectableGroup(),
+                            spacing = 0.dp,
+                            verticalSpacing = 0.dp,
+                        ) {
                             val activeSwatchKey = selectedOverride.swatchKey ?: "original"
                             CONFIGURATOR_SWATCHES.forEach { swatch ->
                                 ConfiguratorColorSwatchButton(swatch, activeSwatchKey == swatch.key) { onSelectSwatch(swatch) }
@@ -680,7 +699,11 @@ private fun ConfiguratorBottomPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                             )
-                            ScrollingChipRow(Modifier.selectableGroup(), spacing = SceneViewTokens.Space.xs) {
+                            ScrollingChipRow(
+                                Modifier.selectableGroup(),
+                                spacing = SceneViewTokens.Space.xs,
+                                verticalSpacing = 0.dp,
+                            ) {
                                 variantNames.forEachIndexed { index, name ->
                                     FilterChip(
                                         selected = selectedVariantIndex == index,
@@ -698,7 +721,11 @@ private fun ConfiguratorBottomPanel(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                         )
-                        ScrollingChipRow(Modifier.selectableGroup(), spacing = SceneViewTokens.Space.xs) {
+                        ScrollingChipRow(
+                            Modifier.selectableGroup(),
+                            spacing = SceneViewTokens.Space.xs,
+                            verticalSpacing = 0.dp,
+                        ) {
                             ConfiguratorLighting.entries.forEach { env ->
                                 FilterChip(
                                     selected = activeLighting == env,

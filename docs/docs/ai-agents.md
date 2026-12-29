@@ -37,7 +37,7 @@ All its tools only read or compute: they cannot change your files or accounts.
 |---|---|
 | The connector does not connect | Open [mcp.sceneview.dev/health](https://mcp.sceneview.dev/health). If it answers `"status":"ok"`, remove the connector and add it again. The address must end with `/mcp`. |
 | Claude answers without the tools | Check that the connector is on in the conversation, and name SceneView in your request. |
-| The 3D preview stays empty | The model must be a public `https` link to a `.glb`, `.gltf` or `.3mf` file, on a site that allows other sites to load it (CORS). |
+| The 3D preview stays empty | Give `view_3d_model` a public HTTPS link on a supported host with CORS enabled. It opens GLB, glTF, 3MF, STL, OBJ and PLY meshes. For an attached file use `view_3d_file`. |
 | A tool is missing | Tools that read your project or generate models exist only in the local server, `npx -y sceneview-mcp`. |
 
 Still stuck? [Open an issue](https://github.com/sceneview/sceneview/issues) or write to [hello@sceneview.dev](mailto:hello@sceneview.dev).

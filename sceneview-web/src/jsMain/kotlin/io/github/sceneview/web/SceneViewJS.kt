@@ -57,16 +57,16 @@ class SceneViewJS {
     }
 
     /**
-     * Load a glTF, GLB or 3MF model from a URL. For 3MF, the web loader accepts an
-     * uncompressed model part of up to 128 MiB, regardless of the downloaded archive size.
+     * Load glTF, GLB, 3MF, STL, OBJ or a PLY mesh. Only STL, OBJ and PLY use [unit]
+     * ("mm" by default, "cm", "m" or "in"). Use [addSplatNode] for a Gaussian PLY.
      * Returns a Promise that resolves with the URL when loaded, or rejects on
      * fetch/parse/resource failure, replacement or viewer disposal.
      */
     @JsName("loadModel")
-    fun loadModel(url: String): Promise<String> {
+    fun loadModel(url: String, unit: String? = null): Promise<String> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject)
+            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject, unit = unit)
         }
     }
 
@@ -238,7 +238,7 @@ class SceneViewJS {
     }
 
     /**
-     * Loads a glTF/GLB model and returns a Promise that resolves with a
+     * Loads a model with the same formats and [unit] as [loadModel]. Resolves with a
      * [NodeHandle] once the model has finished loading — the JS mirror of
      * `SceneView.addModelNode(url)`. Rejects on load failure, node destruction,
      * viewer disposal, or if the viewer is uninitialised.
@@ -248,13 +248,11 @@ class SceneViewJS {
      * already in the scene.
      */
     @JsName("addModelNode")
-    fun addModelNode(url: String): Promise<NodeHandle> {
+    fun addModelNode(url: String, unit: String? = null): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            // Assigned synchronously, before any load can complete: never null in `onLoaded`.
-            var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-            pivot = sv.addModelNodeInternal(
-                url, onLoaded = { resolve(handleFor(pivot!!)) }, onError = reject,
+            sv.addModelNodeInternal(
+                url, onLoaded = { node, _ -> resolve(handleFor(node)) }, onError = reject, unit = unit,
             )
         }
     }

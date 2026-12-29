@@ -119,6 +119,7 @@ export function serveWidgetsTo(settings: UiExtensionSettings | null | undefined)
 
 /** Resource URI of the 3D viewer widget (`ui://widget/<name>.html` convention). */
 export const WIDGET_3D_VIEWER_URI = "ui://widget/3d-viewer.html";
+export const MODEL_UNITS: readonly string[] = ["mm", "cm", "m", "in"];
 export const WIDGET_SHOW_IN_SPACE_URI = "ui://widget/show-in-space.html";
 /** A file from the user, not a URL: see `widget-file.ts`. */
 export const WIDGET_3D_FILE_URI = "ui://widget/3d-file.html";
@@ -217,11 +218,7 @@ export const WIDGET_RESOURCE_META = resourceMeta(WIDGET_UI_META);
 const CDN_BASE = "https://sceneview.dev";
 const FILAMENT_JS_URL = `${CDN_BASE}/js/filament/filament.js?v=${LATEST_SCENEVIEW_RELEASE}`;
 const SCENEVIEW_JS_URL = `${CDN_BASE}/js/sceneview.js?v=${LATEST_SCENEVIEW_RELEASE}`;
-/**
- * The compiled SceneView KMP core, loaded by the widget ONLY to convert a `.3mf` to GLB
- * (`sceneview.threeMfToGlb`) — never to render, which stays `sceneview.js` + the site's own
- * Filament build. Fetched lazily, so a GLB preview never pays for it (#3482).
- */
+/** Loaded only for mesh conversion. The widget keeps its own renderer, even without WASM. */
 const SCENEVIEW_WEB_URL = `${CDN_BASE}/js/sceneview-web.js?v=${LATEST_SCENEVIEW_RELEASE}`;
 const NEUTRAL_IBL_URL = `${CDN_BASE}/environments/neutral_ibl.ktx`;
 /**
@@ -265,7 +262,7 @@ export const OPEN_IN_AR_JS = `function openInArUrl(modelUrl, source) {
  *
  * Reads a `structuredContent` payload of shape
  *   { modelUrl: string, title?: string, autoRotate?: boolean, ar?: boolean,
- *     alt?: string, posterUrl?: string }
+ *     alt?: string, posterUrl?: string, unit?: string }
  * from, in order: the MCP Apps bridge, `window.openai.toolOutput`,
  * `window.openai.structuredContent`, then the query string.
  *
@@ -567,7 +564,6 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
       var FILAMENT_URL = "${FILAMENT_JS_URL}";
       var SCENEVIEW_URL = "${SCENEVIEW_JS_URL}";
       var FALLBACK_URL = "${FALLBACK_JS_URL}";
-      // The 3MF converter (#3482), fetched only when a payload needs it.
       var CONVERTER_URL = "${SCENEVIEW_WEB_URL}";
 
       var titleEl = document.getElementById("title");
@@ -726,6 +722,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
         if (!modelUrl) return null;
         return normalise({
           modelUrl: modelUrl,
+          unit: p.get("unit") || undefined,
           title: p.get("title") || undefined,
           autoRotate: p.get("autoRotate") !== "false",
           alt: p.get("alt") || undefined,
@@ -781,6 +778,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
 
       function updateArAction(data) {
         arLink = SPACE_WIDGET || FILE_WIDGET ? data.url : (data.ar === false ? null : openInArUrl(data.modelUrl, linkSource()));
+        if (arLink && data.unit && !SPACE_WIDGET && !FILE_WIDGET) arLink += "&unit=" + encodeURIComponent(data.unit);
         arEl.classList.remove("has-qr");
         arQr.textContent = "";
         if (!arLink) { arEl.hidden = true; return; }
@@ -905,8 +903,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
           return;
         }
         canvas.setAttribute("aria-label", data.alt || data.title || "3D model");
-        var ext = (data.modelUrl.split("?")[0].split(".").pop() || "GLB").toUpperCase();
-        formatEl.textContent = ext === "GLTF" ? "glTF" : ext;
+        formatEl.textContent = "3D";
         // A new result aborts this operation and starts independently. Renderer
         // loadModel() calls also use newest-wins tickets, so an old download can
         // never repaint a newer model when it eventually settles.
@@ -926,79 +923,65 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
 
       ${space ? SPACE_DRAWING_JS : file ? FILE_JS + FILE_LOOK_JS : ""}
 
-      // ── 3MF (#3482) ──────────────────────────────────────────────────────
-      //
-      // ChatGPT emits a \`.3mf\` when it turns a drawing into a printable model.
-      // The conversion is NOT reimplemented here: \`sceneview-web.js\` is the
-      // compiled SceneView KMP core, the same \`ThreeMfLoader\` Android runs,
-      // exposed as \`sceneview.threeMfToGlb(bytes)\`. It is loaded lazily and
-      // only for that call, so a GLB preview never downloads it.
-
-      var threeMfScriptPromise = null;
-      function loadThreeMfConverter() {
-        if (!threeMfScriptPromise) {
-          threeMfScriptPromise = loadScript(CONVERTER_URL).catch(function (error) {
-            threeMfScriptPromise = null;
+      // The widget uses the website renderer or its WASM-free fallback. Both need glTF.
+      var converterPromise = null;
+      async function resolveModelUrl(data, controller) {
+        if (FILE_WIDGET) return data.modelUrl; // The file viewer already owns a GLB blob.
+        // Let the renderer fetch glTF once. An explicit mesh unit can override a misleading name.
+        var path = data.modelUrl.split(/[?#]/, 1)[0].toLowerCase();
+        if (!data.unit && (path.endsWith(".glb") || path.endsWith(".gltf"))) {
+          formatEl.textContent = path.endsWith(".glb") ? "GLB" : "glTF";
+          return data.modelUrl;
+        }
+        var signal = controller.signal;
+        var download = fetch(data.modelUrl, { signal: signal }).then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status + " loading the model");
+          var type = (response.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+          var format = type.startsWith("model/") ? type.slice(6) : path.split(".").pop();
+          if ((format === "stl" || format === "ply") && Number(response.headers.get("Content-Length")) > 32 * 1024 * 1024) {
+            controller.abort();
+            throw new Error("STL and PLY files must be 32 MiB or smaller.");
+          }
+          return response.arrayBuffer();
+        });
+        var buffer = await deadline(download, 30000, "The model download timed out.", function () { controller.abort(); });
+        if (signal.aborted) throw abortError();
+        var b = new Uint8Array(buffer);
+        var glb = buffer;
+        if (b[0] === 103 && b[1] === 108 && b[2] === 84 && b[3] === 70) {
+          formatEl.textContent = "GLB";
+        } else {
+          // Keep the original URL as the base for a JSON glTF's external buffers and images.
+          var i = b[0] === 239 && b[1] === 187 && b[2] === 191 ? 3 : 0;
+          while (b[i] === 32 || b[i] === 9 || b[i] === 10 || b[i] === 13) i++;
+          // A binary STL can start with '{', but its facet count contains a NUL byte.
+          if (b[i] === 123 && !b.subarray(0, 84).includes(0)) {
+            formatEl.textContent = "glTF";
+            return data.modelUrl;
+          }
+          if (!converterPromise) converterPromise = loadScript(CONVERTER_URL).catch(function (error) {
+            converterPromise = null;
             throw error;
           });
+          await abortable(converterPromise, signal);
+          if (signal.aborted) throw abortError();
+          if (!window.sceneview || !window.sceneview.convertMesh) throw new Error("The mesh converter did not load.");
+          var mesh = await deadline(
+            abortable(window.sceneview.convertMesh(buffer, data.unit, signal), signal),
+            30000, "The mesh converter took too long to load.", function () { controller.abort(); }
+          );
+          if (signal.aborted) throw abortError();
+          glb = mesh.glb;
+          formatEl.textContent = mesh.format === "3MF" ? "3MF" :
+            mesh.format + (data.unit ? " · " + data.unit : " · assumed mm");
         }
-        return threeMfScriptPromise;
-      }
-
-      /** \`PK\\x03\\x04\` — the ZIP magic every 3MF starts with. Four bytes, no parse. */
-      function looksLikeZip(buffer) {
-        if (!buffer || buffer.byteLength < 4) return false;
-        var b = new Uint8Array(buffer, 0, 4);
-        return b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
-      }
-
-      /**
-       * The URL the renderer should load: a \`blob:\` GLB for a 3MF, or the URL
-       * unchanged for anything else.
-       *
-       * Only a \`.3mf\` URL — or one with no recognised model extension, which is
-       * what a generated-file link usually looks like — is fetched and sniffed
-       * here. A \`.glb\` / \`.gltf\` goes straight through, so the common case
-       * still costs exactly one download, and a glTF keeps resolving its own
-       * external buffers and textures against its own URL.
-       */
-      function resolveModelUrl(url, controller) {
-        // A file from the user, already read and turned into a GLB.
-        if (FILE_WIDGET) return Promise.resolve(url);
-        var path = String(url).split("?")[0].split("#")[0].toLowerCase();
-        var isThreeMfUrl = /.3mf$/.test(path);
-        var isKnownGltf = /.(glb|gltf)$/.test(path);
-        if (!isThreeMfUrl && isKnownGltf) return Promise.resolve(url);
-
-        var download = fetch(url, { signal: controller.signal })
-          .then(function (r) {
-            if (!r.ok) throw new Error("HTTP " + r.status + " loading the model");
-            var type = (r.headers.get("content-type") || "").toLowerCase();
-            return r.arrayBuffer().then(function (buffer) {
-              return { buffer: buffer, isThreeMfType: type.indexOf("model/3mf") !== -1 };
-            });
-          })
-          .then(function (payload) {
-            if (!looksLikeZip(payload.buffer) && !payload.isThreeMfType) return url;
-            return abortable(loadThreeMfConverter(), controller.signal).then(function () {
-              if (!window.sceneview || typeof window.sceneview.threeMfToGlb !== "function") {
-                throw new Error("the 3MF converter did not load");
-              }
-              if (!window.sceneview.isThreeMf(payload.buffer)) {
-                if (isThreeMfUrl) throw new Error("this file is not a readable 3MF");
-                return url;
-              }
-              var glb = window.sceneview.threeMfToGlb(payload.buffer);
-              formatEl.textContent = "3MF";
-              return URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
-            });
-          });
-        return deadline(download, 15000, "The model download timed out.", function () { controller.abort(); });
+        // Reuse the download for both renderers. start() revokes this URL even on failure.
+        return URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
       }
 
       async function start(data, controller) {
         var signal = controller.signal;
-        var url = await resolveModelUrl(data.modelUrl, controller);
+        var url = await resolveModelUrl(data, controller);
         try {
           if (pending !== data || disposed) return;
           try { await startWith(data, url, signal); }
@@ -1168,8 +1151,7 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
         rendered = null;
         // Fallback disposal loses its WebGL context, including when the factory
         // rejects before assigning viewer. Never retry on that canvas.
-        if (rendererKind === "fallback") resetCanvas();
-        else if (viewer) { viewer.dispose(); viewer = null; }
+        if (rendererKind === "fallback" || viewer) resetCanvas();
         showError((err && err.message) || String(err));
       }
 
@@ -1292,8 +1274,7 @@ const WIDGETS: Record<
 > = {
   [WIDGET_3D_VIEWER_URI]: {
     name: "SceneView 3D Viewer",
-    description:
-      "MCP Apps widget: interactive SceneView.js + Filament.js viewer for a GLB / glTF model, rendered inline by the host when `view_3d_model` is called.",
+    description: "Interactive GLB, glTF, 3MF, STL, OBJ and PLY mesh viewer for view_3d_model.",
     html: WIDGET_3D_VIEWER_HTML,
     meta: WIDGET_RESOURCE_META,
   },

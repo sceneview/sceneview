@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,13 +69,13 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -91,6 +90,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -111,8 +111,8 @@ import kotlinx.coroutines.isActive
  * - **A scene at rest renders nothing.** The reading then says "idle". The card that says it keeps
  *   its height, because the scene is framed in the room the card leaves: see [DebugOverlayHud].
  * - **A see-through scene framed by hand**: `isOpaque = false` over a Compose background,
- *   [fitCameraToBounds] on the box of the block, a `ContactShadow` on its floor. On a screen that
- *   needs no Recenter button, `SceneView(stage = SceneStage.Studio)` does all three.
+ *   [fitCameraToBounds] on the completed block, a `ContactShadow` on its floor. Recenter restores
+ *   that same view even when only the first few spheres have appeared.
  */
 @Composable
 fun DebugOverlayDemo(onBack: () -> Unit) {
@@ -134,7 +134,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
     val stats = rememberDebugStats()
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
 
     var firstSlowCount by remember { mutableIntStateOf(0) }
     var stressTested by remember { mutableStateOf(false) }
@@ -241,9 +241,9 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.demo_debug_overlay_reset),
                 onClick = resetPreset,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
-        bottomOverlay = if (compactHeight) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 // The count changes ten times a second while the test looks for a dip: only a
                 // result is worth interrupting a screen reader for.
@@ -343,12 +343,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             }
         }
 
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val home = remember(lattice, frame.restingAspect) {
                 fitCameraToBounds(
@@ -361,7 +356,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 )
             }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 engine = engine,
@@ -369,11 +364,10 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 renderInvalidator = renderInvalidator,
                 cameraNode = rememberCameraNode(engine) { focalLength = FOCAL_LENGTH_MM },
-                // A new key is a new orbit at the same start: the camera glides back, the scene stays.
+                cameraState = camera,
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = home?.eye,
                     targetPosition = home?.target,
-                    key = recenter.generation,
                 ),
                 contentPadding = frame.contentPadding,
                 autoCenterContent = false,

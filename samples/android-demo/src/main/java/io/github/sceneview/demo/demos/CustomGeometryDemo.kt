@@ -5,7 +5,6 @@ package io.github.sceneview.demo.demos
 import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,15 +16,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -33,10 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
-import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.View
-import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -46,17 +42,14 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberMaterialsShowcaseEnvironment
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.KnotParameters
 import io.github.sceneview.demo.demos.internal.TorusKnot
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
@@ -65,8 +58,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
-import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
@@ -82,29 +75,9 @@ import io.github.sceneview.sample.ui.LabeledSlider
  * 2 197 vertices and 4 032 triangles at the default resolution — 125 to 5 035 across the
  * Segments slider — rebuilt live every time a slider moves.
  *
- * ## The pipeline, in the order the code runs
- *
- * 1. [TorusKnot.vertices] returns `List<Geometry.Vertex>` — position, normal and UV per
- *    vertex. Plain arithmetic, no engine types, unit-tested in `TorusKnotTest`.
- * 2. [TorusKnot.triangleIndices] (or [TorusKnot.lineIndices] in Wireframe) returns the
- *    triangle list. Topology depends only on the segment count, so twisting or rippling the
- *    knot never touches it.
- * 3. `Geometry.Builder().vertices(…).indices(…).build(engine)` uploads both into a Filament
- *    `VertexBuffer` + `IndexBuffer`.
- * 4. `MeshNode(primitiveType, vertexBuffer, indexBuffer, …)` draws them.
- *
- * ## Rebuilding without churning GPU buffers
- *
- * Twist and Ripple move vertices but do **not** change how many there are, so they go
- * through `Geometry.update(engine, vertices)`, which writes into the buffers already
- * allocated. Only the Segments slider — which changes the vertex *count* — allocates new
- * ones, which is why the geometry is `remember`ed on the segment count alone and freed by a
- * matching `DisposableEffect`. Copy that pair: a demo that rebuilt the buffers on every
- * slider tick would leak a `VertexBuffer` per frame of the drag.
- *
- * Every one of those calls is a Filament JNI call and therefore **main-thread only**. The
- * generation in step 1 is pure Kotlin and could move off-thread for a much heavier mesh; the
- * upload cannot.
+ * [TorusKnot.vertices] computes positions, normals and UVs in Kotlin. `rememberGeometry`
+ * uploads them with the triangle or wireframe indices on the main thread. Twist and Ripple
+ * reuse the buffers. Changing Segments resizes them and updates the bounds for picking.
  *
  * Rebuilt from scratch for [#3423](https://github.com/sceneview/sceneview/issues/3423). The
  * demo it replaces composed built-in `SphereNode`s and `CylinderNode`s into a molecule and
@@ -198,7 +171,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     }
 
     val firstFrame = rememberFirstFrameState(engine)
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
 
     DemoScaffold(
         title = stringResource(R.string.demo_custom_geometry_title),
@@ -223,7 +196,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 onClick = { wireframe = !wireframe },
                 selected = wireframe,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         controls = {
             CustomGeometryControls(
@@ -237,14 +210,11 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val frame = demoSceneFrame()
             SceneView(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = demoSceneFrame().contentPadding,
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
                 view = view,
@@ -257,6 +227,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 // Photo-studio IBL, no skybox: metallic reflections stay crisp while the
                 // Atelier studio backdrop shows seamlessly behind the knot in light & dark themes.
                 environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame),
+                cameraState = camera,
                 // Framing lives in TorusKnot so the fit is arithmetic a unit test checks, not a
                 // number tuned by eye. `camera_distance` (#2652) is honoured here too.
                 cameraManipulator = rememberCameraManipulator(
@@ -264,7 +235,6 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                         DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
                     ),
                     targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
-                    key = recenter.generation,
                 ),
             ) {
                 // Warm key accent from upper front-left; SceneView's default directional main light
@@ -298,76 +268,29 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                     )
                 }
 
-                // The knot lies almost flat in XY (its Z extent is a third of its width), so
-                // face-on it reads as a rosette. A fixed tilt plus the Y spin turns it into a
-                // solid that passes in front of and behind itself.
-                Node(rotation = Rotation(x = KNOT_TILT_DEGREES, y = spinDegrees)) {
-                    ProceduralKnot(
-                        parameters = parameters,
-                        wireframe = wireframe,
+                val vertices = remember(parameters) { TorusKnot.vertices(parameters) }
+                val indices = remember(parameters.segments, wireframe) {
+                    if (wireframe) TorusKnot.lineIndices(parameters.segments)
+                    else TorusKnot.triangleIndices(parameters.segments)
+                }
+                val knot = rememberGeometry(
+                    vertices, indices, if (wireframe) PrimitiveType.LINES else PrimitiveType.TRIANGLES
+                )
+                // `apply` runs once. Only switching wireframe changes the shadow flags.
+                key(wireframe) {
+                    GeometryNode(
+                        geometry = knot,
                         materialInstance = if (wireframe) wireMaterial else solidMaterial,
+                        rotation = Rotation(x = KNOT_TILT_DEGREES, y = spinDegrees),
+                        apply = {
+                            isShadowCaster = !wireframe
+                            isShadowReceiver = false
+                        },
                     )
                 }
             }
         }
     }
-}
-
-/**
- * Generates the knot and draws it — the four steps of the custom-geometry pipeline, in
- * about twenty lines. Lift this whole function into your own app and change
- * [TorusKnot.vertices] for your own generator.
- *
- * The lifecycle is the part worth copying carefully:
- *
- * - `vertices` is `remember`ed on the **parameters**, so nothing regenerates until a value
- *   actually changes.
- * - `geometry` is `remember`ed on the **topology** only (segment count + primitive type).
- *   Twist and Ripple keep the same vertex count, so they reuse the same GPU buffers.
- * - `SideEffect` pushes new vertex data into those buffers via `Geometry.update`.
- * - `DisposableEffect` frees them with `Engine.safeDestroyGeometry` when the topology
- *   changes or the demo leaves. `MeshNode` deliberately does **not** own buffers it was
- *   handed, so this is the caller's job — skip it and every Segments change leaks a
- *   `VertexBuffer` into Filament's native heap.
- */
-@Composable
-private fun SceneScope.ProceduralKnot(
-    parameters: KnotParameters,
-    wireframe: Boolean,
-    materialInstance: MaterialInstance,
-) {
-    val vertices = remember(parameters) { TorusKnot.vertices(parameters) }
-    val primitiveType = if (wireframe) PrimitiveType.LINES else PrimitiveType.TRIANGLES
-    val geometry = remember(engine, parameters.segments, wireframe) {
-        Geometry.Builder(primitiveType)
-            .vertices(vertices)
-            .indices(
-                if (wireframe) {
-                    TorusKnot.lineIndices(parameters.segments)
-                } else {
-                    TorusKnot.triangleIndices(parameters.segments)
-                }
-            )
-            .build(engine)
-    }
-    // Same vertex count, new positions: rewrite the existing buffer. `Geometry.update` is a
-    // no-op when the list is unchanged, so this costs nothing on an idle recomposition.
-    SideEffect { geometry.update(engine, vertices) }
-    DisposableEffect(geometry) {
-        onDispose { engine.safeDestroyGeometry(geometry) }
-    }
-
-    MeshNode(
-        primitiveType = primitiveType,
-        vertexBuffer = geometry.vertexBuffer,
-        indexBuffer = geometry.indexBuffer,
-        boundingBox = geometry.boundingBox,
-        materialInstance = materialInstance,
-        apply = {
-            isShadowCaster = !wireframe
-            isShadowReceiver = false
-        },
-    )
 }
 
 /**

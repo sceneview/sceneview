@@ -38,15 +38,18 @@ import io.github.sceneview.collision.Sphere
 import io.github.sceneview.collision.Vector3
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.gesture.DoubleTapPolicy
 import io.github.sceneview.gesture.GestureDetector
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +74,7 @@ import kotlin.math.abs
     sdk = [34],
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
+        SceneCameraStateTest.NativeOrbit::class,
         SceneComposeParentInterceptionTest.PickingCamera::class,
         SceneScopeTransformTest.IdentityTransforms::class,
         SceneRendererResizeTest.WindowEngine::class,
@@ -109,10 +113,12 @@ class SceneTakenTouchStreamTest {
     /**
      * @param editable whether a node to edit stands in the middle, 60 px wide.
      * @param camera whether the scene has a camera manipulator.
+     * @param recenterOnDoubleTap use this orbit and recenter it in the app's double-tap listener.
      */
     private fun setScene(
         editable: Boolean = false,
         camera: Boolean = true,
+        recenterOnDoubleTap: CameraGestureDetector.DefaultCameraManipulator? = null,
         content: @Composable SceneScope.() -> Unit = { if (editable && shown) EditableNode() },
     ) {
         val engine = FilamentWithoutJni.engine()
@@ -123,13 +129,17 @@ class SceneTakenTouchStreamTest {
         val paused = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry(this)
         }
+        var cameraState: SceneCameraState? = null
         val listener = object : GestureDetector.SimpleOnGestureListener() {
             override fun onLongPress(e: MotionEvent, node: Node?) {
                 gestures += "longPress"
                 heldLong = true
             }
             override fun onSingleTapConfirmed(e: MotionEvent, node: Node?) { gestures += "tap" }
-            override fun onDoubleTap(e: MotionEvent, node: Node?) { gestures += "doubleTap" }
+            override fun onDoubleTap(e: MotionEvent, node: Node?) {
+                gestures += "doubleTap"
+                cameraState?.recenter()
+            }
             override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {
                 if (node != null) edits += "move"
             }
@@ -147,13 +157,15 @@ class SceneTakenTouchStreamTest {
             }
         }
         composeRule.setContent {
+            if (recenterOnDoubleTap != null) cameraState = rememberSceneCameraState()
             SceneView(
                 modifier = Modifier.size(200.dp).testTag("scene"),
                 surfaceType = SurfaceType.TextureSurface,
                 engine = engine, view = view, renderer = Renderer.wrap(1L, engine),
                 scene = Scene.wrap(1L), environment = Environment(), mainLightNode = null,
                 fillLightNode = null, cameraNode = cameraNode,
-                cameraManipulator = manipulator.takeIf { camera },
+                cameraManipulator = recenterOnDoubleTap ?: manipulator.takeIf { camera },
+                cameraState = cameraState,
                 collisionSystem = CollisionSystem(view), lifecycle = paused.lifecycle,
                 onGestureListener = listener,
                 onTouchEvent = { event, _ ->
@@ -171,7 +183,10 @@ class SceneTakenTouchStreamTest {
         // when one arrives: hand it one.
         composeRule.runOnIdle {
             val texture = checkNotNull(findTextureView(root))
-            texture.surfaceTextureListener!!.onSurfaceTextureAvailable(SurfaceTexture(0), 200, 200)
+            // The view must own it so SceneRenderer can release its Surface on disposal.
+            val surface = SurfaceTexture(0)
+            texture.setSurfaceTexture(surface)
+            texture.surfaceTextureListener!!.onSurfaceTextureAvailable(surface, 200, 200)
         }
         composeRule.waitForIdle()
     }
@@ -274,6 +289,43 @@ class SceneTakenTouchStreamTest {
 
         assertEquals(listOf("doubleTap"), gestures)
         assertEquals(1, manipulator.calls.count { it == "doubleTapZoom" })
+    }
+
+    @Test
+    fun doubleTapCanReturnToTheStartingOrbitWithoutRecreatingNodes() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 4f))
+        // The built-in tap would zoom further in, even after the initial pinch.
+        orbit.doubleTapPolicy = DoubleTapPolicy.ZoomByFactor
+        val home = orbit.getTransform()
+        var created = 0
+        setScene(recenterOnDoubleTap = orbit) { Node(apply = { created++ }) }
+        val surface = checkNotNull(findTextureView(root)?.surfaceTexture)
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        val away = orbit.getTransform()
+        assertTrue(away != home)
+
+        touch { doubleClick() }
+        assertEquals(listOf("doubleTap"), gestures)
+        assertEquals(away, orbit.getTransform())
+        assertTrue(orbit.isFrameActive)
+        // This fixture pauses the renderer. Step the camera just as SceneView would.
+        repeat(60) { orbit.update(1f / 60f) }
+        assertEquals(home, orbit.getTransform())
+        assertEquals(1, created)
+        assertSame(surface, findTextureView(root)?.surfaceTexture)
+    }
+
+    @Test
+    fun `a double tap on an editable node can return to the starting orbit too`() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 4f))
+        val home = orbit.getTransform()
+        setScene(editable = true, recenterOnDoubleTap = orbit)
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+
+        touch { doubleClick() }
+        assertEquals(listOf("doubleTap"), gestures)
+        repeat(60) { orbit.update(1f / 60f) }
+        assertEquals(home, orbit.getTransform())
     }
 
     @Test
@@ -417,6 +469,24 @@ class SceneTakenTouchStreamTest {
 
         assertEquals(listOf("stopInertia"), manipulator.calls)
         assertEquals(listOf("rotate"), edits)
+    }
+
+    @Test
+    fun `a single batch reaches a node within slop and leaves it before the drag starts`() {
+        setScene(editable = true)
+        send(MotionEvent.ACTION_DOWN, Offset(67f, 100f))
+        composeRule.runOnIdle {
+            eventTime += 16L
+            val move = MotionEvent.obtain(0L, eventTime, MotionEvent.ACTION_MOVE, 73f, 100f, 0)
+            eventTime += 16L
+            move.addBatch(eventTime, 160f, 100f, 1f, 1f, 0)
+            checkNotNull(findTextureView(root)).dispatchTouchEvent(move)
+            move.recycle()
+        }
+        send(MotionEvent.ACTION_UP, Offset(160f, 100f))
+
+        assertEquals(listOf("move"), edits)
+        assertEquals(listOf("stopInertia"), manipulator.calls)
     }
 
     // ── One owner for the whole stream ──────────────────────────────────────────────────────────

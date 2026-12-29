@@ -7,7 +7,6 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -52,22 +50,20 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.fitOrbitRadius
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.pendulumSubject
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
-import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
 import io.github.sceneview.material.setMetallic
@@ -84,6 +80,7 @@ import io.github.sceneview.physics.DoublePendulum
 import io.github.sceneview.physics.DoublePendulumLink
 import io.github.sceneview.physics.DoublePendulumState
 import io.github.sceneview.physics.HALF_PI
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
@@ -91,6 +88,7 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -177,7 +175,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
     val qaMode = DemoSettings.qaMode
 
     // Mutable simulation bridge shared between the physics loop and direct bob-drag gestures
@@ -237,7 +235,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 selected = showTrail,
                 onClick = { showTrail = !showTrail },
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         controls = {
             LabeledSlider(
@@ -287,31 +285,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            val cover = LocalDemoSceneCover.current
-            // The scene may run under the glass (a phone held sideways has no room to
-            // inset it, #4310): what covers it goes to the SDK as `contentPadding`, so
-            // the hinge is centred in the free area and the swing is drawn there, not
-            // behind the dock or the settings sheet (#4326).
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
-            // Fitted for the free area at rest. The sheet then only narrows the band the
-            // lens projects into — the same picture, smaller, follows it up — so opening
-            // Settings neither rebuilds the orbit nor resets the angle the user set.
-            // Rebuilt when an arm length or the resting area changes, so a slider drag
-            // reframes live instead of leaving the swing cropped.
-            val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight) {
-                pendulumHomeShot(length1, length2, frame.restingAspect, strip = frame.compactHeight)
-            }
-            // And on Recenter, which `SceneView` glides back from the user's orbit.
-            val cameraManipulator = remember(shot, recenter.generation) {
-                CameraGestureDetector.DefaultCameraManipulator(
-                    eyePosition = shot.eye,
-                    targetPosition = shot.target,
-                )
+            // Fit once at rest so opening Settings preserves the orbit.
+            // In a short split window the foot and shadow still need space above the dock.
+            val fill = if (isDemoShortAndNarrow()) 0.88f else PENDULUM_FRAME_FILL
+            val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight, fill) {
+                pendulumHomeShot(length1, length2, frame.restingAspect, includeStand = frame.compactHeight, fill = fill)
             }
             var leadArmRef by remember { mutableStateOf<CubeNodeImpl?>(null) }
             var trailArmRef by remember { mutableStateOf<CubeNodeImpl?>(null) }
@@ -338,7 +318,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
@@ -354,7 +334,11 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 // The rig is authored around the hinge; re-centring on the moving
                 // arms' bounds is what pushed the pendulum off-centre at open.
                 autoCenterContent = false,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = shot.eye,
+                    targetPosition = shot.target,
+                ),
                 onTouchEvent = { event, _ ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
@@ -522,7 +506,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
                 CylinderNode(
-                    radius = STAND_BASE_WIDTH * 0.56f,
+                    radius = STAND_BASE_RADIUS,
                     height = STAND_BASE_HEIGHT,
                     position = Position(y = STAND_BASE_HEIGHT / 2f, z = STAND_POST_Z),
                     materialInstance = hingeMaterial,
@@ -706,7 +690,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = SceneViewTokens.Space.md)
-                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.sm),
+                    .padding(bottom = frame.contentPadding.calculateBottomPadding() + SceneViewTokens.Space.sm),
                 enter = fadeIn(SceneViewTokens.Motion.fade()),
                 exit = fadeOut(SceneViewTokens.Motion.fade()),
             ) {
@@ -759,30 +743,25 @@ internal class PendulumHomeShot(val eye: Position, val target: Position)
  * The home shot for arms of [length1] and [length2] in a free area of [freeAspect] (width over
  * height), a slight look-down that keeps the cast floor shadow under the stand in the lower frame.
  *
- * Upright the width limits. The tip's centre can reach anywhere within `length1 + length2` of the
- * hinge and the bob drawn around it a radius further: the camera looks at the hinge from straight
- * in front and backs off until that disc fills the free area, so the hinge sits dead centre of it
- * and no swing leaves it.
- *
- * In a [strip] — a phone held sideways, where the free area is a band above the dock — the height
- * limits, and it is fitted from the floor up to the full reachable disc (`swingExtent / 2`) so a
- * bob lifted or flung straight above the hinge never crops out the top.
+ * Upright the camera aims at the hinge. In a short window [includeStand] extends the same
+ * swing disc down to the foot of the stand so the base and a raised bob both stay in view.
  */
 internal fun pendulumHomeShot(
     length1: Float,
     length2: Float,
     freeAspect: Float,
-    strip: Boolean,
+    includeStand: Boolean,
+    fill: Float = PENDULUM_FRAME_FILL,
 ): PendulumHomeShot {
     val swingExtent = pendulumSwingExtent(length1, length2, TIP_BOB_RADIUS)
-    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, strip = strip)
+    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, includeStand = includeStand)
     val distance = fitOrbitRadius(
         extentX = swingExtent,
         extentY = subject.extentY,
         extentZ = TIP_BOB_RADIUS * 2f,
         aspect = freeAspect,
         elevationDegrees = PENDULUM_ELEVATION_DEGREES,
-        fill = if (strip) PENDULUM_STRIP_FRAME_FILL else PENDULUM_FRAME_FILL,
+        fill = fill,
         azimuthInvariant = false,
     )
     val pitch = Math.toRadians(PENDULUM_ELEVATION_DEGREES.toDouble())
@@ -865,12 +844,6 @@ internal const val TIP_BOB_RADIUS = 0.085f
 /** Share of the free area the swing envelope's bounding square fills. */
 private const val PENDULUM_FRAME_FILL = 0.96f
 
-/**
- * The same in a strip, where the fit runs down to the stand's foot: a square has spare corners
- * around the disc inside it, the foot and the shadow it casts forward have none.
- */
-internal const val PENDULUM_STRIP_FRAME_FILL = 0.88f
-
 /** Look-down of the home shot: enough to keep the cast floor shadow under the stand in frame. */
 internal const val PENDULUM_ELEVATION_DEGREES = 10f
 
@@ -884,8 +857,7 @@ internal const val PIVOT_HEIGHT = 1.4f
 internal const val STAND_POST_Z = -0.18f
 internal const val STAND_POST_SIZE = 0.05f
 internal const val STAND_AXLE_SIZE = 0.03f
-internal const val STAND_BASE_WIDTH = 0.42f
-internal const val STAND_BASE_DEPTH = 0.3f
+internal const val STAND_BASE_RADIUS = 0.42f * 0.56f
 internal const val STAND_BASE_HEIGHT = 0.03f
 
 /** Which pendulum mass the user is currently holding with their finger. */

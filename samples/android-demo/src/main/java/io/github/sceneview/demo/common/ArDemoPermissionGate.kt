@@ -40,6 +40,7 @@ import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
 
@@ -199,6 +200,7 @@ private fun ArPermissionStage(
             .fillMaxSize()
             .background(SceneViewTokens.Stage.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(end = demoChromeEndInset())
             .padding(horizontal = SceneViewTokens.Space.lg)
             .padding(
                 top = maxOf(LocalDemoChromeTopInset.current, SceneViewTokens.Space.lg),
@@ -207,7 +209,7 @@ private fun ArPermissionStage(
         contentAlignment = Alignment.Center,
     ) {
         val title = stringResource(R.string.ar_permission_required_title)
-        if (maxHeight < SceneViewTokens.Layout.touchTarget * 4) {
+        if (maxHeight < SceneViewTokens.Layout.touchTarget * 4 && demoChromeEndInset() == 0.dp) {
             CameraRecoveryRow(
                 title = title,
                 action = action,

@@ -16,6 +16,166 @@ import java.nio.ByteOrder
 @RunWith(RobolectricTestRunner::class)
 class GltfVertexCompatibilityTest {
     @Test
+    fun a_gap_in_the_colour_sets_still_costs_a_buffer_per_colour() {
+        val source = text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],"accessors":[
+            {"componentType":5126,"type":"VEC3","count":3,"min":[0,0,0],"max":[0,0,0]},
+            {"componentType":5126,"type":"VEC2","count":3},{"componentType":5121,"type":"VEC4","count":3},
+            {"componentType":5126,"type":"VEC4","count":3}],"meshes":[{"primitives":[{"attributes":{
+            "POSITION":0,"NORMAL":0,"TEXCOORD_0":1,"TEXCOORD_1":1,"JOINTS_0":2,"WEIGHTS_0":3,
+            "COLOR_3":3,"COLOR_1":3,"COLOR_0":3}}]}]}""")
+        val attributes = preparedJson(source).getJSONArray("meshes").getJSONObject(0)
+            .getJSONArray("primitives").getJSONObject(0).getJSONObject("attributes")
+        assertEquals(8, attributes.length())
+        assertTrue(attributes.has("COLOR_0"))
+        assertTrue(attributes.has("COLOR_1"))
+        assertFalse(attributes.has("COLOR_3"))
+    }
+
+    @Test
+    fun bare_texcoord_is_set_zero_and_its_packed_bytes_are_realigned() {
+        assertPackedUvIsAligned("TEXCOORD")
+    }
+
+    @Test
+    fun cgltf_reads_the_numeric_prefix_of_a_uv_suffix_or_defaults_to_zero() {
+        for (name in listOf("TEXCOORD_LM", "TEXCOORD_", "TEXCOORD_0_1")) {
+            assertPackedUvIsAligned(name)
+        }
+        assertPackedUvIsAligned("TEXCOORD_1a", set = 1)
+        val duplicate = text("""{"nodes":[{"mesh":0}],"meshes":[{"primitives":[
+            {"attributes":{"TEXCOORD_LM":0,"TEXCOORD_0":1}}]}]}""")
+        val error = assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(duplicate) }
+        assertTrue(error.message!!, "more than once" in error.message!!)
+    }
+
+    private fun assertPackedUvIsAligned(name: String, set: Int = 0) {
+        val source = glb("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+            "buffers":[{"byteLength":6}],"bufferViews":[{"buffer":0,"byteLength":6}],
+            "accessors":[{"bufferView":0,"componentType":5121,"normalized":true,"type":"VEC2","count":3},
+                         {"componentType":5126,"type":"VEC3","count":3,"min":[0,0,0],"max":[0,0,0]}],
+            "materials":[{"normalTexture":{"index":0,"texCoord":$set}}],"textures":[{}],
+            "meshes":[{"primitives":[{"material":0,"attributes":{"POSITION":1,"$name":0}}]}]}""", ByteArray(8))
+        val json = preparedJson(source)
+        val view = json.getJSONArray("accessors").getJSONObject(0).getInt("bufferView")
+        assertEquals(name, 4, json.getJSONArray("bufferViews").getJSONObject(view).optInt("byteStride"))
+    }
+
+    @Test
+    fun an_unreferenced_mesh_does_not_need_a_vertex_buffer() {
+        fun source(mesh: String) = text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":$mesh}],
+            "accessors":[{"componentType":5126,"type":"VEC3","count":3},
+                         {"componentType":5126,"type":"VEC4","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"JOINTS_0":1}}]},
+                      {"primitives":[{"attributes":{"POSITION":0}}]}]}""")
+        val orphan = source("1")
+        assertSame(orphan, GltfMaterialCompatibility.prepare(orphan))
+        GltfLimits.check(orphan, 0)
+        // cgltf uses atoi("null") and builds mesh 0.
+        assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(source("null")) }
+    }
+
+    @Test
+    fun custom_vertex_attributes_are_removed_from_the_primitive_and_its_draco_mapping_only() {
+        val source = text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+            "meshes":[{"primitives":[{"attributes":{"_BATCHID":1,"POSITION":0,"_FOO":2},
+            "extensions":{"KHR_draco_mesh_compression":{"bufferView":0,
+            "attributes":{"POSITION":2,"_BATCHID":0,"_FOO":1}}},"extras":{"_BATCHID":7}}]}]}""")
+        val primitive = preparedJson(source).getJSONArray("meshes").getJSONObject(0)
+            .getJSONArray("primitives").getJSONObject(0)
+        val draco = primitive.getJSONObject("extensions").getJSONObject("KHR_draco_mesh_compression")
+        assertEquals("""{"POSITION":0}""", primitive.getJSONObject("attributes").toString())
+        assertEquals("""{"POSITION":2}""", draco.getJSONObject("attributes").toString())
+        assertEquals(7, primitive.getJSONObject("extras").getInt("_BATCHID"))
+    }
+
+    @Test
+    fun two_names_for_one_vertex_binding_leave_a_buffer_unused() {
+        val source = text("""{"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"POSITION_1":1}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(source) }
+    }
+
+    @Test
+    fun floating_point_joints_without_readable_bytes_are_refused() {
+        val source = text("""{"accessors":[{"componentType":5126,"type":"VEC4","count":3}],
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"JOINTS":0}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(source) }
+    }
+
+    @Test
+    fun float_joints_get_one_integer_copy_without_changing_other_uses_of_the_accessor() {
+        val values = intArrayOf(0, 1, 2, 3, 5, 7, 11, 13, 17, 19, 23, 255)
+        val bin = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(42)
+            repeat(3) { vertex ->
+                putFloat(-1f)
+                repeat(4) { putFloat(values[vertex * 4 + it].toFloat()) }
+            }
+        }.array()
+        val source = glb("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+            "buffers":[{"byteLength":64}],
+            "bufferViews":[{"buffer":0,"byteOffset":4,"byteLength":60,"byteStride":20}],
+            "accessors":[{"bufferView":0,"byteOffset":4,"componentType":5126,"type":"VEC4","count":3},
+                         {"componentType":5126,"type":"VEC3","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":1,"JOINTS_0":0,"COLOR_0":0}},
+                                     {"attributes":{"POSITION":1,"JOINTS":0}}]}]}""", bin)
+        val shared = GltfLimits.parse(source)
+        val result = (GltfMaterialCompatibility.prepare(source, gltf = shared) as ByteBuffer).order(ByteOrder.LITTLE_ENDIAN)
+        val json = JSONObject(GltfBufferUris.jsonText(result)!!)
+        assertEquals(json.toString(), shared.json.toString())
+        val primitives = json.getJSONArray("meshes").getJSONObject(0).getJSONArray("primitives")
+        val attributes = primitives.getJSONObject(0).getJSONObject("attributes")
+        val index = attributes.getInt("JOINTS_0")
+        assertEquals(index, primitives.getJSONObject(1).getJSONObject("attributes").getInt("JOINTS"))
+        assertEquals(0, attributes.getInt("COLOR_0"))
+        assertEquals(5126, json.getJSONArray("accessors").getJSONObject(0).getInt("componentType"))
+        val joints = json.getJSONArray("accessors").getJSONObject(index)
+        assertEquals(5123, joints.getInt("componentType"))
+        assertEquals("VEC4", joints.getString("type"))
+        assertFalse(joints.optBoolean("normalized"))
+        val view = json.getJSONArray("bufferViews").getJSONObject(joints.getInt("bufferView"))
+        assertEquals(8, view.getInt("byteStride"))
+        val header = 20 + result.getInt(12)
+        assertEquals(bin.size + 24, result.getInt(header))
+        val start = header + 8 + view.getInt("byteOffset")
+        values.forEachIndexed { i, value -> assertEquals(value, result.getShort(start + i * 2).toInt()) }
+        GltfLimits.check(result, 0)
+        assertSame(result, GltfMaterialCompatibility.prepare(result))
+    }
+
+    @Test
+    fun invalid_joint_numbers_are_not_rounded_or_wrapped() {
+        val json = """{"nodes":[{"mesh":0}],"buffers":[{"byteLength":16}],
+            "bufferViews":[{"buffer":0,"byteLength":16}],
+            "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC4","count":1}],
+            "meshes":[{"primitives":[{"attributes":{"JOINTS_0":0}}]}]}"""
+        for (value in listOf(-1f, 0.5f, 256f, 65536f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val bin = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putFloat(12, value).array()
+            val error = assertThrows("$value", GltfLimitException::class.java) {
+                GltfMaterialCompatibility.prepare(glb(json, bin))
+            }
+            assertTrue(error.message!!, "vertex 0" in error.message!!)
+        }
+    }
+
+    @Test
+    fun a_stride_that_wraps_to_zero_in_filament_is_realigned() {
+        val source = glb("""{"buffers":[{"byteLength":258}],
+            "bufferViews":[{"buffer":0,"byteLength":258,"byteStride":256}],
+            "accessors":[{"bufferView":0,"componentType":5121,"type":"VEC2","count":2}],
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"TEXCOORD_0":0}}]}]}""", ByteArray(260))
+        assertEquals(4, preparedJson(source).getJSONArray("bufferViews").getJSONObject(1).getInt("byteStride"))
+    }
+
+    @Test
+    fun an_extra_uv_set_is_skipped_but_a_texture_cannot_index_it() {
+        val source = text("""{"accessors":[{"componentType":5121,"type":"VEC2","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"TEXCOORD_8":0},"material":0}]}],
+            "nodes":[{"mesh":0}],"materials":[{"normalTexture":{"index":0,"texCoord":8}}],"textures":[{}]}""")
+        assertSame(source, GltfMaterialCompatibility.prepare(source))
+        assertThrows(GltfLimitException::class.java) { GltfLimits.check(source, 0) }
+    }
+
+    @Test
     fun only_colours_over_the_per_primitive_budget_are_removed() {
         fun source(colours: Int, unlit: Boolean, skin: Boolean = false): ByteBuffer {
             val attributes = JSONObject().put("POSITION", 0)
@@ -25,7 +185,7 @@ class GltfVertexCompatibilityTest {
                     .put("JOINTS_1", 13).put("WEIGHTS_1", 14).put("TANGENT", 15).put("NORMAL", 16)
             }
             val extensions = if (unlit) """{"KHR_materials_unlit":{}}""" else "{}"
-            return text("""{"materials":[{"extensions":$extensions}],"meshes":[{"primitives":[
+            return text("""{"materials":[{"extensions":$extensions}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[
                 {"material":0,"attributes":$attributes},{"attributes":{"POSITION":0,"COLOR_0":2}}
             ]}]}""")
         }
@@ -62,7 +222,7 @@ class GltfVertexCompatibilityTest {
             val attributes = JSONObject().put("POSITION", 0).put("TEXCOORD_1", 1)
             repeat(count) { attributes.put("COLOR_$it", 2) }
             if (skin) attributes.put("JOINTS_0", 3).put("WEIGHTS_0", 4)
-            return preparedJson(text("""{"meshes":[{"primitives":[{"attributes":$attributes}]}]}"""))
+            return preparedJson(text("""{"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":$attributes}]}]}"""))
                 .getJSONArray("meshes").getJSONObject(0).getJSONArray("primitives").getJSONObject(0)
                 .getJSONObject("attributes").keys().asSequence().count { it.startsWith("COLOR_") }
         }
@@ -81,7 +241,7 @@ class GltfVertexCompatibilityTest {
             "accessors":[{"bufferView":0,"componentType":5126,"type":"VEC2","count":3},
                          {"bufferView":1,"componentType":5121,"normalized":true,"type":"VEC2","count":3}],
             "materials":[$material],
-            "meshes":[{"primitives":[{"material":0,"attributes":{
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"material":0,"attributes":{
                 "TEXCOORD_0":${1 - packedSet},"TEXCOORD_1":$packedSet}}]}]}""")
 
         val readsNone = "{}"
@@ -108,7 +268,7 @@ class GltfVertexCompatibilityTest {
             val source = glb("""{"buffers":[{"byteLength":${bin.size}}],
                 "bufferViews":[{"buffer":0,"byteLength":${bin.size},"byteStride":$stride}],
                 "accessors":[{"bufferView":0,"componentType":5122,"type":"VEC3","count":$count}],
-                "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""", bin)
+                "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""", bin)
             val result = (GltfMaterialCompatibility.prepare(source) as ByteBuffer).order(ByteOrder.LITTLE_ENDIAN)
             val data = result.duplicate().apply { position(20 + result.getInt(12) + 8 + bin.size) }
             val expected = ByteArray(count * 8) { if (it % 8 < 6) bin[it / 8 * stride + it % 8] else 0 }
@@ -125,7 +285,7 @@ class GltfVertexCompatibilityTest {
             "bufferViews":[{"buffer":0,"byteOffset":4,"byteLength":22},{"buffer":0,"byteLength":4}],
             "accessors":[{"bufferView":0,"byteOffset":4,"componentType":5122,"normalized":true,
                           "type":"VEC3","count":3}],
-            "meshes":[{"primitives":[{"attributes":{"POSITION":0}},{"attributes":{"POSITION":0}}]}]
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}},{"attributes":{"POSITION":0}}]}]
         }""", bin)
         val original = source.array().clone()
         val result = (GltfMaterialCompatibility.prepare(source, ownsSource = true) as ByteBuffer)
@@ -171,7 +331,7 @@ class GltfVertexCompatibilityTest {
             {"componentType":5123,"type":"VEC3","count":3},
             {"componentType":5122,"type":"VEC3","count":3},
             {"componentType":5123,"type":"SCALAR","count":3}],
-            "meshes":[{"primitives":[{"indices":3,"attributes":{"POSITION":1,"NORMAL":2,"COLOR_0":0},
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"indices":3,"attributes":{"POSITION":1,"NORMAL":2,"COLOR_0":0},
             "targets":[{"POSITION":2}]}]}]}""")
         assertSame(source, GltfMaterialCompatibility.prepare(source))
     }
@@ -180,7 +340,7 @@ class GltfVertexCompatibilityTest {
     fun only_an_implicit_zero_attribute_can_be_widened_without_its_bytes() {
         fun source(extra: String = "") = text("""{
             "accessors":[{"componentType":5121,"normalized":true,"type":"VEC2","count":3$extra}],
-            "meshes":[{"primitives":[{"attributes":{"TEXCOORD_0":0}}]}]}""")
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"TEXCOORD_0":0}}]}]}""")
         val uv = preparedJson(source()).getJSONArray("accessors").getJSONObject(0)
         assertEquals(5126, uv.getInt("componentType"))
         assertFalse(uv.has("normalized"))
@@ -194,7 +354,7 @@ class GltfVertexCompatibilityTest {
         val source = glb("""{"buffers":[{"byteLength":20}],
             "bufferViews":[{"buffer":0,"byteLength":18},{"buffer":0,"byteOffset":20,"byteLength":4}],
             "accessors":[{"componentType":5122,"type":"VEC3","count":3,"bufferView":0}],
-            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""", ByteArray(20))
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""", ByteArray(20))
         val error = assertThrows(GltfLimitException::class.java) {
             GltfMaterialCompatibility.prepare(source)
         }
@@ -206,7 +366,7 @@ class GltfVertexCompatibilityTest {
         val json = """{"buffers":[{"byteLength":18}],
             "bufferViews":[{"buffer":0,"byteLength":18,"byteStride":6}],
             "accessors":[{"componentType":5122,"type":"VEC3","count":3,"bufferView":0}],
-            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"""
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"""
         val external = text(json.replace("""{"byteLength":18}""", """{"byteLength":18,"uri":"mesh.bin"}"""))
         for (source in listOf(external, glb(json, ByteArray(16)))) {
             val error = assertThrows(GltfLimitException::class.java) {

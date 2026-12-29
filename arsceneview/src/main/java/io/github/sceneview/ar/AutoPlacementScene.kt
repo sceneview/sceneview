@@ -31,6 +31,9 @@ import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.viewTransform
 import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.gesture.NodeEditingFeedbackState
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.NodeScaleEdit
 import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
@@ -47,6 +50,9 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.node.AnchorNode
+import io.github.sceneview.ar.node.dragHits
+import io.github.sceneview.ar.node.hasDepthAbove
+import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -739,6 +745,9 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   or MP4 video. Capture includes the camera feed and any nodes [ARSceneView] renders, even
  *   before placement. Compose draws [ARCoachingOverlay] above the scene, so it never appears
  *   in the capture. The default `null` disables mirroring.
+ * @param objectExposure makes the lit objects brighter or darker, in stops, as in [ARSceneView]:
+ *   `0f` changes nothing, `1f` doubles their exposure, `-1f` halves it. The camera image stays the
+ *   same.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -771,6 +780,7 @@ fun AutoPlacementScene(
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
+    objectExposure: Float = 0f,
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -842,6 +852,7 @@ fun AutoPlacementScene(
                 isOpaque = isOpaque,
                 sessionConfiguration = sessionConfiguration,
                 surfaceMirrorer = surfaceMirrorer,
+                objectExposure = objectExposure,
                 // Keep ARCore depth stable across discovery, placement and adjustment (#5773).
                 planeRenderer = state.showsPlaneGuide,
                 planeFindingMode = autoPlacementPlaneFindingMode(surface),
@@ -1097,6 +1108,75 @@ fun AutoPlacementScene(
     content = content,
 )
 
+/** Keep the JVM signature used by apps compiled against 4.85. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `objectExposure`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun AutoPlacementScene(
+    assetReady: Boolean,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = false,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
+): Unit = AutoPlacementScene(
+    assetReady = assetReady,
+    modifier = modifier,
+    state = state,
+    surface = surface,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    groundShadows = groundShadows,
+    coaching = coaching,
+    coachingContentPadding = coachingContentPadding,
+    playbackDataset = playbackDataset,
+    onARCoreAvailability = onARCoreAvailability,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onSessionFailed = onSessionFailed,
+    onPlaced = onPlaced,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    cameraStream = cameraStream,
+    surfaceType = surfaceType,
+    isOpaque = isOpaque,
+    sessionConfiguration = sessionConfiguration,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionUpdated = onSessionUpdated,
+    onSessionFailure = onSessionFailure,
+    lifecycle = lifecycle,
+    sceneContent = sceneContent,
+    surfaceMirrorer = surfaceMirrorer,
+    objectExposure = 0f,
+    content = content,
+)
+
 /** Keep the JVM signature used by apps compiled before 4.85. */
 @Deprecated(
     "Binary-compatibility overload. Use the overload that takes `surfaceMirrorer`.",
@@ -1277,8 +1357,9 @@ fun AutoPlacementScene(
  * - **Twist** turns the object about its base.
  * - **Double-tap** ([AutoPlacementState.toggleBaseScale]) animates back to 100 %; at 100 % it
  *   returns to the size last pinched to.
- * - **Selection** draws a thin white ring on the surface around the object's footprint while
- *   it is being adjusted; opt out with [AutoPlacementState.showsSelectionRing].
+ * - **Selection** draws a thin ring around the footprint during adjustment. On a wall,
+ *   [NodeEditingOverlay] also shows the twist angle and pinch percentage.
+ *   Opt out with [AutoPlacementState.showsSelectionRing].
  *   [AutoPlacementNode]'s free-form content draws no ring — it has no bounds to encircle.
  * - **Shadow**: a soft contact shadow grounds the object on the surface; opt out with
  *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
@@ -1351,7 +1432,7 @@ private fun ARSceneScope.PlacedModelContent(
 ) {
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
-        visibleDuringFade = entrance.value > 0f) {
+        visibleDuringFade = entrance.value > 0f, wallModel = placement.isWall) {
         // A model destroyed under the composition has nothing left to show, and building a node
         // over it (a re-key below) would throw: the pivot stays, the object leaves.
         if (modelInstance.isDestroyed) return@AutomaticPlacementPivot
@@ -1451,7 +1532,8 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
         onDispose { unregister() }
     }
     if (!isWall) PlacementContactShadowNode(state, corners, model)
-    SelectionRingNode(state, footprint)
+    // The wall model's overlay owns the ring. A second torus would also inflate its bounds.
+    if (!isWall || model == null) SelectionRingNode(state, footprint)
 }
 
 /**
@@ -1679,6 +1761,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
     onInvalidMove: (Boolean) -> Unit,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
     visibleDuringFade: Boolean? = null,
+    wallModel: Boolean = false,
     content: @Composable io.github.sceneview.NodeScope.() -> Unit,
 ) {
     val invalidMove by rememberUpdatedState(onInvalidMove)
@@ -1700,6 +1783,10 @@ private fun ARSceneScope.AutomaticPlacementPivot(
     }
     NodeLifecycle(root) {
         val pivot = remember(engine, placement) { object : io.github.sceneview.node.Node(engine) {
+            // The pivot turns about the surface normal. The model below it has a fixed
+            // quarter turn and never receives the edit.
+            val feedback = if (wallModel) NodeEditingFeedbackState(this, scaleBaseline = 1f) else null
+
             /**
              * The logical scale; [scale] only differs from it during the 100 % rebound and
              * the animated double-tap resize.
@@ -1835,12 +1922,17 @@ private fun ARSceneScope.AutomaticPlacementPivot(
                     if (step.enteredLimit) state.gestureHapticSink?.invoke(ARHapticEvent.LimitReached)
                     if (!step.snapped) rememberedScale = step.displayed
                     state.scaleFactor = step.displayed
+                    // This handler applies the snapped scale itself and consumes the default edit.
+                    feedback?.onScaleEdited(
+                        this, NodeScaleEdit(step.displayed / previous, Scale(step.displayed), true, null),
+                    )
                     scaleChanged((step.displayed * 100).roundToInt(), step.snapped, step.enteredSnap)
                 }
                 false
             }
         } }
         DisposableEffect(pivot, state) {
+            pivot.feedback?.let(pivot::addEditingListener)
             placement.anchorNode = root
             state.moveAction = { x, y ->
                 // Every refused button press is felt, not only the first one (throttled per event).
@@ -1882,6 +1974,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             // Gestures begun on empty space edit this object (twist, pinch; a drag bubbles to the anchor).
             state.editTarget = pivot
             onDispose {
+                pivot.feedback?.let(pivot::removeEditingListener)
                 if (placement.anchorNode === root) placement.anchorNode = null
                 if (state.editTarget === pivot) state.editTarget = null
                 state.moveAction = null
@@ -1900,6 +1993,14 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             }
         }
         NodeLifecycle(pivot, content)
+        pivot.feedback?.let { feedback ->
+            if (visible && state.showsSelectionRing) {
+                val selected = state.guide.ring
+                pivot.collisionSystem?.view?.let { view ->
+                    NodeEditingOverlay(feedback, view, Modifier.fillMaxSize(), selected = selected)
+                }
+            }
+        }
     }
 }
 
@@ -2180,11 +2281,11 @@ internal class AutomaticAnchorNode(
         return true
     }
 
-    override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+    internal override fun moveToHit(detector: MoveGestureDetector, e: MotionEvent, release: Pose?): Boolean {
         if (!state.isAdjusting) return false
         val frame = frame ?: return false
         // Same stale-frame case as PoseNode.onMove: a paused session throws from hitTest.
-        val hits = arSessionGuarded("AutoPlacement onMove", null) { frame.hitTest(e) } ?: return false
+        val hits = arSessionGuarded("AutoPlacement onMove", null) { dragHits(frame, e) } ?: return false
         val candidate = if (placement.isWall) {
             // Nearest wall under the finger — plane, extended plane or depth hit — and, on a plain
             // wall with none of those, the wall the object already stands on (#4070).
@@ -2210,11 +2311,15 @@ internal class AutomaticAnchorNode(
         if (candidate == null || !candidate.accepts(candidate.pose) ||
             !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate))
         ) {
-            invalidMove(true)
+            if (release == null) invalidMove(true)
             return false
         }
+        if (release != null) {
+            if (!release.sharesSurfaceWith(candidate.pose)) return false
+            if (!placement.isWall && hits.hasDepthAbove(release.ty())) return false
+        }
+        if (!super.onMove(detector, e, candidate.pose)) return false
         pending = candidate
-        pose = candidate.pose
         invalidMove(false)
         return true
     }

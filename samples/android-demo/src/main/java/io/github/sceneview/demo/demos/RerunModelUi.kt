@@ -158,7 +158,7 @@ import io.github.sceneview.demo.demos.internal.model.RawSurface
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.TextureBudget
 import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recording.VIDEO_MIME
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
 import io.github.sceneview.demo.recording.shareCapture
@@ -1222,14 +1222,10 @@ internal fun RerunModelScreen(
             onDispose { }
         }
         BoxWithConstraints(Modifier.fillMaxSize().background(chrome.ground)) {
-            // What the chrome leaves of the view at rest — below the name, above the bar, between
-            // the window's safe sides — less a gutter: the model opens centred on it, and whole in
-            // it when it fits there at its size (#4492, RerunResultView.area). Held
-            // sideways there is no such band: the model takes the safe area, the glass over it.
             val direction = LocalLayoutDirection.current
-            val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val cover = if (isDemoCompactHeight()) {
-                safe
+            val cover = if (isDemoShortAndNarrow()) {
+                // There is no usable band above this dock. Let the glass float over the model.
+                WindowInsets.safeDrawing.asPaddingValues()
             } else {
                 demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             }

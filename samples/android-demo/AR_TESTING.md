@@ -82,6 +82,8 @@ Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 - `ar-plane-node` gets frames, brightness, plane, `MODEL_COVERAGE`, strict `MODEL_DRAWN`
   (an ungraded or timed-out capture fails the run), and `SURFACE_TAP` (tapping a projected
   point on the contoured host plane moves the Lantern; recorded in `checks`, skipped fails).
+  The picture is held once the floor is large enough to tap beside the Lantern, or after 5 s.
+  `fallback offsets` in the verdict means it never was: those taps can land outside the floor.
   (`ar-surfaces` merged into `ar-plane-node`.)
 - **plane demos**: frames, brightness and plane (`ar-measure`).
 - **every other demo**: frames and brightness.

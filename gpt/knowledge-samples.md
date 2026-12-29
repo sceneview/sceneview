@@ -331,9 +331,9 @@ leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy
 To stop facing, pass `null`: `rotation` applies again.
 
 Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
-the screen and reads as a parallelogram. To keep it a rectangle, report a point offset from the
-card the way the camera is offset from its orbit target (`card` is the node kept from `apply`):
-`cameraPositionProvider = { card.worldPosition + (cameraNode.worldPosition - target) }`.
+the screen and reads as a parallelogram. To keep it a rectangle, report a point straight behind the
+camera, far away next to the size of the scene:
+`cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 
 ### Draw a `ViewNode` on top of everything
 
@@ -373,11 +373,10 @@ Drawing last is visual only: picking still returns the nearest collider, so an i
 card drawn over the model has to be looked up in `collisionSystem.hitTest(event)` before the
 geometry behind it.
 
-Both recipes are live in `TwoDInThreeDDemo.kt` (demo id `two-d-in-three-d`, Inspect mode), each
-behind a switch: "Always on top", and "Face camera", which passes the provider — the
-parallel-to-the-screen one, the card sits beside the rocket — or `null`. With it off the card
-keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
-the rocket.
+Both techniques are live in `TwoDInThreeDDemo.kt` (demo id `two-d-in-three-d`), each behind a
+switch: "Always on top", and "Face camera", which passes the screen-parallel provider while on
+(the card stays beside the stand mixer) or `null`. With it off the card keeps its resting
+world orientation and turns away as you orbit.
 
 ### Animated model with pause and resume
 
@@ -1104,9 +1103,9 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `contact-shadow-preview` — Contact shadows. Ground objects with soft contact shadows.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
 - `geometry` — Built-in shapes. Show, hide and restyle the seven built-in shapes.
-- `lines-paths` — Lines & curves. Follow animated curves and paths.
+- `lines-paths` — Lines & curves. Curves, arc-length paths and 3D labels.
 - `spatial-audio` — Spatial audio. Positional sound that pans as you orbit.
-- `two-d-in-three-d` — Panels & media. Live UI, text, images and video in a 3D scene.
+- `two-d-in-three-d` — Panels & media. Live UI, images and video in a 3D scene.
 
 ### Play & feel
 

@@ -162,6 +162,42 @@ SceneView removes the colors that do not fit instead of refusing the file: a lit
 skin keeps the first two, without a skin the first four. The materials that SceneView ships read
 the first color only, so only a custom material can show the difference.
 
+### A model shows its inside through its front
+
+The far side of the model, or parts hidden inside it, show through its front surface, and what you
+see changes as you turn around it. The file declares a solid surface as transparent: its material
+has `"alphaMode": "BLEND"`. Blended triangles are drawn over each other in file order and do not
+hide what is behind them. Exporters often write `BLEND` for a whole object because of one window.
+
+**Check:** list the materials of the file. A body, a skin or a case should say `OPAQUE` in the
+`alphaMode` column:
+
+```bash
+npx @gltf-transform/cli inspect model.glb
+```
+
+**Fix in Blender 4.2 and later:** the glTF exporter picks the alpha mode from what is connected to the **Alpha**
+socket of the Principled BSDF node. The **Render Method** of the material changes nothing in the file.
+
+- **Nothing should be transparent:** disconnect **Alpha** and leave it at 1. The export is opaque.
+- **Only a part is transparent, such as a window:** in Edit Mode, select its faces and **Assign** them to
+  a second material. Keep **Alpha** connected in that one only.
+- **Holes with sharp edges, such as leaves or a grille:** put a **Math** node set to **Round** between the
+  texture and **Alpha**. The export uses `MASK`, which hides what is behind it like an opaque surface.
+
+See [Alpha Modes](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html#alpha-modes) in the
+Blender manual.
+
+**Without the source file:** [`tools/split-blend-glb.py`](https://github.com/sceneview/sceneview/blob/main/tools/split-blend-glb.py)
+reads the texture under each triangle and gives the solid ones an opaque material of their own.
+
+```bash
+python3 split-blend-glb.py model.glb -o fixed.glb
+```
+
+It takes a GLB with embedded PNG or JPEG textures and without Draco or Meshopt compression, and says why when
+it refuses a file.
+
 ### Black screen / no rendering
 
 A completely black or empty viewport usually means the scene is set up but nothing is visible to
@@ -388,29 +424,13 @@ rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
 
 ### AR object too dark, too bright, or all white
 
-**All white:** remove `cameraExposure` from `ARSceneView`. This page advised `0.5f` or `2f` up to
-4.84, but every value draws the objects at least 1,700 times too bright. Only `null` is right.
+If lit objects turn white, remove `cameraExposure`. Its deprecated overload still uses
+Filament's absolute scale. Start at `objectExposure = 0f` and adjust in stops.
 
-**Too dark or too bright in the room:** set the exposure of your own `cameraNode`, in stops. It
-changes the objects and leaves the camera image as it is:
-
-```kotlin
-import kotlin.math.pow
-
-var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-val cameraNode = rememberARCameraNode(engine)
-LaunchedEffect(cameraNode, stops) {
-    cameraNode.setExposure(
-        ARDefaultCameraNode.DEFAULT_APERTURE,
-        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-    )
-}
-ARSceneView(engine = engine, cameraNode = cameraNode) { }
-```
-
-The [recipe](recipes/camera-exposure.md) has the whole screen, with a slider, and shows how to keep the
-light constant when the room is dark.
+From 4.86, use `objectExposure = 1f` on `ARSceneView` or `AutoPlacementScene` to double
+exposure, or `-1f` to halve it. The camera image, unlit materials and emissive glow stay the same.
+The [slider recipe](recipes/camera-exposure.md) also shows how to keep lighting constant
+as the room gets darker.
 
 ### AR camera image too dark
 

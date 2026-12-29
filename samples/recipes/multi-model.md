@@ -90,7 +90,10 @@ SceneView { root in
 </script>
 ```
 
-`viewer.loadModel(url)` suits a single model: it takes no position, and centers what it loads.
+`viewer.loadModel(url)` centers and frames a model automatically. For separate positions,
+use `addModelNode` as above. From 4.86 both accept STL, OBJ and PLY meshes in millimeters.
+For a chair drawn in centimeters, use `await viewer.addModelNode("/models/chair.obj", "cm")`.
+The desk GLB stays in meters.
 
 ## Key Points
 

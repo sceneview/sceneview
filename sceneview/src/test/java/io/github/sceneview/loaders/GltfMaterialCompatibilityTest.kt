@@ -184,6 +184,21 @@ class GltfMaterialCompatibilityTest {
     }
 
     @Test
+    fun trailing_commas_are_ignored_when_rewriting_a_model_with_embedded_data() {
+        val uri = "data:application/octet-stream;base64,AQID"
+        val source = ByteBuffer.wrap("""{"asset":{"version":"2.0",},
+            "buffers":[{"byteLength":3,"uri":"$uri"}, ],
+            "materials":[{"extensions":{"KHR_materials_specular":{}}}],}""".toByteArray())
+        val parsed = GltfLimits.parse(source)
+        parsed.check(0)
+        val prepared = GltfMaterialCompatibility.prepare(source, gltf = parsed) as ByteBuffer
+        val json = JSONObject(GltfBufferUris.jsonText(prepared)!!)
+        assertEquals(1, json.getJSONArray("buffers").length())
+        assertEquals(uri, json.getJSONArray("buffers").getJSONObject(0).getString("uri"))
+        assertFalse(json.toString().contains("KHR_materials_specular"))
+    }
+
+    @Test
     fun embedded_data_is_whole_after_a_rewrite_and_the_shared_parse_follows_it() {
         // Longer than the head GltfLimits.parse keeps of a data: URI.
         val uri = "data:application/octet-stream;base64," + "AbCd".repeat(40_000)

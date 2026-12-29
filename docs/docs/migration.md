@@ -29,6 +29,97 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85.x → 4.86 (Android)
+
+### `cameraExposure` is deprecated, `objectExposure` is in stops ([#792](https://github.com/sceneview/sceneview/issues/792))
+
+`ARSceneView(cameraExposure = …)` still compiles, with a warning, and still sends its value to
+Filament on an absolute scale that draws lit objects white. Remove it, then add `objectExposure`
+only if the objects are too dark or too bright. The old number has no meaning in stops: do not
+copy it.
+
+```kotlin
+// 4.86: 0f changes nothing, 1f doubles the exposure of the lit objects, -1f halves it
+ARSceneView(objectExposure = -1f) { }
+```
+
+- **Never pass both:** no overload takes the two, so the call does not compile.
+- **If you followed the 4.85 recipe,** remove your own `cameraNode` and its `setExposure` effect, and
+  pass the slider's value: `objectExposure = stops`.
+- **`AutoPlacementScene`** takes `objectExposure` too.
+
+### A `CameraManipulator` of your own that declares `recenter()` ([#6248](https://github.com/sceneview/sceneview/issues/6248))
+
+`CameraManipulator` now has a `recenter()`, which `rememberSceneCameraState()` calls. If your own
+class already declares one, it stops compiling. Add `override`, and return `true` once it handled
+the call:
+
+```kotlin
+override fun recenter(): Boolean {
+    // your existing code
+    return true
+}
+```
+
+### `apply` and `content` passed by position
+
+`SpatialAudioNode` takes `handleAudioFocus` before `apply`, `SceneView` takes `cameraState` before
+`content`, and `AutoPlacementScene` takes `objectExposure` before `content`. A lambda passed there by
+position no longer compiles: name it. A trailing lambda is still `content`.
+
+```kotlin
+// 4.85
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, { controller = this })
+// 4.86
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, apply = { controller = this })
+```
+
+### A model that fails to load leaves the previous one on screen ([#3717](https://github.com/sceneview/sceneview/issues/3717))
+
+**Breaking change in behavior.** Give `rememberModelInstance` another file: it now returns the
+previous model until the new one loads, and keeps it if that load fails. Until 4.85 it went back to
+`null` after a failure, and during a switch between an asset and a URL. If you read that `null`, ask
+for the state of the file instead:
+
+```kotlin
+// 4.85
+val model = rememberModelInstance(modelLoader, path)
+if (model == null) Text("Loading, or failed")
+// 4.86
+val state = rememberModelLoadState(modelLoader, path)
+val model = (state as? ModelLoadState.Ready)?.instance
+if (state is ModelLoadState.Failed) Text("Could not load the model")
+```
+
+### On a wall, a twist shows its angle and a pinch its size ([#3740](https://github.com/sceneview/sceneview/issues/3740))
+
+On a wall, `AutoPlacementModel` in `AutoPlacementScene` now shows the angle during a twist and
+the percentage during a pinch. If your app already shows the percentage, hide your label while
+`state.phase == PlacementPhase.ADJUSTING` to keep the ring and avoid a duplicate.
+`state.showsSelectionRing = false` hides the ring and both badges.
+
+### The first finger picks the object in AR ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+In `ARSceneView`, touch a small object and drag straight off it. The object keeps the drag, twist or
+pinch until the last finger lifts. In 4.85, leaving the object before the drag started could lose it.
+The anchor still follows the surface under the moving finger.
+
+A drag that starts on empty floor stays there even if it crosses a model. With `AutoPlacementModel`
+or `AutoPlacementNode`, it still edits the placed object. A tap on empty space still delivers
+`node == null` to `onSingleTapConfirmed`, so you can place or deselect an object.
+
+Both scenes process batched moves in time order. For the current hit, use `onTouchEvent`, which
+receives the original Android event once, including its history.
+
+### When ARCore stops sending depth ([#5992](https://github.com/sceneview/sceneview/issues/5992))
+
+SceneView clears the depth mask for models after more than 300 ms of camera time without
+a new depth image. Late images and raw depth reprojected to a new camera pose both count
+as updates. The next image restores occlusion without blending in the old view. The person
+mask is unchanged. No app changes are needed.
+
+---
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers
@@ -109,10 +200,11 @@ of them do nothing when there is nothing to end.
 A camera gesture also ends when its fingers change, and the next one starts from where the fingers
 are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
 
-A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
-the node or on a node inside it, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
-orbit goes on when it crosses an editable node. A gesture that starts on an editable node no longer
-moves the camera once it leaves it.
+In `SceneView` with a camera manipulator, a touch has one owner until the last finger lifts. An
+editable node owns it when the finger lands on the node or on a node inside it, or drifts onto it
+while the touch is still a tap (8 dp). Otherwise the camera keeps the gesture, even when an orbit
+crosses an editable node. A gesture that starts on an editable node no longer moves the camera once it
+leaves it.
 
 ### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
 

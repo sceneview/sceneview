@@ -6,7 +6,7 @@ name: Preview
 #   gh workflow run preview.yml --ref <branch> -f suffix=.floordrag           an APK that installs next
 #                                                                             to the store one, no capture
 #   gh workflow run preview.yml --ref <branch> -f platform=ios                simulator app and captures
-#   gh workflow run preview.yml --ref <branch> -f demos=model-viewer -f gestures=auto
+#   gh workflow run preview.yml --ref <branch> -f screen=landscape -f demos=model-viewer -f gestures=auto
 #                                                                             the screens under a finger, QA
 #                                                                             mode off: a board, a film, and
 #                                                                             a warning for what looks wrong
@@ -30,9 +30,18 @@ on:
       gestures:
         description: "Android: touch these screens instead. `auto`, or a list such as: tap 50 43, drag 50 43 80 43, pinch 2"
         default: ''
+      screen:
+        description: "Android stills and films at 952 × 426 dp or 426 × 952 dp"
+        type: choice
+        options: [default, landscape, portrait]
+        default: default
+      before:
+        description: "Android: use demo sources from the previous commit on this branch (HEAD^) with the same preview tools"
+        type: boolean
+        default: false
 
 concurrency:
-  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}-${{ inputs.gestures && 'gestures' }}
+  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}-${{ inputs.gestures && 'gestures' }}-${{ inputs.screen }}-${{ inputs.before }}
   cancel-in-progress: true
 
 permissions:
@@ -42,6 +51,7 @@ env:
   DEMOS: ${{ inputs.demos }}
   SUFFIX: ${{ inputs.suffix }}
   GESTURES: ${{ inputs.gestures }}
+  PREVIEW_SIZE: ${{ inputs.screen == 'landscape' && '952x426' || inputs.screen == 'portrait' && '426x952' || '' }}
 
 jobs:
   android:
@@ -54,6 +64,10 @@ jobs:
           # .qa is the app that local builds install, signed with another key.
           [[ "$SUFFIX" =~ ^\.[a-z][a-z0-9_]{0,30}$ && "$SUFFIX" != .qa ]] || { echo "::error::A suffix looks like .floordrag, and .qa is taken."; exit 1; }
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.before && 2 || 1 }}
+      - if: inputs.before
+        run: git restore --source=HEAD^ -- samples/android-demo/src
       - if: inputs.gestures
         run: python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES"
       - uses: ./.github/actions/fetch-assets
@@ -85,14 +99,14 @@ jobs:
       - if: ${{ !inputs.suffix && !inputs.gestures }}
         uses: ./.github/actions/emulator
         with:
-          options: -gpu swangle_indirect -skin 1080x2400 -partition-size 4096
+          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '1080x2400' }} -partition-size 4096
           script: >-
-            adb shell wm size 1080x2400 && adb shell wm density 420 &&
+            adb shell wm density ${{ env.PREVIEW_SIZE && '160' || '420' }} &&
             PREVIEW_SETTLE_SECONDS=60 bash .claude/scripts/ci-preview-android.sh apk/sceneview-android-demo.qa.apk captures "$DEMOS"
       - if: ${{ !inputs.suffix && inputs.gestures }}
         uses: ./.github/actions/emulator
         with:
-          options: -gpu swangle_indirect -skin 360x800 -partition-size 4096
+          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '360x800' }} -partition-size 4096
           script: >-
             python3 -m pip install --quiet --user --break-system-packages pillow==13.0.0 &&
             python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES" apk/sceneview-android-demo.qa.apk captures

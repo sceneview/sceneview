@@ -58,7 +58,9 @@ class NodeEditingInertiaEndTest {
 
     // ── Event stream ────────────────────────────────────────────────────────────────────────────
 
-    private val hit get() = HitResult(node)
+    /** What the finger lands on. */
+    private var touched: Node? = null
+    private val hit get() = HitResult(touched ?: node)
 
     private fun pointers(degrees: Double, count: Int): Pair<Array<MotionEvent.PointerProperties>,
         Array<MotionEvent.PointerCoords>> {
@@ -94,7 +96,7 @@ class NodeEditingInertiaEndTest {
      * Two fingers twist from 0° to [sweep]° in [steps] moves of [stepMillis] each, then lift
      * (second finger first, as a hand does).
      */
-    private fun twist(sweep: Double, steps: Int, stepMillis: Long) {
+    private fun twist(sweep: Double, steps: Int, stepMillis: Long, beforeLift: () -> Unit = {}) {
         clock += 1_000L
         downTime = clock
         send(MotionEvent.ACTION_DOWN, 0.0, 1)
@@ -105,6 +107,7 @@ class NodeEditingInertiaEndTest {
             angle = sweep * (i + 1) / steps
             send(MotionEvent.ACTION_MOVE, angle, 2)
         }
+        beforeLift()
         clock += 1L
         send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), angle, 2)
         clock += 1L
@@ -170,6 +173,24 @@ class NodeEditingInertiaEndTest {
         node.destroy()
         detector.advanceInertia(FRAME_SECONDS)
         assertEditClosed()
+    }
+
+    @Test
+    fun `a child replaced during the twist or its coast closes the edit of its group`() {
+        for (midCoast in listOf(false, true)) {
+            ends.clear()
+            // The node between them goes with the child, as a model's own nodes do.
+            val between = Node(engine, 2).apply { parent = node }
+            val child = Node(engine, 3).apply { parent = between }
+            touched = child
+            twist(sweep = 90.0, steps = 10, stepMillis = 16L, beforeLift = { if (!midCoast) between.destroy() })
+            between.destroy()
+            detector.advanceInertia(FRAME_SECONDS)
+
+            assertFalse("mid-coast: $midCoast", feedback.isEditing)
+            assertEquals(emptySet<Any>(), node.editingTransforms)
+            assertEquals("app onRotateEnd", listOf<Node?>(child), ends)
+        }
     }
 
     private companion object {

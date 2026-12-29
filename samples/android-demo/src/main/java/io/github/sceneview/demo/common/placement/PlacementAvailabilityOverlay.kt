@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.constrainHeight
 import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import io.github.sceneview.ar.ARCoreAvailabilityState
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
@@ -43,7 +44,8 @@ internal fun BoxScope.PlacementAvailabilityOverlay(state: ARCoreAvailabilityStat
     BoxWithConstraints(
         modifier = Modifier
             .matchParentSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(end = demoChromeEndInset()),
     ) {
         val slot = coachStackSlot(
             compactHeight = compactHeight,

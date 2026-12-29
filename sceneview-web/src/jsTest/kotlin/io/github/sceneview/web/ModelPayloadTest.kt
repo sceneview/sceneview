@@ -6,6 +6,7 @@ import org.khronos.webgl.Int8Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
+import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -13,34 +14,20 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
-/**
- * Unit tests for [ThreeMfConverter] — the step that lets `loadModel` take a `.3mf` URL (#3482).
- *
- * The parsing itself is covered by `sceneview-core`'s 23 3MF tests, on both the JVM and this
- * very JS target. What is web-specific, and what these cover, is the *plumbing*: the cheap ZIP
- * gate, the no-copy pass-through for everything that is not a 3MF, and the `ArrayBuffer` ⇄
- * `ByteArray` round trip that a wrong `unsafeCast` would corrupt in silence.
- *
- * The fixture is byte-identical to `ThreeMfTestFixtures.CubeThreeMf` in the core tests — a real
- * 20 mm two-coloured cube written by Python's `zipfile` with `ZIP_DEFLATED`.
- */
-class ThreeMfConverterTest {
+/** Web-specific byte views and routing. The mesh readers are tested in sceneview-core. */
+class ModelPayloadTest {
 
     @Test
-    fun convertsARealThreeMfToGlb() {
-        val glb = ThreeMfConverter.convert(cubeThreeMf())
+    fun convertsARealThreeMfToGlb(): Promise<Unit> = modelPayload(cubeThreeMf(), "print.3mf", "in").then { glb ->
         val head = Uint8Array(glb, 0, 4)
-        assertEquals(
-            "glTF",
-            (0..3).map { head[it].toInt().toChar() }.joinToString(""),
-            "A 3MF must come out as a GLB — Filament.js reads nothing else here.",
-        )
+        assertEquals("glTF", (0..3).map { head[it].toInt().toChar() }.joinToString(""))
         assertTrue(glb.byteLength > 1000, "The converted GLB carries the cube's geometry.")
     }
 
     @Test
-    fun rejectsAnOversizedModelPartBeforePassingBytesToFilament() {
+    fun rejectsAnOversizedModelPartBeforePassingBytesToFilament(): Promise<Unit> {
         val bytes = Uint8Array(cubeThreeMf())
         // Last central directory record in the fixture, ZIP32 uncompressed size field.
         val sizeField = bytes.length - 22 - "3D/3dmodel.model".length - 46 + 24
@@ -49,8 +36,7 @@ class ThreeMfConverterTest {
         assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
         val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
         assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
-        val error = assertFailsWith<ThreeMfParseException> { ThreeMfConverter.convert(bytes.buffer) }
-        assertContains(error.message.orEmpty(), "134217728-byte limit")
+        return rejects(modelPayload(bytes.buffer, "print.3mf"), "134217728-byte limit")
     }
 
     @Test
@@ -59,29 +45,34 @@ class ThreeMfConverterTest {
     }
 
     @Test
-    fun aGlbIsReturnedAsTheVerySameInstance() {
-        // The cheap gate's whole point: a 100 MB GLB must not be copied just to
-        // find out it is not a 3MF. Identity, not equality, is the assertion.
+    fun gltfKeepsItsOriginalBufferEvenWithAMisleadingName(): Promise<Unit> {
         val glb = bufferOf(0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00)
-        assertSame(glb, ThreeMfConverter.convert(glb))
-        assertFalse(jsIsThreeMf(glb))
+        val gltf = """{"asset":{"version":"2.0"},"buffers":[{"uri":"mesh.bin","byteLength":12}]}"""
+            .encodeToByteArray().toArrayBuffer()
+        return Promise.all(arrayOf(
+            modelPayload(glb, "part.stl"),
+            modelPayload(gltf, "models/part.obj", "in"),
+        )).then { results ->
+            assertSame(glb, results[0])
+            assertSame(gltf, results[1])
+        }
     }
 
     @Test
-    fun aPlainZipThatIsNotAThreeMfIsReturnedUntouched() {
-        // Passes the 4-byte magic gate, fails the central-directory lookup: the
-        // payload must come back untouched rather than throw or return garbage.
-        val zip = bufferOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00)
-        assertSame(zip, ThreeMfConverter.convert(zip))
+    fun invalidPayloadsRejectTheirPromisesWithoutThrowingAtTheCallSite(): Promise<Unit> {
+        val zip = bufferOf(0x50, 0x4B, 0x03, 0x04)
         assertFalse(jsIsThreeMf(zip))
+        return Promise.all(arrayOf(
+            rejects(modelPayload(zip, "download?file=a.glb"), "damaged"),
+            rejects(modelPayload(bufferOf(0x50, 0x4B), "download"), "damaged"),
+            rejects(modelPayload(bufferOf(0), "scan.splat"), "addSplatNode"),
+        )).then { Unit }
     }
 
-    @Test
-    fun aTruncatedPayloadIsReturnedUntouched() {
-        val tiny = bufferOf(0x50, 0x4B)
-        assertSame(tiny, ThreeMfConverter.convert(tiny))
-        assertFalse(jsIsThreeMf(tiny))
-    }
+    private fun rejects(payload: Promise<ArrayBuffer>, message: String): Promise<Unit> = payload.then(
+        onFulfilled = { fail("Unexpectedly accepted a model") },
+        onRejected = { error -> assertContains(error.message.orEmpty(), message) },
+    )
 
     @Test
     fun byteArrayRoundTripsThroughArrayBufferWithoutCorruption() {

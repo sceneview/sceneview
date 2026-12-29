@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
@@ -93,6 +93,8 @@ import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
+import io.github.sceneview.demo.demoChromeEndInset
+import io.github.sceneview.demo.demoCoachingPadding
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.reportsDemoSceneBottomCard
@@ -116,10 +118,7 @@ import kotlinx.coroutines.delay
 
 /** Space for the title and dock around the SDK's availability and permission cards. */
 @Composable
-internal fun placementCoachingPadding() = PaddingValues(
-    top = LocalDemoChromeTopInset.current,
-    bottom = LocalDemoChromeBottomInset.current,
-)
+internal fun placementCoachingPadding() = demoCoachingPadding(top = LocalDemoChromeTopInset.current)
 
 /**
  * The placement demo's AR session: the SDK's [AutoPlacementScene], which owns the placement, its
@@ -369,7 +368,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
             guidance = guidance,
             cue = coachingCue,
             // The overlay keeps its own 16 dp gutter off the safe area; the dock is ours to declare.
-            contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+            contentPadding = demoCoachingPadding(),
         )
     }
     val coaching = placementCoaching(
@@ -385,6 +384,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
     // hidden child takes no room (#3237). The identity row bounds it from above: in a short window the
     // card gives up height (its text scrolls, its buttons stay) instead of running under the title or
     // back down over the chrome (#4509).
+    val chromeEnd = demoChromeEndInset()
     val chromeBottom = LocalDemoChromeBottomInset.current
     val chromeWidth = LocalDemoChromeBottomWidth.current
     val compactHeight = isDemoCompactHeight()
@@ -404,7 +404,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
         modifier = Modifier
             .matchParentSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(top = LocalDemoChromeTopInset.current),
+            .padding(top = LocalDemoChromeTopInset.current, end = chromeEnd),
     ) {
         val slot = coachStackSlot(
             compactHeight = compactHeight,
@@ -418,12 +418,17 @@ fun BoxScope.TapToPlaceStatusOverlays(
         )
         Column(
             modifier = Modifier
-                .align(coachStackAlignment(slot, slotCard))
+                .align(
+                    if (chromeEnd > 0.dp && slotCard == PlacementCard.MOTION_SENSOR_SILENT) Alignment.TopCenter
+                    else coachStackAlignment(slot, slotCard),
+                )
                 .testTag(PlacementTestTags.COACH_STACK)
                 .padding(horizontal = SceneViewTokens.Space.md)
                 .padding(bottom = slot.bottom)
                 .then(if (slot.besideChrome) Modifier.width(slot.width) else Modifier)
-                .reportsDemoSceneBottomCard(deferSnackbar = slot.besideChrome),
+                .reportsDemoSceneBottomCard(
+                    deferSnackbar = slot.besideChrome || (chromeEnd > 0.dp && (shownCard != null || cardSlotHeld)),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CoachStackContent(
@@ -619,7 +624,8 @@ internal fun PlacementActionCard(
 
     AnimatedVisibility(
         visible = card != null,
-        modifier = modifier,
+        // The side column scrolls. Its unbounded height must not reach the inner text scroller.
+        modifier = modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp),
         enter = fadeIn(
             tween(SceneViewTokens.Duration.mediumMillis, easing = SceneViewTokens.Ease.expressive)
         ) + slideInVertically(

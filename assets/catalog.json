@@ -87,7 +87,8 @@
       "formats": {
         "glb": {
           "file": "models/glb/game_boy_classic.glb",
-          "size": "2.7MB"
+          "size": "2.7MB",
+          "changes": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole console semi-transparent, so the inside of the shell showed through. The hosted GLB (#6243) gives the shell and the buttons an opaque material and keeps blending for the screen window. Vertices and textures are untouched."
         },
         "usdz": {
           "file": "models/usdz/game_boy_classic.usdz",
@@ -105,7 +106,7 @@
       ],
       "defaultScale": 0.7,
       "cameraDistance": 2.5,
-      "_comment": "Obtained under CC-BY 4.0, which is irrevocable. Credited to JonhyOliver until #5661; the file's asset.extras say Georg Klein (sketchfab.com/kleingeo)."
+      "_comment": "Obtained under CC-BY 4.0, which is irrevocable. Credited to JonhyOliver until #5661; the file's asset.extras say Georg Klein (sketchfab.com/kleingeo). Made for #6243 from the assets-v1 file 7ee2518797d7cdc5b89c636214ebab476e7e541ec06499971816b8624e8373c3: python3 tools/split-blend-glb.py 7ee2518797d7cdc5b89c636214ebab476e7e541ec06499971816b8624e8373c3 -o GameBoyClassic.glb"
     },
     {
       "id": "tree_scene",
@@ -2439,11 +2440,13 @@
     {
       "id": "animated_elephant",
       "name": "Elephant Animation Idle",
+      "_comment": "Made for #6243 from the assets-v1 file b5717fcb42225138c3831e2e97d7c1d0a5e6edae2b235d5f6c902659ea0398f6: python3 tools/split-blend-glb.py b5717fcb42225138c3831e2e97d7c1d0a5e6edae2b235d5f6c902659ea0398f6 -o AnimatedElephant.glb",
       "source": "sketchfab",
       "sourceId": "a8e7e10f005f4baab0a2f5079d759fcd",
       "sourceUrl": "https://sketchfab.com/3d-models/elephant-animation-idle-a8e7e10f005f4baab0a2f5079d759fcd",
       "author": "GremorySaiyan",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole elephant semi-transparent, so the far side of the body showed through. The hosted copy (#6243) gives the skin and the tusks an opaque material and keeps blending for the hair. Vertices, textures, skeleton and animation are untouched.",
       "shippedAs": [
         "AnimatedElephant.glb"
       ],
@@ -2537,11 +2540,13 @@
     {
       "id": "coffee_cart",
       "name": "Coffee Cart",
+      "_comment": "Made for #6243 from the assets-v1 file ab393bbbc0288adeed0063ea08002d4ad41114566b238d048e55843d3c27f658: python3 tools/split-blend-glb.py ab393bbbc0288adeed0063ea08002d4ad41114566b238d048e55843d3c27f658 -o CoffeeCart.glb",
       "source": "sketchfab",
       "sourceId": "1a97f872c1ac4a83a0132cd749d0b2a8",
       "sourceUrl": "https://sketchfab.com/3d-models/coffee-cart-1a97f872c1ac4a83a0132cd749d0b2a8",
       "author": "Outlier Spa",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the grinder and everything on the counter semi-transparent, so the inside of the cups and of the grinder showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the bottles, the coffee hopper and its container. Vertices and textures are untouched.",
       "shippedAs": [
         "CoffeeCart.glb"
       ],
@@ -2629,7 +2634,7 @@
     {
       "id": "moto_helmet",
       "name": "Motorcycle Helmet",
-      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website and web-demo copies are the original file.",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the Android demo's bundled copy (samples/android-demo, #5247) removes a third-party trademark: the two textures of the badge plates (base colour and metallic-roughness) become one plain leather tone with the leather's gloss, and the two dark shield silhouettes under them in the leather base colour are filled with the surrounding leather grain. Geometry, every other texture and every material are untouched; the website, web-demo and HD pack copies are the original file.",
       "source": "sketchfab",
       "sourceId": "6c75ac1b13a047bd86742f37ce25adac",
       "sourceUrl": "https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac",
@@ -3460,12 +3465,13 @@
     {
       "id": "mini_cooper_s",
       "name": "MINI Cooper S",
-      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin. Made for #6243 from the assets-v1 file 497215ed37844240c11fe5fd30a84417c2d703cafb299d7d9ac94d7becadc841: python3 tools/split-blend-glb.py 497215ed37844240c11fe5fd30a84417c2d703cafb299d7d9ac94d7becadc841 -o mini_cooper_s.glb --stray 0.25",
       "source": "sketchfab",
       "sourceId": "b262744901a04cda823f17289d1a4847",
       "sourceUrl": "https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847",
       "author": "cenobyte",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole car semi-transparent, so the cabin and the wheel arches showed through. The hosted copy (#6243) gives the body an opaque material and keeps blending for the windows and the lamp glass. Vertices and textures are untouched.",
       "shippedAs": [
         "mini_cooper_s.glb"
       ],
@@ -3562,12 +3568,13 @@
     {
       "id": "vespa_et3",
       "name": "Vespa Primavera ET3",
-      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin. Made for #6243 from the assets-v1 file f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c: python3 tools/split-blend-glb.py f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c -o vespa_et3.glb",
       "source": "sketchfab",
       "sourceId": "5e9b5072b2224ba982366490ad5f31d9",
       "sourceUrl": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "author": "Nadia Ribitis",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole scooter semi-transparent, so the wheels and the luggage showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the tail lamp, the straps and the herbs. Vertices and textures are untouched.",
       "shippedAs": [
         "vespa_et3.glb"
       ],
@@ -3722,12 +3729,13 @@
     {
       "id": "glass_kettle",
       "name": "Glass kettle",
-      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin. Made for #6243 from the assets-v1 file 512b170f6ca6273b4b1f986610fd4162df53210781fa29852e7a6ed8eac9a5ef: python3 tools/split-blend-glb.py 512b170f6ca6273b4b1f986610fd4162df53210781fa29852e7a6ed8eac9a5ef -o glass_kettle.glb --drop Floor",
       "source": "sketchfab",
       "sourceId": "3f646a36c0a142cfa451af70357f4235",
       "sourceUrl": "https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235",
       "author": "Halil Kantarci",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the plug and the spout semi-transparent, so the inside of the plug showed through. The hosted copy (#6243) gives them an opaque material and keeps blending for the glass and the spout filter. It also drops an invisible 25 cm disk under the kettle, which cast a black shadow, so the bounds are the kettle's own (15 x 21 x 18 cm). Every other mesh and the textures are untouched.",
       "shippedAs": [
         "glass_kettle.glb"
       ],
@@ -3979,12 +3987,13 @@
     {
       "id": "sony_mdr_7506",
       "name": "Sony MDR-7506 headphones",
-      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin. Made for #6243 from the assets-v1 file ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7: python3 tools/split-blend-glb.py ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7 -o sony_mdr_7506.glb",
       "source": "sketchfab",
       "sourceId": "05735b74d3524f00b648231138122a28",
       "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "author": "AndreiVNK",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the cable semi-transparent, so the back of its loops showed through. The hosted copy (#6243) gives the solid part of the cable an opaque material and keeps blending for the end that fades out. Vertices and textures are untouched.",
       "shippedAs": [
         "sony_mdr_7506.glb"
       ],
@@ -4448,12 +4457,13 @@
     {
       "id": "canon_at1",
       "name": "Canon AT-1 (1977)",
-      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
+      "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin. Made for #6243 from the assets-v1 file 634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b: python3 tools/split-blend-glb.py 634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b -o canon_at1.glb",
       "source": "sketchfab",
       "sourceId": "9de66868d0f240e985da00c9480bfc82",
       "sourceUrl": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
       "author": "AleixoAlonso",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the camera body semi-transparent, so the lens mount and the prism showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the window of the shutter speed dial. Vertices and textures are untouched.",
       "shippedAs": [
         "canon_at1.glb"
       ],

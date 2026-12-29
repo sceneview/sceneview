@@ -50,7 +50,7 @@ internal object GltfMaterialCompatibility {
     /** Strict loading must know about a loss on *any* material, even if another keeps the feature. */
     fun strippedIfRequired(required: List<String>, readJson: () -> String): Set<String> {
         if (required.none { it in conditional }) return emptySet()
-        return strip(parse(readJson()) ?: return emptySet())
+        return strip(parse(readJson) ?: return emptySet())
     }
 
     /** Applies both fixes to [json], or returns `null` when it needs neither. */
@@ -61,8 +61,8 @@ internal object GltfMaterialCompatibility {
         return vertices.takeIf { it.prepare() || removed.isNotEmpty() }
     }
 
-    private fun parse(text: String): JSONObject? = try {
-        JSONObject(text)
+    private inline fun parse(readJson: () -> String): JSONObject? = try {
+        JSONObject(readJson())
     } catch (_: JSONException) {
         null
     } catch (_: StackOverflowError) {
@@ -132,13 +132,17 @@ internal object GltfMaterialCompatibility {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return source
         var json = gltf.json ?: return source
         var vertices = fix(json, bytes) ?: return source
-        val text = GltfBufferUris.jsonText(bytes) ?: return source
+        // The shared parse now describes a repaired model. Never hand gltfio the original bytes.
+        fun unreadable(): Nothing = throw GltfLimitException(listOf("its glTF JSON could not be rewritten"))
+        val text = GltfBufferUris.jsonText(bytes) ?: unreadable()
         if ("\"data:" in text) {
             // [GltfLimits.parse] cut these strings: write the JSON that still has them whole.
-            json = parse(text) ?: return source
-            vertices = fix(json, bytes) ?: return source
+            json = parse { text } ?: unreadable()
+            vertices = fix(json, bytes) ?: unreadable()
         }
-        val encoded = unescapeSlashes(json.toString()).toByteArray(Charsets.UTF_8)
+        // Android JSONArray accepts infinite numbers, but JSONObject.toString() then returns null.
+        val serialized: String? = json.toString()
+        val encoded = unescapeSlashes(serialized ?: unreadable()).toByteArray(Charsets.UTF_8)
         val start = bytes.position()
         val writable = ownsSource && !bytes.isReadOnly
         if (bytes.remaining() < 20 || bytes.getInt(start) != 0x46546C67) {

@@ -195,19 +195,8 @@ fun ARFaceDemo(onBack: () -> Unit) {
                 // marcher ça" symptom. `frontCameraConfig` selects a FRONT-facing CameraConfig
                 // so ARCore actually opens the selfie camera and the face mesh can track.
                 sessionCameraConfig = ::frontCameraConfig,
-                // No `cameraExposure` override (#1179): it is Filament's absolute exposure, neither
-                // stops nor a multiplier, and every value draws lit objects entirely white. To
-                // change the exposure of the mask by some stops, call the 3-argument
-                // `setExposure(aperture, shutterSpeed, ISO)` on a camera node of our own.
-                //
-                // ARSession force-DISABLES light estimation for front-camera sessions
-                // (see the front-camera guard in `ARSession.configure`), so the
-                // `ARDefaultCameraNode` defaults (f/12, 1/200 s, ISO 200 ≈ EV100 13.8)
-                // plus the fixed key/fill rig declared above give a correctly exposed
-                // selfie preview on Pixel 9 without any per-demo exposure override. If the preview ever shows up over-bright again on
-                // a new device, fix via a per-facing AE strategy in `arsceneview/`
-                // (e.g. front-camera-specific `ARDefaultCameraNode`), not a per-demo
-                // linear-gain hack.
+                // Front camera sessions disable ARCore light estimation. The lights above
+                // keep the mask visible. Adjust objectExposure to change only the lit mask.
                 sessionConfiguration = { _: Session, config: Config ->
                     config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
                     config.planeFindingMode = Config.PlaneFindingMode.DISABLED

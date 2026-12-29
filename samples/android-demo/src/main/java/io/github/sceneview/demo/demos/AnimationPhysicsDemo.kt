@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,7 +38,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +48,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -66,9 +64,12 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
+import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.demo.common.ModelRetry
+import io.github.sceneview.demo.common.rememberModelSelection
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.AnimationStage
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
@@ -77,7 +78,6 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -89,7 +89,6 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
@@ -151,9 +150,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     var isPlaying by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
     var loop by remember { mutableStateOf(true) }
-    // Animation index inside the *current* model. Reset to the per-model default
-    // when the carousel switches.
-    var selectedAnim by remember { mutableIntStateOf(0) }
     // Default shot is the slow turntable (#3820): one steady turn, no holds or speed changes, so
     // the eye stays on the animation instead of on the camera.
     var cameraMode by remember { mutableStateOf(CameraMode.HERO) }
@@ -163,12 +159,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val activeModel = ANIMATION_MODELS[selectedModelIndex]
-    val activeFileLocation = activeModel.bundledAssetPath
-    // A separate composition owns each load, so switching never animates a destroyed instance.
-    val modelInstance = key(activeFileLocation) {
-        rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
-    }
+    val picked = ANIMATION_MODELS[selectedModelIndex]
+    var retry by remember { mutableIntStateOf(0) }
+    val selection = rememberModelSelection(modelLoader, picked, picked.bundledAssetPath, retry)
+    val activeModel = selection.shown?.key ?: picked
+    val modelInstance = selection.shown?.instance
+    var selectedAnim by remember(modelInstance) { mutableIntStateOf(0) }
 
     // Studio HDR IBL with transparent surface over the Atelier light/dark radial backdrop
     // and a real directional ShadowGround catching the animated wings/foliage cleanly.
@@ -197,36 +193,27 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
-    // The node in the scene, posed by `onFrame` while playing and by an effect below when paused.
-    val modelNodeRef = remember { androidx.compose.runtime.mutableStateOf<ModelNodeImpl?>(null) }
-
-    // Only the node of the instance held right now. A subject switch destroys the old model at
-    // once (see `key` above), but the ref is cleared later, when the scene drops the old node:
-    // reading or posing that node in between is a native use-after-free (#3801).
-    val node = modelNodeRef.value?.takeIf { it.modelInstance === modelInstance }
-    // glTF lets a clip have no name, and the Plant's has none.
+    // Read the animator from the same instance the scene uses. A node reference can outlive
+    // its model during a swap (#3801).
+    val animator = remember(modelInstance) { modelInstance?.animator }
     val unnamedClip = stringResource(R.string.demo_animation_physics_clip)
-    val animationNames = remember(node, activeModel) {
-        if (node == null) emptyList()
-        else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it).ifBlank { unnamedClip } }
+    val animationNames = remember(animator, unnamedClip) {
+        if (animator == null) emptyList()
+        else List(animator.animationCount) { animator.getAnimationName(it).ifBlank { unnamedClip } }
     }
-    val duration = if (node != null && selectedAnim in animationNames.indices) node.modelInstance.animator.getAnimationDuration(selectedAnim) else 0f
-    // In QA mode, freeze on a dramatic mid-flap frame rather than rest pose t = 0.
-    var clipTime by remember(node, selectedAnim, DemoSettings.qaMode) {
+    val duration = if (animator != null && selectedAnim in animationNames.indices) {
+        animator.getAnimationDuration(selectedAnim)
+    } else 0f
+
+    var clipTime by remember(modelInstance, selectedAnim, DemoSettings.qaMode) {
         mutableFloatStateOf(if (DemoSettings.qaMode && duration > 0f) duration * QA_CLIP_FRACTION else 0f)
     }
-    var blendIndex by remember(node, selectedAnim) {
+    var blendIndex by remember(modelInstance, selectedAnim) {
         mutableIntStateOf(animationNames.indices.firstOrNull { it != selectedAnim } ?: selectedAnim)
     }
-    var blendWeight by remember(node, selectedAnim) { mutableFloatStateOf(0f) }
-    val previousFrame = remember(node, selectedAnim, isPlaying, DemoSettings.qaMode) { longArrayOf(0L) }
-    // Each new product starts on its first movement.
-    LaunchedEffect(node) {
-        node ?: return@LaunchedEffect
-        selectedAnim = 0
-    }
-    // No node yet: the subject is loading, which is not the same as a subject without a clip.
-    val clipsLoading = node == null
+    var blendWeight by remember(modelInstance, selectedAnim) { mutableFloatStateOf(0f) }
+    val previousFrame = remember(modelInstance, selectedAnim, isPlaying, DemoSettings.qaMode) { longArrayOf(0L) }
+    val clipsLoading = modelInstance == null
     val clipName = animationNames.getOrNull(selectedAnim)
         ?: if (clipsLoading) unnamedClip else stringResource(R.string.demo_animation_physics_no_clip)
 
@@ -274,9 +261,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // spherical mode is active.
     val trackingEye = remember { androidx.compose.runtime.mutableStateOf<Position?>(null) }
 
-    // The one source of scripted poses, for the life of the screen; `roundTripCamera` below takes over
-    // for the user's gestures. Every shot opens with a `snapTo` and a new subject rebuilds the script:
-    // this eases from the pose on screen into whatever comes next, where either would be a cut.
+    // Keep the shot clock and yaw through a swap. Only a change of shot starts a new move.
     val continuity = rememberContinuousCameraManipulator(pivot = target)
     val subjectShown = rememberUpdatedState(modelInstance != null)
 
@@ -288,7 +273,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // `awaitResumed()` while the app is in the background and goes on from there.
     // `LifecycleAwareLaunchedEffect` would run the block again from the top on every return, and
     // each arm's `snapTo` would throw the camera back to its start (#936).
-    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, subject) { gate ->
+    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode) { gate ->
         // QA freeze — match the hero-orbit helper so screenshot tests stay stable.
         if (DemoSettings.qaMode) {
             yawAnim.snapTo(ANIMATION_START_YAW_DEGREES)
@@ -470,11 +455,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             eyeOverrideProvider = { trackingEye.value?.let { it * fitRadius() + Position(y = subjectHeight) } },
         )
     }
-    // `contentShown` keeps its default, true: the stage shows through the loading scrim, so a new
-    // subject's camera eases in like any other change. The script itself waits in `awaitStage()`.
-    val activeManipulator = continuity.driving(
-        source = scriptedManipulator,
-    )
+    // The same shot in the new subject's fit radii is already framed on its first frame.
+    DisposableEffect(modelInstance) {
+        continuity.forget()
+        onDispose { }
+    }
+    val activeManipulator = continuity.driving(scriptedManipulator)
 
     // The fitted starting shot is independent of the current script and the previous model's
     // Animatable values (which may still be easing when this composition measures a new subject).
@@ -486,6 +472,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         homeEye = { freeHomeEye },
         homeTarget = { target },
         key = animationContentKey(activeModel, modelInstance),
+        contentReady = modelInstance != null,
+        framingAlreadyEased = true,
         modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
         onInteraction = { cameraMode = CameraMode.FREE },
         onGesture = { cameraMode = CameraMode.FREE },
@@ -493,20 +481,21 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = modelInstance != null)
 
     // Continuous frames advance the clock while playing. A paused scrub applies the pose
     // immediately and requests one frame, so it also works with rendering on demand (#3718).
     val playing = isPlaying && !DemoSettings.qaMode
     // A clip picked while the subject plays cross-fades in from the pose on screen (#4624).
-    val clipFade = remember(node) { ClipFade() }
+    val clipFade = remember(modelInstance) { ClipFade() }
     val selectClip: (Int) -> Unit = { index ->
         if (index != selectedAnim) {
             if (playing && selectedAnim in animationNames.indices) clipFade.start(selectedAnim, clipTime)
             selectedAnim = index
         }
     }
-    val applyPose: (ModelNodeImpl) -> Unit = { animatedNode ->
-        val animator = animatedNode.modelInstance.animator
+    fun applyPose() {
+        animator ?: return
         animator.applyAnimation(selectedAnim, clipTime)
         when {
             clipFade.active && clipFade.from in animationNames.indices && clipFade.from != selectedAnim ->
@@ -520,10 +509,9 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     }
     // Composed only while paused: a playing clip writes `clipTime` on every frame, and reading it
     // here would recompose the whole screen each time.
-    if (!playing) LaunchedEffect(clipTime, selectedAnim, blendIndex, blendWeight, node) {
-        val animatedNode = node ?: return@LaunchedEffect
+    if (!playing) LaunchedEffect(clipTime, selectedAnim, blendIndex, blendWeight, modelInstance) {
         if (selectedAnim !in animationNames.indices || duration <= 0f) return@LaunchedEffect
-        applyPose(animatedNode)
+        applyPose()
         renderInvalidator.requestRender()
     }
 
@@ -546,10 +534,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             DockItem(
                 icon = Icons.Rounded.SwapHoriz,
                 label = stringResource(R.string.demo_animation_physics_subject),
-                onClick = {
-                    roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
-                    selectedModelIndex = (selectedModelIndex + 1) % ANIMATION_MODELS.size
-                },
+                onClick = { selectedModelIndex = (selectedModelIndex + 1) % ANIMATION_MODELS.size },
+                loading = selection.loading,
             ),
             recenterDockItem(recenter),
         ),
@@ -693,10 +679,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     FilterChip(
                         selected = selectedModelIndex == index,
-                        onClick = {
-                            roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
-                            selectedModelIndex = index
-                        },
+                        onClick = { selectedModelIndex = index },
+                        leadingIcon = if (selection.loading && selectedModelIndex == index) {
+                            { androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
+                        } else null,
                         label = { Text(stringResource(model.nameRes)) },
                     )
                 }
@@ -729,15 +715,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             )
         }
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             SideEffect { freeAspect = frame.restingAspect }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).
@@ -746,8 +728,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 isOpaque = false,
                 onFrame = { nanos ->
                     firstFrame.onFrame(nanos)
-                    val animatedNode = node
-                    if (animatedNode != null && selectedAnim in animationNames.indices && duration > 0f) {
+                    if (animator != null && selectedAnim in animationNames.indices && duration > 0f) {
                         val previous = previousFrame[0]
                         previousFrame[0] = nanos
                         // Advance the clip only while playing. The paused pose is applied by the
@@ -756,13 +737,13 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         if (playing && previous != 0L) {
                             val step = ((nanos - previous) / 1_000_000_000f).coerceAtMost(0.1f)
                             if (clipFade.active) {
-                                val fromDuration = animatedNode.modelInstance.animator.getAnimationDuration(clipFade.from)
+                                val fromDuration = animator.getAnimationDuration(clipFade.from)
                                 clipFade.advance(step, step * speed, fromDuration)
                             }
                             val next = clipTime + step * speed
                             clipTime = if (loop) next % duration else next.coerceAtMost(duration)
                             if (!loop && clipTime >= duration) isPlaying = false
-                            applyPose(animatedNode)
+                            applyPose()
                         }
                     }
                 },
@@ -799,22 +780,16 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         // autoAnimate = false so the ModelNode init doesn't fire-and-forget
                         // embedded animations — the scene frame callback applies the product motion.
                         autoAnimate = false,
-                        apply = {
-                            isShadowCaster = true
-                            modelNodeRef.value = this
-                        },
+                        apply = { isShadowCaster = true },
                     )
-                    // Clear the ref only while it still holds this instance's node: on a subject
-                    // switch the new node's `apply` runs before this `onDispose` (#3801).
-                    DisposableEffect(instance) {
-                        onDispose {
-                            if (modelNodeRef.value?.modelInstance === instance) modelNodeRef.value = null
-                        }
-                    }
                 }
             }
+            selection.Applied()
+            if (selection.failed) {
+                ModelRetry(Modifier.align(Alignment.TopCenter).padding(top = LocalDemoChromeTopInset.current)) { retry++ }
+            }
             LoadingScrim(
-                loading = modelInstance == null,
+                loading = modelInstance == null && !selection.failed,
                 label = stringResource(
                     R.string.demo_animation_physics_loading,
                     stringResource(activeModel.nameRes),

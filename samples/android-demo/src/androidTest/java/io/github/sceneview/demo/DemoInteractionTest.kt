@@ -696,13 +696,13 @@ class DemoInteractionTest {
         screenshot("49_twoDInThreeD_inspect")
 
         // Swatches live on a texture, outside the accessibility tree: tap their projected screen
-        // positions, never invoke a semantics click on the view. Both points are measured on the
-        // shared Pixel_7a AVD (1280 x 2856, portrait), with the media wall above the rocket since
-        // #4624: the window, then the Gold swatch, bottom right of the card at the rocket's right.
-        device.click((device.displayWidth * 0.5f).toInt(), (device.displayHeight * 0.63f).toInt())
+        // positions, never invoke a semantics click on the view. Both points are computed on the
+        // shared Pixel_7a AVD (1280 x 2856, portrait) for PanelsStageLayout: first the stand
+        // mixer center, then the Gold swatch center (lower-right circle) on the ViewNode card.
+        device.click((device.displayWidth * 0.433f).toInt(), (device.displayHeight * 0.584f).toInt())
         Thread.sleep(800)
         screenshot("50_twoDInThreeD_part_selected")
-        device.click((device.displayWidth * 0.89f).toInt(), (device.displayHeight * 0.677f).toInt())
+        device.click((device.displayWidth * 0.818f).toInt(), (device.displayHeight * 0.629f).toInt())
         Thread.sleep(800)
         check(resetEnabled()) { "Swatch tap must change a part" }
         screenshot("51_twoDInThreeD_restyled")
@@ -722,8 +722,7 @@ class DemoInteractionTest {
 
     @Test
     fun twoDInThreeD_mediaPlaybackAndFacing() {
-        // The media nodes share the rocket's scene (#4624); the old `?tab=media` token still
-        // lands on the same screen.
+        // Legacy `?tab=media` deep links still land on this unified studio showcase.
         openDemo("two-d-in-three-d", tab = "media")
         tapByDesc(context.getString(R.string.demo_two_d_in_three_d_pause))
         screenshot("52c_twoDInThreeD_media_paused")

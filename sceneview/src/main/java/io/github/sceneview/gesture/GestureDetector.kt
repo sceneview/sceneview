@@ -104,17 +104,12 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var collisionSystem: CollisionSystem? = null
 
-    /** Who the live touch stream belongs to. `SceneView` sets it; `null` leaves every node its touches. */
+    /** Set by both scenes. A standalone detector has no stream owner. */
     internal var streamOwner: TouchStreamOwner? = null
 
-    /**
-     * The node an edit gesture begins on: the one that owns the stream, else the touched one, else
-     * [emptySpaceEditTarget]. An editable node that the camera's gesture only crosses is not edited.
-     */
-    private fun editTarget(): Node? = if (streamOwner?.isCamera == true && touchedNode?.editedNode != null) {
-        null
-    } else {
-        streamOwner?.node?.takeUnless { it.isDestroyed } ?: touchedNode ?: emptySpaceEditTarget?.invoke()
+    private fun editTarget(): Node? {
+        val owner = streamOwner ?: return touchedNode ?: emptySpaceEditTarget?.invoke()
+        return owner.editTarget(touchedNode)
     }
 
     /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */

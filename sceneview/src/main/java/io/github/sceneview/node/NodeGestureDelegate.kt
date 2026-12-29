@@ -160,8 +160,8 @@ class NodeGestureDelegate(
             editingTransforms = editingTransforms - edited
             notifyEditingListeners { onEditingEnd(node, kind) }
         } else {
-            bubbledOwners -= kind
-            node.parent?.let(bubble)
+            // The parent that took the Begin: a node replaced since then has no parent any more.
+            (bubbledOwners.remove(kind) ?: node.parent)?.let(bubble)
         }
     }
 
@@ -341,7 +341,7 @@ class NodeGestureDelegate(
 
     private companion object {
         /**
-         * The world-up axis used as the rotation axis for one-finger rotate gestures. Hoisted
+         * The local +Y axis used for two-finger twists. Hoisted
          * to a shared read-only constant so [onRotate] no longer allocates a fresh `Float3` on
          * every rotate event (#2328 SV9). It is treated as read-only — [Quaternion.fromAxisAngle]
          * only reads the axis (it returns a fresh [Quaternion]) and no code path here mutates it,

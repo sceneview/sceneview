@@ -17,7 +17,33 @@ var sceneviewOutput = config.output || {};
 var sceneviewIsUmd =
     sceneviewOutput.libraryTarget === "umd" ||
     (sceneviewOutput.library && sceneviewOutput.library.type === "umd");
+var meshVersion = require("./package.json").version;
+var meshPath = JSON.stringify("./sceneview-mesh.mjs?v=" + meshVersion);
 config.externals = Object.assign(config.externals || {}, {
+    // A cross-origin classic script without crossorigin has about:blank as its import base.
+    // Capture its URL during evaluation. In CommonJS, currentScript may be the app bundle,
+    // so keep the literal import for Node and for bundlers to split into a lazy chunk.
+    "sceneview-mesh-loader": `var (() => {
+        const script = typeof document !== "undefined" && document.currentScript;
+        const src = script && script.src;
+        const load = typeof exports === "object" || !src
+            ? () => import(${meshPath})
+            : () => {
+                const url = new URL(${meshPath}, src).href;
+                return import(url).catch(cause => {
+                    throw new Error("Could not load the SceneView mesh reader at " + url +
+                        ". Check that it is served as JavaScript and allows cross-origin requests.", { cause });
+                });
+            };
+        return () => load().then(reader => {
+            const expected = ${JSON.stringify(meshVersion)};
+            if (reader.version !== expected) {
+                throw new Error("SceneView " + expected + " requires a matching sceneview-mesh.mjs. " +
+                    "Received " + (reader.version || "an unversioned reader") + ".");
+            }
+            return reader;
+        });
+    })()`,
     "filament": sceneviewIsUmd
         ? { commonjs: "filament", commonjs2: "filament", amd: "filament", root: "Filament" }
         : "Filament"
