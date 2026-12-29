@@ -8,6 +8,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 /**
  * What's new speaks to the app's users. The 4.76.0 QA walkthrough showed "analytics no longer
@@ -63,9 +64,10 @@ class WhatsNewUserCopyTest {
     }
 
     @Test
-    fun `every user line matches a headline of the bundled changelog`() {
-        // A key that drifted from its changelog headline would silently stop applying.
-        val headlines = parseChangelogSections(bundledMarkdown, WHATS_NEW_MAX_SINCE_RELEASES)
+    fun `every user line matches a headline of the changelog`() {
+        // A key that drifted from its changelog headline would silently stop applying. The whole
+        // file, not the bundled part: each release pushes the oldest one out of the app.
+        val headlines = parseChangelogSections(File("../../CHANGELOG.md").readText(), maxReleases = Int.MAX_VALUE)
             .flatMap { section -> section.entries }
             .mapNotNull { demoAppHeadline(it.text) }
             .map(::withoutIssueReferences)

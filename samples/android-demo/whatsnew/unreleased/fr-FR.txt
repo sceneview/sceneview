@@ -1,4 +1,4 @@
-Panneaux et médias : un robot de cuisine à recolorer depuis une carte posée dans la scène, à côté d’une photo et d’une vidéo.
-Lignes et courbes : chaque tracé dit son nom, sa longueur et sa hauteur en 3D.
-Téléphone couché : les commandes passent à côté de la scène, qui prend toute la hauteur.
-L’appareil photo, le scooter et l’éléphant ne montrent plus leur intérieur.
+Configurateur : touchez un point de la montre pour lire une note sur cette pièce.
+Les modèles remplissent l’écran : le studio cadre l’objet lui-même, pas le vide autour.
+Une ombre douce pose chaque modèle au sol dès sa première image.
+Les animations reprennent exactement là où vous les avez mises en pause.

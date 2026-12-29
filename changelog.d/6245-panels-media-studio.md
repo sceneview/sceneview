@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Demo app: Redesigned the Panels & media showcase ([#6245](https://github.com/sceneview/sceneview/pull/6245)).** Replaced the procedural rocket and disconnected floating slabs with a stand mixer on a sculpted turntable pedestal under `SceneStage.Studio`, an architectural twin gallery stand grounding `ImageNode` and `VideoNode` panels in both portrait and landscape, and a larger touch-friendly `ViewNode` finish card with proper gesture handback.
