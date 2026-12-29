@@ -2,14 +2,21 @@
 package io.github.sceneview.collision
 
 import android.view.MotionEvent
+import com.google.android.filament.Camera
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float2
+import io.github.sceneview.ViewportCoordinates
+import io.github.sceneview.frameViewport
 import io.github.sceneview.math.toCollisionRay
+import io.github.sceneview.math.viewToRay
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPartHit
+import io.github.sceneview.node.ModelPartPicking
 import io.github.sceneview.utils.motionEventToRay
+import io.github.sceneview.utils.renderedCullingProjectionTransform
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.viewToRay
+import io.github.sceneview.utils.viewTransform
 
 /**
  * Manages hit-testing and collision queries against all registered [Collider]s in a scene.
@@ -29,10 +36,12 @@ class CollisionSystem(var view: View) {
 
     fun addCollider(collider: Collider) {
         colliders.add(collider)
+        if (collider.node is ModelNode) partListenersChanged()
     }
 
     fun removeCollider(collider: Collider) {
         colliders.remove(collider)
+        if (collider.node is ModelNode) partListenersChanged()
     }
 
     /**
@@ -132,27 +141,49 @@ class CollisionSystem(var view: View) {
      */
     fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPartHit? = aim(ray).hit()
 
-    /** What a finger landing with [motionEvent] tells [ModelNode.onPartTap], or `null`. */
+    // Recheck on registration changes only. Scenes without part taps need no per-frame walk.
+    private var listening: Boolean? = null
+    internal fun partListenersChanged() {
+        listening = null
+    }
+
+    internal val hasPartListeners: Boolean
+        get() = listening ?: colliders.any { (it.node as? ModelNode)?.onPartTap != null }
+            .also { listening = it }
+
+    /** A standalone detector has no surface and still picks the live pose at DOWN. */
+    internal var partFrames: PartFrames? = null
+
     internal fun tappedPart(motionEvent: MotionEvent): HeldAim? {
-        if (colliders.none { (it.node as? ModelNode)?.onPartTap != null }) return null
+        if (!hasPartListeners) return null
+        partFrames?.let { return it.displayed?.tap(motionEvent) }
         return view.motionEventToRay(motionEvent)?.let { aim(it).hold() }
     }
 
-    private fun aim(ray: dev.romainguy.kotlin.math.Ray): PartAim {
-        val models = mutableListOf<ModelNode>()
-        val hit = RayHit()
-        var nearest = PickMesh.MISS
+    private inline fun targets(model: (ModelNode) -> Unit, other: (CollisionShape) -> Unit) {
         for (collider in colliders) {
             val node = collider.node
             // A sub-node of a model is part of it, collider or not.
             if (!node.isHittable || !node.isTouchable || !node.isVisible || node is ModelNode.ChildNode) continue
             if (node is ModelNode) {
-                models += node
-            } else if (collider.getTransformedShape()?.rayIntersection(ray.toCollisionRay(), hit) == true) {
-                nearest = minOf(nearest, hit.getDistance().toDouble())
-            }
+                if (node.alive()) model(node)
+            } else collider.getTransformedShape()?.let(other)
         }
-        return PartAim(ray, models, nearest)
+    }
+
+    private fun aim(ray: dev.romainguy.kotlin.math.Ray): PartAim {
+        val models = mutableListOf<ModelNode>()
+        val blockers = mutableListOf<CollisionShape>()
+        targets(models::add, blockers::add)
+        return PartAim(ray, models, blockers)
+    }
+
+    /** Capture only after endFrame. The camera, blockers and models must all belong to one image. */
+    internal fun partFrame(time: Long): PartFrame? {
+        val camera = view.camera ?: return null
+        val frame = PartFrame(time, view.frameViewport, camera)
+        targets({ frame.poses[it] = it.partPose() }) { frame.blockers += it.makeCopy() }
+        return frame
     }
 
     fun intersects(collider: Collider): Collider? {
@@ -202,5 +233,47 @@ class CollisionSystem(var view: View) {
 
     fun destroy() {
         colliders.clear()
+        partFrames?.clear()
+        listening = false
+    }
+}
+
+/** SurfaceView follows submission. TextureView identifies the buffer it actually drew by timestamp. */
+internal class PartFrames {
+    var displayed: PartFrame? = null
+    val pending = ArrayDeque<PartFrame>()
+
+    fun submit(frame: PartFrame?, texture: Boolean) {
+        if (frame == null) return clear()
+        if (!texture) {
+            displayed = frame
+            return
+        }
+        // As with hotspots, the consumer can skip buffers or stop drawing altogether.
+        if (pending.size == 4) pending.removeFirst()
+        pending.addLast(frame)
+    }
+
+    fun shown(time: Long) {
+        while (pending.isNotEmpty() && pending.first().time <= time) displayed = pending.removeFirst()
+    }
+
+    fun clear() {
+        pending.clear()
+        displayed = null
+    }
+}
+
+internal class PartFrame(val time: Long, private val viewport: ViewportCoordinates, camera: Camera) {
+    private val projection = camera.renderedCullingProjectionTransform
+    private val view = camera.viewTransform
+    val poses = mutableMapOf<ModelNode, ModelPartPicking.Pose>()
+    val blockers = mutableListOf<CollisionShape>()
+
+    fun tap(event: MotionEvent): HeldAim? {
+        if (poses.keys.any { !it.alive() }) return null
+        val pixel = viewport.toViewportPixels(event.x, event.y)
+        val ray = viewToRay(Float2(pixel.x / viewport.width, pixel.y / viewport.height), projection, view)
+        return PartAim(ray, poses.keys, blockers, poses).hold()
     }
 }

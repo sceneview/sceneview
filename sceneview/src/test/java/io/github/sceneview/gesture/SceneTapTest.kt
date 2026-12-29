@@ -22,13 +22,16 @@ import io.github.sceneview.SceneComposeParentInterceptionTest
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneScopeTransformTest
 import io.github.sceneview.SceneTapEffect
+import io.github.sceneview.SplatNodeSizeTest
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
+import io.github.sceneview.collision.PartFrames
 import io.github.sceneview.collision.Sphere
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.GltfPickGeometry
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Position
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
@@ -299,6 +302,7 @@ class SceneTapTest {
         listening: Boolean = true,
         expected: Int = 0,
         session: () -> Any? = { Unit },
+        beforeDown: (ModelNode) -> Unit = {},
         change: (ModelNode) -> Unit,
     ) = runTest {
         val front = model()
@@ -314,6 +318,7 @@ class SceneTapTest {
         }
         val composition = HeadlessComposition(this) { SceneTapEffect(gestures, host.lifecycle, session, null) }
         try {
+            beforeDown(front)
             tap()
             confirm()
             assertTrue(PickGeometries.isReading(front.model))
@@ -335,6 +340,24 @@ class SceneTapTest {
             composition.dispose()
         }
     }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class])
+    fun `a delayed read starts and resolves against the displayed triangles`() =
+        behindSlowModel(expected = 2, beforeDown = { front ->
+            collisions.partFrames = PartFrames().apply { submit(collisions.partFrame(10), texture = false) }
+            front.renderableNodes.single().position = Position(x = 2f)
+        }) { front ->
+            // A new picture arrived after DOWN, while the front model was still loading.
+            collisions.partFrames!!.submit(collisions.partFrame(20), texture = false)
+            front.onPartTap = { hit ->
+                assertTrue(hit.isExact)
+                assertEquals(-0.05f, hit.worldPosition.z, 0.001f)
+                partTaps += 2
+            }
+            collisions.partFrames = null
+            front.renderableNodes.single().position = Position()
+        }
 
     @Test
     fun `a continuous registration gets the updated callback and the original triangle`() =

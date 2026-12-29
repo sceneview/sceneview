@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Looper
 import android.view.Display
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -17,11 +18,16 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
+import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.Sphere
+import io.github.sceneview.gesture.SceneTapTest
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelNodeResetTest
+import io.github.sceneview.node.Node
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,6 +126,96 @@ class HotspotPresentationTest {
     private fun show(time: Long) {
         draw(time)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Implements(FilamentInstance::class)
+    class TwoParts {
+        @Suppress("FunctionOnlyReturningConstant") // Robolectric replaces the Filament method.
+        @Implementation fun getRoot() = 1
+        @Implementation fun getEntities() = intArrayOf(2, 3)
+    }
+
+    private fun listenForParts() {
+        val collisions = CollisionSystem(view)
+        scene.collisionSystem = collisions
+        model.collisionSystem = collisions
+        model.onPartTap = {}
+        model.renderableNodes[1].position = Position(x = 0.5f)
+    }
+
+    private fun partAtCenter(): Int? {
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 400f, 200f, 0)
+        var entity: Int? = null
+        scene.collisionSystem!!.tappedPart(down)?.whenKnown { entity = it.part.renderableNode.entity }
+        down.recycle()
+        return entity
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aSkippedOrRejectedFrameCannotSwapThePartsUnderTheFinger() {
+        attachSurface()
+        layer.remove(anchor)
+        listenForParts()
+        submit(10, 0f)
+        assertEquals(2, partAtCenter())
+        assertFalse(scene.renderFrame(20, shouldPresent = { false }) {
+            model.renderableNodes[0].position = Position(x = 0.5f)
+            model.renderableNodes[1].position = Position()
+        })
+        assertEquals(2, partAtCenter())
+        frames.accept = false
+        assertFalse(scene.renderFrame(30) {})
+        assertEquals(2, partAtCenter())
+        frames.accept = true
+        submit(40, 0f)
+        assertEquals(3, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aBlockerKeepsCoveringThePartUntilTheNextImage() {
+        attachTexture()
+        listenForParts()
+        val blocker = Node(engine, 4).apply {
+            collisionShape = Sphere(0.25f)
+            collisionSystem = scene.collisionSystem
+        }
+        submit(10, 0f)
+        show(10)
+        blocker.position = Position(x = 0.75f)
+        submit(20, 0f)
+        assertNull(partAtCenter())
+        show(20)
+        assertEquals(2, partAtCenter())
+        model.onPartTap = null
+        submit(30, 0f)
+        assertEquals(listOf(10L, 20L), frames.stamps)
+        model.onPartTap = {}
+        assertNull(partAtCenter())
+        submit(40, 0f)
+        show(40)
+        assertEquals(2, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun partTapsUseTheCameraOfTheDisplayedTextureEvenWithoutButtons() {
+        attachTexture()
+        listenForParts()
+        submit(10, 0f)
+        assertNull(partAtCenter())
+        show(10)
+        assertEquals(2, partAtCenter())
+        Shadow.extract<Lens>(view.camera).x = -0.5
+        submit(20, 0f)
+        assertEquals(2, partAtCenter())
+        show(20)
+        assertEquals(3, partAtCenter())
+        assertFalse(scene.renderFrame(30, shouldPresent = { false }) {
+            Shadow.extract<Lens>(view.camera).x = 0.0
+        })
+        assertEquals(3, partAtCenter())
     }
 
     @Test

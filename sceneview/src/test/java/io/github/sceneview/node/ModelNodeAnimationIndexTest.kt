@@ -53,6 +53,46 @@ class ModelNodeAnimationIndexTest {
     }
 
     @Test
+    fun `reversing a hidden one-shot keeps the time it played forward`() {
+        val node = model()
+        node.playAnimation(0, loop = false)
+        val start = node.playingAnimations.getValue(0).startTime
+        node.onFrame(start + 2 * SECOND)
+        node.isVisible = false
+        node.onFrame(start + 4 * SECOND)
+        node.setAnimationSpeed(0, -1f)
+        assertFalse(node.isFrameActive)
+        assertEquals(1, boneUpdates)
+
+        node.isVisible = true
+        node.onFrame(start + 5 * SECOND)
+        assertEquals(3f, appliedTime, 0f)
+        assertTrue(node.isFrameActive)
+    }
+
+    @Test
+    fun `a speed edit while the hidden scene is parked splits the elapsed interval`() {
+        val node = model()
+        // The last frame was two seconds ago. There is no frame at the speed change.
+        val start = System.nanoTime() - 4 * SECOND
+        val clip = ModelNode.PlayingAnimation(startTime = start, loop = false)
+        node.playingAnimations[0] = clip
+        node.onFrame(start + 2 * SECOND)
+        node.isVisible = false
+        val before = System.nanoTime()
+        clip.speed = -1f
+        val after = System.nanoTime()
+        node.isVisible = true
+        node.onFrame(after + SECOND)
+
+        // Forward until the edit, then backward until the first visible frame.
+        val earliest = ((before - start - (after - before) - SECOND) / SECOND.toDouble()).toFloat()
+        val latest = ((after - start - SECOND) / SECOND.toDouble()).toFloat()
+        assertTrue("expected $earliest..$latest, got $appliedTime", appliedTime in earliest..latest)
+        assertTrue(node.isFrameActive)
+    }
+
+    @Test
     fun `resuming while hidden counts only the time after the resume frame`() {
         val node = model()
         node.playAnimation(0, loop = false)

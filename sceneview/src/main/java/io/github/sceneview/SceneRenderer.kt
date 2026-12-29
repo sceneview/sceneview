@@ -13,6 +13,7 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.MainThread
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.os.HandlerCompat
 import com.google.android.filament.Engine
@@ -22,7 +23,11 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
+import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.audio.SpatialAudioEngine
+import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.PartFrames
+import io.github.sceneview.managers.getChildren
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.toTransform
@@ -198,6 +203,20 @@ class SceneRenderer(
     // Read on DOWN so recomposition does not change ownership partway through a touch stream.
     internal var disallowParentIntercept: Boolean = false
 
+    private val partFrames = PartFrames()
+
+    /** Both Android scene types pick parts against the image this renderer draws. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    var collisionSystem: CollisionSystem? = null
+        set(value) {
+            if (field === value) return
+            if (field?.partFrames === partFrames) field?.partFrames = null
+            partFrames.clear()
+            field = value
+            value?.partFrames = partFrames
+        }
+
     internal var hotspots: HotspotLayer? = null
         set(value) {
             if (field !== value) field?.clear()
@@ -291,17 +310,20 @@ class SceneRenderer(
 
                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                     listener.onSurfaceTextureUpdated(surface)
-                    val layer = hotspots?.takeIf { it.waiting } ?: return
+                    val layer = hotspots?.takeIf { it.waiting }
+                    if (layer == null && partFrames.pending.isEmpty()) return
                     val chain = swapChainRef.get() ?: return
                     // TextureView calls us during draw. Read the timestamp after traversal, once
                     // RenderThread has updated the texture, even if this was the very last buffer.
                     frameHandler.post {
-                        if (swapChainRef.get() === chain && hotspots === layer &&
-                            textureView.surfaceTexture === surface
-                        ) {
-                            layer.shown(surface.timestamp)
-                            // Another frame can invalidate the view between draw and this post.
-                            layer.previewIfDirty(textureView)
+                        if (swapChainRef.get() === chain && textureView.surfaceTexture === surface) {
+                            val timestamp = surface.timestamp
+                            partFrames.shown(timestamp)
+                            if (layer != null && hotspots === layer) {
+                                layer.shown(timestamp)
+                                // Another frame can invalidate the view between draw and this post.
+                                layer.previewIfDirty(textureView)
+                            }
                         }
                     }
                 }
@@ -400,7 +422,8 @@ class SceneRenderer(
         spatialAudio?.updateListener()
 
         val layer = hotspots
-        val surface = if (layer != null) renderViewRef?.get() else null
+        val picking = collisionSystem?.takeIf { it.hasPartListeners }
+        val surface = if (layer != null || picking != null) renderViewRef?.get() else null
         // An app's own TextureView has no invalidate hook. Sample it before layout even on
         // a skipped tick. Without another tick the posted timestamp still settles the buttons.
         if (surface is TextureView && surface !is SceneTextureView) layer?.previewIfDirty(surface)
@@ -421,6 +444,7 @@ class SceneRenderer(
             renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
+            partFrames.submit(picking?.partFrame(frameTimeNanos), surface is TextureView)
             // Also while no button follows it: one that returns with its model waits for it again.
             if (modelArrivals.isNotEmpty()) modelArrivals.keys.removeAll { !it.isDrawn }
             layer?.submitted(frameTimeNanos, if (surface is SurfaceView) renderer else null)
@@ -518,6 +542,7 @@ class SceneRenderer(
      * Safe to call multiple times.
      */
     fun destroy() {
+        collisionSystem = null
         // Surface teardown invokes onDetachedFromSurface synchronously. Its wait shares the
         // mirror wait's budget, excluding time spent in onHostLost.
         val budget = surfaceDetachBudget ?: SurfaceDetachBudget()
@@ -595,6 +620,7 @@ class SceneRenderer(
         private fun replaceSwapChain(surface: Surface) {
             // During a resize the last image, its buttons and any open note are still visible.
             hotspots?.discardPending()
+            partFrames.pending.clear()
             // Destroy the old swap chain BEFORE creating the new one (#3944). This also runs
             // on a live surface: UiHelper answers every TextureView resize by handing back
             // the SAME Surface so the swap chain is rebuilt at the new buffer size. A window
@@ -632,6 +658,7 @@ class SceneRenderer(
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
             hotspots?.clear()
+            partFrames.clear()
             modelArrivals.clear()
             onSurfaceDestroyed?.invoke()
             // Surface teardown can trigger a refresh-rate change. Unregister the display listener
@@ -763,10 +790,22 @@ internal fun Renderer.renderUnscaled(view: View) {
     val instance = transforms.getInstance(camera.entity)
     if (instance == 0) return render(view)
     val local = transforms.getTransform(instance)
-    transforms.setTransform(instance, local * cameraMatrix.toTransform() * pose)
+    val correction = cameraMatrix.toTransform() * pose
+    // Cancel the camera's correction at each direct child. Its whole branch then keeps
+    // its authored world transform, including meshes and lights below the camera.
+    val children = transforms.getChildren(instance).associate { entity ->
+        val child = transforms.getInstance(entity)
+        child to transforms.getTransform(child)
+    }
     try {
+        transforms.setTransform(instance, local * correction)
+        if (children.isNotEmpty()) {
+            val undo = inverse(correction)
+            children.forEach { (child, transform) -> transforms.setTransform(child, undo * transform) }
+        }
         render(view)
     } finally {
         transforms.setTransform(instance, local)
+        children.forEach { (child, transform) -> transforms.setTransform(child, transform) }
     }
 }

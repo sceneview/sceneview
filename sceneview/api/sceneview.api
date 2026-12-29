@@ -665,6 +665,7 @@ public final class io/github/sceneview/SceneRenderer {
 	public final fun attachToTextureView (Landroid/view/TextureView;ZLandroid/content/Context;Landroid/view/Display;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun attachToTextureView$default (Lio/github/sceneview/SceneRenderer;Landroid/view/TextureView;ZLandroid/content/Context;Landroid/view/Display;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun destroy ()V
+	public final fun getCollisionSystem ()Lio/github/sceneview/collision/CollisionSystem;
 	public final fun getMaxRefreshRate ()Ljava/lang/Float;
 	public final fun getOnSurfaceDestroyed ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnSurfaceReady ()Lkotlin/jvm/functions/Function1;
@@ -675,6 +676,7 @@ public final class io/github/sceneview/SceneRenderer {
 	public final fun isAttached ()Z
 	public final fun renderFrame (JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Z
 	public static synthetic fun renderFrame$default (Lio/github/sceneview/SceneRenderer;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public final fun setCollisionSystem (Lio/github/sceneview/collision/CollisionSystem;)V
 	public final fun setFrameRateVote (F)V
 	public final fun setOnSurfaceDestroyed (Lkotlin/jvm/functions/Function0;)V
 	public final fun setOnSurfaceReady (Lkotlin/jvm/functions/Function1;)V

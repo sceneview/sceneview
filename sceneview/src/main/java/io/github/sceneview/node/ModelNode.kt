@@ -206,7 +206,7 @@ open class ModelNode(
         override var name = super<ChildNode>.name
     }
 
-    /** [startTime] sets the initial offset. Changing [speed] continues from the displayed pose. */
+    /** [startTime] sets the initial offset. Hidden clips keep time at each [speed] until it changes. */
     class PlayingAnimation(
         val startTime: Long = System.nanoTime(),
         speed: Float = 1f,
@@ -226,15 +226,16 @@ open class ModelNode(
         var speed: Float = speed
             set(value) {
                 if (field.toBits() == value.toBits()) return
+                // A hidden scene can sleep through the change. Bank the time up to this
+                // edit at the old rate, even if the next frame is already visible.
+                if (field != 0f && owners.any { !it.isVisible && isPlayedBy(it) }) {
+                    advance(System.nanoTime())
+                }
                 field = value
                 // There may be no frame at all between pause and resume.
                 if (value == 0f) lastFrameNanos = Long.MIN_VALUE
                 owners.forEach { if (isPlayedBy(it)) it.requestRender() }
             }
-
-        internal fun resumeIfHidden(frameTimeNanos: Long) {
-            if (speed != 0f && lastFrameNanos == Long.MIN_VALUE) lastFrameNanos = frameTimeNanos
-        }
 
         // The progress observer runs before the animator. Reading the time must not advance it.
         internal fun timeAt(frameTimeNanos: Long, duration: Float): Double {
@@ -251,7 +252,8 @@ open class ModelNode(
             if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) seconds
             else seconds + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
 
-        internal fun applied(frameTimeNanos: Long) {
+        internal fun advance(frameTimeNanos: Long) {
+            if (speed == 0f) return
             seconds = playedAt(frameTimeNanos)
             startsAtEnd = startsAtEnd ?: (speed < 0f)
             lastFrameNanos = maxOf(lastFrameNanos, frameTimeNanos)
@@ -337,11 +339,12 @@ open class ModelNode(
      * node.onPartTap = { hit -> hit.part.setColor(Color.Red) }
      * ```
      *
-     * The part is the one drawn under the finger: found on the triangles of the model, where the
-     * node and its animation have them as the finger lands. Nothing is called when the finger lands
-     * beside the model, inside its box, or on another touchable node drawn in front. The call comes with
-     * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
-     * given there is the one whose box is the nearest, which can be another one.
+     * The tap uses the camera and mesh poses from the same frame, even when animation has moved
+     * ahead. A TextureView identifies the buffer it displayed. A SurfaceView uses the latest frame
+     * submitted to it. A tap inside the model's box that misses its triangles, or a tap on another
+     * touchable node in front, calls nothing. The call comes with `onSingleTapConfirmed`, which
+     * reports the nearest box and can name a different node. A double tap, drag or long press
+     * cancels the tap.
      *
      * Setting it has the file of the model read again in the background, for its triangles: they are
      * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. A finger does the same
@@ -358,16 +361,22 @@ open class ModelNode(
      * the way out. Such a model hides nothing from this one, unless it has an `onPartTap` too. Morph
      * targets and `EXT_mesh_gpu_instancing` are not followed.
      *
-     * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
+     * While a scene has a part listener, it saves poses on each submitted frame and tests the ray
+     * when a finger lands, whatever gesture follows.
      *
      * @see ModelPart
      */
     var onPartTap: ((hit: ModelPartHit) -> Unit)? = null
         set(value) {
+            val registrationChanged = (field == null) != (value == null)
             if (value == null) partTapRegistration = null
             else if (field == null) partTapRegistration = Any()
             field = value
             if (value != null) PickGeometries.request(model)
+            if (registrationChanged) {
+                collisionSystem?.partListenersChanged()
+                requestRender()
+            }
         }
 
     // Recomposition may update the lambda. Removing it ends the registration, even if the
@@ -1052,8 +1061,8 @@ open class ModelNode(
                         animator, animations.storage, finishedAnimationIndices, frameTimeNanos
                     )
                 } else if (animations.isNotEmpty()) {
-                    // A resume still starts on this frame when the pose itself can wait.
-                    playback.forEach { (_, clip) -> clip.resumeIfHidden(frameTimeNanos) }
+                    // Track time without posing the hidden mesh or asking for another frame.
+                    playback.forEach { (_, clip) -> clip.advance(frameTimeNanos) }
                 }
                 // A visible skeleton can also be posed directly by the app in onFrame.
                 if ((wasAnimating || hasSkins) && isVisible) animator.updateBoneMatrices()
@@ -1329,7 +1338,7 @@ private fun applyAnimations(
         val time = animation.timeAt(frameTimeNanos, duration)
         // Filament wraps at the exact duration, including the first pose in reverse.
         animator.applyAnimation(index, if (duration > 0f) minOf(time.toFloat(), duration.nextDown()) else 0f)
-        animation.applied(frameTimeNanos)
+        animation.advance(frameTimeNanos)
         val ended = if (animation.speed > 0f) time >= duration else time <= 0.0
         if (!animation.loop && ended) finished.add(index)
     }

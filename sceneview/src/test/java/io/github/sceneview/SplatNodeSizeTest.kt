@@ -362,6 +362,16 @@ class SplatNodeSizeTest {
         fun getParent(instance: Int): Int = parents[instance] ?: 0
 
         @Implementation
+        fun getChildCount(instance: Int) = parents.values.count { it == instance }
+
+        @Implementation
+        fun getChildren(instance: Int, out: IntArray, count: Int): Int {
+            val children = parents.filterValues { it == instance }.keys.take(count)
+            children.forEachIndexed { index, child -> out[index] = child }
+            return children.size
+        }
+
+        @Implementation
         fun setTransform(instance: Int, local: FloatArray) {
             locals[instance] = local.toTransform()
         }
