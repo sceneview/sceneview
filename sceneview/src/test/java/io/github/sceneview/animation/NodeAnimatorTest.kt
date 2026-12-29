@@ -262,7 +262,7 @@ class NodeAnimatorTest {
 
     @Implements(TransformManager::class)
     class Transforms {
-        @Implementation fun hasComponent(entity: Int): Boolean = true
+        @Implementation fun hasComponent(entity: Int): Boolean = entity == ENTITY
         @Implementation fun getInstance(entity: Int): Int = entity
         @Implementation fun getTransform(instance: Int, out: FloatArray?): FloatArray =
             drawn.copyInto(out ?: FloatArray(16))
