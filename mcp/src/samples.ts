@@ -56,6 +56,7 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "environment-lighting": ["environment", "lighting", "model"],
   "finger-drawing": ["drawing", "gestures", "geometry", "tube"],
   "ground-shadow-catcher": ["model", "shadow"],
+  hotspots: ["model", "annotations", "hotspot", "points-of-interest", "accessibility", "compose"],
   "model-parts": ["model", "gestures"],
   "model-thumbnails": ["model", "thumbnail", "snapshot", "grid"],
   "model-viewer": ["model", "environment", "camera", "animation"],
@@ -73,12 +74,16 @@ const RECIPE_TAGS: Record<string, string[]> = {
 
 type HandwrittenSample = Pick<
   Sample,
-  "title" | "description" | "tags" | "language" | "prompt" | "code"
+  "title" | "description" | "tags" | "language" | "prompt" | "code" | "requirements"
 >;
+
+const MODEL_PATH = ["SceneView 4.88 or later for `ModelNode(fileLocation)`."];
+const SHAPE_COLORS = ["SceneView 4.88 or later for `color`."];
 
 /** The samples without a page in samples/recipes. `fromHandwritten` completes them. */
 const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
   "ar-augmented-image": {
+    requirements: MODEL_PATH,
     title: "AR Augmented Image",
     description:
       "Detects a printed reference image in the camera feed and stands a 3D model on it.",
@@ -88,14 +93,10 @@ const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
     code: `@Composable
 fun AugmentedImageScreen() {
     val context = LocalContext.current
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var augmentedImages by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
         sessionConfiguration = { session, config ->
             config.addAugmentedImage(
                 session, "rabbit",
@@ -114,9 +115,7 @@ fun AugmentedImageScreen() {
         for ((name, image) in augmentedImages) {
             key(name) {
                 AugmentedImageNode(augmentedImage = image) {
-                    rememberModelInstance(modelLoader, "models/rabbit.glb")?.let { instance ->
-                        ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
-                    }
+                    ModelNode("models/rabbit.glb", scaleToUnits = 0.1f)
                 }
             }
         }
@@ -146,7 +145,6 @@ fun CloudAnchorScreen() {
     val modelLoader = rememberModelLoader(engine)
     val marker = rememberModelInstance(modelLoader, "models/marker.glb")
     var session by remember { mutableStateOf<Session?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var cloudNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
     var request by remember { mutableStateOf<Future?>(null) }
@@ -180,24 +178,27 @@ fun CloudAnchorScreen() {
             modelLoader = modelLoader,
             cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
             onSessionCreated = { session = it },
-            onSessionUpdated = { _, frame -> latestFrame = frame },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, _ ->
-                    if (request == null) {
-                        latestFrame?.hitTest(event)
-                            ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                            ?.createAnchorOrNull()
-                            ?.let {
-                                anchor = it
-                                message = "Look at the marker from several sides, then host it."
-                            }
+            onSessionFailure = {
+                request?.cancel()
+                request = null
+                session = null
+                cloudNode = null
+                anchor = null
+            },
+            onTap = { hit ->
+                if (request == null) {
+                    hit.createAnchorOrNull()?.let {
+                        anchor = it
+                        message = "Look at the marker from several sides, then host it."
                     }
                 }
-            )
+            }
         ) {
-            anchor?.let {
-                CloudAnchorNode(anchor = it, apply = { cloudNode = this }) {
-                    marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+            anchor?.let { a ->
+                key(a) {
+                    CloudAnchorNode(anchor = a, apply = { cloudNode = this }) {
+                        marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+                    }
                 }
             }
         }
@@ -305,15 +306,16 @@ fun GltfCameraScreen() {
   },
 
   "camera-manipulator": {
+    requirements: MODEL_PATH,
     title: "Camera Manipulator",
-    description: "Orbit, pan, and zoom camera with customizable sensitivity and bounds.",
+    description:
+      "Orbit, pan, and zoom with adjustable bounds. From 4.88, a drag across the short side of the view makes about half a turn.",
     tags: ["3d", "camera", "gestures"],
     prompt:
       "Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom.",
     code: `@Composable
 fun CameraManipulatorScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val cameraNode = rememberCameraNode(engine) {
         position = Position(z = 4f)
     }
@@ -321,7 +323,6 @@ fun CameraManipulatorScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         cameraNode = cameraNode,
         // A fixed eye, never a live value such as cameraNode.worldPosition: the manipulator
         // is keyed on it, and the camera node moves on every orbit.
@@ -330,14 +331,13 @@ fun CameraManipulatorScreen() {
             targetPosition = Position(0f)
         )
     ) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
     }
 }`,
   },
 
   "camera-animation": {
+    requirements: MODEL_PATH,
     title: "Camera Animation",
     description:
       "Animated camera flythrough around a 3D model — smooth orbit using LaunchedEffect and trigonometric interpolation.",
@@ -347,7 +347,6 @@ fun CameraManipulatorScreen() {
     code: `@Composable
 fun CameraAnimationScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var isOrbiting by remember { mutableStateOf(true) }
     var angle by remember { mutableFloatStateOf(0f) }
 
@@ -376,12 +375,9 @@ fun CameraAnimationScreen() {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
-            modelLoader = modelLoader,
             cameraNode = cameraNode
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
         }
         Button(
             onClick = { isOrbiting = !isOrbiting },
@@ -395,6 +391,7 @@ fun CameraAnimationScreen() {
 
   "autopilot-demo": {
     title: "Autopilot Demo",
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "Autonomous driving HUD with animated car, road geometry, and real-time telemetry overlay.",
     tags: ["3d", "model", "animation", "geometry"],
@@ -403,15 +400,12 @@ fun CameraAnimationScreen() {
     code: `@Composable
 fun AutopilotScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     var speed by remember { mutableFloatStateOf(60f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
-            modelLoader = modelLoader,
             cameraNode = rememberCameraNode(engine) {
                 position = Position(x = 0f, y = 2f, z = 5f)
                 lookAt(Position(0f, 0f, -2f))
@@ -419,33 +413,22 @@ fun AutopilotScreen() {
             mainLightNode = rememberMainLightNode(engine) { intensity = 110_000f }
         ) {
             // Road surface
-            val roadMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.95f)
-            }
-            PlaneNode(size = Size(x = 6f, z = 50f), materialInstance = roadMat, position = Position(y = -0.01f))
+            PlaneNode(size = Size(x = 6f, z = 50f), color = Color.DarkGray, roughness = 0.95f, position = Position(y = -0.01f))
 
             // Lane markings (white lines)
-            val whiteMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.White)
-            }
             for (z in -20..20 step 4) {
                 CubeNode(
                     size = Size(0.1f, 0.01f, 2f),
-                    materialInstance = whiteMat,
+                    color = Color.White,
                     position = Position(x = 0f, y = 0f, z = z.toFloat())
                 )
             }
 
             // Ego car
-            rememberModelInstance(modelLoader, "models/car.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 2f)
-            }
+            ModelNode("models/car.glb", scaleToUnits = 2f)
 
             // Traffic light post
-            val greenMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Green, metallic = 0f, roughness = 0.3f)
-            }
-            SphereNode(radius = 0.1f, materialInstance = greenMat, position = Position(x = 2f, y = 3f, z = -8f))
+            SphereNode(radius = 0.1f, color = Color.Green, roughness = 0.3f, position = Position(x = 2f, y = 3f, z = -8f))
         }
 
         // HUD overlay
@@ -465,6 +448,7 @@ fun AutopilotScreen() {
 
   "dynamic-sky": {
     title: "Time of Day",
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
@@ -472,19 +456,11 @@ fun AutopilotScreen() {
       "Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider.",
     code: `@Composable
 fun TimeOfDayScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val ground = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
-    }
     var hour by remember { mutableFloatStateOf(9f) }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
                 targetPosition = Position(0f, 0.5f, 0f)
@@ -496,15 +472,13 @@ fun TimeOfDayScreen() {
             // Moves and tints the sun. It does not draw a sky: pass an HDR \`environment\` for one.
             DynamicSkyNode(timeOfDay = hour)
 
-            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = ground)
+            PlaneNode(size = Size(x = 20f, z = 20f), color = Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
 
-            rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 2f,
-                    centerOrigin = Position(y = -1f) // stands on the ground
-                )
-            }
+            ModelNode(
+                "models/scene.glb",
+                scaleToUnits = 2f,
+                centerOrigin = Position(y = -1f) // stands on the ground
+            )
         }
 
         Text("Hour: \${hour.toInt()}", modifier = Modifier.padding(horizontal = 16.dp))
@@ -520,6 +494,7 @@ fun TimeOfDayScreen() {
 
   "line-path": {
     title: "Lines and Curves",
+    requirements: SHAPE_COLORS,
     description:
       "A sine wave and a Lissajous curve drawn with TubeNode, the polyline with a width, and sliders that reshape them.",
     tags: ["3d", "lines", "geometry", "animation"],
@@ -528,7 +503,6 @@ fun TimeOfDayScreen() {
     code: `@Composable
 fun LinePathScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var amplitude by remember { mutableFloatStateOf(1f) }
     var frequency by remember { mutableFloatStateOf(2f) }
 
@@ -559,32 +533,23 @@ fun LinePathScreen() {
             )
         ) {
             // Sine wave path (cyan)
-            val cyanMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Cyan)
-            }
             TubeNode(
                 points = sinePoints,
                 radius = 0.02f, // meters. LineNode and PathNode draw 1-pixel hairlines.
-                materialInstance = cyanMat
+                color = Color.Cyan
             )
 
             // Lissajous curve (magenta)
-            val magentaMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Magenta)
-            }
             TubeNode(
                 points = lissajousPoints,
                 radius = 0.02f,
                 closed = true,
-                materialInstance = magentaMat
+                color = Color.Magenta
             )
 
             // Axis lines
-            val grayMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Gray)
-            }
-            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, materialInstance = grayMat)
-            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, materialInstance = grayMat)
+            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, color = Color.Gray)
+            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, color = Color.Gray)
         }
 
         // Parameter sliders
@@ -599,6 +564,7 @@ fun LinePathScreen() {
   },
 
   "reflection-probe": {
+    requirements: MODEL_PATH,
     title: "Reflection Probe",
     description:
       "Zone-based IBL overrides with material picker (Chrome, Gold, Copper, Rough) and probe toggle.",
@@ -609,7 +575,6 @@ fun LinePathScreen() {
 @Composable
 fun ReflectionProbeScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val scene = rememberScene(engine)
     val cameraNode = rememberCameraNode(engine)
@@ -621,7 +586,6 @@ fun ReflectionProbeScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         scene = scene,
         cameraNode = cameraNode,
         environment = environment,
@@ -633,14 +597,13 @@ fun ReflectionProbeScreen() {
             cameraPosition = cameraPosition
         )
 
-        rememberModelInstance(modelLoader, "models/sphere.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("models/sphere.glb", scaleToUnits = 1.0f)
     }
 }`,
   },
 
   "post-processing": {
+    requirements: MODEL_PATH,
     title: "Post-Processing",
     description:
       "Real-time post-processing controls: a bloom slider, and switches for SSAO, vignette and FXAA.",
@@ -650,7 +613,6 @@ fun ReflectionProbeScreen() {
     code: `@Composable
 fun PostProcessingScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val view = rememberView(engine)
     val invalidator = rememberRenderInvalidator()
     var bloom by remember { mutableFloatStateOf(0.1f) }
@@ -662,13 +624,10 @@ fun PostProcessingScreen() {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
-            modelLoader = modelLoader,
             view = view,
             renderInvalidator = invalidator
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
         }
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Bloom")
@@ -740,6 +699,7 @@ fun VideoTextureScreen() {
   },
 
   "gesture-interaction": {
+    requirements: MODEL_PATH,
     title: "Gesture Interaction",
     description:
       "Full gesture handling — tap to select, double-tap to scale, long-press for info, pinch-to-scale, drag-to-move on editable nodes.",
@@ -748,21 +708,17 @@ fun VideoTextureScreen() {
       "Create a 3D scene with a model that responds to tap (select), double-tap (scale up), long-press (show info), and supports pinch-to-scale and drag-to-move.",
     code: `@Composable
 fun GestureInteractionScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     var enlarged by remember { mutableStateOf(false) }
     var infoText by remember { mutableStateOf("Tap a model to select it") }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(),
+            onTap = { hit ->
+                infoText = hit.node?.let { "Selected: \${it.name} at \${hit.worldPosition}" } ?: "Tap a model to select it"
+            },
             onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    infoText = if (node != null) "Selected: \${node.name}" else "Tap a model to select it"
-                },
                 onDoubleTap = { event, node ->
                     if (node != null) {
                         enlarged = !enlarged
@@ -778,14 +734,12 @@ fun GestureInteractionScreen() {
         ) {
             // scaleToUnits computes the scale of the model: the double tap changes its parent.
             Node(scale = Scale(if (enlarged) 2f else 1f)) {
-                rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 1.0f,
-                        isEditable = true, // pinch to scale, two-finger twist to turn
-                        autoAnimate = true
-                    )
-                }
+                ModelNode(
+                    "https://sceneview.dev/models/platforms/ToyCar.glb",
+                    scaleToUnits = 1.0f,
+                    isEditable = true, // pinch to scale, two-finger twist to turn
+                    autoAnimate = true
+                )
             }
         }
 
@@ -827,6 +781,7 @@ fun ComposeUI3DScreen() {
 
   "node-hierarchy": {
     title: "Node Hierarchy",
+    requirements: SHAPE_COLORS,
     description:
       "Parent-child node relationships — a spinning solar system with planet groups orbiting a central sun.",
     tags: ["3d", "hierarchy", "geometry", "animation"],
@@ -835,7 +790,6 @@ fun ComposeUI3DScreen() {
     code: `@Composable
 fun NodeHierarchyScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var earthAngle by remember { mutableFloatStateOf(0f) }
     var marsAngle by remember { mutableFloatStateOf(0f) }
 
@@ -858,34 +812,23 @@ fun NodeHierarchyScreen() {
         )
     ) {
         // Sun (center)
-        val sunMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Yellow, metallic = 0f, roughness = 1f)
-        }
-        SphereNode(radius = 0.5f, materialInstance = sunMat)
+        // Omit stacks and slices so each planet gets detail according to its size on screen.
+        SphereNode(radius = 0.5f, color = Color.Yellow, roughness = 1f)
 
         // Earth orbit group — parent node rotates, child offset creates orbit
         Node(rotation = Rotation(y = earthAngle)) {
             // Earth sphere
-            val earthMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Blue, metallic = 0f, roughness = 0.7f)
-            }
-            SphereNode(radius = 0.2f, materialInstance = earthMat, position = Position(x = 2.5f))
+            SphereNode(radius = 0.2f, color = Color.Blue, roughness = 0.7f, position = Position(x = 2.5f))
 
             // Moon orbits Earth (nested hierarchy)
             Node(position = Position(x = 2.5f), rotation = Rotation(y = earthAngle * 3f)) {
-                val moonMat = remember(materialLoader) {
-                    materialLoader.createColorInstance(Color.LightGray, metallic = 0f, roughness = 0.9f)
-                }
-                SphereNode(radius = 0.06f, materialInstance = moonMat, position = Position(x = 0.4f))
+                SphereNode(radius = 0.06f, color = Color.LightGray, roughness = 0.9f, position = Position(x = 0.4f))
             }
         }
 
         // Mars orbit group
         Node(rotation = Rotation(y = marsAngle)) {
-            val marsMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.8f)
-            }
-            SphereNode(radius = 0.15f, materialInstance = marsMat, position = Position(x = 4f))
+            SphereNode(radius = 0.15f, color = Color.Red, roughness = 0.8f, position = Position(x = 4f))
         }
 
         // Sun light
@@ -1378,6 +1321,7 @@ fun ImageNodeScreen() {
   },
 
   "billboard-sprite": {
+    requirements: MODEL_PATH,
     title: "Billboard Sprite",
     description:
       "Images that always turn to the camera, with BillboardNode — for markers, icons, and info overlays in 3D space.",
@@ -1387,7 +1331,6 @@ fun ImageNodeScreen() {
     code: `@Composable
 fun BillboardSpriteScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     // The markers read its position: the scene must use the same camera.
     val cameraNode = rememberCameraNode(engine)
@@ -1409,7 +1352,6 @@ fun BillboardSpriteScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
         cameraNode = cameraNode,
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
@@ -1417,9 +1359,7 @@ fun BillboardSpriteScreen() {
         )
     ) {
         // A model with billboard markers above it
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1.0f)
 
         // Without a cameraPositionProvider, a BillboardNode never turns.
         BillboardNode(
@@ -1442,6 +1382,7 @@ fun BillboardSpriteScreen() {
   },
 
   "animation-state": {
+    requirements: MODEL_PATH,
     title: "Animation State Machine",
     description:
       "Reactive animation driven by Compose state — switch between Survey, Walk, and Run animations on a character model.",
@@ -1450,32 +1391,23 @@ fun BillboardSpriteScreen() {
       "Create a 3D scene with a character model that switches between Survey, Walk, and Run animations based on button clicks. Use animationName for state-driven animation.",
     code: `@Composable
 fun AnimationStateScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     var currentAnim by remember { mutableStateOf("Survey") }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 1f, z = 3f),
                 targetPosition = Position(0f, 0.8f, 0f)
             )
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1.5f,
-                    centerOrigin = Position(y = -1f),
-                    autoAnimate = false,
-                    animationName = currentAnim,
-                    animationLoop = true,
-                    animationSpeed = 1f
-                )
-            }
+            ModelNode(
+                "https://sceneview.dev/models/platforms/Fox.glb",
+                animationName = currentAnim,
+                scaleToUnits = 1.5f,
+                centerOrigin = Position(y = -1f),
+            )
         }
 
         // Animation controls
@@ -1503,6 +1435,7 @@ fun AnimationStateScreen() {
 
   "spring-animation": {
     title: "Spring Animation",
+    requirements: SHAPE_COLORS,
     description:
       "Smooth spring-based node animations using Compose animateFloatAsState with spring spec for natural motion.",
     tags: ["3d", "animation", "spring", "geometry"],
@@ -1511,7 +1444,6 @@ fun AnimationStateScreen() {
     code: `@Composable
 fun SpringAnimationScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var expanded by remember { mutableStateOf(false) }
 
     // Spring-animated positions
@@ -1542,39 +1474,27 @@ fun SpringAnimationScreen() {
             )
         ) {
             // Floor
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-            }
-            PlaneNode(size = Size(x = 8f, z = 8f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 8f, z = 8f), color = Color.DarkGray, roughness = 0.9f)
 
             // Spring-animated cube
-            val redMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Red, metallic = 0.2f, roughness = 0.4f)
-            }
             CubeNode(
                 size = Size(0.4f * uniformScale),
-                materialInstance = redMat,
+                color = Color.Red, metallic = 0.2f, roughness = 0.4f,
                 position = Position(x = cubeX, y = 0.3f * uniformScale, z = 0f)
             )
 
             // Spring-animated sphere
-            val blueMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Blue, metallic = 0.8f, roughness = 0.1f)
-            }
             SphereNode(
                 radius = 0.3f * uniformScale,
-                materialInstance = blueMat,
+                color = Color.Blue, metallic = 0.8f, roughness = 0.1f,
                 position = Position(x = 0f, y = sphereY, z = 0f)
             )
 
             // Spring-animated cylinder
-            val greenMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Green, metallic = 0.3f, roughness = 0.5f)
-            }
             CylinderNode(
                 radius = 0.2f * uniformScale,
                 height = 0.6f * uniformScale,
-                materialInstance = greenMat,
+                color = Color.Green, metallic = 0.3f, roughness = 0.5f,
                 position = Position(x = cylinderX, y = 0.3f * uniformScale, z = 0f)
             )
         }
@@ -1591,6 +1511,7 @@ fun SpringAnimationScreen() {
 
   "ar-surface-cursor": {
     title: "AR Tap-to-Place, several objects",
+    requirements: [...SHAPE_COLORS, ...MODEL_PATH],
     description:
       "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
     tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
@@ -1598,17 +1519,12 @@ fun SpringAnimationScreen() {
       "Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position.",
     code: `@Composable
 fun ARSurfaceCursorScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     val view = LocalView.current
     var placedAnchors by remember { mutableStateOf(listOf<Anchor>()) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
         planeRenderer = true,
         sessionConfiguration = { session, config ->
             config.depthMode = if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
@@ -1631,14 +1547,11 @@ fun ARSurfaceCursorScreen() {
         )
     ) {
         // Surface cursor — follows the center of the screen
-        val cursorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.White.copy(alpha = 0.6f))
-        }
         HitResultNode(xPx = view.width / 2f, yPx = view.height / 2f) {
             CylinderNode(
                 radius = 0.03f,
                 height = 0.005f,
-                materialInstance = cursorMat,
+                color = Color.White.copy(alpha = 0.6f),
                 // Not touchable, so a tap on the reticle still counts as empty space.
                 apply = { isTouchable = false }
             )
@@ -1649,13 +1562,11 @@ fun ARSurfaceCursorScreen() {
             key(anchor) {
                 // The anchor takes the drag and follows the planes; the model twists and pinches.
                 AnchorNode(anchor = anchor, apply = { isEditable = true }) {
-                    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
-                        ModelNode(
-                            modelInstance = instance,
-                            scaleToUnits = 0.5f,
-                            isEditable = true
-                        )
-                    }
+                    ModelNode(
+                        "https://sceneview.dev/models/platforms/SheenChair.glb",
+                        scaleToUnits = 0.5f,
+                        isEditable = true
+                    )
                 }
             }
         }

@@ -151,9 +151,8 @@ fun DebugModelViewer() {
    - Ensure good lighting — ARCore struggles in dim conditions.
 
 5. **Objects not appearing on tap?**
-   - Is the tap wired up? Use \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) … })\` on \`ARSceneView\`, not a raw \`ACTION_UP\` in \`onTouchEvent\` (that also fires when a drag or a pinch ends, and returning \`true\` swallows the model's gestures).
-   - Is \`latestFrame\` set? Keep it from \`onSessionUpdated = { _, frame -> latestFrame = frame }\`.
-   - Are you creating an anchor? Hit-test that ARCore \`Frame\` (\`latestFrame?.hitTest(event)\`), keep the first in-polygon \`com.google.ar.core.Plane\` hit and call \`createAnchorOrNull()\` on it (\`import io.github.sceneview.ar.arcore.createAnchorOrNull\`). The scene-level \`hitResult\` of \`onTouchEvent\` is a scene-node hit with no \`createAnchor()\`.
+   - Use \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\`. A confirmed tap can place on a tracked plane, never through a touchable node.
+   - Inspect \`hit.node\` and \`hit.planeHit\`. A decorative node can block the tap. Set \`isTouchable = false\` on it. A depth point or a paused plane cannot supply this anchor.
    - Is the model loaded? Check \`rememberModelInstance\` is not null.
 
 6. **Anchor drift / objects moving?**
@@ -334,7 +333,7 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws its black background and nothing else. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
 
-2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass \`stage = SceneStage.Studio\` (4.84). It does nothing beside \`environment\`, \`isOpaque\`, a light, \`cameraNode\` or \`cameraManipulator\`: there, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
+2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass \`stage = SceneStage.Studio\` (4.84). From 4.88 it stays with your own lights or camera. Before, \`environment\`, \`isOpaque\`, a light, \`cameraNode\` or \`cameraManipulator\` turned it off: there, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
 3. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 
@@ -433,10 +432,10 @@ SceneView(
 
 ### Tap-to-Place Not Working in AR
 
-1. Place from \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) … })\`, never from a raw \`ACTION_UP\` in \`onTouchEvent\`: that also fires at the end of every drag and pinch, and returning \`true\` there blocks the gesture detector.
-2. Ensure plane detection is enabled: \`planeFindingMode = HORIZONTAL_AND_VERTICAL\`.
-3. Plane renderer helps user see where planes are: \`planeRenderer = true\`.
-4. Create the anchor from an in-polygon ARCore plane hit: \`latestFrame?.hitTest(event)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()\` (\`latestFrame\` from \`onSessionUpdated\`; \`Plane\` is \`com.google.ar.core.Plane\`).
+1. Use \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\`. A raw \`ACTION_UP\` also fires at the end of a drag or pinch.
+2. Keep the default \`planeFindingMode\` or choose the orientation you need.
+3. Display the grid with \`planeRenderer = true\` to see detected planes.
+4. Check \`hit.planeHit\`. The camera and plane must be tracking, the tap inside the polygon and the plane within five meters.
 5. A reticle or other decoration under the finger makes \`node\` non-null: set \`isTouchable = false\` on it.
 
 ### Camera Orbit Not Working

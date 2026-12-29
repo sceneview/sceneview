@@ -53,7 +53,6 @@ import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -125,7 +124,6 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
 
     val context = LocalContext.current
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     val camera = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
 
@@ -256,10 +254,11 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 SceneView(
                     modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                     contentPadding = frame.contentPadding,
+                    // Not a SceneStage: its multisampling is paid on every overlapping point, and
+                    // a splat's edges are soft already.
                     surfaceType = SurfaceType.TextureSurface,
                     isOpaque = false,
                     engine = engine,
-                    materialLoader = materialLoader,
                     cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
                     cameraState = camera,
                     cameraManipulator = rememberCameraManipulator(
@@ -289,7 +288,6 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = demoSideScenePadding(),
                 engine = engine,
-                materialLoader = materialLoader,
                 cameraState = camera,
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = framing?.cameraPosition ?: DEFAULT_CAMERA_POSITION,

@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later.
+
 The flight starts by itself: the camera goes through three rings and stops facing the fourth. Drag the slider to pause midflight. Play resumes from there or replays the flight at the end.
 
 ```kotlin
@@ -33,17 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraPoseKeyframe
 import io.github.sceneview.camera.CameraPosePath
-import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
@@ -61,27 +60,18 @@ fun RingFlight() {
         })
     }
     val player = rememberCameraPathPlayer(path)
-    val engine = rememberEngine()
-    val camera = rememberCameraNode(engine) { applyPose(player.pose) }
-    val fly: (Long) -> Unit = { camera.applyPose(player.advanceFrame(it)) }
 
     Column(Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.weight(1f),
-            engine = engine,
-            cameraNode = camera,
-            cameraManipulator = null,
+            cameraPath = player,
             autoCenterContent = false,
-            // Your screen shows behind the rings.
-            surfaceType = SurfaceType.TextureSurface,
-            isOpaque = false,
-            onAnimationFrame = if (player.isPlaying) fly else null,
+            stage = SceneStage.Studio,
         ) {
-            val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
             for (ring in rings) {
                 TorusNode(
                     majorRadius = 0.32f, minorRadius = 0.035f, majorSegments = 96,
-                    materialInstance = gold, position = ring, rotation = Rotation(x = 90f),
+                    color = Color(0xFFFFB443), position = ring, rotation = Rotation(x = 90f),
                 )
             }
         }
@@ -90,7 +80,6 @@ fun RingFlight() {
             Slider(value = player.progress, onValueChange = { fraction ->
                 player.pause()
                 player.seekTo(fraction * player.durationSeconds)
-                camera.applyPose(player.pose)
             })
         }
     }
@@ -100,9 +89,10 @@ fun RingFlight() {
 ## How the flight works
 
 - Each `CameraPose` looks down the negative Z axis by default. The path curves through the stops two seconds apart. Move a ring and its keyframe moves with it.
-- `autoCenterContent = false` keeps the rings at their world coordinates. `cameraManipulator = null` gives the path control of the camera.
+- `autoCenterContent = false` keeps the rings at their world coordinates.
+- From 4.88, `cameraPath` holds the last pose so the slider still works. A paused seek redraws the view, then the scene can sleep.
+- For an intro followed by orbit controls, use `cameraPath = player.takeUnless { it.isFinished }`. The camera glides back to the previous orbit or, on a fresh stage, to the first framing.
 - `rememberCameraPathPlayer(path, autoPlay = false)` waits for the Play button.
-- `onAnimationFrame` drives playback. Setting it to `null` lets rendering stop when paused, so the slider applies the new pose directly.
 
 ---
 

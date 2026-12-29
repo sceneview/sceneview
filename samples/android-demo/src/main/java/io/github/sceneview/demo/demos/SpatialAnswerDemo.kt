@@ -23,19 +23,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.Config
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.ar.PlacementScene
 import io.github.sceneview.ar.PlacementController
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.node.AnchorNode as ARAnchorNode
-import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.R
-import io.github.sceneview.node.ContactShadowContext
 import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.ui.unit.dp
@@ -130,7 +127,6 @@ fun SpatialAnswer(spec: SpatialAnswerSpec, modifier: Modifier = Modifier) {
     }
     var inAR by rememberSaveable(spec) { mutableStateOf(false) }
     fun returnToCard() { inAR = false }
-    // The viewport stays outside a scrolling SurfaceView: Texture supports card clipping and scrolling.
     val locale = LocalConfiguration.current.locales[0]
     Card(modifier) {
         Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
@@ -231,23 +227,20 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
             ) { Text(stringResource(R.string.spatial_clear)) }
         }
     } else {
-        val dimensions = size ?: Size(1f)
-        val radius = maxOf(dimensions.x, dimensions.y, dimensions.z) * 1.9f
+        // The stage frames the object and its labels. The labels only read the camera position.
         val camera = rememberCameraNode(engine)
-        // A three-quarter view from slightly above, so the three dimension lines never cross.
-        val manipulator = remember(radius) {
-            createDefaultCameraManipulator(eyePosition = Position(radius * 0.95f, radius * 0.7f, radius * 1.15f),
-                targetPosition = Position(y = dimensions.y * 0.42f))
-        }
-        SceneView(modifier = modifier, surfaceType = SurfaceType.TextureSurface, engine = engine,
-            modelLoader = loader, materialLoader = materials, cameraNode = camera,
-            cameraManipulator = manipulator, autoCenterContent = false, isOpaque = false) {
-            // The object stands on the card, grounded by a soft contact shadow — no floor slab.
-            ContactShadow(
-                size = Size(x = dimensions.x * 1.6f, y = 0f, z = dimensions.z * 1.6f),
-                context = ContactShadowContext.Floor,
-            )
-            if (size != null) DimensionedObject(size, instance, fill, edge, { camera.worldPosition }, ar = false, label = spec.label)
+        SceneView(
+            modifier = modifier, engine = engine, modelLoader = loader, materialLoader = materials,
+            stage = SceneStage(groundShadow = false), cameraNode = camera,
+            framingPadding = 0.1f, // Fill the small card, so the labels stay easy to read.
+        ) {
+            if (size != null) {
+                // Only the object casts a shadow. The dimension lines and labels stay clear.
+                ContactShadow(size = Size(size.x * 1.6f, 0f, size.z * 1.6f))
+                DimensionedObject(
+                    size, instance, fill, edge, { camera.worldPosition }, ar = false, label = spec.label,
+                )
+            }
         }
         if (asset != null && instance == null) Text(stringResource(R.string.spatial_asset_loading))
     }
@@ -293,12 +286,10 @@ private fun SceneScope.DimensionedObject(
         h to Position(-w/2 - gap * 3.2f, h/2, d/2),
     )
     labels.forEach { (value, position) ->
-        // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
         val labelText = formatMeasureLength(value, LocalLocale.current.platformLocale)
-        val labelFontSize = if (labelText.length > 8) 68f else 84f
-        TextNode(text = labelText, fontSize = labelFontSize, position = position,
-            widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
-            textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
+        TextNode(text = labelText, position = position,
+            maxWidth = annotationScale * 0.32f, height = annotationScale * 0.08f,
+            color = colors.onPrimary, backgroundColor = colors.primary, cameraPositionProvider = camera)
     }
 }
 

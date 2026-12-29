@@ -156,9 +156,7 @@ ARSceneView(
             }
         }
     },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
-    ),
+    onTap = { if (ready) captureRequested = true },
 )
 answer?.let { Text(it) }
 ```
@@ -182,8 +180,8 @@ per emission for a live "typing" card. The reference demo streams, and its
 question is a free-form user field (blank falls back to the default prompt).
 
 World-anchored variant: pin each answer where the user tapped instead of
-stacking them in a screen overlay. Hit-test the tap against the latest frame,
-anchor the hit, and render the card on a `ViewNode` under an `AnchorNode`:
+stacking them in a screen overlay. From 4.88 use `onTap` to anchor the card on an upward-facing
+plane. Other taps keep the screen card.
 
 ```kotlin
 class AnswerPanel(val id: Int, val anchor: Anchor) {
@@ -193,33 +191,23 @@ class AnswerPanel(val id: Int, val anchor: Anchor) {
 @Composable
 fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
     val panels = remember { mutableStateListOf<AnswerPanel>() }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var nextId by remember { mutableIntStateOf(0) }
 
     ARSceneView(
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            latestFrame = frame.takeIf { it.camera.trackingState == TrackingState.TRACKING }
-        },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, _ ->
-                // On a horizontal plane, local +Y lifts the card above the hit.
-                val hit = latestFrame?.hitTest(event)?.firstOrNull { result ->
-                    val t = result.trackable
-                    t.trackingState == TrackingState.TRACKING &&
-                        (t is Point || (t is Plane &&
-                            t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                            t.isPoseInPolygon(result.hitPose)))
-                }
-                val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
-                if (panel != null) {
-                    if (panels.size == 4) panels.removeAt(0)
-                    panels += panel
-                }
-                // Stream the answer into panel.text, or show it on screen if panel is null.
-                onAsk(panel)
+        onSessionFailure = { panels.clear() },
+        onTap = { hit ->
+            // The local Y axis lifts a card above a floor or table.
+            val plane = hit.planeHit?.trackable as? Plane
+            val panel = if (plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+            } else null
+            if (panel != null) {
+                if (panels.size == 4) panels.removeAt(0)
+                panels += panel
             }
-        ),
+            // Stream into panel.text, or show the answer on screen on a miss.
+            onAsk(panel)
+        },
     ) {
         panels.forEach { panel ->
             key(panel.id) {
@@ -249,16 +237,10 @@ recipe (one-shot + composited + streamed + world-anchored variants):
 ```kotlin
 @Composable
 fun ProceduralScene() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.4f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        CubeNode(size = Size(0.5f), materialInstance = material)
-        SphereNode(radius = 0.3f, materialInstance = material, position = Position(x = 1f))
-        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = material, position = Position(x = -1f))
+    SceneView {
+        CubeNode(size = Size(0.5f), color = Color.Gray)
+        SphereNode(radius = 0.3f, color = Color.Red, position = Position(x = 1f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Blue, position = Position(x = -1f))
     }
 }
 ```
@@ -336,8 +318,8 @@ the card's resting world orientation and it turns away as you orbit.
 
 ### Animated model with pause and resume
 
-Select one looping clip at speed 1. This is the Android `animated-model` recipe.
-Fox is hosted by SceneView (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
+From 4.88, keep the same clip name and change its speed. This is the Android `animated-model` recipe.
+Fox is hosted by SceneView (CC BY 4.0, PixelMannen, tomkranis, AsoboStudio and scurest).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -354,7 +336,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -365,10 +346,7 @@ fun AnimatedModelViewer() {
     val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
-    val clip = 1 // Walk (Survey = 0, Run = 2)
-    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
     var isPlaying by remember(model) { mutableStateOf(true) }
-    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
@@ -376,46 +354,19 @@ fun AnimatedModelViewer() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.0f,
-                    autoAnimate = false,
-                    apply = {
-                        nodeRef[0] = this
-                        playAnimation(clip)
-                    },
+                    animationName = "Walk",
+                    animationSpeed = if (isPlaying) 1f else 0f,
                 )
             }
         }
         Button(
             enabled = model != null,
-            onClick = {
-                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
-                if (isPlaying) {
-                    val playing = node.playingAnimations[clip] ?: return@Button
-                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
-                    pauseAt(node, clip, pausedSeconds)
-                } else {
-                    resumeFrom(node, clip, pausedSeconds)
-                }
-                isPlaying = !isPlaying
-            },
+            onClick = { isPlaying = !isPlaying },
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) {
             Text(if (isPlaying) "Pause" else "Play")
         }
     }
-}
-
-// Single looping clip at normal speed. Call on the main thread.
-private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    node.playingAnimations.clear()
-    node.animator.applyAnimation(clip, seconds)
-    node.animator.updateBoneMatrices()
-    node.requestRender()
-}
-
-private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
-    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
-    node.requestRender()
 }
 ```
 
@@ -438,29 +389,39 @@ fun MultiModelScene() {
 
 ### Render a model thumbnail to a Bitmap (no visible view)
 
+On Android 4.88, import `io.github.sceneview.snapshot.ModelThumbnail`. Use it anywhere in Compose,
+outside the scene block. In a grid, each cell can call it directly.
+
 ```kotlin
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import io.github.sceneview.snapshot.ModelSnapshot
 import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
-// A library grid: every cell asks at once, the snapshot renders them one after the other.
-val paths = listOf("models/helmet.glb", "models/chair.glb", "models/lamp.glb")
-val engine = rememberEngine()
-val snapshot = rememberModelSnapshot(engine)          // one per screen: one queue, one cache
-LazyVerticalGrid(columns = GridCells.Adaptive(96.dp)) {
-    items(paths) { path ->
-        when (val thumbnail = rememberModelThumbnail(snapshot, path, size = 96.dp)) {
-            is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, contentDescription = null)
-            is ModelThumbnailState.Failed -> Text("No preview")   // reason: thumbnail.reason
-            ModelThumbnailState.Loading -> CircularProgressIndicator()
-        }
-    }
-}
+@Composable fun ModelThumbnail(
+    fileLocation: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    options: ModelSnapshotOptions = ModelSnapshotOptions(),
+    snapshot: ModelSnapshot? = null,
+    onState: ((ModelThumbnailState) -> Unit)? = null,
+    loading: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+)
+```
+
+```kotlin
+import androidx.compose.foundation.layout.size
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
+import io.github.sceneview.snapshot.rememberModelSnapshot
+
+ModelThumbnail("models/chair.glb", contentDescription = "Chair", Modifier.size(120.dp))
+
+// Optional, above the grid, when the screen already has an engine and loader.
+val shots = rememberModelSnapshot(engine, modelLoader = modelLoader)
+ModelThumbnail("models/lamp.glb", "Lamp", snapshot = shots,
+    loading = { CircularProgressIndicator() }, error = { Text("No preview") })
 
 // Without Compose: a suspend call, from any coroutine (a ViewModel's, a worker's).
 suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
@@ -473,7 +434,9 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 ```
 
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
-- **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
+- **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
+- **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
+- **Framing is automatic.** The thumbnail fits static mesh shapes when available and falls back to the rest box. It fits only the requested angle (`yawDegrees` and `pitchDegrees`, default 30° and 20°), with `padding` on each side (default 8%) and a 40 mm lens by default.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
 - **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
@@ -496,9 +459,7 @@ fun InteractiveModel() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, node -> selectedNode = node?.name }
-        )
+        onTap = { hit -> selectedNode = hit.node?.name },
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, isEditable = true, apply = {
@@ -590,29 +551,20 @@ every mobile backend rasterizes at one device pixel with no width control — in
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.catmullRomSpline
-import io.github.sceneview.math.colorOf
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
+import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun LinesAndPaths() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // IBL, so the strokes are lit rather than flat silhouettes.
-    rememberEnvironmentLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(r = 0.64f, g = 0.76f, b = 1f))
-    }
-
+    val blue = Color(0.64f, 0.76f, 1f)
     // Control points — a closed ring lifted out of plane.
     val controls = remember {
         List(8) { i ->
@@ -627,10 +579,14 @@ fun LinesAndPaths() {
         catmullRomSpline(padded, segments = 24).dropLast(1)
     }
 
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        TubeNode(points = route, radius = 0.008f, closed = true, materialInstance = material)
-        // The point set itself — lit spheres, not GL points.
-        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = material) }
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        TubeNode(points = route, radius = 0.008f, closed = true, color = blue)
+        // For long lists, share a single fixed material. Declare cleanup before its nodes.
+        val paint = remember(materialLoader) { materialLoader.createColorInstance(blue) }
+        DisposableEffect(paint) {
+            onDispose { materialLoader.destroyMaterialInstance(paint) }
+        }
+        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = paint) }
     }
 }
 ```

@@ -18,6 +18,15 @@ describe("surfaceIndex", () => {
     for (const name of ["ModelNode", "AnchorNode", "CubeNode"]) expect(words.has(name)).toBe(true);
   });
 
+  it("places annotations inside a model and keeps them out of the scene root", async () => {
+    const index = surfaceIndex();
+    expect(index).toMatch(/Inside ModelNode .*Hotspot/);
+    expect(index).not.toMatch(/Scene block, no import: .*Hotspot/);
+    const answer = await dispatchTool("get_api_surface", { name: "Hotspot" });
+    expect(answer.content[0].text).toContain("ModelScope");
+    expect(answer.content[0].text).toMatch(/fun Hotspot\(\s*position:\s*Position/);
+  });
+
   it("holds the signatures a first screen needs, 3D and AR", () => {
     for (const declaration of [
       "@Composable fun SceneView(",
@@ -59,6 +68,30 @@ describe("withoutOlderOverloads", () => {
 });
 
 describe("choices", () => {
+  it("shows each file signature and the failure payload alongside the release snapshot", async () => {
+    const text = async (name: string) =>
+      (await dispatchTool("get_api_surface", { name })).content[0].text;
+    expect(await text("ModelNode")).toMatch(
+      /fun ModelNode\(fileLocation:String,.*animationName:.*onPartTap:.*apply:.*onState:.*content:/
+    );
+    expect(await text("SplatNode")).toContain("SplatNode(fileLocation:String");
+    expect((await text("ModelNode")).match(/fun ModelNode\(.*content:.*ModelScope/g)).toHaveLength(
+      2
+    );
+    expect(await text("SplatNode")).toContain("SplatNode(cloud, centerOrigin = Position(0f))");
+    expect(await text("ModelNode")).toContain("is AssetLoadState.Failed");
+    expect(await text("AutoPlacementScene")).toContain("Automatic sizing (null)");
+    expect(await text("AutoPlacementScene")).toMatch(
+      /fun AutoPlacementScene\(fileLocation:String,.*onState:.*content:.*ModelScope/
+    );
+    expect(await text("AssetLoadState")).toContain("class Failed(val error:Throwable)");
+    expect(choiceForms("AssetLoadState").sort()).toEqual([
+      "AssetLoadState.Available",
+      "AssetLoadState.Failed(error:Throwable)",
+      "AssetLoadState.Loading",
+    ]);
+  });
+
   it("lists what an enum or a sealed type offers", () => {
     expect(choicesOf("SurfaceType")).toEqual(["Surface", "TextureSurface"]);
     expect(choicesOf("PlacementSize").sort()).toEqual(["FitInto", "RealWorld"]);
@@ -89,7 +122,7 @@ describe("packageAnswer", () => {
     for (const pkg of packageNames()) {
       const text = packageAnswer(pkg);
       expect(text, pkg).toContain(`package ${pkg}`);
-      expect((text ?? "").length, pkg).toBeLessThan(27_000);
+      expect((text ?? "").length, pkg).toBeLessThan(32_000);
     }
   });
 

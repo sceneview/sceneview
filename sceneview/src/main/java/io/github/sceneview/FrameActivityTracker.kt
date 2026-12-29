@@ -113,6 +113,26 @@ internal class FrameActivityTracker<T : Any>(private val access: Access<T>) {
             return false
         }
 
+    /**
+     * All content nodes, including children hidden from the activity check by a custom
+     * isFrameActive override. Only those subtrees need a walk, and only at overlay sampling
+     * time. An object held under two parents or also attached as a root still counts once.
+     */
+    val nodeCount: Int
+        get() = synchronized(lock) {
+            val opaque = (snapshot ?: buildSnapshot()).opaque
+            if (opaque.isEmpty()) return tracked.size
+            val extra = IdentityHashMap<T, Unit>()
+            fun visit(node: T) {
+                if (node !in tracked && extra.put(node, Unit) == null) {
+                    access.children(node).forEach(::visit)
+                }
+            }
+            @Suppress("UNCHECKED_CAST")
+            for (root in opaque) access.children(root as T).forEach(::visit)
+            tracked.size + extra.size
+        }
+
     /** Number of nodes [hasActiveNodes] asks. Exposed for the cost tests. */
     val candidateCount: Int get() = synchronized(lock) { candidates.size }
 

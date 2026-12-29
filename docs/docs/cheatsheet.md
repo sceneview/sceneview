@@ -67,8 +67,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
+    onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // 4.88
     onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, node -> },
         onDoubleTap = { event, node -> },
         onLongPress = { event, node -> }
     ),
@@ -79,22 +79,32 @@ SceneView(
 }
 ```
 
+**[Fly the camera](recipes/camera-path.md) (4.88).** Use `val player = rememberCameraPathPlayer(path)`
+and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws the view.
+Use `cameraPath = player.takeUnless { it.isFinished }` to glide back to orbit controls after an intro.
+
+**[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+`view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
+`null` on a miss in 3D or AR. For a centered 3D sketch use `through = Position()`.
+
 ### Put a model in your screen
 
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f)
-    }
+    ModelNode("models/chair.glb", scaleToUnits = 1f) // from 4.88
 }
 ```
+
+The path also accepts `animationName`, `animationSpeed`, `animationLoop`, `onPartTap` and `apply`. A trailing block adds children. Pass `onState` by name for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear any indicator when removing the node. Canceled loads send no final event.
+
+For earlier versions or access to the instance, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
 
 Your background shows behind the model, a soft shadow lies under it, and the camera starts
 three-quarters above it. Without `stage`, the scene is opaque black, front-on.
 
-The stage steps aside, without a message, when the call passes `environment`, `isOpaque`,
-`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`. Then use the parts:
-`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`, and `ShadowGround()` in the scene.
+From 4.88, a light, an environment or a camera of your own replaces that part and keeps the rest.
+Before, any of them turned the stage off. If the scene has its own floor, write
+`SceneStage(groundShadow = false)`.
 If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
 
 ### Change the visible area without resizing
@@ -129,6 +139,10 @@ Android options.
 ---
 
 ## Automatic placement (recommended)
+
+From **4.88**, import `io.github.sceneview.ar.AutoPlacementScene` and call
+`AutoPlacementScene("models/chair.glb")`. Attach a note with `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`. Use the full form below for custom session
+settings, exposure, walls or earlier versions.
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking
 are ready. The default `SURFACE` flow checks the center ray and visible plane centers
@@ -349,7 +363,7 @@ ARSceneView(
         }
     },
     // Return true only to consume the event: it then never reaches the nodes' gestures nor
-    // onGestureListener. For a custom tap-driven flow, use onSingleTapConfirmed.
+    // onGestureListener. For tap placement in 4.88 use ARSceneView(onTap = { hit -> … }).
     onTouchEvent = { event, hitResult -> false }
 ) {
     // ARSceneScope — declare AR nodes here
@@ -439,26 +453,30 @@ The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark ca
 
 ## Node types — 3D
 
+From 4.88, `SphereNode(color = Color.Red)` takes `androidx.compose.ui.graphics.Color`.
+Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for custom materials.
+
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
-| `CubeNode` | `size: Size`, `materialInstance` |
-| `SphereNode` | `radius: Float`, `materialInstance` |
-| `CylinderNode` | `radius`, `height`, `materialInstance` |
-| `PlaneNode` | `size: Size`, `materialInstance` |
-| `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
+| `ModelNode` | `fileLocation` (4.88) or `modelInstance`, `autoAnimate`, `animationName`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `scale`, `isVisible`, `isEditable`, `onPartTap`, `apply`, `onState` (path only), `content` |
+| `SplatNode` | `fileLocation` (4.88) centers the subject. For the same framing with `splatCloud` set `centerOrigin = Position(0f)`. |
+| `CubeNode` | `size: Size`, `color` |
+| `SphereNode` | `radius: Float`, `color` |
+| `CylinderNode` | `radius`, `height`, `color` |
+| `PlaneNode` | `size: Size`, `color` |
+| `LightNode` | `LightNode(color = Color.Red)` (directional from 4.88), `type`, `intensity`, `apply = { castShadows(true) }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
 | `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
-| `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
+| `TextNode` | `text`, `color`, `height`, `maxWidth`, `backgroundColor`, `typeface`, `rotation`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
-| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `materialInstance`: a line with a width |
+| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `color`: a line with a width |
 | `LineNode`, `PathNode` | 1-pixel hairlines, almost invisible on a phone: debugging only |
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
-| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `materialInstance` (from 4.86) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (lit with normals) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
@@ -543,9 +561,6 @@ modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
 val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
 val environment = hdr ?: rememberEnvironment(environmentLoader)
-
-// Material
-materialLoader.createColorInstance(Color.Red)
 ```
 
 ### Custom 3D content
@@ -557,14 +572,14 @@ export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ```kotlin
 import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
 // @OptIn(ExperimentalSceneViewApi::class)
-val snapshot = rememberModelSnapshot(engine)                  // one per screen: queue + cache
-val thumb = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
-thumb.bitmapOrNull()?.let { Image(it, contentDescription = null) }   // Loading / Ready / Failed
+ModelThumbnail("models/file.glb", contentDescription = "Chair") // Android 4.88
 
+// To export a bitmap
+val snapshot = rememberModelSnapshot(engine)
 LaunchedEffect(snapshot) {
     val bitmap: Bitmap? = snapshot.snapshot(
         "models/file.glb",
@@ -574,10 +589,15 @@ LaunchedEffect(snapshot) {
 }
 ```
 
-Framed whole on its bounding box, three-quarter view from slightly above, transparent
-background. Requests render one model at a time; each costs the main thread a model load
-(texture upload included), so a grid drops frames while it fills. Results are cached;
-failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Failed(reason)`.
+The image has a transparent background and a three-quarter view from slightly above.
+Cells share a renderer and cache. Pass `loading` and `error` to replace the placeholders.
+Requests render one model at a time. Texture uploads can still drop frames as a grid fills.
+
+### Frame stats (Android 4.88)
+
+With the same opt-in, put [`DebugOverlay()`](recipes/debug-overlay.md) in `SceneView` or
+`ARSceneView`. It counts descendants, shows `idle` when presentations stop and leaves
+your frame callbacks alone.
 
 ---
 
@@ -647,7 +667,7 @@ allows `https://sceneview.dev`.
 
 | Feature | Android | Web (`sceneview-web`) |
 |---|---|---|
-| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Spatial audio** | [`SpatialAudioNode(source = …)`](recipes/spatial-audio.md) listens from the 3D or AR camera and pauses with the screen (4.88) | Not in the npm package: use the browser's Web Audio API |
 | **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---

@@ -181,39 +181,71 @@ internal class ModelPartPicking(private val node: ModelNode) {
 
     val parts: List<ModelPart> = renderables.flatMap { it.parts }
 
-    /** Where everything drawn is now, for a [pick] to come: the world matrix of each entity it reads. */
-    fun pose(): Map<Int, FloatArray> {
-        val joints = (0 until node.modelInstance.skinCount).flatMap { node.modelInstance.getJointsAt(it).asList() }
-        return (renderables.map { it.node.entity } + joints).associateWith { worldMatrix(it, emptyMap()) }
+    /** While the file is read, the app can hide a mesh, change its material or replace its
+     * geometry. A hidden mesh can also be a joint, so its matrix alone cannot tell us visibility. */
+    class Pose(
+        val matrices: Map<Int, FloatArray>,
+        val joints: List<IntArray>,
+        val visible: Map<Int, Mesh>,
+    )
+
+    class Mesh(val original: Boolean, val box: DoubleArray, val singleSided: BooleanArray)
+
+    fun pose(): Pose {
+        val joints = List(node.modelInstance.skinCount) { node.modelInstance.getJointsAt(it) }
+        val visible = renderables.filter { it.node.isVisible }.associate {
+            val mesh = it.node
+            mesh.entity to Mesh(
+                mesh.hasModelGeometry, mesh.box(), BooleanArray(it.parts.size) { i -> mesh.isSingleSided(i) },
+            )
+        }
+        val entities = visible.keys + joints.flatMap { it.asList() }
+        return Pose(entities.associateWith { worldMatrix(it, null) }, joints, visible)
     }
 
-    /** What [ray] picks, if anything before [maxDistance], where the model is now or was in [pose]. */
-    fun pick(ray: PickRay, maxDistance: Double, pose: Map<Int, FloatArray>): PartPicker<ModelPart> {
+    /** What [ray] picks before [maxDistance]. Occlusion needs any triangle, a tap needs the closest. */
+    fun pick(
+        ray: PickRay,
+        maxDistance: Double,
+        pose: Pose? = null,
+        anyHit: Boolean = false,
+    ): PartPicker<ModelPart> {
         // Asked each time: a part the app keeps must not keep the triangles of a destroyed model.
         val model = PickGeometries[node.model]
         val picker = PartPicker<ModelPart>(maxDistance)
         val skins = HashMap<Int, FloatArray>()
         for (renderable in renderables) {
-            if (!renderable.node.isVisible) continue
-            val world = worldMatrix(renderable.node.entity, pose)
-            val geometry = renderable.position?.takeIf { renderable.node.hasModelGeometry }
+            val entity = renderable.node.entity
+            val held = pose?.visible?.get(entity)
+            if (held == null && (pose != null || !renderable.node.isVisible)) continue
+            val world = worldMatrix(entity, pose)
+            val geometry = renderable.position?.takeIf { held?.original ?: renderable.node.hasModelGeometry }
                 ?.let { model?.nodes?.getOrNull(it) }
-            val joints = geometry?.skin?.takeIf { it in 0 until node.modelInstance.skinCount }
+            val joints = geometry?.skin?.takeIf { it in 0 until (pose?.joints?.size ?: node.modelInstance.skinCount) }
                 ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin), pose) } }
             for (part in renderable.parts) {
                 val shape = if (geometry == null) null else geometry.shapes.getOrNull(part.primitiveIndex) ?: continue
                 if (shape?.isSurface == false) continue
                 val mesh = shape?.mesh
                 if (mesh != null) {
+                    // A button can query the same model every frame. Reject a rigid primitive
+                    // outside the segment before reading its material or walking its triangles.
+                    if (anyHit && joints == null && shape.box != null &&
+                        (ray.into(world)?.boxEntry(shape.box) ?: PickMesh.MISS) >= maxDistance
+                    ) continue
                     val distance = if (joints != null && mesh.isSkinned) {
                         mesh.distanceSkinned(ray, joints, picker.reach)
                     } else {
-                        mesh.distance(ray, world, renderable.node.isSingleSided(part.primitiveIndex), picker.reach)
+                        val singleSided = held?.singleSided?.get(part.primitiveIndex)
+                            ?: renderable.node.isSingleSided(part.primitiveIndex)
+                        mesh.distance(ray, world, singleSided, picker.reach)
                     }
                     picker.addTriangle(part, distance)
-                } else {
-                    picker.addBox(part, shape?.box ?: renderable.node.box(), ray, joints ?: world)
+                } else if (!anyHit) {
+                    // A box is a guess: good enough for a tap, not to hide what is drawn.
+                    picker.addBox(part, shape?.box ?: held?.box ?: renderable.node.box(), ray, joints ?: world)
                 }
+                if (anyHit && picker.part != null) return picker
             }
         }
         return picker
@@ -237,11 +269,12 @@ internal class ModelPartPicking(private val node: ModelNode) {
         }
     }
 
-    private fun worldMatrix(entity: Int, pose: Map<Int, FloatArray>): FloatArray =
-        pose[entity] ?: node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
+    private fun worldMatrix(entity: Int, pose: Pose?): FloatArray =
+        pose?.matrices?.getValue(entity)
+            ?: node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
 
-    private fun jointMatrices(skin: Int, inverseBinds: FloatArray?, pose: Map<Int, FloatArray>): FloatArray {
-        val joints = node.modelInstance.getJointsAt(skin)
+    private fun jointMatrices(skin: Int, inverseBinds: FloatArray?, pose: Pose?): FloatArray {
+        val joints = pose?.joints?.get(skin) ?: node.modelInstance.getJointsAt(skin)
         val worlds = FloatArray(joints.size * 16)
         joints.forEachIndexed { index, joint -> worldMatrix(joint, pose).copyInto(worlds, index * 16) }
         return PickMesh.jointMatrices(worlds, inverseBinds)

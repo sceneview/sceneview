@@ -419,17 +419,15 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),
     environment = rememberEnvironment(environmentLoader)
 ) {
-    // ─ nodes go here ─
-    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1f)
-    }
+    // From 4.88, use the loader above directly from the scene.
+    ModelNode("models/helmet.glb", scaleToUnits = 1f)
 }
 ```
 
 **Gotchas**
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
-- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
+- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint. Pass another camera later to change the view: from 4.88, gestures move the camera on screen, and each one keeps its own orbit. Remember each of them, and give two scenes on screen a camera each.
 - `mainLightNode` defaults to a shadow-casting directional light, and `environment` to a neutral IBL. The default `fillLightNode` is directional too: it counts only when `mainLightNode = null` ([one directional light at a time](#lightnode)). PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
 - From 4.87, [`ViewNode`](#viewnode) shares a window automatically. Use `viewNodeWindowManager` only to supply your own.
 
@@ -504,12 +502,23 @@ instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
 
 ## materialLoader
 
+For a colored shape in `SceneView` or `ARSceneView` from 4.88, pass a Compose color.
+
 ```kotlin
-val redMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(Color(1f, 0f, 0f, 1f))
-}
-CubeNode(materialInstance = redMaterial)
+import androidx.compose.ui.graphics.Color
+
+SphereNode(color = Color.Red)
 ```
+
+`SphereNode()` draws a shaded light gray sphere. `Color.Unspecified` gives the same gray.
+`LineNode` and `PathNode` are unlit. `GeometryNode` is lit whenever its mesh has normals.
+
+Change `color`, `metallic` or `roughness` from state. The scene wakes and keeps the mesh.
+SceneView owns the material and releases it on exit. Read `node.materialInstance` again after
+switching between opaque and translucent or adding or removing normals. The previous instance is destroyed.
+
+For a shared or custom material, replace the color and finish with `materialInstance: MaterialInstance?`.
+An explicit `materialInstance = null` starts with flat gray and keeps the current material on update.
 
 Common factory methods on `MaterialLoader`:
 
@@ -521,7 +530,7 @@ Common factory methods on `MaterialLoader`:
 | `createImageInstance(imageTexture, sampler)` | Unlit image on a quad |
 | `createVideoInstance(videoTexture, chromaKeyColor?)` | Video texture, optional chroma key |
 
-**Gotcha:** material instances are owned by the `MaterialLoader` and destroyed when the composable tree disposes. Don't cache them across `SceneView` recompositions — use `remember(materialLoader)`.
+If you supply an instance, release it with `materialLoader.destroyMaterialInstance(instance)` after its last node stops using it. The loader releases any remaining instances on disposal.
 
 ---
 
@@ -589,24 +598,20 @@ Key consequences:
 
 ## Node
 
-Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `TextNode`).
+Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `BillboardNode`).
 
 <p class="sv-no-preview-note">No standalone preview capture: <code>Node</code> has no mesh of its own and is only visible when it wraps child nodes.</p>
 
 ```kotlin
-val cyan = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.Cyan)
-}
-
 Node(
     position = Position(0f, 0.5f, -2f),
     rotation = Rotation(y = 35f)
 ) {
-    CubeNode(size = Size(0.4f), materialInstance = cyan)
+    CubeNode(size = Size(0.4f), color = Color.Cyan)
     SphereNode(
         radius = 0.25f,
         position = Position(y = 0.5f),
-        materialInstance = cyan
+        color = Color.Cyan
     )
 }
 ```
@@ -629,11 +634,41 @@ fun Node(
 
 ## ModelNode
 
-glTF/GLB models with optional animation playback.
+From 4.88, `SceneView { ModelNode("models/chair.glb") }` loads an asset, absolute file path, file or content URI, or HTTP(S) URL. The same call works inside `ARSceneView` and `AnchorNode`. For automatic placement, use `AutoPlacementScene("models/chair.glb")`.
+
+Change the path in place to keep the current model while the next file loads and if it fails. Each call owns one instance and releases it on exit. Copies share the HTTP download. There is no placeholder. Failures go to Logcat.
+
+The previous model keeps its `scaleToUnits`, `centerOrigin`, animation and `apply` settings. It still responds to changes in `position`, `rotation`, `scale`, `isVisible` and `isEditable`. As usual, `scaleToUnits` takes precedence over `scale`. Turning or hiding the model preserves the size the user set with a pinch.
+
+Its children and notes disappear and part taps stop until the next model loads. Put a stand, light or panel that belongs to the scene alongside `ModelNode` under a common `Node`. `onState` follows the requested file throughout.
+
+Pass `onState = { status = it }` to receive `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `is AssetLoadState.Failed` with `error`. Use an `else` branch in a `when` expression. Clear any screen indicator when removing the node because a canceled request has no final callback. `Available` means the node can use the file. For texture progress, use `rememberModelLoadState`.
+
+Both forms take `animationName`, `onPartTap` and `apply`. The trailing lambda declares children in a `ModelScope`. It extends `NodeScope`, so your existing extensions and child blocks still work. Before 4.88 or to share the instance with the rest of the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ### Signature
 
 ```kotlin
+// From 4.88
+fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    animationName: String? = null,
+    animationLoop: Boolean = true,
+    animationSpeed: Float = 1f,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null
+)
+
 fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -649,13 +684,13 @@ fun ModelNode(
     isEditable: Boolean = false,
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
 
-Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `scaleToUnits`, `centerOrigin`.
 
-`autoAnimate`, `scaleToUnits`, and `centerOrigin` are construction settings; `animationLoop` and `animationSpeed` are sampled when `animationName` starts a named animation.
+`autoAnimate`, `scaleToUnits`, and `centerOrigin` apply on creation. A named clip reads `animationLoop` when it starts. From 4.88, changing `animationSpeed` keeps the current pose. Use `0f` to pause, `1f` to resume, or `-1f` to play backward.
 
 ### How big is the model when playback starts?
 
@@ -700,47 +735,91 @@ on `scaleToUnits` there. Nothing else reads this box.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val statue = rememberModelInstance(
-    modelLoader,
-    "models/polyhaven_gothic_statue.glb"
+// From 4.88
+ModelNode(
+    "models/polyhaven_gothic_statue.glb",
+    scaleToUnits = 1.7f,
+    centerOrigin = Position(y = -1f)
 )
-
-statue?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1.7f,
-        centerOrigin = Position(y = -1f)
-    )
-}
 ```
 
 </div>
 </div>
 
-Drive animations reactively by state (`autoAnimate = false`):
+From 4.88, keep the same path to change clips, tint a material on creation and highlight the part you tap. The clip names must match your file.
 
 ```kotlin
-val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
-var walking by remember { mutableStateOf(false) }
+import androidx.compose.ui.graphics.Color
 
-instance?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1f,
-        autoAnimate = false,
-        animationName = if (walking) "Walk" else "Idle",
-        position = Position(0f, 0f, -2f)
-    )
-}
+var walking by remember { mutableStateOf(false) }
+ModelNode(
+    "models/robot.glb",
+    animationName = if (walking) "Walk" else "Idle",
+    scaleToUnits = 1f,
+    onPartTap = {
+        walking = !walking
+        it.part.setColor(Color.Red)
+    },
+    apply = {
+        parts.filter { it.materialName == "Body" }.forEach { it.setColor(Color.Blue, keepTexture = true) }
+    },
+)
 ```
 
 ### Gotchas
 
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
-- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
+- **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` picks the origin of the node:** a point of the bounding box, `-1..1` per axis, `0` being its center. `Position(0f, 0f, 0f)` centers the model on its node, `Position(0f, -1f, 0f)` stands it there, `null` keeps the pivot of the file. Since 4.85, that point is the origin of the node: `rotation`, `scale` and two fingers turn and scale the model about it, and `position` says where it goes, with nothing added. Read once, when the node is created, like `scaleToUnits`. Up to 4.84 the node itself was moved: see [Migration](migration.md).
 - **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
-- **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
+- **`autoAnimate` applies only at creation.** Set it to `false` to start with a still model when `animationName` is `null`. From 4.88, switching to `"Walk"` stops the other automatic clips. Returning to `null` stops the named clip without restarting the others. Other clips started explicitly with `playAnimation` keep playing.
+- **Pause and resume an existing clip** with `node.setAnimationSpeed(clip, 0f)` and `node.setAnimationSpeed(clip, 1f)`. Editing `node.playingAnimations[clip]?.speed` has the same effect. Calling `playAnimation` again restarts the clip at the speed you pass, and `animationSpeed` no longer drives it.
+
+---
+
+## Hotspot
+
+From 4.88 on Android, add a point of interest directly inside a `ModelNode` in
+`SceneView` or `ARSceneView`, or in the trailing block of `AutoPlacementScene(path)`. A tap opens a note next to the button, or runs
+your code if you pass `onClick`. The target stays 48 dp across when you zoom, and TalkBack reads its text.
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+    ModelNode(url, scaleToUnits = 1f) {
+        Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
+    }
+}
+```
+
+```kotlin
+@Composable fun Hotspot(
+    position: Position,
+    text: String,
+    number: Int? = null,                    // a plain dot without it
+    part: String? = null,
+    onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
+)
+```
+
+- `position` is local to the model, before centering and scaling. With `part`, it is local
+  to the uniquely named glTF node. It follows that node's animation, including a named joint.
+  Skinning and morphs can move individual vertices away from the point.
+- `onOpenChange` runs when the note opens and when it closes, whatever closed it. To select the
+  part as its note opens, write `onOpenChange = { open -> if (open) select("Crown") }`. Tap the button
+  or note to close it. The note stays inside `contentPadding`. The button leaves the screen and
+  TalkBack when the model hides the point or the 48 dp target no longer fits, and an open note
+  comes back with it.
+- `onClick` takes the place of the note: `Hotspot(position, "Crown", onClick = { showSheet = true })`.
+  `text` is then only what TalkBack reads. For a price or a name in plain sight, declare a
+  [TextNode](#textnode) away from the point, which the dot covers: `TextNode("$129", position = position + Position(y = 0.3f))`.
+- Occlusion uses this model's own triangles, including glass. Other objects and AR depth do
+  not hide it. A Draco or meshopt file has no triangles to read: the button stays in front, and
+  Logcat says so. On a translucent surface,
+  choose `SurfaceType.TextureSurface` so Compose draws on top.
+
+[Find coordinates by touching the model and copy a complete screen](recipes/hotspots.md).
 
 ---
 
@@ -759,25 +838,30 @@ Hardware-instanced 3D Gaussian splat renderer for `.spz`, INRIA `.ply`, and `.sp
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val cloud = rememberSplatCloud(
-    "splats/raccoon_family.spz"
-)
-
-cloud?.let {
-    SplatNode(
-        splatCloud = it,
-        splatCount = it.count,
-        position = Position(0f, 0f, -2f)
-    )
-}
+// From 4.88
+SplatNode("splats/raccoon_family.spz", position = Position(0f, 0f, -2f))
 ```
 
 </div>
 </div>
 
+`SplatNode(path)` centers the subject for Studio. `SplatNode(cloud)` keeps the original pivot. Switching to a cloud can move the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` to keep it centered or pass `centerOrigin = null` in both forms to keep the original pivot. As with `ModelNode`, `onState` reports each request and a replacement keeps the last successful scan. Use the cloud form to share a decoded scan or adjust the number of splats.
+
 ### Signature {#splatnode-signature}
 
 ```kotlin
+// From 4.88
+fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun SplatNode(
     splatCloud: SplatCloud,
     cameraPositionProvider: (() -> Position)? = null,
@@ -807,16 +891,21 @@ Directional, point, spot, or sun lights. PBR materials need a light or an IBL en
 
 ```kotlin
 fun LightNode(
-    type: LightManager.Type,
+    type: LightManager.Type = LightManager.Type.DIRECTIONAL,
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
-    color: Color? = null,   // io.github.sceneview.math.Color: linear, colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace()
+    color: androidx.compose.ui.graphics.Color,
     apply: LightManager.Builder.() -> Unit = {},
     nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+From 4.88, `LightNode(color = Color.Red)` adds a directional light of 50,000 lux, five times the default
+`mainLightNode`, and takes its place. SceneView converts Compose
+colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
+takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
 ### Examples
 
@@ -1073,7 +1162,8 @@ A box with independent width × height × depth.
 fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,
     center: Position = Cube.DEFAULT_CENTER,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(0f),
     rotation: Rotation = Rotation(0f),
     scale: Scale = Scale(1f),
@@ -1097,13 +1187,9 @@ fun CubeNode(
 
 ```kotlin
 var height by remember { mutableFloatStateOf(0.55f) }
-val blue = remember(materialLoader) {
-    materialLoader.createColorInstance(Color(0xFF5C7AEA))
-}
-
 CubeNode(
     size = Size(x = 0.55f, y = height, z = 0.55f),
-    materialInstance = blue,
+    color = Color(0xFF5C7AEA),
     rotation = Rotation(x = 20f, y = 30f)
 )
 ```
@@ -1116,8 +1202,7 @@ Changing `height` triggers `updateGeometry()` — the mesh is rebuilt in-place, 
 ### Gotchas
 
 - The **geometry rebuild** (on `size` / `center` changes) runs on the main thread. Smooth at 60 FPS for small cubes; don't drive it from a physics loop for hundreds of nodes.
-- `materialInstance = null` uses a default opaque gray — good for quick prototyping, not for production.
-- Procedural geometry nodes **do not share material instances by default** — creating N cubes with `createColorInstance(red)` makes N material instances. `remember` the instance yourself and pass it to all nodes.
+- Each `color` belongs to one node. For hundreds of identical cubes, share a single `materialInstance`.
 
 ---
 
@@ -1137,19 +1222,9 @@ A smooth UV sphere centered on `center`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val chrome = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        Color.LightGray,
-        metallic = 1f,
-        roughness = 0.1f
-    )
-}
-
 SphereNode(
     radius = 0.35f,
-    stacks = 24,
-    slices = 24,
-    materialInstance = chrome
+    color = Color.LightGray, metallic = 1f, roughness = 0.1f
 )
 ```
 
@@ -1162,14 +1237,20 @@ SphereNode(
 fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
-    slices: Int = Sphere.DEFAULT_SLICES,   // vertical subdivisions
-    materialInstance: MaterialInstance? = null,
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
 
-Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes to `stacks` / `slices` rebuild the mesh.
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
 
 ---
 
@@ -1189,20 +1270,11 @@ A cylinder along the Y axis with top and bottom caps.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val steel = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        Color.Gray,
-        metallic = 0.6f,
-        roughness = 0.35f
-    )
-}
-
 CylinderNode(
     radius = 0.25f,
     height = 0.65f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
-    materialInstance = steel
+    color = Color.Gray, metallic = 0.6f, roughness = 0.35f
 )
 ```
 
@@ -1216,8 +1288,9 @@ fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
-    materialInstance: MaterialInstance? = null,
+    sideCount: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1240,19 +1313,11 @@ A cone pointing upward along the Y axis with a circular base cap. Useful for arr
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val matteWhite = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        Color(0xFFEAECEF),
-        roughness = 0.45f
-    )
-}
-
 ConeNode(
     radius = 0.35f,
     height = 0.7f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
-    materialInstance = matteWhite
+    color = Color(0xFFEAECEF), roughness = 0.45f
 )
 ```
 
@@ -1266,8 +1331,9 @@ fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
-    sideCount: Int = 24,                   // polygon resolution
-    materialInstance: MaterialInstance? = null,
+    sideCount: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1290,19 +1356,11 @@ A ring (donut) lying in the XZ plane around `center`. Tilt `rotation = Rotation(
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val gold = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        Color(0xFFD4AF37),
-        metallic = 1f,
-        roughness = 0.15f
-    )
-}
-
 TorusNode(
     majorRadius = 0.3f,
     minorRadius = 0.1f,
     rotation = Rotation(x = 65f, y = 30f),
-    materialInstance = gold
+    color = Color(0xFFD4AF37), metallic = 1f, roughness = 0.15f
 )
 ```
 
@@ -1316,9 +1374,10 @@ fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
-    majorSegments: Int = 32,               // ring resolution
-    minorSegments: Int = 16,               // tube cross-section resolution
-    materialInstance: MaterialInstance? = null,
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1341,19 +1400,11 @@ A cylinder with hemispherical caps — the canonical physics collision shape. To
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val copper = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        Color(0xFFD29378),
-        metallic = 0.85f,
-        roughness = 0.25f
-    )
-}
-
 CapsuleNode(
     radius = 0.18f,
     height = 0.35f,
     rotation = Rotation(x = 20f, y = 30f),
-    materialInstance = copper
+    color = Color(0xFFD29378), metallic = 0.85f, roughness = 0.25f
 )
 ```
 
@@ -1369,7 +1420,8 @@ fun CapsuleNode(
     center: Position = Position(0f),
     capStacks: Int = 8,                    // hemisphere subdivision
     sideSlices: Int = 24,                  // circumference resolution
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1392,15 +1444,11 @@ A flat quad. Useful as a floor, wall, backdrop, or surface panel.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val violet = remember(materialLoader) {
-    materialLoader.createColorInstance(Color(0xFF7E57C2))
-}
-
 PlaneNode(
     size = Size(x = 0.6f, y = 0.6f, z = 0f),
     normal = Direction(z = 1f),
     rotation = Rotation(x = 20f, y = 30f),
-    materialInstance = violet
+    color = Color(0xFF7E57C2)
 )
 ```
 
@@ -1415,12 +1463,13 @@ fun PlaneNode(
     center: Position = Position(0f),
     normal: Direction = Direction(y = 1f), // for the lighting: it does not turn the quad
     uvScale: UvScale = UvScale(1.0f),
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
 
-Read once by `PlaneNode`: `uvScale`.
+`PlaneNode` reads `uvScale` only at creation.
 
 `size` orients the quad:
 
@@ -1433,7 +1482,8 @@ Read once by `PlaneNode`: `uvScale`.
 ## ShadowGround
 
 **From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
-directional-light shadow. Place it at the model's floor height. It does not intercept touches.
+directional-light shadow. From 4.88, it fits the visible shadow casters in its group,
+follows their lowest point and fades to transparent at its edges. It does not intercept touches.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1446,29 +1496,19 @@ directional-light shadow. Place it at the model's floor height. It does not inte
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-SceneView {
-    val white = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.White)
-    }
-    SphereNode(radius = 0.5f, materialInstance = white)
-    LightNode(
-        type = LightManager.Type.DIRECTIONAL,
-        apply = {
-            direction(-0.5f, -1f, -0.5f)
-            intensity(100_000f)
-            castShadows(true)
-        }
-    )
-    ShadowGround(
-        size = Size(10f, 0f, 10f),
-        position = Position(0f, -0.5f, 0f),
-        shadowIntensity = 0.6f
-    )
+SceneView(stage = SceneStage(groundShadow = false)) {
+    SphereNode(radius = 0.5f, color = Color.White)
+    ShadowGround()
 }
 ```
 
 </div>
 </div>
+
+Use `position = Position(0f)` to keep the floor still under a jumping object.
+A fixed `size = Size(10f, 0f, 10f)` skips fitting and defaults to the origin.
+Adjust `shadowIntensity` between 0 and 1 (default 0.6). For grazing light, choose a
+larger size to keep a long shadow fully visible.
 
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically
@@ -1576,12 +1616,6 @@ A visible laser beam, glowing ray, route, or drawing with a real 3D width: a tub
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val beam = remember(materialLoader) {
-    materialLoader.createUnlitColorInstance(
-        Color(0xFF1E5AE8)
-    )
-}
-
 TubeNode(
     points = listOf(
         Position(-0.8f, 0.2f, 0f),
@@ -1590,7 +1624,7 @@ TubeNode(
     ),
     radius = 0.02f,
     closed = true,
-    materialInstance = beam
+    color = Color(0xFF1E5AE8)
 )
 ```
 
@@ -1611,13 +1645,11 @@ A single segment between two 3D points, one device pixel wide: almost invisible 
 LineNode(
     start = Position(0f, 0f, 0f),
     end   = Position(1f, 0f, 0f),
-    materialInstance = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color.Red)
-    }
+    color = Color.Red
 )
 ```
 
-Use an unlit material — lines have no real surface normals, so PBR shading renders them black.
+`color` is unlit because a line has no surface normals.
 
 ---
 
@@ -1635,9 +1667,7 @@ PathNode(
         Position(1f, 1f, 0f),
         Position(0f, 1f, 0f),
     ),
-    materialInstance = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color.Red)
-    }
+    color = Color.Red
 )
 ```
 
@@ -1645,7 +1675,7 @@ PathNode(
 
 ## GeometryNode
 
-From 4.86, draw your own shape inside `SceneView { }` or `ARSceneView { }` on Android.
+Draw your own shape inside `SceneView { }` or `ARSceneView { }` on Android from 4.86. The `color` overload requires 4.88.
 Both `rememberGeometry` and `GeometryNode` are in scope. Import `io.github.sceneview.geometries.Geometry`
 for `Geometry.Vertex`. Give three counterclockwise indices per triangle.
 
@@ -1668,11 +1698,7 @@ val myShape = rememberGeometry(
     ),
     indices = listOf(0, 1, 2)
 )
-val paint = remember(materialLoader) {
-    materialLoader.createUnlitColorInstance(Color(0xFF1565C0))
-}
-
-GeometryNode(geometry = myShape, materialInstance = paint)
+GeometryNode(geometry = myShape, color = Color(0xFF1565C0))
 ```
 
 </div>
@@ -1687,7 +1713,8 @@ material. The node keeps its children and gesture edits when you replace the geo
 material. Use `position`, `rotation`, `scale` and `apply = { isEditable = true }` as on `CubeNode`.
 
 The last node using a geometry releases its buffers. A `rememberGeometry` call keeps them alive
-even while the node is hidden by an `if`. Leave cleanup to Compose and keep ownership of your material.
+even while the node is hidden by an `if`. With `color`, adding vertex normals enables lighting.
+Removing the normals restores flat color, even when you update the same geometry.
 
 ---
 
@@ -1718,9 +1745,6 @@ Triangulated 2D polygon (`polygonPath`) in 3D space — stars, shields, floor ou
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val yellow = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.Yellow)
-}
 val points = remember {
     List(10) { i ->
         val angle = (i * 36f - 90f) * (kotlin.math.PI.toFloat() / 180f)
@@ -1731,12 +1755,16 @@ val points = remember {
 
 ShapeNode(
     polygonPath = points,
-    materialInstance = yellow
+    color = Color.Yellow
 )
 ```
 
 </div>
 </div>
+
+A Compose `color` paints the polygon without changing its vertices.
+For vertex data, migrate `ShapeNode(color = data, materialInstance = paint)` to
+`ShapeNode(vertexColor = data, materialInstance = paint)`. The custom material must read vertex colors.
 
 ### Signature {#shapenode-signature}
 
@@ -1747,8 +1775,8 @@ fun ShapeNode(
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: io.github.sceneview.math.Color? = null,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1769,21 +1797,26 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 fun TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
 
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
 
 ### Example
 
@@ -1798,19 +1831,14 @@ Read once by `TextNode`: `widthMeters`, `heightMeters`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val engine = rememberEngine()
-val cameraNode = rememberCameraNode(engine)
-
-SceneView(engine = engine, cameraNode = cameraNode) {
+SceneView {
+    TextNode("Hello")
     TextNode(
-        text = "Hello 3D",
-        fontSize = 64f,
-        widthMeters = 1.5f,
-        heightMeters = 0.375f,
-        position = Position(0f, 1.5f, -2f),
-        cameraPositionProvider = {
-            cameraNode.worldPosition
-        }
+        "Entrance",
+        color = Color.White,
+        height = 0.08f,
+        position = Position(y = -0.3f),
+        rotation = Rotation(x = -90f)
     )
 }
 ```
@@ -1820,10 +1848,10 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 ### Gotchas
 
-- **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
-  keeps its parent's orientation. There is no `rotation` parameter — wrap `TextNode` inside `Node(rotation = Rotation(y = …))` to mount text flat on a wall.
-- **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
-  512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
+- `cameraPositionProvider = null` keeps the label aligned with its parent. A custom provider can
+  keep an off-center label parallel to the screen. See [camera facing](#what-facing-the-camera-means).
+- The bitmap is measured once per string and typeface. A change of texture resolution recreates
+  the node and runs `apply` again. Moving the label or changing its height reuses the texture.
 
 For multi-line or styled text, prefer [ViewNode](#viewnode) with a `Text()` inside — it supports typography, rich formatting, layout.
 
@@ -1955,8 +1983,8 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-[ViewNode](#viewnode) uses the active camera or your `cameraPositionProvider` when `rotation` is null.
-An explicit rotation fixes the panel. On `BillboardNode`, `TextNode` and the deprecated
+[ViewNode](#viewnode) and [TextNode](#textnode) use the active camera or your `cameraPositionProvider` when `rotation` is null.
+An explicit rotation fixes the panel. On `BillboardNode` and the deprecated
 `ViewNode(windowManager = …)`, the provider defaults to `null` and takes precedence over rotation
 when set.
 
@@ -2023,12 +2051,11 @@ Attaches gravity (`-9.8 m/s²`), velocity, and floor collision bounce to an exis
 <p class="sv-no-preview-note">No standalone preview capture: the 3D rolling-balls tray demo uses its own board solver, while <code>PhysicsNode</code> runs in the AR depth-collider tab.</p>
 
 ```kotlin
-val ballMaterial = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
 var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
 
 SphereNode(
     radius = 0.15f,
-    materialInstance = ballMaterial,
+    color = Color.Red,
     position = Position(0f, 2.5f, -2f),
     apply = { sphereNode = this }
 )
@@ -2072,38 +2099,20 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-// Latest ARCore Frame: a plain holder, not state, so it does not recompose every frame.
-val latestFrame = remember { arrayOfNulls<Frame>(1) }
-
+// Android 4.88
+val anchors = remember { mutableStateListOf<Anchor>() }
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
-    onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { motionEvent, node ->
-            if (node == null) { // empty space, not a placed model
-                val hit = latestFrame[0]?.hitTest(motionEvent)?.firstOrNull {
-                    val tr = it.trackable
-                    tr is Plane && tr.isPoseInPolygon(it.hitPose)
-                }
-                hit?.createAnchorOrNull()?.let { newAnchor ->
-                    anchors = anchors + newAnchor
-                }
-            }
-        }
-    ),
-    sessionConfiguration = { _, config ->
-        config.depthMode = Config.DepthMode.AUTOMATIC
-    }
+    planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+    onSessionFailure = { anchors.clear() },
+    onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
 ) {
     anchors.forEach { anchor ->
-        AnchorNode(anchor = anchor) {
-            // One ModelInstance per node: two nodes on the same one draw a ghost.
-            rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-                ModelNode(
-                    modelInstance = it,
-                    centerOrigin = Position(y = -1f)
-                )
+        key(anchor) {
+            AnchorNode(anchor) {
+                rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+                    ModelNode(modelInstance = it, centerOrigin = Position(y = -1f))
+                }
             }
         }
     }
@@ -2152,15 +2161,12 @@ Attaches child nodes at the center of each detected ARCore `Plane` (floors, tabl
 var arSession by remember { mutableStateOf<Session?>(null) }
 
 ARSceneView(onSessionCreated = { arSession = it }) {
-    val marker = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF1565C0))
-    }
     val planes by rememberDetectedPlanes(session = arSession)
     planes.forEach { plane ->
         PlaneNode(plane = plane) {
             CubeNode(
                 size = Size(0.08f, 0.08f, 0.08f),
-                materialInstance = marker
+                color = Color(0xFF1565C0)
             )
         }
     }
@@ -2466,8 +2472,7 @@ ModelNode(
     // This label follows the ship too, and turns toward the camera.
     TextNode(
         text = "SS SceneView",
-        position = Position(0f, 2.5f, 0f),
-        cameraPositionProvider = { cameraNode.worldPosition }
+        position = Position(0f, 2.5f, 0f)
     )
 }
 ```
@@ -2513,7 +2518,7 @@ Procedural geometry parameters also work from state. A radius, size or center ch
 its buffers. Changing tessellation (`SphereNode(stacks, slices)`, `CylinderNode(sideCount)`,
 `ConeNode(sideCount)`, `TorusNode(majorSegments, minorSegments)`,
 `CapsuleNode(capStacks, sideSlices)`), growing `PathNode(points)` or `TubeNode(points)`,
-or adding `ShapeNode(color)` rebuilds buffers when their counts or attribute layout change.
+or adding vertex colors to `ShapeNode` rebuilds buffers when their counts or attribute layout change.
 The library rebinds every node sharing the geometry and updates primitive ranges and bounds.
 Drive these parameters directly from state; no `key` or node recreation is needed.
 
@@ -2548,7 +2553,7 @@ Destruction releases:
 
 - Filament entities and renderables
 - Geometry buffers
-- Node-owned material instances (such as the texture materials created internally by `ImageNode`, `VideoNode`, `TextNode`, `BillboardNode`, and `ViewNode`)
+- Node-owned materials, including shape colors and textures created by `ImageNode`, `VideoNode`, `TextNode`, `BillboardNode`, and `ViewNode`
 - ViewNode: `SurfaceTexture`, `Surface`, `FrameLayout`
 
 Material instances you created yourself via `materialLoader.create*` are destroyed with the `MaterialLoader` when the scene disposes.

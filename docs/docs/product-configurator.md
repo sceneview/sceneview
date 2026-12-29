@@ -7,7 +7,7 @@ description: "Let people tap a part of a 3D model and choose its color in Jetpac
 
 Load the product as a GLB file, give `ModelNode` an `onPartTap`, and set a color on the part it gives you. `hit.part` is the part under the finger, the seat and not the whole chair. `hit.part.setColor(color)` changes that part only, and `hit.part.reset()` gives it its own material back.
 
-Add `io.github.sceneview:sceneview:{{ sceneview_version }}`. The light, the camera gestures and the cleanup of the model when the screen closes are included.
+Add `io.github.sceneview:sceneview:{{ sceneview_version }}`. The path example uses 4.88 or later. From 4.84 to 4.87, pass a loaded instance as the first argument. The light, the camera gestures and the cleanup of the model when the screen closes are included.
 
 ## Let people tap a part and choose its color
 
@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ProductConfigurator() {
@@ -43,9 +42,11 @@ fun ProductConfigurator() {
     Column {
         SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             // Your own file: "models/chair.glb", in src/main/assets/models/.
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { hit -> selected = hit.part })
-            }
+            ModelNode(
+                "https://sceneview.dev/models/platforms/SheenChair.glb",
+                scaleToUnits = 1f,
+                onPartTap = { hit -> selected = hit.part },
+            )
         }
         Text(selected?.name ?: "Tap a part of the chair", Modifier.padding(16.dp))
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -60,7 +61,7 @@ fun ProductConfigurator() {
 private val swatches = listOf(Color(0xFFEADBC0), Color(0xFF1F4E79), Color(0xFFB3261E), Color(0xFF2E7D32))
 ```
 
-- **The chair stands in your screen.** With `stage = SceneStage.Studio`, your background shows behind it and a soft shadow lies under it. A scene that passes its own `environment`, lights or camera is not staged: it renders what you set.
+- **The chair stands in your screen.** With `stage = SceneStage.Studio`, your background shows behind it and a soft shadow lies under it. From 4.88, your own lights or camera replace that part and keep the rest.
 - **A part is a piece of mesh with one material.** `part.name` is the name of its node in Blender, `part.materialName` the name of its material. To let people change the legs one by one, export four objects.
 - **A color replaces the texture of the part.** To keep the grain of the wood under the color, call `setColor(color, keepTexture = true)`: the color then multiplies the texture, so it suits a light one.
 - **The part is found on its triangles**, moved and animated as it is on screen. In a file compressed with Draco or meshopt, or above a million triangles, SceneView uses the box of each part, and `hit.isExact` is `false`.

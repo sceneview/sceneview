@@ -836,6 +836,7 @@ internal inline fun <T> loadOrNull(
     tag: String,
     location: String? = null,
     failure: String = "Could not load",
+    onFailure: (Throwable) -> Unit = {},
     load: () -> T?,
 ): T? = try {
     load()
@@ -846,6 +847,7 @@ internal inline fun <T> loadOrNull(
     val frames = Throwable("It failed here").apply { stackTrace = error.stackTrace }
     val path = location?.let { " ${it.withoutQueryOrFragment()}" }.orEmpty()
     Log.w(tag, "$failure$path: ${error.readFailureReason()}", frames)
+    onFailure(error)
     null
 }
 

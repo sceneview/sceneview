@@ -420,12 +420,16 @@ fun createEnvironment(
     engine: Engine,
     isOpaque: Boolean = true,
     indirectLight: IndirectLight? = null,
-    skybox: Skybox? = Skybox.Builder()
-        .color(colorOf(rgb = 0.0f, a = if (isOpaque) 1.0f else 0.0f).toFloatArray())
-        .build(engine),
+    skybox: Skybox? = createBlankSkybox(engine, isOpaque),
     sphericalHarmonics: List<Float>? = null
 ): Environment =
     createEnvironment(engine, isOpaque, indirectLight, skybox, sphericalHarmonics, emptyList())
+
+/** The black sky of an environment nobody gave one: the only sky a [SceneStage] sees through. */
+internal fun createBlankSkybox(engine: Engine, isOpaque: Boolean): Skybox = Skybox.Builder()
+    .color(colorOf(rgb = 0.0f, a = if (isOpaque) 1.0f else 0.0f).toFloatArray())
+    .build(engine)
+    .also { StageDefaults.mark(it) }
 
 /**
  * Creates an environment that owns the [textures] its indirect light and skybox sample.
@@ -447,9 +451,7 @@ fun createEnvironment(
     engine: Engine,
     isOpaque: Boolean = true,
     indirectLight: IndirectLight? = null,
-    skybox: Skybox? = Skybox.Builder()
-        .color(colorOf(rgb = 0.0f, a = if (isOpaque) 1.0f else 0.0f).toFloatArray())
-        .build(engine),
+    skybox: Skybox? = createBlankSkybox(engine, isOpaque),
     sphericalHarmonics: List<Float>? = null,
     textures: List<Texture>,
 ): Environment = Environment(indirectLight, skybox, sphericalHarmonics).also {
@@ -482,6 +484,9 @@ class DefaultCameraNode(engine: Engine) : CameraNode(engine) {
         // `SceneFactoriesTest.defaultExposureMatchesAR()`.
         setExposure(DEFAULT_APERTURE, DEFAULT_SHUTTER_SPEED, DEFAULT_ISO)
     }
+
+    /** Where this camera stands until somebody places it. */
+    internal val initialTransform = transform
 
     companion object {
         /**

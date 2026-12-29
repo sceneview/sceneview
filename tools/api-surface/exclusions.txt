@@ -14,6 +14,10 @@ animation.Transition.animateRotation/4
 animation.Transition.animateScale/5
 animation.Transition.animateScale/4
 
+# AutoPlacementScene's two positional bridges add no named argument to the full overload.
+ar.AutoPlacementSceneKt.AutoPlacementScene/16
+ar.AutoPlacementSceneKt.AutoPlacementScene/17
+
 # Optional AR overlays, guidance and higher-level placement flows exceed the context budget.
 ar.ARCameraPermissionOverlayKt.ARCameraPermissionOverlay/4
 ar.ARCoachingOverlayKt.ARCoachingOverlay/7
@@ -75,7 +79,7 @@ SurfaceMirroringKt.rememberSurfaceMirrorer/1
 animation.AnimationStateKt.rememberModelAnimationState/1
 audio.AudioSourceKt.rememberAudioSource/1
 audio.SpatialAudioNodeKt.AudioListener/2
-audio.SpatialAudioNodeKt.SpatialAudioNode/11
+audio.SpatialAudioNodeKt.SpatialAudioNode/12
 camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
 camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
 capture.SceneRecorderKt.rememberSceneRecorder/1
@@ -88,5 +92,3 @@ node.PhysicsNodeKt.PhysicsNode/7
 node.ReflectionProbeNodeKt.ReflectionProbeNode/6
 snapshot.ModelSnapshotKt.rememberModelSnapshot/3
 snapshot.ModelSnapshotKt.rememberModelThumbnail/4
-utils.DebugOverlayKt.DebugOverlay/2
-utils.DebugOverlayKt.rememberDebugStats/0

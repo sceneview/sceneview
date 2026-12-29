@@ -10,8 +10,7 @@ describe("ANIMATION_GUIDE", () => {
     expect(ANIMATION_GUIDE).toContain("animationName");
     expect(ANIMATION_GUIDE).toContain("animationCount");
     expect(ANIMATION_GUIDE).toContain(SAMPLES["animated-model"].code);
-    expect(ANIMATION_GUIDE).toContain("pauseAt(node, clip, pausedSeconds)");
-    expect(ANIMATION_GUIDE).toContain("resumeFrom(node, clip, pausedSeconds)");
+    expect(ANIMATION_GUIDE).toContain("animationSpeed = 0f");
   });
 
   it("uses the Compose spring, not an invented SceneView one", () => {
@@ -45,13 +44,9 @@ describe("ANIMATION_GUIDE", () => {
   });
 
   it("places the AR model on a confirmed tap on empty space, not on ACTION_UP", () => {
-    expect(ANIMATION_GUIDE).toContain("onSingleTapConfirmed = { event, node ->");
-    expect(ANIMATION_GUIDE).toContain("if (node == null)");
-    expect(ANIMATION_GUIDE).not.toContain("ACTION_UP)");
-    expect(ANIMATION_GUIDE).not.toContain("anchorCreated");
-    expect(ANIMATION_GUIDE).toContain("import com.google.ar.core.Plane\n");
-    expect(ANIMATION_GUIDE).toContain("import io.github.sceneview.ar.arcore.createAnchorOrNull\n");
-    expect(ANIMATION_GUIDE).toContain("import io.github.sceneview.rememberOnGestureListener\n");
+    expect(ANIMATION_GUIDE).toContain("onTap = { hit -> hit.createAnchorOrNull()");
+    expect(ANIMATION_GUIDE).toContain("onSessionFailure = { anchor = null }");
+    expect(ANIMATION_GUIDE).not.toMatch(/latestFrame|ACTION_UP\)|anchorCreated/);
   });
 
   it("includes key takeaways section", () => {

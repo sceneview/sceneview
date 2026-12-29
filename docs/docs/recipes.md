@@ -38,11 +38,12 @@ Interaction and lighting
 
 - [![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-light.webp){ .sv-theme-light width=640 height=757 loading=lazy }![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-dark.webp){ .sv-theme-dark width=640 height=757 loading=lazy } **Product Page**](recipes/product-page.md) Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
 - [![A gold and black watch whose face is now blue, above buttons that change its colors](assets/images/recipes/product-configurator.webp){ width=640 height=885 loading=lazy } **3D Product Configurator**](recipes/product-configurator.md) Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
+- [**Hotspots on a 3D Model**](recipes/hotspots.md) Add numbered, tappable annotations to a 3D model in Jetpack Compose and hide them when the model turns away.
 - [![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **Tap a Part of a Model**](recipes/model-parts.md) Tell which part of a 3D glTF model the user tapped, tint it, show its name and exact hit coordinates, and place a surface marker.
 - [![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-light.webp){ .sv-theme-light width=560 height=420 loading=lazy }![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width=560 height=420 loading=lazy } **Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 - [![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](assets/images/recipes/editable-model.webp){ width=640 height=480 loading=lazy } **Editable Model**](recipes/editable-model.md) Let the user drag, rotate, and scale a 3D model with gestures.
 - [![A toy car on a red cloth in front of a garden photo](assets/images/recipes/environment-lighting.webp){ width=640 height=480 loading=lazy } **Environment Lighting**](recipes/environment-lighting.md) Light a scene with a 360° photo or an HDR file: sky, reflections and sun.
-- [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
+- [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Cast a shadow from a directional light in `SceneView` without showing a floor.
 - [![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 loading=lazy }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 loading=lazy } **Contact Shadow**](recipes/contact-shadow.md) Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
 
 </div>
@@ -52,7 +53,7 @@ AR
 
 <div class="sv-recipe-cards" markdown="1">
 
-- [![An orange chair on the wood floor of a real room, seen through an AR camera](assets/images/recipes/ar-tap-to-place.webp){ width=640 height=640 loading=lazy } **AR Placement**](recipes/ar-tap-to-place.md) Place a 3D model on a real surface at its real size, without a tap.
+- [![An orange chair on the wood floor of a real room, seen through an AR camera](assets/images/recipes/ar-tap-to-place.webp){ width=640 height=640 loading=lazy } **AR Placement**](recipes/ar-tap-to-place.md) Place a 3D model on a real surface at its real size, automatically or with a tap.
 - [![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **AR When ARCore Is Missing**](recipes/ar-without-arcore.md) Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash.
 - [![A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size](assets/images/recipes/ar-plane-node.webp){ width=640 height=604 loading=lazy } **AR Plane Node & Room Surfaces**](recipes/ar-plane-node.md) Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
 - [![Drawing of a framed picture on a wall](assets/images/recipes/icon-ar-wall-placement.svg){ width=320 height=240 loading=lazy } **AR Wall Placement**](recipes/ar-wall-placement.md) Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall.
@@ -69,10 +70,10 @@ More recipes
 
 - [**Camera Paths with Playback Controls**](recipes/camera-path.md) Fly a camera through a row of gates and scrub back to any point in the flight.
 - [**Custom Geometry**](recipes/custom-geometry.md) Build a knotted ribbon from vertices and triangles and change its width as you drag.
-- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
+- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate and node count and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
-- [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
+- [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
 - [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
 
 </div>
@@ -100,102 +101,56 @@ More recipes
 
 ### Load a model from a URL
 
-Use the HTTPS link to a downloadable model file from your asset provider.
-
-`rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads and if the load fails.
+From **4.88**, pass an asset path, file, content URI or HTTPS link straight to the node.
+Use `animationName`, `onPartTap` and `apply` directly on `ModelNode(path)`.
+For an instance the screen can also use, or on earlier versions,
+use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ```kotlin
 @Composable
 fun RemoteModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        stage = SceneStage.Studio,   // your screen behind the model, a soft shadow under it
-    ) {
-        val instance = rememberModelInstance(
-            modelLoader,
-            "https://example.com/models/robot.glb"
-        )
-        instance?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1.0f)
-        }
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
     }
 }
 ```
 
 ### Load multiple models
 
-Call `rememberModelInstance` once per model. Each loads independently and appears
-when ready.
+Use one call per copy. Two nodes with the same URL share the download and own separate
+instances, so you can move each one independently.
 
 ```kotlin
 @Composable
 fun MultiModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader
-    ) {
-        val toyCar = rememberModelInstance(modelLoader, "models/toy_car.glb")
-        val fox    = rememberModelInstance(modelLoader, "models/Fox.glb")
-
-        toyCar?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = -1f, z = -2f)
-            )
-        }
-        fox?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 1f, z = -2f),
-                autoAnimate = true
-            )
-        }
+    val chair = "https://sceneview.dev/models/platforms/SheenChair.glb"
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode(chair, scaleToUnits = 1f, position = Position(x = -0.6f))
+        ModelNode(chair, scaleToUnits = 1f, position = Position(x = 0.6f))
     }
 }
 ```
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` until the first successful load. The spinner below
-stays visible if the file is missing. To show an error or offer a retry, use
+From **4.88**, `onState` reports each file request on the main thread. The loader logs
+failures. `AssetLoadState.Failed.error` holds the cause. `Available` can arrive while textures
+are still decoding. Removing the node cancels its request without a final callback, so clear
+an indicator that outlives it. To follow texture progress, use
 [`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
 fun ModelWithLoadingIndicator() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    val instance = rememberModelInstance(modelLoader, "models/large_scene.glb")
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader
-        ) {
-            instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1.0f)
-            }
+    var status by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        SceneView(stage = SceneStage.Studio) {
+            ModelNode("models/large_scene.glb", scaleToUnits = 1f, onState = { status = it })
         }
-
-        // Overlay a spinner while the model is still null
-        if (instance == null) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center)
-            )
+        when (status) {
+            AssetLoadState.Loading -> CircularProgressIndicator()
+            is AssetLoadState.Failed -> Text("Could not load the model")
+            else -> Unit
         }
     }
 }
@@ -243,31 +198,20 @@ To load a fallback on a read error, check `loadModel` or `loadModelInstance` for
 
 ### Switch between models dynamically
 
-Keep the scene, camera and loader in composition. Change the path passed to
-`rememberModelInstance`. A `key(path)` around the call would remove the old model
-immediately. The same call keeps the last successful instance visible while the next
-one loads and if it fails. Fit the instance on screen using its own bounds.
+From 4.88, change the path at the same call site. The last successful model stays on
+screen while the next file loads and if it fails. A `key(path)` around the call would
+remove the old model immediately.
 
 ```kotlin
 val models = listOf("models/toy_car.glb", "models/Fox.glb")
 
 @Composable
 fun ModelSwitcherScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val instance = rememberModelInstance(modelLoader, models[selectedIndex])
 
     Box(modifier = Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader
-        ) {
-            instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f)
-            }
+        SceneView(stage = SceneStage.Studio) {
+            ModelNode(models[selectedIndex], scaleToUnits = 1f)
         }
 
         Row(
@@ -301,60 +245,40 @@ releases the old model once the scene applies its replacement.
 
 ### Auto-play all animations
 
-Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
+A new node starts all clips at normal speed by default. From 4.88 the path is enough.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = true
-        )
-    }
-}
+SceneView { ModelNode("models/Fox.glb", scaleToUnits = 1f) }
 ```
 
 ### Play a specific animation by name
 
-Set `autoAnimate = false` and pass the animation name. The name must match one
-defined in the glTF file.
+Use a name from the glTF file. A new name stops the previous clip. Set `autoAnimate = false`
+to start with no animation if the first name is `null`.
 
 ```kotlin
 var currentAnimation by remember { mutableStateOf("Walk") }
 
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = currentAnimation,
-            animationLoop = true,
-            animationSpeed = 1f
-        )
-    }
+SceneView {
+    ModelNode("models/Fox.glb", animationName = currentAnimation, scaleToUnits = 1f)
 }
-
-// Change currentAnimation to "Idle", "Run", etc. to switch animations.
+// Change currentAnimation to "Run" or "Survey" to switch clips.
 ```
 
 ### Loop an animation
 
-Set `animationLoop = true` (and `animationSpeed`) with a named animation (`animationName`). Note that `autoAnimate = true` ignores `animationLoop` and `animationSpeed` and always loops all clips at `1f` speed.
+The named clip reads `animationLoop` when it starts. From 4.88, change `animationSpeed`
+while it plays to pause (`0f`), resume (`1f`), or reverse (`-1f`) from the current pose.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = "Walk",
-            animationLoop = true,
-            animationSpeed = 1.5f  // 1.5x speed
-        )
-    }
+SceneView {
+    ModelNode(
+        "models/Fox.glb",
+        animationName = "Walk",
+        animationLoop = true,
+        animationSpeed = 1.5f,
+        scaleToUnits = 1f,
+    )
 }
 ```
 
@@ -598,7 +522,8 @@ SceneView(
 
 Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
 `minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
-its starting distance. The pinch follows the fingers on every screen (fingers spread by 1.4,
+its starting distance. From 4.88, a drag as long as the shorter side of the view orbits about
+half a turn at any resolution. The pinch follows the fingers on every screen (fingers spread by 1.4,
 camera 1.4 times closer); `pinchZoomSensitivity` makes it zoom further or less for the same spread. Combine with
 `editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
@@ -916,6 +841,10 @@ SceneView(
 
 ## AR Patterns
 
+From **4.88**, `AutoPlacementScene("models/chair.glb")` places a model on a floor or table
+without a tap. Import `io.github.sceneview.ar.AutoPlacementScene`. For control over
+the tap location, use `ARSceneView` as below.
+
 ### Tap-to-place on a plane
 
 Tap the screen to place a model on a detected AR plane.
@@ -924,47 +853,14 @@ For real-size product placement with a furniture catalog, see [AR furniture plac
 ```kotlin
 @Composable
 fun TapToPlaceScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var frame by remember { mutableStateOf<Frame?>(null) }
-
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-
     ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode = Config.DepthMode.AUTOMATIC
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) {
-                    frame?.hitTest(event.x, event.y)
-                        ?.firstOrNull { it.isValid(depthPoint = false, point = false) }
-                        ?.createAnchorOrNull()
-                        ?.let { anchor = it }
-                }
-            }
-        )
+        onSessionFailure = { anchor = null },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
     ) {
         anchor?.let { a ->
-            key(a) { // before 4.83.1, the model disappears without it
-                AnchorNode(anchor = a) {
-                    instance?.let {
-                        ModelNode(
-                            modelInstance = it,
-                            scaleToUnits = 0.5f,
-                            isEditable = true
-                        )
-                    }
-                }
+            AnchorNode(anchor = a) {
+                ModelNode("models/toy_car.glb", scaleToUnits = 0.5f, isEditable = true)
             }
         }
     }
@@ -978,44 +874,15 @@ Store a list of anchors. Each tap adds a new anchor with its own model.
 ```kotlin
 @Composable
 fun MultiPlaceScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-    val latestFrame = remember { arrayOfNulls<Frame>(1) }
-
+    val anchors = remember { mutableStateListOf<Anchor>() }
     ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, updatedFrame -> latestFrame[0] = updatedFrame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) {
-                    latestFrame[0]?.hitTest(event.x, event.y)
-                        ?.firstOrNull { it.isValid(depthPoint = false, point = false) }
-                        ?.createAnchorOrNull()
-                        ?.let { anchors = anchors + it }
-                }
-            }
-        )
+        onSessionFailure = { anchors.clear() },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
     ) {
         anchors.forEach { a ->
             key(a) {
                 AnchorNode(anchor = a) {
-                    // Each ModelNode must own its own ModelInstance
-                    rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-                        ModelNode(
-                            modelInstance = it,
-                            scaleToUnits = 0.3f,
-                            isEditable = true
-                        )
-                    }
+                    ModelNode("models/toy_car.glb", scaleToUnits = 0.3f, isEditable = true)
                 }
             }
         }
@@ -1187,7 +1054,7 @@ fun FaceFilterScreen() {
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
-Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, use [`ModelThumbnail`](recipes/model-thumbnails.md) and open one live viewer on tap.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -1404,30 +1271,11 @@ fun ViewNodeScreen() {
 
 ## Materials
 
-### Create a solid color material
+### Color a shape
 
-Use `materialLoader.createColorInstance()` to create a solid PBR color material
-(or `createUnlitColorInstance()` for a flat, unlit color). Use `colorOf()` to convert from Compose `Color`.
-
-```kotlin
-val engine = rememberEngine()
-val materialLoader = rememberMaterialLoader(engine)
-
-val redMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(colorOf(Color.Red))
-}
-
-val customMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        colorOf(r = 0.2f, g = 0.6f, b = 1.0f, a = 1.0f)
-    )
-}
-```
-
-### Apply a material to geometry nodes
-
-Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
-`CylinderNode`, `PlaneNode`, `LineNode`, or `PathNode`.
+From 4.88, use `SphereNode(color = Color.Red)` in `SceneView` or `ARSceneView`.
+Change the color from state, including its alpha. SceneView updates and releases the material.
+For a polished metal, try `SphereNode(color = Color.LightGray, metallic = 1f, roughness = 0.15f)`.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1438,51 +1286,21 @@ Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
 @Composable
 fun MaterialDemoScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-
-    val redMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Red))
-    }
-    val blueMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Blue))
-    }
-    val greenMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Green))
-    }
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        materialLoader = materialLoader
-    ) {
-        CubeNode(
-            size = Size(0.5f, 0.5f, 0.5f),
-            materialInstance = redMaterial,
-            position = Position(x = -1f, z = -2f)
-        )
-        SphereNode(
-            radius = 0.3f,
-            materialInstance = blueMaterial,
-            position = Position(x = 0f, z = -2f)
-        )
-        CylinderNode(
-            radius = 0.2f,
-            height = 0.8f,
-            materialInstance = greenMaterial,
-            position = Position(x = 1f, z = -2f)
-        )
-        PlaneNode(
-            size = Size(x = 5f, z = 5f),
-            materialInstance = remember(materialLoader) {
-                materialLoader.createColorInstance(colorOf(rgb = 0.3f))
-            },
-            position = Position(y = -0.5f)
-        )
+    SceneView(Modifier.fillMaxSize()) {
+        CubeNode(size = Size(0.5f), color = Color.Red, position = Position(x = -1f, z = -2f))
+        SphereNode(radius = 0.3f, color = Color.Blue, position = Position(z = -2f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Green, position = Position(x = 1f, z = -2f))
+        PlaneNode(size = Size(x = 5f, z = 5f), color = Color.DarkGray, position = Position(y = -0.5f))
     }
 }
 ```

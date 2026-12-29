@@ -8,6 +8,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -24,6 +26,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.filament.Engine
 import com.google.ar.core.*
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.ModelScope
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
@@ -55,6 +59,8 @@ import io.github.sceneview.ar.node.hasDepthAbove
 import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberDisplayedAsset
+import io.github.sceneview.rememberModelForNode
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.screenToRay
@@ -687,6 +693,75 @@ private fun orientedPlacementPose(pose: Pose, wallNormal: FloatArray?, camera: P
 
 @Composable
 fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementState() }
+
+/**
+ * Put one model on a floor or table, with coaching, grounding, drag, twist and pinch.
+ * The trailing [content] block adds children to the placed model in its own coordinates.
+ * `AutoPlacementScene("chair.glb") { Hotspot(Position(y = 0.45f), "Seat") }`
+ *
+ * Automatic sizing (the default) keeps authored sizes up to 10 m and fits larger models
+ * into 1 m. Pass [PlacementSize.RealWorld] as [size]
+ * to trust even very large files, or [PlacementSize.FitInto] for a preview.
+ *
+ * [fileLocation] accepts the same asset paths, files, URIs and URLs as
+ * [io.github.sceneview.SceneScope.ModelNode]. While a replacement loads or after it fails,
+ * the placed model keeps its own [size]. Gestures and [state] still move, turn and scale it.
+ * Its children, including hotspots, leave until the replacement succeeds.
+ * If the first load fails, a retry card replaces the camera.
+ * [onState] reports file loading. Removing the scene cancels a load without another callback.
+ * Observe [state] for placement, or use the [AutoPlacementScene]
+ * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.
+ */
+@Composable
+fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null,
+) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    var retry by remember { mutableIntStateOf(0) }
+    var failed by remember(fileLocation, retry) { mutableStateOf(false) }
+    // Key only an explicit retry. Keying by file would discard the placed model on every pick.
+    val displayed = key(retry) {
+        rememberDisplayedAsset(fileLocation, size, onState = {
+            failed = it is AssetLoadState.Failed
+            onState?.invoke(it)
+        }) { rememberModelForNode(modelLoader, fileLocation, it) }
+    }
+    if (failed && displayed == null) {
+        Box(modifier.fillMaxSize().background(CameraStartupCoverColor)) {
+            AROverlayCard(
+                title = stringResource(R.string.sceneview_model_failed_title),
+                body = stringResource(R.string.sceneview_model_failed_body),
+                action = stringResource(R.string.sceneview_arcore_retry),
+                onAction = { retry++ },
+                cardTag = "sceneview_model_failed",
+                actionTag = "sceneview_model_retry",
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
+        return
+    }
+    AutoPlacementScene(
+        assetReady = displayed != null,
+        modifier = modifier,
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        if (displayed != null) {
+            val (instance, shownSize, current) = displayed
+            PlacedModelContent(
+                placement, state, instance, shownSize?.scaleToUnits, trustsAuthoredSize = shownSize != null,
+                content = if (current) content else null,
+            )
+        }
+    }
+}
 
 /**
  * Places once on the first usable detected plane after [assetReady]. After
@@ -1426,9 +1501,10 @@ private fun ARSceneScope.PlacedModelContent(
     modelInstance: ModelInstance,
     scaleToUnits: Float?,
     trustsAuthoredSize: Boolean,
-    assetRotation: Rotation,
-    onInvalidMove: (Boolean) -> Unit,
-    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit,
+    assetRotation: Rotation = Rotation(0f),
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
+    content: (@Composable ModelScope.() -> Unit)? = null,
 ) {
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
@@ -1484,7 +1560,7 @@ private fun ARSceneScope.PlacedModelContent(
             ),
             isVisible = presence.value > 0f,
         ) {
-            NodeLifecycle(model, null)
+            ModelNodeLifecycle(model, content)
             PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }

@@ -4,6 +4,8 @@
     <string name="demo_product_configurator_subtitle">Tap any part to change its color or finish</string>
     <string name="product_configurator_loading">Loading chronograph…</string>
     <string name="product_configurator_tap_hint">Tap a part on the watch</string>
+    <string name="product_configurator_crown_note">Crown. Try a brushed finish here. The metal pushers follow.</string>
+    <string name="product_configurator_bezel_note">Bezel. Change the case color and watch the four large numerals change too.</string>
     <string name="product_configurator_part_selected">%1$s</string>
     <string name="product_configurator_part_summary_one">%1$s · %2$s</string>
     <string name="product_configurator_part_summary_both">%1$s · %2$s %3$s</string>

@@ -74,7 +74,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
 - **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
-- **Lists and grids of models**: show images from `rememberModelThumbnail` and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
+- **Lists and grids of models**: use `ModelThumbnail(path, contentDescription = name)` (Android 4.88) and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
 - **Post-processing**: SSAO costs the most, bloom less; measure on your target devices with Android GPU Inspector. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
@@ -975,7 +975,7 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 
 ## Spatial Audio
 
-`SpatialAudioNode` attaches positional 3D audio to the scene graph: a sound source that sits at a world position, pans between the listener's ears, and attenuates with distance. Distance attenuation is configurable with an inverse (physically-realistic) or linear falloff curve. Available on Android, iOS, and Web with platform-native audio back-ends — this is **phase 1** of [#1900](https://github.com/sceneview/sceneview/issues/1900). In phase 1 the caller drives the listener pose from the render loop; automatic camera-tracked listening is phase 2.
+A sound pans left or right and fades with distance from the listener.
 
 ### Android (Jetpack Compose)
 
@@ -989,6 +989,7 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
     volume: Float = 1f,
     pitch: Float = 1f,
     handleAudioFocus: Boolean = false,
+    pauseOnStop: Boolean = true,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -998,38 +999,23 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 Read once by `SpatialAudioNode`: `autoPlay`.
 
 ```kotlin
-SceneView(
-    cameraNode = cameraNode,
-    onFrame = {
-        // Phase 1: drive the listener from the camera each frame. The basis is
-        // (position, forward, up) — the engine derives the right vector internally.
-        val pose = cameraNode.worldTransform
-        setSpatialAudioListenerPose(
-            position = cameraNode.worldPosition,
-            forward = Position(-pose.z.x, -pose.z.y, -pose.z.z),
-            up = Position(pose.y.x, pose.y.y, pose.y.z),
-        )
-    },
-) {
-    AudioListener()                                       // declares phase-1 intent
-    rememberAudioSource("audio/bell.wav")?.let { source ->
-        SpatialAudioNode(
-            source = source,
-            position = Position(z = -2f),
-            falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
-            loop = true,
-        )
+SceneView {
+    rememberAudioSource("audio/bell.wav")?.let {
+        SpatialAudioNode(it, position = Position(z = -2f), loop = true)
     }
 }
 ```
 
-- Load assets with `rememberAudioSource("audio/file.wav")` — returns `null` while loading, like `rememberModelInstance`. WAV / MP3 / OGG / FLAC are supported. An `AudioSource` is a lightweight, shareable handle: each `SpatialAudioNode` builds its own `MediaPlayer` from it, so two nodes never cross-talk.
-- **The user's music (Android, 4.86).** By default a sound plays over it, like the sound of a game. For a soundtrack or a voice, pass `handleAudioFocus = true`: all such nodes share one Android audio focus request. The user's music stops. A call pauses the sound, which plays again after it unless you call `pause()` meanwhile. Unplugged headphones, or music started elsewhere, pause it until the next `play()`. Either way, your app decides when to pause in the background.
-- **Phase 1 listener is caller-driven.** `AudioListener()` documents the intent but `SceneScope` does not expose the camera, so you must call `setSpatialAudioListenerPose(position, forward, up)` from a `SceneView` `onFrame` callback as shown above. Automatic camera tracking is phase 2. `AudioListenerSource.Anchor` is reserved for phase 2 and falls back to the camera in phase 1.
-- `setSpatialAudioListenerPose` takes the `(position, forward, up)` basis on every platform (Android / Web).
-- `AudioFalloff` has three variants: `Inverse(refDistance, maxDistance, rolloffFactor)`, `Linear(refDistance, maxDistance)`, and `None`.
-- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`). It runs at every recomposition: only keep the controller there (`apply = { controller = this }`), and call it from a click or an effect.
-- The node reads its `position` *parameter* on recomposition — pass an animated position as Compose state (e.g. from a `withFrameNanos` loop). A parent node moved imperatively does not move the sound.
+- **From 4.88**, each `SceneView` or `ARSceneView` listens from its own camera.
+  `AudioListener(AudioListenerSource.Anchor(node))` follows a node's world pose.
+  `setSpatialAudioListenerPose(position, forward, up)` overrides existing and future scenes.
+  Add `AudioListener()` to restore one scene's camera.
+- Playback pauses below `STARTED` and resumes only if still requested. Pass `pauseOnStop = false` to manage it yourself.
+  Capture `apply = { controller = this }` for `play()`, `pause()`, `stop()` and `seekTo(ms)`.
+- Each node owns a `MediaPlayer`. Share a WAV, MP3, OGG or FLAC source. Pass its world `position` as Compose
+  state, independent of the parent. Choose `AudioFalloff.Inverse`, `Linear` or `None`.
+- By default a sound plays over music. With `handleAudioFocus = true` all such nodes share focus.
+  A call interrupts playback until it ends. Unplugging headphones or starting music elsewhere pauses until `play()`.
 
 ### iOS (SwiftUI)
 
@@ -1052,15 +1038,6 @@ content.add(node.entity)        // attach to the scene, or to a moving entity
 ### Web
 
 Not in the published `sceneview-web` package: use the browser's Web Audio API.
-
-### Platform back-ends
-
-| Platform | Back-end | Listener (phase 1) |
-|---|---|---|
-| Android | Phase 1: per-node `MediaPlayer` + manual L/R pan (works on API 24+, no asset preprocessing). Phase 2: `AudioTrack` + `android.media.Spatializer` HRTF on API 33+ devices. | Caller-driven via `setSpatialAudioListenerPose` from `onFrame` |
-| iOS / macOS / visionOS | RealityKit spatial audio (`SpatialAudioComponent` + `Entity.playAudio`) | Active camera (RealityKit default) |
-
-**Phases.** Phase 1 (this release) ships positional playback with inverse / linear falloff. The listener is **caller-driven** in phase 1 — call `setSpatialAudioListenerPose` from your render loop. Automatic camera-tracked listening and anchor-attached listeners are phase 2. Occlusion and reverb zones are phase 3. See [#1900](https://github.com/sceneview/sceneview/issues/1900).
 
 **Interactive demos** — Android [`SpatialAudioDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/SpatialAudioDemo.kt), iOS [`SpatialAudioDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/SpatialAudioDemo.swift), and the **Spatial Audio** tab of the Web demo.
 

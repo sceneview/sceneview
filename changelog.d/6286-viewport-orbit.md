@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **One swipe turns the scene as far on every screen (Android) ([#6286](https://github.com/sceneview/sceneview/pull/6286)).** A drag as long as the shorter side of the view is about half a turn, release included. It used to depend on the pixels: the same swipe turned a 2160 px view twice as far as a 1080 px one, and barely moved a small card. A 1080 px phone feels the same, upright or on its side, and a manipulator of your own keeps its speed.

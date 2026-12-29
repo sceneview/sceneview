@@ -1,6 +1,5 @@
-// SceneScope is the base class for both 3D and AR scopes.
-// The class hierarchy (SceneScope -> ARSceneScope -> NodeScope) is designed so that arsceneview
-// extends sceneview without code duplication. Modules are kept separate intentionally:
+// ARSceneScope and NodeScope extend SceneScope. ModelScope specializes NodeScope for both 3D and AR.
+// Modules are kept separate intentionally:
 // sceneview = lightweight 3D-only (no ARCore dependency), arsceneview = opt-in AR.
 
 package io.github.sceneview
@@ -22,6 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.google.android.filament.Box
@@ -48,15 +52,18 @@ import io.github.sceneview.geometries.UvScale
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.kMaterialDefaultMetallic
+import io.github.sceneview.material.kMaterialDefaultRoughness
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Position2
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.colorOf
 import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.getAnimationIndex
 import io.github.sceneview.model.isDestroyed
-import io.github.sceneview.math.Color
-import io.github.sceneview.math.Position2
 import io.github.sceneview.node.BillboardNode as BillboardNodeImpl
 import io.github.sceneview.node.CameraNode as CameraNodeImpl
 import io.github.sceneview.node.CapsuleNode as CapsuleNodeImpl
@@ -68,6 +75,7 @@ import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.CylinderNode as CylinderNodeImpl
 import io.github.sceneview.node.GeometryNode as GeometryNodeImpl
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
+import io.github.sceneview.node.LABEL_EM
 import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
@@ -88,7 +96,10 @@ import io.github.sceneview.node.TorusNode as TorusNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
+import io.github.sceneview.node.measureLabel
 import io.github.sceneview.node.ownedComposeView
+import io.github.sceneview.utils.DebugStats
+import io.github.sceneview.utils.SceneDebugOverlay
 
 /**
  * DSL marker annotation that prevents implicit access to outer [SceneScope] from inside a
@@ -110,10 +121,7 @@ annotation class SceneDsl
  *
  * ```kotlin
  * SceneView(modifier = Modifier.fillMaxSize()) {
- *     // Async model — null while loading, node appears on recomposition when ready
- *     rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
- *         ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
- *     }
+ *     ModelNode("models/helmet.glb", scaleToUnits = 0.5f)
  *     // Nested nodes build a scene graph hierarchy
  *     Node(position = Position(y = 1.0f)) {
  *         CubeNode(size = Size(0.1f))
@@ -122,6 +130,13 @@ annotation class SceneDsl
  *     LightNode(type = LightManager.Type.DIRECTIONAL)
  * }
  * ```
+ *
+ * Pass a Compose color directly to a shape, e.g. `SphereNode(color = Color.Red)`.
+ * SceneView owns that material. Color and finish follow state, including changes to alpha.
+ * Omit the color or pass `Color.Unspecified` for light gray. Shapes with normals are lit.
+ * Read `node.materialInstance` again after crossing between opaque and translucent or changing
+ * whether a mesh has normals. SceneView replaces the instance and releases the previous one.
+ * Pass `materialInstance` instead for a shared or custom material you own.
  *
  * **Naming convention:** Composable functions in this scope (e.g. `ModelNode`, `CubeNode`) share
  * their names with the underlying imperative node classes they wrap (e.g. `io.github.sceneview.node.ModelNode`).
@@ -172,6 +187,25 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         nodeRemover?.invoke(node)
         _nodes.remove(node)
     }
+
+    /**
+     * Show frame rate, frame time and content node count over this 3D or AR surface.
+     *
+     * `SceneView { DebugOverlay() }` and `ARSceneView { DebugOverlay() }` observe presented
+     * frames without taking over the app's callbacks. The count includes descendants (also
+     * those inside a model), excluding the camera, lights and stage supplied by the view.
+     * After 1.2 seconds without a frame the reading says idle and sleeps until the next one.
+     *
+     * @param modifier Applied to the overlay at the top start of the scene.
+     * @param content Optional replacement for the three lines, updated four times a second
+     * while rendering. For example, `DebugOverlay { Text("${it.nodeCount} nodes") }`.
+     */
+    @ExperimentalSceneViewApi
+    @Composable
+    fun DebugOverlay(
+        modifier: Modifier = Modifier,
+        content: (@Composable (DebugStats) -> Unit)? = null,
+    ) = SceneDebugOverlay(modifier, content)
 
     // ── Base Node ─────────────────────────────────────────────────────────────────────────────────
 
@@ -237,8 +271,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *     animationName = if (isWalking) "Walk" else "Idle"
      * )
      * ```
-     * When [animationName] changes the previous animation is stopped and the new one starts.
-     * When it becomes `null` the animation stops: [autoAnimate] does not start the others then.
+     * A name replaces the previous named clip or the clips started by [autoAnimate].
+     * When it becomes `null` the named clip stops without restarting the others.
      *
      * @param modelInstance  The loaded model instance to render.
      * @param autoAnimate    Automatically play all animations in the model when [animationName]
@@ -247,8 +281,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       Changing this value from Compose state switches animations reactively.
      * @param animationLoop  Whether [animationName] loops. Default `true`. Read when
      *                       [animationName] changes.
-     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`. Read when
-     *                       [animationName] changes.
+     * @param animationSpeed Playback speed for [animationName]. Changes keep the current pose.
+     *                       Use `0f` to pause, `1f` to resume or a negative speed to play backward.
      * @param scaleToUnits   Uniformly scales the model to fit within a cube of this size (meters).
      *                       Read once, when the node is created: to resize a model from Compose
      *                       state, change the scale of a parent [Node].
@@ -277,7 +311,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       `onPartTap = { selected = it.part }`, then
      *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
-     * @param content        Optional child nodes declared in a [NodeScope].
+     * @param content        Child nodes and [ModelScope.Hotspot] annotations in a [ModelScope].
      */
     @Composable
     fun ModelNode(
@@ -298,7 +332,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         isEditable: Boolean = false,
         onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
-        content: (@Composable NodeScope.() -> Unit)? = null
+        content: (@Composable ModelScope.() -> Unit)? = null
     ) {
         // A model destroyed under the composition (`ModelLoader.destroyModel`, `clear`, or a
         // `rememberModelInstance` that left first) has nothing left to show, and building or
@@ -352,21 +386,35 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
-        // Left alone when `null`: `apply` may have set the node's own.
+        // The parameter takes over from apply when it enters. A tap already in flight belongs
+        // to the previous listener. Ordinary updates to the parameter keep its registration.
         if (onPartTap != null) {
+            DisposableEffect(node) {
+                node.onPartTap = null
+                onDispose { node.onPartTap = null }
+            }
             SideEffect { node.onPartTap = onPartTap }
-            DisposableEffect(node) { onDispose { node.onPartTap = null } }
         }
-        // Switch animation reactively when animationName changes.
         if (animationName != null) {
+            val clip = remember(node, animationName) {
+                ModelNodeImpl.PlayingAnimation(speed = animationSpeed, loop = animationLoop)
+            }
             DisposableEffect(node, animationName) {
-                if (!node.isModelDestroyed) {
-                    node.playAnimation(animationName, speed = animationSpeed, loop = animationLoop)
+                val index = if (node.isModelDestroyed) null else {
+                    // The node can have started with every clip playing, before it had a name.
+                    node.playingAnimations.entries.removeAll { it.value.startedAutomatically }
+                    node.animator.getAnimationIndex(animationName)
                 }
+                if (index != null) node.playingAnimations[index] = clip
                 onDispose { node.stopAnimation(animationName) }
             }
+            // A speed change must neither replay a finished clip nor take over an app's replacement.
+            DisposableEffect(node, animationName, animationSpeed) {
+                clip.speed = animationSpeed
+                onDispose {}
+            }
         }
-        NodeLifecycle(node, content)
+        ModelNodeLifecycle(node, content)
     }
 
     /**
@@ -392,7 +440,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         isVisible: Boolean = true,
         isEditable: Boolean = false,
         apply: ModelNodeImpl.() -> Unit = {},
-        content: (@Composable NodeScope.() -> Unit)? = null
+        content: (@Composable ModelScope.() -> Unit)? = null
     ) = ModelNode(
         modelInstance = modelInstance,
         autoAnimate = autoAnimate,
@@ -411,10 +459,84 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content = content,
     )
 
+    /**
+     * Load and show a model from an asset, absolute path, file or content URI, or HTTP(S) URL.
+     * `SceneView(stage = SceneStage.Studio) { ModelNode("models/chair.glb") }`
+     *
+     * Each call owns a separate instance from this scene's loader. The HTTP cache shares the
+     * download. No node or [content] appears until the first success. Change [fileLocation] in
+     * place to keep the last model while loading and on failure. It keeps its [scaleToUnits],
+     * [centerOrigin], animation and [apply] configuration. Changes to [position], [rotation],
+     * [scale], [isVisible] and [isEditable] still reach it. If each product has its own
+     * [position], the previous model moves to the next product's position while it loads.
+     * Its [content] leaves and part taps stop until the replacement succeeds, including
+     * [onPartTap] set in [apply]. Leaving releases the model.
+     *
+     * The same options as the instance overload, including [onPartTap] and [apply].
+     * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop].
+     * Change [animationSpeed] to pause or reverse it. Set `autoAnimate = false` to start with no clip.
+     *
+     * [onState] reports each request (see [AssetLoadState]). A canceled load has no final
+     * callback. Clear a screen's indicator when removing the node. Use [rememberModelLoadState]
+     * for texture progress or [rememberModelInstance] to share the instance with the screen.
+     *
+     * [autoAnimate], [scaleToUnits] and [centerOrigin] apply on creation. By default the model
+     * keeps its authored size and pivot. When [scaleToUnits] is set, [scale] is ignored.
+     */
+    @Composable
+    fun ModelNode(
+        fileLocation: String,
+        autoAnimate: Boolean = true,
+        animationName: String? = null,
+        animationLoop: Boolean = true,
+        animationSpeed: Float = 1f,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        isEditable: Boolean = false,
+        onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+        apply: ModelNodeImpl.() -> Unit = {},
+        onState: ((AssetLoadState) -> Unit)? = null,
+        content: (@Composable ModelScope.() -> Unit)? = null,
+    ) {
+        val settings = ModelSettings(
+            autoAnimate, animationName, animationLoop, animationSpeed,
+            FileFit(scaleToUnits, centerOrigin?.copy()),
+        )
+        val (instance, shown, current) = rememberDisplayedAsset(fileLocation, settings, onState) {
+            rememberModelForNode(modelLoader, fileLocation, it)
+        } ?: return
+        ModelNode(
+            modelInstance = instance,
+            autoAnimate = shown.autoAnimate,
+            animationName = shown.animationName,
+            animationLoop = shown.animationLoop,
+            animationSpeed = shown.animationSpeed,
+            scaleToUnits = shown.fit.scaleToUnits,
+            centerOrigin = shown.fit.centerOrigin,
+            position = position,
+            rotation = rotation,
+            scale = scale,
+            isVisible = isVisible,
+            isEditable = isEditable,
+            onPartTap = if (current) onPartTap else null,
+            apply = { if (current) apply.invoke(this) },
+            // A null parameter leaves the listener installed in apply alone. While this file
+            // is only a placeholder, remove that listener too, without rerunning apply.
+            content = if (current) content else {
+                { SideEffect { model.onPartTap = null } }
+            },
+        )
+    }
+
     // ── LightNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A light source node (directional, point, spot, or sun).
+     * For a Compose color, use the `color` overload, e.g. `LightNode(color = Color.Red)`.
      *
      * At least one light must be added to the scene to see anything unless using unlit materials.
      *
@@ -423,7 +545,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * LightNode(
      *     type = LightManager.Type.DIRECTIONAL,
      *     intensity = 100_000f,
-     *     color = Color(1f, 0.95f, 0.9f),
+     *     color = colorOf(1f, 0.95f, 0.9f),
      *     direction = Direction(0f, -1f, 0f),
      *     position = Position(0f, 5f, 0f)
      * )
@@ -487,6 +609,37 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /**
+     * A directional light by default, e.g. `LightNode(color = Color.Red)`.
+     * Converts [color] to linear RGB. Alpha is ignored and `Color.Unspecified` gives white.
+     * A scene draws only its strongest directional light or sun: this one starts from the side of
+     * the default main light at five times its intensity, 50,000 lux, and takes its place.
+     */
+    @Composable
+    fun LightNode(
+        type: LightManager.Type = LightManager.Type.DIRECTIONAL,
+        intensity: Float? = null,
+        direction: Direction? = null,
+        position: Position = Position(x = 0f),
+        color: Color,
+        apply: LightManager.Builder.() -> Unit = {},
+        nodeApply: LightNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        val linear = remember(color) {
+            colorOf(color.takeOrElse { Color.White }.convert(ColorSpaces.LinearSrgb))
+        }
+        // Enough to read as a color over the image-based light, not enough to burn it out.
+        val directional = type == LightManager.Type.DIRECTIONAL || type == LightManager.Type.SUN
+        LightNode(type, intensity, direction, position, linear, {
+            if (directional) {
+                intensity(5 * DEFAULT_MAIN_LIGHT_INTENSITY)
+                DEFAULT_MAIN_LIGHT_DIRECTION.let { direction(it.x, it.y, it.z) }
+            }
+            apply()
+        }, nodeApply, content)
+    }
+
     // ── SecondaryCamera (formerly CameraNode) ───────────────────────────────────────────────────
 
     /**
@@ -529,6 +682,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A box/cube geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param size             Full size (width × height × depth) of the cube in meters.
      * @param center           Center of the cube in local space.
@@ -544,7 +698,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -565,15 +719,36 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit box in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CubeNode(
+        size: Size = Cube.DEFAULT_SIZE,
+        center: Position = Cube.DEFAULT_CENTER,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CubeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            CubeNode(size, center, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── SphereNode ────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A sphere geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Radius of the sphere in meters.
      * @param center           Center of the sphere in local space.
-     * @param stacks           Number of horizontal subdivisions.
-     * @param slices           Number of vertical subdivisions.
+     * @param stacks           Number of horizontal subdivisions. Leave both counts at zero for screen-size detail.
+     * @param slices           Number of vertical subdivisions. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -586,42 +761,77 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
-        stacks: Int = Sphere.DEFAULT_STACKS,
-        slices: Int = Sphere.DEFAULT_SLICES,
-        materialInstance: MaterialInstance? = null,
+        stacks: Int = 0,
+        slices: Int = 0,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: SphereNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = stacks == 0 && slices == 0
+        val fixedStacks = if (stacks == 0) Sphere.DEFAULT_STACKS else stacks
+        val fixedSlices = if (slices == 0) Sphere.DEFAULT_SLICES else slices
         val node = remember(engine) {
             SphereNodeImpl(
                 engine = engine,
                 radius = radius,
                 center = center,
-                stacks = stacks,
-                slices = slices,
+                stacks = if (automatic) 12 else fixedStacks,
+                slices = if (automatic) 24 else fixedSlices,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, center, stacks, slices) {
-            node.updateGeometry(radius = radius, center = center, stacks = stacks, slices = slices)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, center = center,
+                stacks = if (keepDetail) node.geometry.stacks else if (automatic) 12 else fixedStacks,
+                slices = if (keepDetail) node.geometry.slices else if (automatic) 24 else fixedSlices,
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
+    /** A lit sphere, e.g. `SphereNode(color = Color.Red, metallic = 1f, roughness = 0.2f)`. */
+    @Composable
+    @NonSkippableComposable
+    fun SphereNode(
+        radius: Float = Sphere.DEFAULT_RADIUS,
+        center: Position = Sphere.DEFAULT_CENTER,
+        stacks: Int = 0,
+        slices: Int = 0,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: SphereNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            SphereNode(
+                radius, center, stacks, slices,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── CylinderNode ──────────────────────────────────────────────────────────────────────────────
 
     /**
      * A cylinder geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Radius of the cylinder in meters.
      * @param height           Height of the cylinder in meters.
      * @param center           Center of the cylinder in local space.
-     * @param sideCount        Number of sides (polygon resolution of the cylinder).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -635,27 +845,31 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
-        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
-        materialInstance: MaterialInstance? = null,
+        sideCount: Int = 0,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: CylinderNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             CylinderNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                radius = radius, height = height, center = center, sideCount = sideCount
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
             )
         }
         MaterialEffect(node, materialInstance)
@@ -663,15 +877,41 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit cylinder in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CylinderNode(
+        radius: Float = Cylinder.DEFAULT_RADIUS,
+        height: Float = Cylinder.DEFAULT_HEIGHT,
+        center: Position = Cylinder.DEFAULT_CENTER,
+        sideCount: Int = 0,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CylinderNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            CylinderNode(
+                radius, height, center, sideCount,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── ConeNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A cone geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Base radius in meters.
      * @param height           Height of the cone in meters.
      * @param center           Center of the cone in local space.
-     * @param sideCount        Number of sides (polygon resolution).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -685,42 +925,74 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
-        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
-        materialInstance: MaterialInstance? = null,
+        sideCount: Int = 0,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: ConeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             ConeNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
-            node.updateGeometry(radius = radius, height = height, center = center, sideCount = sideCount)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
 
+    /** A lit cone in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun ConeNode(
+        radius: Float = Cone.DEFAULT_RADIUS,
+        height: Float = Cone.DEFAULT_HEIGHT,
+        center: Position = Cone.DEFAULT_CENTER,
+        sideCount: Int = 0,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: ConeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            ConeNode(
+                radius, height, center, sideCount,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── TorusNode ────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A torus (donut) geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param majorRadius      Distance from centre to tube centre in meters.
      * @param minorRadius      Tube radius in meters.
      * @param center           Center of the torus in local space.
-     * @param majorSegments    Segments around the ring.
-     * @param minorSegments    Segments around the tube cross-section.
+     * @param majorSegments    Segments around the ring. Leave both counts at zero for screen-size detail.
+     * @param minorSegments    Segments around the tube cross-section. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -734,30 +1006,36 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
         center: Position = Torus.DEFAULT_CENTER,
-        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
-        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
-        materialInstance: MaterialInstance? = null,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: TorusNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = majorSegments == 0 && minorSegments == 0
+        val fixedMajorSegments = if (majorSegments == 0) Torus.DEFAULT_MAJOR_SEGMENTS else majorSegments
+        val fixedMinorSegments = if (minorSegments == 0) Torus.DEFAULT_MINOR_SEGMENTS else minorSegments
         val node = remember(engine) {
             TorusNodeImpl(
                 engine = engine,
                 majorRadius = majorRadius,
                 minorRadius = minorRadius,
                 center = center,
-                majorSegments = majorSegments,
-                minorSegments = minorSegments,
+                majorSegments = if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (automatic) 12 else fixedMinorSegments,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(majorRadius, minorRadius, center, majorSegments, minorSegments) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                majorRadius = majorRadius, minorRadius = minorRadius,
-                center = center, majorSegments = majorSegments, minorSegments = minorSegments
+                majorRadius = majorRadius, minorRadius = minorRadius, center = center,
+                majorSegments = if (keepDetail) node.geometry.majorSegments else if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (keepDetail) node.geometry.minorSegments else if (automatic) 12 else fixedMinorSegments,
             )
         }
         MaterialEffect(node, materialInstance)
@@ -765,10 +1043,37 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit torus in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun TorusNode(
+        majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
+        minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
+        center: Position = Torus.DEFAULT_CENTER,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: TorusNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            TorusNode(
+                majorRadius, minorRadius, center, majorSegments, minorSegments,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── CapsuleNode ──────────────────────────────────────────────────────────────────────────────
 
     /**
      * A capsule geometry node (cylinder with hemispherical caps).
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Hemisphere/tube radius in meters.
      * @param height           Cylindrical section height in meters (total = height + 2*radius).
@@ -790,7 +1095,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Capsule.DEFAULT_CENTER,
         capStacks: Int = Capsule.DEFAULT_CAP_STACKS,
         sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -819,10 +1124,37 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit capsule in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CapsuleNode(
+        radius: Float = Capsule.DEFAULT_RADIUS,
+        height: Float = Capsule.DEFAULT_HEIGHT,
+        center: Position = Capsule.DEFAULT_CENTER,
+        capStacks: Int = Capsule.DEFAULT_CAP_STACKS,
+        sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CapsuleNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            CapsuleNode(
+                radius, height, center, capStacks, sideSlices,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── PlaneNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A flat quad/plane geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param size             Extent in meters. It orients the quad: `Size(x, z = …)` lies flat,
      *                         `Size(x, y)` stands upright.
@@ -843,7 +1175,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Plane.DEFAULT_CENTER,
         normal: Direction = Plane.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -866,24 +1198,54 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit quad in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun PlaneNode(
+        size: Size = Plane.DEFAULT_SIZE,
+        center: Position = Plane.DEFAULT_CENTER,
+        normal: Direction = Plane.DEFAULT_NORMAL,
+        uvScale: UvScale = UvScale(1.0f),
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: PlaneNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            PlaneNode(
+                size, center, normal, uvScale,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     /**
-     * Invisible horizontal ground at [position]: only the shadow a directional light casts on it
-     * shows. It takes no touch and does not count when the camera frames the content.
+     * A horizontal surface showing only directional shadows, fading at its edges. By default
+     * it fits visible shadow casters in this group and follows their lowest point. The ground
+     * takes no touch and stays out of camera framing.
      *
-     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane instead: it follows the real floor.
+     * @param position Fixed local center in meters. Set it to keep a floor under a jumping object.
+     * @param size Fixed XZ dimensions in meters. Skips measuring and defaults [position] to the origin.
+     * @param shadowIntensity Opacity of full shadow, clamped to 0..1.
+     *
+     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane to follow the real floor.
      */
     @Composable
     @ExperimentalSceneViewApi
     fun ShadowGround(
-        size: Size = Size(10f, 0f, 10f),
-        position: Position = Position(0f),
+        size: Size? = null,
+        position: Position? = null,
         shadowIntensity: Float = 0.6f
     ) {
-        val node = remember(engine, materialLoader, size.x, size.z) {
+        val node = remember(engine, materialLoader, size?.x, size?.z) {
             io.github.sceneview.node.ShadowGroundNode(engine, materialLoader, size)
         }
-        DisposableEffect(node, position.x, position.y, position.z, shadowIntensity) {
-            node.position = position
+        DisposableEffect(node, position?.x, position?.y, position?.z, shadowIntensity) {
+            node.place(position)
             node.shadowIntensity = shadowIntensity
             onDispose {}
         }
@@ -1204,29 +1566,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── TextNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A 3D text label, which turns to face the camera when given a [cameraPositionProvider].
-     *
-     * Text is rendered to an Android [android.graphics.Bitmap] via [android.graphics.Canvas] and
-     * displayed on a flat quad.
-     *
-     * **Facing the camera** is opt-in and means the same thing on [BillboardNode], [TextNode] and
-     * [ViewNode]: with a [cameraPositionProvider] the quad does a full look-at — front toward the
-     * camera position, top toward world `+Y`, so it yaws and pitches and never rolls. Without one
-     * the label keeps the orientation of its parent.
-     *
-     * @param text                   The string to display.
-     * @param fontSize               Font size in pixels used when rendering the bitmap (default 48).
-     * @param textColor              ARGB text colour (default opaque white).
-     * @param backgroundColor        ARGB background fill colour (default semi-transparent black).
-     * @param widthMeters            Quad width in meters (default 0.6).
-     * @param heightMeters           Quad height in meters (default 0.2).
-     * @param position               Local position.
-     * @param cameraPositionProvider The camera world position to face, read every frame; `null`
-     *                               (default) leaves the orientation alone. Follows recomposition:
-     *                               pass `null` and back to switch the behaviour off and on.
-     * @param apply                  Additional configuration on the [TextNodeImpl].
-     * @param content                Optional child nodes.
+     * Binary-compatibility shim for the fixed panel of 4.87 and earlier: a library compiled against
+     * it keeps linking, with the same picture.
      */
+    @Deprecated(
+        "Binary-compatibility overload. Use TextNode(text, color, height).",
+        level = DeprecationLevel.HIDDEN,
+    )
     @Composable
     fun TextNode(
         text: String,
@@ -1244,15 +1590,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     ) {
         val node = remember(engine, materialLoader) {
             TextNodeImpl(
-                materialLoader = materialLoader,
-                text = text,
-                fontSize = fontSize,
-                textColor = textColor,
-                backgroundColor = backgroundColor,
-                typeface = typeface,
-                widthMeters = widthMeters,
-                heightMeters = heightMeters,
-                cameraPositionProvider = cameraPositionProvider
+                materialLoader, text, fontSize, textColor, backgroundColor, typeface,
+                widthMeters, heightMeters, cameraPositionProvider
             ).apply(apply)
         }
         SideEffect {
@@ -1261,17 +1600,68 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.textColor = textColor
             node.backgroundColor = backgroundColor
             node.typeface = typeface
+            node.cameraPositionProvider = cameraPositionProvider
         }
         OnChangeEffect(text, fontSize, textColor, backgroundColor, typeface, first = true) { node.requestRender() }
-        // Every recomposition — see BillboardNode above (#4387).
-        SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        // No `rotation` param: a label is given a `cameraPositionProvider` to orient it.
         PositionEffect(node, position)
         ScaleEffect(node, scale)
         NodeLifecycle(node, content)
     }
 
-        // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
+    /**
+     * A single line on a rounded background. `TextNode("Hello")` faces the scene camera.
+     * For a floor label use `TextNode("Here", rotation = Rotation(x = -90f))`.
+     *
+     * @param height Height of the whole label in meters, padding included. Width follows the
+     *   measured text and [typeface]. [maxWidth] shrinks both dimensions to fit a narrow space.
+     * @param color Compose text color. Use `backgroundColor = Color.Transparent` for letters alone.
+     * @param rotation Fixed local Euler angles in degrees. Even `Rotation(0f)` fixes the label
+     *   to its parent. Omit to face [cameraPositionProvider], the scene camera by default.
+     * @param cameraPositionProvider Custom world position to face. Pass null to keep local +Z.
+     * @param apply Runs once per texture allocation. Similar widths share a resolution.
+     *
+     * The label uses a Canvas texture. Movement and resizing do not redraw it. For multiple
+     * lines, styled spans or interaction use `ViewNode { Text(…) }`.
+     */
+    @Composable
+    @NonSkippableComposable
+    fun TextNode(
+        text: String,
+        color: Color = Color.White,
+        height: Float = 0.1f,
+        maxWidth: Float? = null,
+        backgroundColor: Color = Color(0xCC000000),
+        typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
+        position: Position = Position(x = 0f),
+        rotation: Rotation? = null,
+        scale: Scale = Scale(1f),
+        cameraPositionProvider: (() -> Position)? = defaultViewNodeCamera(),
+        apply: TextNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        val layout = remember(text, typeface) { measureLabel(text, typeface) }
+        val size = remember(layout, height, maxWidth) { layout.size(height, maxWidth) }
+        val target = if (rotation == null) cameraPositionProvider else null
+        val foreground = color.takeOrElse { Color.White }.toArgb()
+        val background = backgroundColor.takeOrElse { Color.Transparent }.toArgb()
+        val node = remember(engine, materialLoader, layout.bitmapWidth, layout.bitmapHeight) {
+            TextNodeImpl(
+                materialLoader, text, LABEL_EM, foreground, background, typeface,
+                size.x, size.y, target, layout.bitmapWidth, layout.bitmapHeight, layout
+            ).apply(apply)
+        }
+        SideEffect {
+            node.updateLabel(layout, text, typeface, foreground, background)
+            if (node.size != size) node.updateImageGeometry(size, node.geometry.center, node.geometry.normal)
+            node.cameraPositionProvider = target
+        }
+        PositionEffect(node, position)
+        if (target == null) RotationEffect(node, rotation ?: Rotation(0f))
+        ScaleEffect(node, scale)
+        NodeLifecycle(node, content)
+    }
+
+    // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in
@@ -1568,17 +1958,17 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A node that renders a single line segment between two 3D points.
+     * For a plain color, use the `color` overload.
      *
      * Draws a **one-device-pixel hairline** — mobile backends expose no line width, so this is
      * near-invisible at phone density (#3397). For a visible stroke use [TubeNode] instead.
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
      *     LineNode(
      *         start = Position(0f, 0f, 0f),
      *         end   = Position(1f, 0f, 0f),
-     *         materialInstance = mat
+     *         color = Color.Red
      *     )
      * }
      * ```
@@ -1596,7 +1986,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun LineNode(
         start: Position = io.github.sceneview.geometries.Line.DEFAULT_START,
         end: Position = io.github.sceneview.geometries.Line.DEFAULT_END,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1617,21 +2007,38 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** An unlit hairline in a Compose [color]. For a thicker stroke use [TubeNode]. */
+    @Composable
+    fun LineNode(
+        start: Position = io.github.sceneview.geometries.Line.DEFAULT_START,
+        end: Position = io.github.sceneview.geometries.Line.DEFAULT_END,
+        color: Color = Color.Unspecified,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: LineNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, lit = false, apply = apply) { material, initialize ->
+            LineNode(start, end, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── PathNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A node that renders a polyline through a list of 3D points.
+     * For a plain color, use the `color` overload.
      *
      * Draws **one-device-pixel hairlines** — mobile backends expose no line width, so this is
      * near-invisible at phone density (#3397). For a visible stroke use [TubeNode] instead.
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Green) }
      *     PathNode(
      *         points = spiralPoints,
      *         closed = false,
-     *         materialInstance = mat
+     *         color = Color.Green
      *     )
      * }
      * ```
@@ -1649,7 +2056,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun PathNode(
         points: List<Position> = io.github.sceneview.geometries.Path.DEFAULT_POINTS,
         closed: Boolean = false,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1670,10 +2077,28 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** An unlit path in a Compose [color]. For a thicker stroke use [TubeNode]. */
+    @Composable
+    fun PathNode(
+        points: List<Position> = io.github.sceneview.geometries.Path.DEFAULT_POINTS,
+        closed: Boolean = false,
+        color: Color = Color.Unspecified,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: PathNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, lit = false, apply = apply) { material, initialize ->
+            PathNode(points, closed, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── TubeNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A polyline drawn as a tube with a **real, visible width**.
+     * For a plain color, use the `color` overload.
      *
      * Prefer this over [LineNode] / [PathNode] for anything a user has to see: those draw
      * `PrimitiveType.LINES`, which every mobile backend rasterises at one device pixel with no
@@ -1682,14 +2107,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) {
-     *         materialLoader.createColorInstance(Color(0.16f, 0.44f, 0.96f))
-     *     }
      *     TubeNode(
      *         points = catmullRomSpline(controlPoints, segments = 24),
      *         radius = 0.015f,
      *         closed = true,
-     *         materialInstance = mat
+     *         color = Color(0.16f, 0.44f, 0.96f)
      *     )
      * }
      * ```
@@ -1723,7 +2145,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         capStyle: Tube.CapStyle = Tube.DEFAULT_CAP_STYLE,
         radii: List<Float>? = null,
         capacity: Int = 0,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1753,6 +2175,33 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit tube in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    fun TubeNode(
+        points: List<Position> = Tube.DEFAULT_POINTS,
+        radius: Float = Tube.DEFAULT_RADIUS,
+        radialSegments: Int = Tube.DEFAULT_RADIAL_SEGMENTS,
+        closed: Boolean = Tube.DEFAULT_CLOSED,
+        capStyle: Tube.CapStyle = Tube.DEFAULT_CAP_STYLE,
+        radii: List<Float>? = null,
+        capacity: Int = 0,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: TubeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            TubeNode(
+                points, radius, radialSegments, closed, capStyle, radii, capacity,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     /**
@@ -1830,7 +2279,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * Draws all submeshes of [geometry] with one material, keeping the node and its children
      * when either input changes. [apply] runs once when the node is created. As on [CubeNode],
-     * a null material uses the default on creation and keeps the current material on update.
+     * a null material starts with flat gray and keeps the current material on update.
+     * For a plain color, use the `color` overload.
      *
      * The last node or [rememberGeometry] holding [geometry] releases its buffers, and the
      * caller owns [materialInstance].
@@ -1839,7 +2289,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     @NonSkippableComposable
     fun GeometryNode(
         geometry: Geometry,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1854,6 +2304,28 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /**
+     * One [color] for all submeshes. Adding or removing normals in [geometry] turns lighting on or
+     * off; [metallic] and [roughness] need it on.
+     */
+    @Composable
+    @NonSkippableComposable
+    fun GeometryNode(
+        geometry: Geometry,
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: GeometryNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, geometry = geometry, apply = apply) { material, initialize ->
+            GeometryNode(geometry, material, position, rotation, scale, initialize, content)
+        }
     }
 
     // Keep a remembered geometry alive with no nodes, and a node's next geometry alive until
@@ -2043,6 +2515,44 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content = content,
     )
 
+    /**
+     * Show a Gaussian scan from any location [rememberSplatCloud] accepts. The subject is
+     * centered by default so Studio can frame it. The cloud overload keeps the scan's own
+     * origin. Pass `centerOrigin = Position(0f)` there to keep this framing, or `null` here
+     * to use the file's origin.
+     * [scaleToUnits] and [centerOrigin] apply on creation. [scaleToUnits] overrides [scale].
+     *
+     * While a replacement loads or after it fails, the previous scan keeps its [scaleToUnits]
+     * and [centerOrigin] and follows changes to [position], [rotation] and [scale].
+     * [onState] and [content] behave as for [ModelNode]. Each scan loads separately. For a
+     * shared cloud, a splat limit or a mask, use [rememberSplatCloud] and the cloud overload.
+     */
+    @Composable
+    fun SplatNode(
+        fileLocation: String,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = Position(0f),
+        position: Position = Position(0f),
+        rotation: Rotation = Rotation(0f),
+        scale: Scale = Scale(1f),
+        onState: ((AssetLoadState) -> Unit)? = null,
+        content: (@Composable NodeScope.() -> Unit)? = null,
+    ) {
+        val fit = FileFit(scaleToUnits, centerOrigin?.copy())
+        val (cloud, shown, current) = rememberDisplayedAsset(fileLocation, fit, onState) {
+            rememberSplatForNode(fileLocation, it)
+        } ?: return
+        SplatNode(
+            splatCloud = cloud,
+            scaleToUnits = shown.scaleToUnits,
+            centerOrigin = shown.centerOrigin,
+            position = position,
+            rotation = rotation,
+            scale = scale,
+            content = if (current) content else null,
+        )
+    }
+
     // ── ReflectionProbeNode ───────────────────────────────────────────────────────────────────────
 
     /**
@@ -2117,13 +2627,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A node that renders a 2D polygon as a flat, triangulated mesh placed in 3D space. The mesh
      * has no thickness: the outline is not extruded into a solid.
+     * For a plain color, use the `color` overload.
      *
      * Useful for rendering custom shapes like floor plans, map overlays, or UI elements generated
      * from 2D polygon paths.
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Blue) }
      *     ShapeNode(
      *         polygonPath = listOf(
      *             Position2(-0.5f, -0.5f),
@@ -2131,7 +2641,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *             Position2( 0.5f,  0.5f),
      *             Position2(-0.5f,  0.5f)
      *         ),
-     *         materialInstance = mat,
+     *         color = Color.Blue,
      *         position = Position(0f, 0f, -2f)
      *     )
      * }
@@ -2145,7 +2655,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
      *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
-     * @param color            Optional vertex colour.
+     * @param vertexColor      Optional vertex data for a custom material. Called `color` before 4.88.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -2160,8 +2670,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         delaunayPoints: List<Position2> = listOf(),
         normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        color: Color? = null,
-        materialInstance: MaterialInstance? = null,
+        vertexColor: io.github.sceneview.math.Color? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -2176,23 +2686,48 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 delaunayPoints = delaunayPoints,
                 normal = normal,
                 uvScale = uvScale,
-                color = color,
+                color = vertexColor,
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        OnChangeEffect(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, color) {
+        OnChangeEffect(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, vertexColor) {
             node.updateGeometry(
                 polygonPath = polygonPath,
                 polygonHoles = polygonHoles,
                 delaunayPoints = delaunayPoints,
                 normal = normal,
                 uvScale = uvScale,
-                color = color
+                color = vertexColor
             )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit polygon. The Compose [color] sets its material, leaving the vertex data alone. */
+    @Composable
+    fun ShapeNode(
+        polygonPath: List<Position2> = listOf(),
+        polygonHoles: List<Int> = listOf(),
+        delaunayPoints: List<Position2> = listOf(),
+        normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
+        uvScale: UvScale = UvScale(1.0f),
+        color: Color = Color.Unspecified,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: ShapeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
+            ShapeNode(
+                polygonPath, polygonHoles, delaunayPoints, normal, uvScale, null,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     // ── PhysicsNode ──────────────────────────────────────────────────────────────────────────────────
@@ -2205,11 +2740,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
      *     var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
      *     SphereNode(
      *         radius = 0.15f,
-     *         materialInstance = mat,
+     *         color = Color.Red,
      *         position = Position(0f, 3f, -2f),
      *         apply = { sphereNode = this }
      *     )
@@ -2304,6 +2838,17 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     // ── Internal lifecycle helper ─────────────────────────────────────────────────────────────────
 
+    /** A model has the same lifetime and attachment rules as any other node. */
+    @Composable
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    fun ModelNodeLifecycle(
+        node: ModelNodeImpl,
+        content: (@Composable ModelScope.() -> Unit)?
+    ) {
+        NodeLifecycle(node, null)
+        if (content != null) ModelScope(node, this).content()
+    }
+
     /**
      * Internal helper shared by all node composables.
      *
@@ -2339,6 +2884,20 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
     }
 }
+
+// Copy the mutable centerOrigin at the call site. A catalog can reuse it for its next product.
+private data class FileFit(
+    val scaleToUnits: Float?,
+    val centerOrigin: Position?,
+)
+
+private data class ModelSettings(
+    val autoAnimate: Boolean,
+    val animationName: String?,
+    val animationLoop: Boolean,
+    val animationSpeed: Float,
+    val fit: FileFit,
+)
 
 // ── Effects shared by the node composables ───────────────────────────────────────────────────────
 
@@ -2405,8 +2964,8 @@ private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInsta
 /**
  * Composable DSL scope for declaring child nodes under a specific parent node.
  *
- * `NodeScope` is the receiver of the optional `content` trailing lambda accepted by every node
- * composable in [SceneScope]. Composables declared inside are attached as children of
+ * Node composables in [SceneScope] give their child block a `NodeScope`, specialized to
+ * [ModelScope] for a model. Composables declared inside are attached as children of
  * [parentNode] rather than the scene root, mirroring how nested `Column`/`Box` composables
  * work in standard Compose UI.
  *
@@ -2423,7 +2982,7 @@ private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInsta
  * @param scope      The parent [SceneScope] providing shared resources (engine, loaders, etc.).
  */
 @SceneDsl
-class NodeScope internal constructor(
+open class NodeScope internal constructor(
     val parentNode: NodeImpl,
     scope: SceneScope
 ) : SceneScope(
@@ -2460,5 +3019,65 @@ class NodeScope internal constructor(
         // so we only invoke nodeRemover directly to avoid a no-op _nodes.remove
         // and keep the per-frame Filament-scene contract honest.
         nodeRemover?.invoke(node)
+    }
+}
+
+/**
+ * Children of a model, including [Hotspot] annotations in the model's own coordinates.
+ * Inside a child such as `Node { }`, the receiver is that child's [NodeScope] again.
+ */
+@SceneDsl
+class ModelScope internal constructor(
+    internal val model: ModelNodeImpl,
+    scope: SceneScope
+) : NodeScope(model, scope) {
+    /**
+     * A Compose button at [position] on this model. Tap to read [text], tap again to close. The
+     * button has a 48 dp target at any zoom. TalkBack gets its text.
+     * With [onClick], a tap runs your code instead:
+     * `Hotspot(position, "Crown", onClick = { showSheet = true })`. No note opens, so [text] is only
+     * for TalkBack. For words that show without a tap, declare [TextNode] at another point: the
+     * button covers this one.
+     *
+     * The note leaves a margin inside `contentPadding` and prefers the side away from the model's
+     * center. It keeps its side while it fits. If no side has room for a readable line, the note
+     * can cover the button. Tap the note to close it. Long notes scroll and keep your place when
+     * the point passes behind the model.
+     *
+     * ```kotlin
+     * ModelNode(modelInstance = watch, scaleToUnits = 1f) {
+     *     Hotspot(Position(z = 0.97f), "Crystal")
+     * }
+     * ```
+     *
+     * Write the point in the model file's coordinates, before scaling or centering. To find it,
+     * hold the model still and print `hit.part.node.getLocalPosition(hit.worldPosition)` in
+     * `onPartTap` when `hit.isExact`. For a moving piece, pass its unique glTF node name as
+     * [part] and use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)` instead.
+     * A named node follows its animation, including a named joint, but not vertex deformations.
+     *
+     * The model's own triangles hide the point, including glass, and an open note comes back with
+     * it. Other models and real-world AR depth do not hide it. When the triangles cannot be read,
+     * the button stays in front, and the log says so: as with [ModelNodeImpl.onPartTap], the file
+     * must be readable again or loaded with `ModelLoader.keepPartTriangles`, and Draco, meshopt
+     * and very large models have none. For a translucent surface use [SurfaceType.TextureSurface]
+     * so Compose can draw on top.
+     *
+     * @param number Printed on the button, and read by TalkBack. A plain dot without it.
+     * @param onOpenChange `true` when the note opens, `false` when it closes, whatever closed it:
+     *   to pause a turntable while someone reads, for example. Not called with [onClick].
+     * @param onClick Runs on a tap, a key press or a TalkBack activation, in place of the note. If
+     *   the note of this button is open, it closes. The note of another button stays open.
+     */
+    @Composable
+    fun Hotspot(
+        position: Position,
+        text: String,
+        number: Int? = null,
+        part: String? = null,
+        onOpenChange: (open: Boolean) -> Unit = {},
+        onClick: (() -> Unit)? = null,
+    ) {
+        ModelHotspot(model, position, text, number, part, onOpenChange, onClick)
     }
 }

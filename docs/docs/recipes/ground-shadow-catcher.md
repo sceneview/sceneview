@@ -2,7 +2,7 @@
 # Generated from samples/recipes/ground-shadow-catcher.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ground-shadow-catcher.md
 title: "Ground Shadow Catcher (3D scene)"
-description: "Show a soft contact shadow under a model in a non-AR SceneView, without a visible floor. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
+description: "Cast a shadow from a directional light in SceneView without showing a floor. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Ground Shadow Catcher (3D scene)
@@ -10,9 +10,9 @@ description: "Show a soft contact shadow under a model in a non-AR SceneView, wi
 <div class="sv-recipe-lead" markdown="1">
 <div class="sv-recipe-lead__meta" markdown="1">
 
-Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
+Cast a shadow from a directional light in `SceneView` without showing a floor.
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below.
+Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below.
 
 !!! example "Prompt for a coding agent"
     Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
@@ -28,84 +28,53 @@ Compose draws the white page. The floor shows nothing but the shadow.
 </div>
 </div>
 
-> **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
-> soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a
-> shadow with a direction.
-
-A ground shadow makes a model read as *grounded* instead of floating in a void. In a 3D
-scene you catch it with an **invisible flat quad** at the model's feet, rendered with a
-shadow-only material — the quad writes just the shadow, never a visible surface.
-
-> **An invisible catcher needs four settings**, the ones `arsceneview`'s
-> `ShadowReceiverPlaneNode` uses for the AR case: it casts no shadow, it receives them, it is
-> never culled, and its bounding box reaches the top of the model. A visible floor needs none of
-> them: a plain `PlaneNode` receives shadows.
+For a soft shadow directly under a model, use `SceneView(stage = SceneStage.Studio)`.
+This example casts the helmet's shadow to one side. Change `lightDirection` to move it.
 
 ## Android (Kotlin + Jetpack Compose)
+
+Use SceneView 4.88 or later to keep the stage's background and framing with your own light.
+The ground fits the helmet when it loads. It follows the lowest visible shadow caster
+and fades out at the edges. Use `ShadowGround(position = Position(0f))` to anchor the floor
+during a jump. Pass `size = Size(10f, 0f, 10f)` for a fixed span at the origin.
+Place the model in `src/main/assets/models/helmet.glb`.
 
 ```kotlin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.google.android.filament.Box as FilamentBox
-import com.google.android.filament.LightManager
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.model.model
-import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun GroundShadowViewer() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-    val shadowMaterial = remember(materialLoader) {
-        // Shadow-only material from arsceneview: writes shadow without visible color.
-        materialLoader.createInstance(materialLoader.createMaterial("materials/plane_renderer_shadow.filamat"))
-    }
-
     SceneView(
-        // Compose draws the background, and the shadow darkens it. The scene is see-through, on
-        // a surface that also lets the app draw a label in front of the model.
         modifier = Modifier.fillMaxSize().background(Color.White),
-        surfaceType = SurfaceType.TextureSurface,
-        isOpaque = false,
-        engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
+        engine = engine,
+        // ShadowGround catches the light's shadow, so turn off the stage's contact shadow.
+        stage = SceneStage(groundShadow = false),
+        mainLightNode = rememberMainLightNode(engine) {
+            lightDirection = Direction(-0.5f, -1f, -0.4f)
+            intensity = 80_000f
+        },
     ) {
-        model?.let { instance ->
-            val he = instance.model.restPoseBoundingBox.halfExtent
-            val planeSize = (maxOf(he[0], he[2]) * 6f).coerceAtLeast(1f)
-            val halfHeight = he[1].coerceAtLeast(0.5f)
-
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                intensity = 80_000f,
-                direction = Direction(-0.5f, -1f, -0.4f),
-                apply = { castShadows(true) },
+        ShadowGround()
+        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 1f,
+                centerOrigin = Position(y = -1f), // Rest the base on the ground at y = 0.
             )
-            PlaneNode(
-                size = Size(planeSize, 0f, planeSize), // XZ horizontal quad
-                materialInstance = shadowMaterial,
-                position = Position(0f, -he[1], 0f),
-                apply = {
-                    isShadowCaster = false
-                    isShadowReceiver = true
-                    setCulling(false)
-                    axisAlignedBoundingBox = FilamentBox(0f, halfHeight, 0f, planeSize / 2f, halfHeight, planeSize / 2f)
-                },
-            )
-            ModelNode(modelInstance = instance)
         }
     }
 }
@@ -115,14 +84,9 @@ fun GroundShadowViewer() {
 
 | Concept | Android (Filament) |
 | --- | --- |
-| Shadow surface | Invisible `PlaneNode` + shadow-only material |
-| Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` |
-| Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top |
-| Visible-through backdrop | `isOpaque = false`, with `surfaceType = SurfaceType.TextureSurface` if you draw in front of the scene |
-
-> **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
-> shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the
-> model inside that fit.
+| Shadow surface | `ShadowGround()` receives the shadow and stays out of the camera fit |
+| Casting light | `rememberMainLightNode(engine)` creates a directional light that casts shadows |
+| Backdrop | `SceneStage(groundShadow = false)` shows the Compose background and frames the model |
 
 ---
 

@@ -62,7 +62,7 @@ the marks. See [plane marks, depth and shadows](../migration.md#plane-marks-dept
 !!! note "Updated planes per frame"
     `frame.getUpdatedTrackables(Plane::class.java)` returns only the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`. SceneView also offers `rememberDetectedPlanes(session, onAdded, onUpdated, onRemoved)`, a Compose `State<List<Plane>>` that tracks the add, update, and remove diff for you; pass the session from `onSessionCreated`.
 
-`ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. This example draws a cyan sphere at each plane's center, with larger markers on walls. The node follows the center pose as ARCore refines it.
+`ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. From 4.88, set `color` directly on the sphere. The wall markers here are larger. The node follows the center pose as ARCore refines it.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -103,12 +103,11 @@ fun PlaneMarkersScreen() {
             }
         },
     ) {
-        val cyan = remember(materialLoader) { materialLoader.createColorInstance(Color.Cyan) }
         for ((plane, type) in planes) {
             key(plane) {
                 PlaneNode(plane = plane) {
                     val radius = if (type == Plane.Type.VERTICAL) 0.05f else 0.025f
-                    SphereNode(radius = radius, materialInstance = cyan)
+                    SphereNode(radius = radius, color = Color.Cyan)
                 }
             }
         }

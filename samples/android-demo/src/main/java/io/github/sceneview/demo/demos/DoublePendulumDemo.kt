@@ -36,16 +36,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -57,7 +56,6 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
 import io.github.sceneview.material.setMetallic
@@ -75,10 +73,8 @@ import io.github.sceneview.physics.DoublePendulumLink
 import io.github.sceneview.physics.DoublePendulumState
 import io.github.sceneview.physics.HALF_PI
 import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
@@ -101,9 +97,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * **Orbital Pendulum** — a chaotic two-link pendulum: two slender arms tipped with weighted bobs,
- * swinging from a hinge on a brushed metallic stand, staged on a transparent
- * `SurfaceType.TextureSurface` (`isOpaque = false`) over the light/dark Atelier studio gradient
- * with a live DPCF `ShadowGround` shadow catcher.
+ * swinging from a hinge on a brushed metallic stand. A fixed floor catches the arms' shadows
+ * throughout the swing.
  *
  * The physics is the [DoublePendulum] simulation shared by every platform in `sceneview-core`. Each
  * arm is a thin [CubeNodeImpl] of unit height and each point mass a [SphereNodeImpl] at its link's
@@ -176,25 +171,11 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // without triggering 90 Hz Compose recompositions.
     val sim = remember { PendulumInteractionState(releaseState) }
 
-    // Warm studio HDR IBL over the light/dark Atelier radial backdrop with soft DPCF ShadowGround.
-    val hdrEnvironment = rememberHDREnvironment(
-        environmentLoader,
-        "environments/studio_warm_2k.hdr",
-        createSkybox = false,
-    )
-    val fallbackEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
-    val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
-
-    val cameraNode = rememberCameraNode(engine)
     val firstFrame = rememberFirstFrameState(engine)
-    // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
-    firstFrame.holdUntil(landed = hdrEnvironment != null)
+    val environment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, assetPath = "environments/studio_warm_2k.hdr",
+    )
 
     // The swing holds the release pose until the scene is ready — the cover gone and the studio
     // light applied — then a short beat, so that the pose is seen. Only the cold open waits: a
@@ -317,11 +298,9 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 collisionSystem = collisionSystem,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
-                environment = activeEnvironment,
+                environment = environment,
                 renderInvalidator = renderInvalidator,
-                cameraNode = cameraNode,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 // The rig is authored around the hinge; re-centring on the moving
                 // arms' bounds is what pushed the pendulum off-centre at open.
                 autoCenterContent = false,
@@ -413,26 +392,6 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     }
                 },
             ) {
-                // Off-axis key light — warm-leaning, rakes across the bobs so the
-                // glossy spheres catch a moving highlight as they swing. It also
-                // casts the swing's shadow onto the floor: the one cue that ties
-                // the arms, high in the air, to the ground under them.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = Direction(-0.35f, -0.85f, -0.4f),
-                    apply = {
-                        intensity(9_500f)
-                        castShadows(true)
-                    },
-                )
-                // Cool rim light from behind-right separates the arms from the
-                // stage sky and adds depth to the staging.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = Direction(0.6f, 0.25f, 0.5f),
-                    apply = { intensity(3_200f) },
-                )
-
                 // --- Theme-calibrated kinetic sculpture palette -------------
                 // Light mode uses rich brand cobalt & violet; dark mode raises albedo and softens
                 // metalness so the slender arms and bobs gleam clearly against dark Atelier slate.

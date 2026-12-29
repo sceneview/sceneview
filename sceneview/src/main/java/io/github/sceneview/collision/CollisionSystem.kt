@@ -22,6 +22,9 @@ import io.github.sceneview.utils.viewToRay
  */
 class CollisionSystem(var view: View) {
 
+    // Shared by the scene's detector and all its models, including ones without a collider.
+    internal var lastHotspotClick = Any()
+
     private val colliders = mutableListOf<Collider>()
 
     fun addCollider(collider: Collider) {

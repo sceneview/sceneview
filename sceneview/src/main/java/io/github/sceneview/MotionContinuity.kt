@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import dev.romainguy.kotlin.math.mix
 import dev.romainguy.kotlin.math.slerp
+import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.quaternion
@@ -122,6 +123,9 @@ internal class CameraSwapContinuity(
     /** `true` while a swap glide is in flight — the render loop must keep drawing. */
     val isBlending: Boolean get() = blend != null
 
+    /** The last path to drive this view, until another camera or manipulator takes over. */
+    val path: CameraPathPlayer? get() = source as? CameraPathPlayer
+
     /**
      * Returns the pose to show this frame.
      *
@@ -158,19 +162,11 @@ internal class CameraSwapContinuity(
 
     /**
      * [manipulator] takes over without a glide: its pose is the first one of what it frames, as
-     * when the default stage frames content that has just arrived.
+     * when the default stage frames content that has just arrived, or of another camera. With
+     * `null` the scene has none this frame, and the next one glides from what is on screen.
      */
-    fun cutTo(manipulator: Any) {
+    fun cutTo(manipulator: Any?) {
         source = manipulator
-        blend = null
-    }
-
-    /**
-     * The scene has no manipulator this frame. The next one to arrive is a swap — the camera it
-     * replaces is whatever is on screen — so only the identity is forgotten.
-     */
-    fun clearSource() {
-        source = null
         blend = null
     }
 }

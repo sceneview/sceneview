@@ -57,9 +57,14 @@ class ARSession(
         }
     }
 
+    // Camera handover can pause and resume this same session between two touch callbacks.
+    internal var tapSession: Any? = null
+        private set
+
     var isResumed = false
         set(value) {
             if (field && !value) pausedAtMillis = SystemClock.uptimeMillis()
+            if (field != value) tapSession = if (value) Any() else null
             field = value
         }
     private var pausedAtMillis = 0L

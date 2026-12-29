@@ -123,6 +123,22 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toMatch(/ModelNode/);
   });
 
+  it("shows both ways to color a shape when asked about one node", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "SphereNode" });
+    const text = result.content[0].text;
+    expect(text).toContain("SphereNode(color = Color.Red)");
+    expect(text).toContain("materialInstance: MaterialInstance?");
+    expect(text).not.toContain("materialInstance: MaterialInstance? = null");
+    expect(text).toContain("Color.Unspecified");
+    expect(text).toContain("from 4.88");
+  });
+
+  it("keeps the light overload separate from shape materials", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "LightNode" });
+    expect(result.content[0].text).toContain("LightNode(color = Color.Red)");
+    expect(result.content[0].text).not.toContain("SphereNode(color = Color.Red)");
+  });
+
   it("wires generate_3d_model and surfaces the BYOK missing-key guidance", async () => {
     // Ensure the BYOK env var is absent so no network is attempted.
     const originalKey = process.env.TRIPO_API_KEY;
@@ -151,11 +167,13 @@ describe("tools library — dispatchTool", () => {
 });
 
 it("says which version a sample needs, next to a dependency that may be older", async () => {
-  // `onPartTap` came with 4.84: on 4.83.1 the sample did not compile, and nothing said so.
+  // ModelPart arrived in 4.84, but the marker now uses the color overload.
   const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
-  expect(parts.content[0].text).toContain("- SceneView 4.84 or later: `onPartTap`");
+  expect(parts.content[0].text).toContain("- SceneView 4.88 or later for the marker color");
   const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
-  expect(viewer.content[0].text).not.toContain("or later:");
+  expect(viewer.content[0].text).toContain(
+    "- SceneView 4.88 or later for `ModelNode(fileLocation)`"
+  );
 });
 
 it("says that a raw .splat file needs 4.84, where an agent reads how to load a scan", async () => {
@@ -211,7 +229,8 @@ describe("get_api_surface", () => {
     expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
     const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
     expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
-    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+    // ARCore's comes under an alias from 4.88, where a tap returns it.
+    expect(scene.content[0].text).not.toMatch(/^import com\.google\.ar\.core\.HitResult$/m);
   });
 
   it("keeps loader members and placement variants inside their declaring types", async () => {

@@ -517,14 +517,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_material_guide",
     description:
-      "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic, roughness and reflectance of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
+      "Returns a guide for PBR materials in SceneView for Android, in Kotlin — color, metallic and roughness of a shape, recipes (chrome, gold, rubber, tinted glass), recoloring a model loaded from glTF, whose parameters have other names, and the environment lighting that metals need. Covers textures, colors, and models that look flat, dark or too shiny.",
     inputSchema: NO_INPUT,
     annotations: readOnly("Get material guide"),
   },
   {
     name: "get_collision_guide",
     description:
-      "Returns a guide for hit testing and physics in SceneView — node tapping (onSingleTapConfirmed), AR tap-to-place (frame.hitTest on a confirmed tap), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
+      "Returns a guide for hit testing and physics in SceneView — node tapping (onTap, hit.node and hit.worldPosition), AR tap-to-place (hit.createAnchorOrNull or onPlaneTap), hit testing nodes from your own code (CollisionSystem), PhysicsNode (gravity and a bouncing floor), and bounding boxes. Covers collision detection and ray casting.",
     inputSchema: NO_INPUT,
     annotations: readOnly("Get collision guide"),
   },

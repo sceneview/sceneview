@@ -16,7 +16,7 @@ patterns name the demo to read before you write code.
 - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
 - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
 - [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
-- [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+- [AR Placement (automatic or by tap)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
 - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
 - [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
 - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
@@ -24,13 +24,14 @@ patterns name the demo to read before you write code.
 - [Camera Paths with Playback Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-path.md): Build a Jetpack Compose camera flight through 3D rings with SceneView. Place the camera keyframes at the ring centers, add a pause and play button, and let me drag a slider to inspect any frame. (demo: `camera-path`)
 - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
 - [Custom Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-geometry.md): Draw a trefoil knot in Jetpack Compose with SceneView. Generate a ribbon mesh in Kotlin, give it smooth normals, and update its width with a slider without reloading the geometry. (demo: `custom-geometry`)
-- [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and sphere count over a SceneView in Jetpack Compose. Switch between 27 and 125 spheres and let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
+- [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and node count with DebugOverlay inside a Jetpack Compose SceneView. Let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
 - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
 - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
 - [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
 - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+- [Hotspots on a 3D Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/hotspots.md): Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest. (demo: `product-configurator`)
 - [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
-- [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Build a Jetpack Compose gallery of GLB thumbnails with SceneView. Share one offscreen renderer across the grid and handle loading and failed previews in each cell. (demo: `model-thumbnails`)
+- [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
 - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
 - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
 - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -38,7 +39,7 @@ patterns name the demo to read before you write code.
 - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
 - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
 - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
-- [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball orbiting a listener. Make a looping mono sound follow the ball, turn the listener with the camera, and pause playback when the app goes into the background. (demo: `spatial-audio`)
+- [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops. (demo: `spatial-audio`)
 - [Gaussian Splat Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/splat-preview.md): Build a Jetpack Compose Gaussian splat viewer with SceneView. Load a PLY, SPZ or SPLAT file, frame the subject, and use a slider to limit the number of splats without decoding the file again. (demo: `splat-preview`)
 - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
 - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
@@ -49,10 +50,12 @@ patterns name the demo to read before you write code.
 
 ### Loading, error and your own background
 
-`rememberModelInstance` is `null` while the model loads and also when it fails.
+From 4.88 use `SceneView(stage = SceneStage.Studio) { ModelNode(url) }`. For errors pass
+`onState = { if (it is AssetLoadState.Failed) showError(it.error) }`. Use the following
+form for texture progress. `rememberModelInstance` alone is `null` until the first success.
 `rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
-your background. With your own `environment`, lights or camera, pass `surfaceType = SurfaceType.TextureSurface` and
-`isOpaque = false` instead.
+your background. From 4.88 it still does with your own lights or camera. Before, pass
+`surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
 
 ```kotlin
 import androidx.compose.foundation.background
@@ -112,12 +115,12 @@ fun ProductModel(url: String) {
 [`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo: pass a custom `cameraManipulator =` to `SceneView`, or `null` to lock the camera. Its `StudioCameraManipulator` owns a spherical pose, so it can also coast on release and fly between framings — things Filament's own `Manipulator` cannot express.
 
 ## 3. Automatic AR model placement
-Use `AutoPlacementScene` and `AutoPlacementModel` in the [placement recipe](#place-a-model-in-ar).
+From 4.88, use `AutoPlacementScene("models/chair.glb")` as in the [placement recipe](#place-a-model-in-ar).
 The demo uses [`TapToPlaceArSession.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt).
 
 ### One object per tap
 
-`AutoPlacementScene` places one object. For several, keep a list of anchors.
+`AutoPlacementScene` places one object. From 4.88, use `onTap` and keep an anchor per object. For a floor or table, check the plane type in `onPlaneTap` as below.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -131,48 +134,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
+import com.google.ar.core.Plane
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.placementHit
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun ChairsOnTheFloor() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val anchors = remember { mutableStateListOf<Anchor>() }
-    val latestFrame = remember { arrayOfNulls<Frame>(1) } // no state: a frame draws nothing by itself
 
     Box(modifier = Modifier.fillMaxSize()) {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader,
-            onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-            onSessionPaused = { latestFrame[0] = null },
             onSessionFailure = { anchors.clear() },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    val frame = latestFrame[0]
-                    if (node == null && frame != null) { // a node: the tap hit a chair
-                        // The point of a detected plane under the finger, or null.
-                        placementHit(frame, event.x, event.y, instantPlacement = false)
-                            ?.createAnchorOrNull()?.let { anchors.add(it) }
-                    }
+            onPlaneTap = { hit, plane ->
+                if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                    hit.createAnchorOrNull()?.let { anchors.add(it) }
                 }
-            ),
+            },
         ) {
             anchors.forEach { anchor ->
                 key(anchor) {
                     AnchorNode(anchor = anchor) {
                         // Inside the loop: each chair needs its own instance.
-                        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-                            ModelNode(modelInstance = it)
-                        }
+                        ModelNode("models/chair.glb")
                     }
                 }
             }
@@ -313,11 +297,13 @@ fun GlassesFilter() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) — the "Movable Light" mode of the consolidated Lighting demo: `LightNode(type = LightManager.Type.POINT, intensity = 30_000f, direction, position, color, apply = { falloff(6f) })`. Disable default main light via `mainLightNode = null` for clean drag effect.
 
 ## 7. Multi-model and animation
-[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` plays the animation that `animationName` names and follows its changes. `autoAnimate` is read once, when the node is created; `animationLoop` and `animationSpeed` when `animationName` changes.
+[`AnimationPhysicsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/AnimationPhysicsDemo.kt) — `ModelNode` reads `autoAnimate` on creation and `animationLoop` when `animationName` changes. From 4.88, changing `animationSpeed` keeps the current pose.
 
 ### Switch animations
 
-A button for each clip, and one that pauses and resumes at the same frame.
+For a known clip, use `ModelNode("models/Fox.glb", animationName = "Walk", scaleToUnits = 1f)`
+from 4.88. The screen below keeps an instance to list its clips and build one button per clip.
+A second control pauses and resumes at the same frame.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -332,7 +318,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeType // the class, to name the type
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -347,9 +332,7 @@ fun AnimatedFox() {
         fox?.animator?.let { animator -> List(animator.animationCount) { animator.getAnimationName(it) } }.orEmpty()
     }
     var clip by remember { mutableStateOf("Walk") }
-    val node = remember(fox) { arrayOfNulls<ModelNodeType>(1) }
-    // While paused: the index of the clip, and for how many nanoseconds it had played.
-    var paused by remember(fox, clip) { mutableStateOf<Pair<Int, Long>?>(null) }
+    var paused by remember(fox, clip) { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.weight(1f), engine = engine, modelLoader = modelLoader) {
@@ -358,8 +341,8 @@ fun AnimatedFox() {
                     modelInstance = it,
                     autoAnimate = false,
                     animationName = clip, // a new name stops the previous clip
+                    animationSpeed = if (paused) 0f else 1f,
                     scaleToUnits = 1f,
-                    apply = { node[0] = this },
                 )
             }
         }
@@ -367,18 +350,9 @@ fun AnimatedFox() {
             clips.forEach { name ->
                 Button(onClick = { clip = name }, enabled = name != clip) { Text(name) }
             }
-            Button(onClick = {
-                val playing = node[0]?.playingAnimations ?: return@Button
-                val held = paused
-                if (held == null) {
-                    paused = playing.entries.firstOrNull()?.let { it.key to System.nanoTime() - it.value.startTime }
-                    playing.clear() // the model holds its pose
-                } else {
-                    playing[held.first] = ModelNodeType.PlayingAnimation(startTime = System.nanoTime() - held.second)
-                    node[0]?.requestRender()
-                    paused = null
-                }
-            }) { Text(if (paused == null) "Pause" else "Resume") }
+            Button(enabled = fox != null, onClick = { paused = !paused }) {
+                Text(if (paused) "Resume" else "Pause")
+            }
         }
     }
 }
@@ -388,44 +362,34 @@ fun AnimatedFox() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) (Image rig) — `environment = rememberHDREnvironment(environmentLoader, "environments/sky.hdr") ?: rememberEnvironment(environmentLoader)`. It is `null` while the file loads, and lives in `io.github.sceneview.environment`.
 
 ## 9. Procedural geometry
-[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. Each takes `materialInstance` plus its shape parameter (e.g. `radius`, `size`).
+[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. From 4.88, pass a Compose `Color` directly.
 
 ### Shapes and colors
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ShapesOnAFloor() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // There is no `rememberMaterialInstance`: create each material once, in `remember`.
-    val wood = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF8D6E63), roughness = 0.8f) }
-    val redMetal = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, metallic = 1f, roughness = 0.3f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        PlaneNode(size = Size(x = 3f, z = 3f), materialInstance = wood) // x and z: it lies flat
-        CubeNode(size = Size(0.4f), materialInstance = redMetal, position = Position(y = 0.2f)) // from its center
+    SceneView(Modifier.fillMaxSize()) {
+        PlaneNode(size = Size(x = 3f, z = 3f), color = Color(0xFF8D6E63), roughness = 0.8f)
+        CubeNode(size = Size(0.4f), color = Color.Red, metallic = 1f, roughness = 0.3f,
+            position = Position(y = 0.2f))
         SphereNode(radius = 0.15f, position = Position(x = 0.6f, y = 0.15f)) // gray by default
     }
 }
 ```
 
 ## 10. Custom geometry / mesh
-[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, materialInstance = paint)`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
+[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, color = Color.Blue)` (4.88, lit whenever the vertices have normals) or pass a custom `materialInstance`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
 
-For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), materialInstance = …)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
+For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), color = Color.Blue)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
 
 ## 11. Physics (bouncing spheres)
 [`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt) — `PhysicsNode(node, restitution, linearVelocity, floorY, radius)`. Gravity and a flat floor at `floorY`, with bounces. Bodies do not collide with each other: the demo computes its own contacts.
@@ -452,8 +416,13 @@ Apple, end of life at 4.68.0: [`cheatsheet-ios.md` at the last release](https://
 
 ## Place a model in AR
 
-Use `AutoPlacementScene` with `AutoPlacementModel`. The model appears at its authored
-size and accepts gestures anywhere on screen. There is no reticle.
+From 4.88, `AutoPlacementScene("models/chair.glb")` handles the camera, coaching and placement
+at authored size. Import `io.github.sceneview.ar.AutoPlacementScene`. Use
+`AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` to attach a note.
+The trailing block adds children in model coordinates. Pass `onState` by name to observe loading.
+
+Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` for exact
+dimensions. For custom sessions or versions before 4.88 use the full form below.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

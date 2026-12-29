@@ -5,6 +5,7 @@ const extraCalls = new Set([
   "io.github.sceneview.loaders.MaterialLoader.createColorInstance",
   "io.github.sceneview.loaders.EnvironmentLoader.createHDREnvironment",
   "io.github.sceneview.loaders.EnvironmentLoader.createKTX1Environment",
+  "io.github.sceneview.ar.ARTap.createAnchorOrNull",
   "io.github.sceneview.ar.arcore.HitResultKt.createAnchorOrNull",
   "io.github.sceneview.ar.arcore.TrackableKt.createAnchorOrNull",
 ]);

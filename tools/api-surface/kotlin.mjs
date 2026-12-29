@@ -163,11 +163,11 @@ export function declarations(source, file, { every = false, deep = false } = {})
     flags.push("@" + t[i++]);
     if (t[i - 1] === "JvmName") flags.push("jvm=" + t[i + 1].slice(1, -1));
     // Kept for the apps already compiled: no source can call it.
-    if (t[i - 1] === "Deprecated" && t[i] === "(" && t.slice(i, next(i)).includes("HIDDEN"))
-      flags.push("HIDDEN");
+    if (t[i - 1] === "Deprecated" && t[i] === "(")
+      flags.push(...["HIDDEN", "ERROR"].filter((level) => t.slice(i, next(i)).includes(level)));
     return t[i] === "(" ? next(i) : i;
   }
-  function visit(start, end, parent, sealed = false) {
+  function visit(start, end, parent, includeNestedTypes = false) {
     let flags = [];
     for (let i = start; i < end; ) {
       const first = i,
@@ -268,7 +268,7 @@ export function declarations(source, file, { every = false, deep = false } = {})
         continue;
       }
       if (
-        (parent && !sealed && !deep) ||
+        (parent && !includeNestedTypes && !deep) ||
         !["class", "interface", "typealias", "object"].includes(kind) ||
         t[i - 1] === "::" ||
         !/^\w/.test(t[i + 1])
@@ -333,7 +333,11 @@ export function declarations(source, file, { every = false, deep = false } = {})
           }
           signature += " { " + entries.join(", ") + " }";
         }
-        if (!common.hidden && (!parent || deep)) visit(i + 1, pairs.get(i), owner, attrs.includes("sealed"));
+        // A private constructor also confines an abstract type's variants to its own body.
+        // Unlike a sealed type, it requires consumers to handle future cases with 'else'.
+        if (!common.hidden && (!parent || deep))
+          visit(i + 1, pairs.get(i), owner, attrs.includes("sealed") ||
+            (attrs.includes("abstract") && ctorFlags.includes("private")));
         i = next(i);
       }
       result.push({

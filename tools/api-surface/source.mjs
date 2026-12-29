@@ -17,7 +17,11 @@ export function latestTag() {
 
 export function readSource(ref) {
   const rev = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}");
+  // Use the budget decisions from the same commit as the API. A change to this train's
+  // exclusions must leave the checked-in snapshot of the last release reproducible.
+  const exclusionsPath = "tools/api-surface/exclusions.txt";
   const paths = [
+    exclusionsPath,
     "sceneview/src/main/*.kt",
     "arsceneview/src/main/*.kt",
     "arsceneview/src/release/*.kt",
@@ -34,7 +38,8 @@ export function readSource(ref) {
     "--",
     "sceneview",
     "arsceneview",
-    "sceneview-core"
+    "sceneview-core",
+    exclusionsPath
   )
     .split("\n")
     .filter((f) =>
@@ -50,13 +55,14 @@ export function readSource(ref) {
   });
   const items = [],
     dumps = [];
-  let pos = 0;
+  let pos = 0, exclusions;
   for (const file of files) {
     const start = batch.indexOf(10, pos) + 1;
     const size = Number(batch.toString("ascii", pos, start).split(" ")[2]);
     const text = batch.toString("utf8", start, start + size);
     pos = start + size + 1;
-    if (file.endsWith(".api")) dumps.push(text);
+    if (file === exclusionsPath) exclusions = text;
+    else if (file.endsWith(".api")) dumps.push(text);
     else {
       try {
         items.push(...declarations(text, file));
@@ -66,5 +72,5 @@ export function readSource(ref) {
     }
   }
   if (dumps.length !== 3) throw Error("Expected three JVM API dumps at " + ref);
-  return { version, items, dumps };
+  return { version, items, dumps, exclusions };
 }

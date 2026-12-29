@@ -19,13 +19,10 @@ import io.github.sceneview.math.Position
  *
  * ```kotlin
  * SceneView {
- *     val material = remember(materialLoader) {
- *         materialLoader.createColorInstance(Color.Red)
- *     }
  *     LineNode(
  *         start = Position(0f, 0f, 0f),
  *         end   = Position(1f, 0f, 0f),
- *         materialInstance = material
+ *         color = Color.Red
  *     )
  * }
  * ```

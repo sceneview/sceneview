@@ -1,6 +1,9 @@
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.sceneview.node.Node
 import java.util.concurrent.ConcurrentHashMap
 
@@ -18,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
 class SceneFrameActivity {
     private val tracker = FrameActivityTracker(NodeFrameActivityAccess)
 
+    internal val nodeCount: Int get() = tracker.nodeCount
+
     /** Same answer as `roots.any { it.isFrameActive }`, asked of the nodes that can say yes. */
     val hasActiveNode: Boolean get() = tracker.hasActiveNodes
 
@@ -26,6 +31,20 @@ class SceneFrameActivity {
 
     /** Lets go of every node. A node kept alive by its owner must not keep the scene alive. */
     fun clear() = tracker.setRoots(emptyList())
+}
+
+internal val LocalFrameRateGate = staticCompositionLocalOf<FrameRateGate> { error("No scene") }
+internal val LocalSceneFrameActivity = staticCompositionLocalOf<SceneFrameActivity> { error("No scene") }
+
+/** The same presentation and node sources for 3D, AR and nested node scopes. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@Composable
+fun ProvideSceneStats(gate: FrameRateGate, activity: SceneFrameActivity, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalFrameRateGate provides gate,
+        LocalSceneFrameActivity provides activity,
+        content = content,
+    )
 }
 
 /** How [FrameActivityTracker] reads a real [Node]. */

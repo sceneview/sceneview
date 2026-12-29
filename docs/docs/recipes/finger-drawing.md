@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later.
+
 Draw a circle. Tap Orbit, drag until the circle looks like a line, then tap Draw and add a second circle. Orbit again to see the two rings cross in space.
 
 ```kotlin
@@ -41,15 +43,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.geometries.Tube
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberView
-import io.github.sceneview.utils.forwardDirection
-import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.screenToPlane
 
 @Composable
 fun Sketchpad() {
@@ -58,12 +58,7 @@ fun Sketchpad() {
     val strokes = remember { mutableStateListOf<List<Position>>() }
     var drawing by remember { mutableStateOf(true) }
 
-    // Where the finger meets the plane that faces the camera, through the center of the sketch.
-    fun inSpace(finger: Offset): Position? {
-        val ray = view.screenToRay(finger.x, finger.y) ?: return null
-        val forward = view.camera?.forwardDirection ?: return null
-        return ray.origin - ray.direction * (dot(ray.origin, forward) / dot(ray.direction, forward))
-    }
+    fun inSpace(finger: Offset) = view.screenToPlane(finger.x, finger.y, through = Position())
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -74,17 +69,16 @@ fun Sketchpad() {
                 autoCenterContent = false,
                 stage = SceneStage(framing = false, groundShadow = false),
             ) {
-                val ink = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
                 for (points in strokes) {
                     if (points.size >= 2) TubeNode(
                         points = points, radius = 0.012f, capStyle = Tube.CapStyle.Round,
-                        capacity = 256, materialInstance = ink,
+                        capacity = 256, color = Color(0xFF1346D1),
                     )
                 }
             }
             if (strokes.isEmpty()) Text("Draw a circle")
             // While it is there, this layer takes the drags instead of the camera.
-            if (drawing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            if (drawing) Box(Modifier.fillMaxSize().pointerInput(view) {
                 detectDragGestures(
                     onDragStart = { strokes.add(listOfNotNull(inSpace(it))) },
                     onDrag = { finger, _ ->
@@ -106,7 +100,7 @@ fun Sketchpad() {
 
 ## Keeping the ink under your finger
 
-- `screenToRay` gives the line of sight under the finger. Each new viewing angle gives you a different drawing plane through the same center.
+- `screenToPlane` (4.88) faces the camera. Use `through = Position()` for this centered sketch or `through = node.worldPosition` for a node's depth. In AR, `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f` keeps the plane 35 cm in front of the phone.
 - `autoCenterContent = false` and `framing = false` leave the sketch and the camera where they are as strokes are added. The stage still lets your screen show behind the ink.
 - A tube needs two points. Each move replaces the stroke with a longer list, which is how `TubeNode` sees the change. `capacity` reserves space for the first 256 points so those moves reuse the buffers.
 

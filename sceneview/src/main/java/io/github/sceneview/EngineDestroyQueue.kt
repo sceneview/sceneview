@@ -69,8 +69,8 @@ class EngineDestroyQueue private constructor(
         if (alreadyDestroyed) drainAll()
     }
 
-    /** Number of resources currently waiting to be destroyed. Exposed for tests. */
-    val size: Int get() = queue.size
+    /** Number of pending resources. The AR loop observes only transitions to and from zero. */
+    val size: Int get() = if (queue.hasPending) queue.size else 0
 
     /** Observable empty/non-empty state used to wake and park the OnDemand loop. */
     internal val hasPending: Boolean get() = queue.hasPending

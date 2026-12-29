@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos
 import com.google.android.filament.Engine
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
-import com.google.ar.core.Plane
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
@@ -96,7 +94,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -595,12 +592,10 @@ private fun TakeScene(
             onARCoreAvailability = { take.arCoreAvailability = it },
             onSessionUpdated = { session: Session, frame: Frame -> take.onFrame(session, frame, replaying) },
             onTrackingFailureChanged = { take.trackingFailureReason = it },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event: MotionEvent, _ ->
-                    // A replay puts back what was recorded; it does not take new placements.
-                    if (!replaying) take.placeAt(event)
-                }
-            ),
+            // A replay puts back what was recorded. Only live taps create new anchors.
+            onTap = if (replaying) null else ({ hit ->
+                hit.createAnchorOrNull()?.let { take.anchors.add(it) }
+            }),
         ) {
             take.anchors.forEach { anchor ->
                 // One model instance per placed subject: a Filament instance can only hang off one node.
@@ -654,7 +649,7 @@ internal class TakeState(
     var trackingFailureReason by mutableStateOf<TrackingFailureReason?>(null)
 
     /** Published for `rememberARPlaybackStatus`, which has no other handle on the session. */
-    private val sessionState = RecordingSessionState<Session, Frame, Anchor>()
+    private val sessionState = RecordingSessionState<Session, Anchor>()
     var arSession by sessionState::arSession
 
     val anchors = sessionState.anchors
@@ -666,7 +661,6 @@ internal class TakeState(
     var placementTrack: ARRecorder.TrackHandle? = null
     val writeSchedule = PlacementWriteSchedule()
 
-    private var latestFrame by sessionState::latestFrame
     private var firstFrameNanos = 0L
     private val frameGate = NewFrameGate()
     private val replayQueue = PlacementReplayQueue()
@@ -697,7 +691,6 @@ internal class TakeState(
     /** `onSessionUpdated` — runs on the thread that owns [frame]. */
     fun onFrame(session: Session, frame: Frame, replaying: Boolean) {
         cameraReady = true
-        latestFrame = frame
         val tracking = frame.camera.trackingState == TrackingState.TRACKING
         isTracking = tracking
         if (arSession !== session) arSession = session
@@ -767,17 +760,6 @@ internal class TakeState(
             if (recorder.recordTrack(handle, frame, packet)) writeSchedule.markWritten(index, frame.timestamp)
         }
     }
-
-    /** Tap-to-place: the nearest surface under the finger within reach. */
-    fun placeAt(event: MotionEvent) {
-        val frame = latestFrame ?: return
-        if (frame.camera.trackingState != TrackingState.TRACKING) return
-        val hit = frame.hitTest(event).firstOrNull { result ->
-            val trackable = result.trackable
-            trackable is Plane && trackable.isPoseInPolygon(result.hitPose) && result.distance <= MAX_PLACE_DISTANCE
-        } ?: return
-        anchors += hit.createAnchor()
-    }
 }
 
 private fun Pose.toRigidPose() = RigidPose(tx(), ty(), tz(), qx(), qy(), qz(), qw())
@@ -790,7 +772,6 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
     else -> false
 }
 
-private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L
 private const val RECORDING_POLL_MILLIS = 250L

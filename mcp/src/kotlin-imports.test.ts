@@ -30,6 +30,21 @@ describe("withKotlinImports", () => {
     );
   });
 
+  it("imports a thumbnail but leaves the debug overlay on the scene scope", () => {
+    const code = withKotlinImports(
+      block(
+        "@Composable",
+        "fun Screen() {",
+        '    ModelThumbnail("models/chair.glb", "Chair")',
+        "    SceneView { DebugOverlay { stats: DebugStats -> Text(stats.fps.toString()) } }",
+        "}"
+      )
+    );
+    expect(code).toContain("import io.github.sceneview.snapshot.ModelThumbnail");
+    expect(code).toContain("import io.github.sceneview.utils.DebugStats");
+    expect(code).not.toMatch(/import .*DebugOverlay/);
+  });
+
   it("keeps the block's own choice for a name", () => {
     const own = block(
       "import android.graphics.Color // not the one of Compose",
@@ -39,6 +54,25 @@ describe("withKotlinImports", () => {
       "fun Tint(color: Color) { }"
     );
     expect(withKotlinImports(own)).toBe(own);
+  });
+
+  it("adds nothing that a wildcard brings, nor the anchor extension to a tap that has it", () => {
+    const own = block(
+      "import androidx.compose.runtime.*",
+      "import com.google.ar.core.Anchor",
+      "import io.github.sceneview.ar.ARSceneView",
+      "",
+      "@Composable",
+      "fun Place() {",
+      "    var anchor by remember { mutableStateOf<Anchor?>(null) }",
+      "    ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { }",
+      "}"
+    );
+    expect(withKotlinImports(own)).toBe(own);
+    const planeTap = own.replace("onTap = { hit ->", "onPlaneTap = { hit, _ ->");
+    expect(withKotlinImports(planeTap)).toContain(
+      "import io.github.sceneview.ar.arcore.createAnchorOrNull"
+    );
   });
 
   it("leaves a finished file and an excerpt alone", () => {

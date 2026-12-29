@@ -17,11 +17,18 @@ class ARSceneEnvironmentContractTest {
     @Test
     fun `the old absolute exposure keeps its own JVM signature and Filament setter`() {
         val scenes = Class.forName("io.github.sceneview.ar.ARSceneKt", false, javaClass.classLoader)
-            .declaredMethods.filter { it.name == "ARSceneView" && !it.isSynthetic }
-        val current = scenes.single { java.lang.Float.TYPE in it.parameterTypes }
-        val old = current.parameterTypes.filterNot { it == java.lang.Float.TYPE }.toMutableList()
+            .declaredMethods.filter { it.name == "ARSceneView" }
+        val current = scenes.single { !it.isSynthetic && java.lang.Float.TYPE in it.parameterTypes }
+        val beforeTap = scenes.single { it.isSynthetic && java.lang.Float.TYPE in it.parameterTypes }
+        // Two callbacks before content, and one more Compose changed mask past sixty arguments.
+        val expected = beforeTap.parameterTypes.toMutableList()
+        expected.addAll(expected.indexOf(java.lang.Float.TYPE) + 1,
+            listOf(Function1::class.java, Function2::class.java))
+        expected.add(Integer.TYPE)
+        assertTrue(expected == current.parameterTypes.toList())
+        val old = beforeTap.parameterTypes.filterNot { it == java.lang.Float.TYPE }.toMutableList()
         old.add(old.indexOf(ARCameraNode::class.java) + 1, Float::class.javaObjectType)
-        assertTrue(scenes.any { it.parameterTypes.toList() == old })
+        assertTrue(scenes.any { !it.isSynthetic && it.parameterTypes.toList() == old })
         assertTrue("cameraNode.setExposure(cameraExposure)" in source)
         assertTrue("ARObjectExposure(cameraNode, objectExposure)" in source)
     }

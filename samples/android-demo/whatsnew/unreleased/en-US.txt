@@ -1,0 +1,4 @@
+Product configurator: tap a point on the watch to read a note about that part.
+Models fill the screen: the studio frames the object itself, not the empty space around it.
+A soft shadow grounds each model from its first image.
+Animations resume exactly where you paused them.

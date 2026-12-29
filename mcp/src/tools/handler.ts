@@ -20,6 +20,7 @@ import {
 } from "../artifact.js";
 import {
   type AskedName,
+  callExample,
   formerName,
   memberAnswer,
   otherLibrary,
@@ -68,6 +69,7 @@ import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "..
 import { readOnceParameters } from "../read-once.js";
 import type { Sample } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
+import { composableOverloads } from "../signatures.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
   completeSurface,
@@ -147,7 +149,18 @@ function referenceOf(asked: string): string | undefined {
   if (signature && !declared.test(section?.content ?? "")) {
     lines.push("```kotlin", signature, "```", ``);
   }
-  if (section) return [...lines, section.content].join("\n");
+  if (section) {
+    lines.push(section.content);
+    // The color and custom-material overloads share one guide across all shapes.
+    const parameters = composableOverloads(heading)
+      ?.flat()
+      .map((p) => p.name);
+    if (parameters?.includes("color") && parameters.includes("materialInstance")) {
+      const guide = findNodeSection(NODE_SECTIONS, "Colored shapes");
+      if (guide) lines.push("", guide.content);
+    }
+    return lines.join("\n");
+  }
 
   const android = findMentions(ANDROID_DOCS, name);
   const mentions = android.length || signature ? android : findMentions(LLMS_TXT, name);
@@ -187,6 +200,8 @@ function outsideSurface(name: string, pkg: unknown): ToolResult {
 /** A type of ARCore or Filament, an API of 2.x, or a member: names that no composable answers for. */
 function knownElsewhere(asked: AskedName): string | undefined {
   const { name, owner, pkg } = asked;
+  const example = callExample(asked);
+  if (example) return example;
   if (owner) return memberAnswer(asked);
   if (pkg || currentName(name)) return undefined;
   return formerName(name) ?? otherLibrary(name);
@@ -397,7 +412,7 @@ export async function dispatchTool(
       meta.push(`**Tags:** ${sample.tags.join(", ")}`);
       if (language === "kotlin") {
         meta.push(
-          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs; rememberModelInstance accepts HTTPS directly."
+          "Model paths under src/main/assets/ refer to files you must supply. Use search_models for reachable model URLs. From 4.88, ModelNode(url) accepts HTTPS directly."
         );
       }
       const lines = [`## ${sample.title}`, "", ...meta, "", ...dependencyLines(sample)];

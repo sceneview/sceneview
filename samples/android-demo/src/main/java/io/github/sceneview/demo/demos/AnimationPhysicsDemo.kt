@@ -46,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.View
 import io.github.sceneview.Aabb
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
@@ -90,10 +89,8 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.toAabb
@@ -172,16 +169,9 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     )
     val fallbackEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
     val renderInvalidator = rememberRenderInvalidator()
-    val view = rememberView(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     val recenter = rememberCameraRecenter()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
-
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
 
     LaunchedEffect(activeEnvironment, iblIntensity) {
         activeEnvironment.indirectLight?.intensity = iblIntensity
@@ -711,6 +701,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).
                 autoCenterContent = false,
+                // Not a SceneStage: its multisampling leaves the cut-out feathers jagged, FXAA smooths them.
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 onFrame = { nanos ->
@@ -741,9 +732,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 },
                 renderInvalidator = renderInvalidator,
                 engine = engine,
-                view = view,
                 modelLoader = modelLoader,
-                materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = activeEnvironment,
                 cameraNode = cameraNode,
@@ -755,7 +744,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // Transparent directional shadow catcher directly under the animated subject.
                 ShadowGround(
                     size = Size(6f, 0f, 6f),
-                    position = Position(0f, 0f, 0f),
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
                 modelInstance?.let { instance ->

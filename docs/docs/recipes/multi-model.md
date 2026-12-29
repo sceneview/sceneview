@@ -30,41 +30,23 @@ Three GLB files in one `SceneView`.
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for loading models by path.
+
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library, along with Rivet Anne desk and Rivet arc floor lamp (Amazon.com, CC BY 4.0).
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun MultiModelScene() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
-    val table = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/rivet_anne_desk.glb")
-    val lamp = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/rivet_arc_floor_lamp.glb")
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-    ) {
-        chair?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 0.8f, position = Position(x = -0.5f))
-        }
-        table?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1.0f, position = Position(x = 0f))
-        }
-        lamp?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 0.6f, position = Position(x = 0.5f, y = 0.5f))
-        }
+    val models = "https://sceneview.dev/models/platforms"
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode("$models/SheenChair.glb", scaleToUnits = 0.8f, position = Position(x = -0.5f))
+        ModelNode("$models/rivet_anne_desk.glb", scaleToUnits = 1f)
+        ModelNode("$models/rivet_arc_floor_lamp.glb", scaleToUnits = 0.6f, position = Position(x = 0.5f, y = 0.5f))
     }
 }
 ```
@@ -93,7 +75,7 @@ The desk GLB stays in meters.
 
 ## Key Points
 
-- Each `rememberModelInstance` loads asynchronously — handle `null` with `?.let`
+- Each `ModelNode(path)` owns its instance. Repeat the same URL for several copies with independent transforms and a shared download.
 - Use `position` to offset models in 3D space (units are meters)
 - Use `scaleToUnits` to normalize models to consistent sizes
 - All models share the same engine, loader, and environment

@@ -206,8 +206,8 @@ the camera.
 **Checklist:**
 
 - **Black around the model:** that is the default background. `SceneView(stage = SceneStage.Studio)` shows your
-  screen behind the model instead. It does nothing in a call that also passes `environment`, `isOpaque`, a light,
-  `cameraNode` or `cameraManipulator`.
+  screen behind the model instead. Before 4.88, it did nothing in a call that also passed `environment`, `isOpaque`,
+  a light, `cameraNode` or `cameraManipulator`.
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
   and an empty environment, PBR materials render black. Give a custom HDR a fallback:
@@ -355,8 +355,8 @@ If the loop still never parks on a current release, look for what keeps it awake
   non-null `node.onFrame` does: set it to `null` when the node is done.
 - An active node (a playing animation, a physics body, a video) keeps it awake on purpose.
 
-`ARSceneView` takes no `frameRatePolicy` and never parks while resumed: a live camera feed is
-never idle.
+`ARSceneView` takes no `frameRatePolicy`. It keeps up with the live camera while resumed
+with a surface.
 
 ### Crash in `DisplayHelper.updateDisplayInfo` when closing a SceneView screen
 

@@ -120,9 +120,9 @@ class DemoClosedSessionARGeospatialTest {
 
 class DemoClosedSessionARRecordPlaybackTest {
     @Test fun `tap recording and playback polling cannot reach the closed take`() {
-        assertSessionLifecycle(RecordingSessionState<SessionHandle, SessionHandle, SessionHandle>(),
-            { arSession = it; latestFrame = it; anchors += it },
-            { listOfNotNull(arSession, latestFrame) + anchors })
+        assertSessionLifecycle(RecordingSessionState<SessionHandle, SessionHandle>(),
+            { arSession = it; anchors += it },
+            { listOfNotNull(arSession) + anchors })
         val source = demoSource("ARRecordPlaybackDemo")
         assertTrue(source.contains("onSessionFailure = take.onSessionFailure"))
         assertTrue(source.contains("sessionState.onFailure(fatal = true)"))

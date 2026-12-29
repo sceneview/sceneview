@@ -19,7 +19,7 @@ const PACKAGES: Record<string, string> = {
   "androidx.compose.material3":
     "Button ButtonDefaults Card CardDefaults FilterChip MaterialTheme OutlinedTextField Slider Text",
   "androidx.compose.runtime":
-    "Composable DisposableEffect LaunchedEffect SideEffect key mutableFloatStateOf mutableIntStateOf mutableStateOf remember withFrameNanos",
+    "Composable DisposableEffect LaunchedEffect SideEffect key mutableFloatStateOf mutableIntStateOf mutableStateListOf mutableStateOf remember withFrameNanos",
   "androidx.compose.ui": "Alignment Modifier",
   "androidx.compose.ui.graphics": "Color",
   "androidx.compose.ui.input.pointer": ".pointerInput(",
@@ -29,12 +29,16 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "ExperimentalSceneViewApi ModelLoadState SceneStage SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
+    "AssetLoadState ExperimentalSceneViewApi ModelLoadState SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
-    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
+    "ARSceneView ARTap AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":
     ".addAugmentedImage( .createAnchorOrNull( .getUpdatedAugmentedImages(",
   "io.github.sceneview.ar.node": "CloudAnchorNode",
+  "io.github.sceneview.audio":
+    "AudioController AudioFalloff AudioListener AudioListenerSource SpatialAudioNode rememberAudioSource",
+  "io.github.sceneview.camera":
+    "CameraPath CameraPathPlayer CameraPose CameraPoseKeyframe CameraPosePath CameraTimeline rememberCameraPathPlayer",
   "io.github.sceneview.capture": "PhotoFormat SceneRecorder VideoSettings rememberSceneRecorder",
   "io.github.sceneview.components": "PRIORITY_DEFAULT PRIORITY_FIRST PRIORITY_LAST",
   "io.github.sceneview.core.model": "ModelUnit UnsupportedModelFormat",
@@ -43,7 +47,8 @@ const PACKAGES: Record<string, string> = {
   "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
   "io.github.sceneview.node": "DynamicSkyNode ModelPart",
   "io.github.sceneview.snapshot":
-    "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+    "ModelSnapshot ModelSnapshotOptions ModelThumbnail ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+  "io.github.sceneview.utils": ".screenToPlane( DebugStats",
   "kotlin.math": "PI abs cos sin",
 };
 
@@ -55,7 +60,11 @@ const IMPORTS = new Map(
 
 /** The import lines `code` needs, sorted, followed by an empty line. */
 export function kotlinImports(code: string): string[] {
-  const text = code.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, "");
+  const text = code
+    .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+    .replace(/\/\/.*$/gm, "")
+    // The `ARTap` of `onTap` has it as a member. The import is for the hit of ARCore.
+    .replace(/(\bonTap\s*=\s*\{\s*(\w+)\s*->\s*\2)\.createAnchorOrNull\(/g, "$1(");
   const found = new Set<string>();
   for (const [name] of text.matchAll(/\.\w+\(?|[A-Za-z_]\w*/g)) {
     const fqn = IMPORTS.get(name);
@@ -73,7 +82,11 @@ export function withKotlinImports(markdown: string): string {
     const own: string[] = code.match(/^import .*/gm) ?? [];
     const names = new Set(own.map((line) => /(\w+)\s*(?:\/\/.*)?$/.exec(line)?.[1]));
     const body = code.replace(/^import .*\n/gm, "").replace(/^\n+/, "");
-    const missing = kotlinImports(body).filter((line) => line && !names.has(line.split(".").pop()));
+    // `import androidx.compose.runtime.*` brings them all.
+    const missing = kotlinImports(body).filter(
+      (line) =>
+        line && !names.has(line.split(".").pop()) && !own.includes(line.replace(/\w+$/, "*"))
+    );
     if (missing.length === 0) return block;
     return `${fence}${[...own, ...missing].sort().join("\n")}\n\n${body}`;
   });

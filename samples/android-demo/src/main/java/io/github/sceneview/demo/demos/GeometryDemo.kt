@@ -34,8 +34,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -69,7 +69,6 @@ import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
-import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
@@ -77,7 +76,6 @@ import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
-import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 
 /** Where the stand is parked in QA mode, so two captures of the same state are the same picture. */
@@ -86,35 +84,13 @@ private const val QA_SPIN_DEGREES = 0f
 /** The stand turns once every 20 s, slowly enough to look at a shape as it passes. */
 private const val SPIN_DEGREES_PER_SECOND = 18f
 
-/**
- * Tessellation of the round shapes, set once at creation: the library defaults (24 sides) show
- * their facets on the silhouette of a mirror finish at this size.
- */
-private const val ROUND_SEGMENTS = 48
+/** The capsule has a fixed tessellation. The other round shapes adapt to the viewport. */
+private const val CAPSULE_SEGMENTS = 48
 
-/** The rim of the stand spans the screen: more sides than the shapes. */
-private const val STAND_SEGMENTS = 128
 private const val STAND_ROUGHNESS = 0.5f
 private val STAND_COLOR_DARK = Color(0xFF56607A)
 
 private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
-
-/** A disc the size of the stand, and how far its shadow fades past the rim. */
-private const val STAND_SHADOW_FADE = 0.2f
-
-/** Light: any darker and the rim melts into its own shadow on the light backdrop. */
-private const val STAND_SHADOW_INTENSITY = 0.16f
-private val STAND_SHADOW = ContactShadowFootprint(
-    halfU = GeometryLayout.STAND_RADIUS,
-    halfV = GeometryLayout.STAND_RADIUS,
-    fade = STAND_SHADOW_FADE,
-    cornerRadius = GeometryLayout.STAND_RADIUS,
-)
-private val STAND_SHADOW_SIZE = Size(
-    x = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
-    y = 0f,
-    z = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
-)
 
 /** Dielectric reflectance of the shared material — `createColorInstance`'s default, 4 % F0. */
 private const val UNIFORM_REFLECTANCE = 0.5f
@@ -171,14 +147,6 @@ fun GeometryDemo(onBack: () -> Unit) {
     val materials =
         rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
     LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
-
-    // The stand is no part of the finishes: a plain neutral, light enough to show the shadows.
-    val standMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = if (isDark) STAND_COLOR_DARK else Color.White,
-        metallic = 0f,
-        roughness = STAND_ROUGHNESS,
-    )
 
     // From behind, on the left: the shadows fall toward the camera, where they are seen.
     val keyLight = rememberMainLightNode(engine) { lightDirection = KEY_LIGHT_DIRECTION }
@@ -261,8 +229,7 @@ fun GeometryDemo(onBack: () -> Unit) {
                 environment = environment,
                 cameraManipulator = cameraManipulator,
                 renderInvalidator = renderInvalidator,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage.Studio,
                 // Every shape owns a place. Auto-centring would move the survivors each time one
                 // is hidden, and the camera with them.
                 autoCenterContent = false,
@@ -272,19 +239,12 @@ fun GeometryDemo(onBack: () -> Unit) {
                     CylinderNode(
                         radius = GeometryLayout.STAND_RADIUS,
                         height = GeometryLayout.STAND_THICKNESS,
-                        sideCount = STAND_SEGMENTS,
-                        materialInstance = standMaterial,
+                        color = if (isDark) STAND_COLOR_DARK else Color.White,
+                        roughness = STAND_ROUGHNESS,
                         position = Position(y = -GeometryLayout.STAND_THICKNESS / 2f),
                     )
                     GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)
                 }
-                // The soft band around the foot of the stand: there is no floor to take a real shadow.
-                ContactShadow(
-                    size = STAND_SHADOW_SIZE,
-                    footprint = STAND_SHADOW,
-                    intensity = STAND_SHADOW_INTENSITY,
-                    position = Position(y = -GeometryLayout.STAND_THICKNESS),
-                )
             }
         }
     }
@@ -449,8 +409,6 @@ private fun SceneScope.GeometryShapes(
     if (GeometryShape.Sphere in visibleShapes) {
         SphereNode(
             radius = GeometryLayout.SPHERE_RADIUS,
-            stacks = ROUND_SEGMENTS,
-            slices = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Sphere),
             position = GeometryLayout.position(GeometryShape.Sphere),
         )
@@ -459,7 +417,6 @@ private fun SceneScope.GeometryShapes(
         CylinderNode(
             radius = GeometryLayout.CYLINDER_RADIUS,
             height = GeometryLayout.CYLINDER_HEIGHT,
-            sideCount = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Cylinder),
             position = GeometryLayout.position(GeometryShape.Cylinder),
         )
@@ -468,7 +425,6 @@ private fun SceneScope.GeometryShapes(
         ConeNode(
             radius = GeometryLayout.CONE_RADIUS,
             height = GeometryLayout.CONE_HEIGHT,
-            sideCount = ROUND_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Cone),
             position = GeometryLayout.position(GeometryShape.Cone),
         )
@@ -477,8 +433,6 @@ private fun SceneScope.GeometryShapes(
         TorusNode(
             majorRadius = GeometryLayout.TORUS_MAJOR_RADIUS,
             minorRadius = GeometryLayout.TORUS_MINOR_RADIUS,
-            majorSegments = ROUND_SEGMENTS,
-            minorSegments = ROUND_SEGMENTS / 2,
             materialInstance = materials.getValue(GeometryShape.Torus),
             position = GeometryLayout.position(GeometryShape.Torus),
         )
@@ -487,7 +441,7 @@ private fun SceneScope.GeometryShapes(
         CapsuleNode(
             radius = GeometryLayout.CAPSULE_RADIUS,
             height = GeometryLayout.CAPSULE_HEIGHT,
-            sideSlices = ROUND_SEGMENTS,
+            sideSlices = CAPSULE_SEGMENTS,
             materialInstance = materials.getValue(GeometryShape.Capsule),
             position = GeometryLayout.position(GeometryShape.Capsule),
             rotation = GeometryLayout.rotation(GeometryShape.Capsule),

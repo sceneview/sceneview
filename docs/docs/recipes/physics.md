@@ -30,6 +30,8 @@ Each tap drops one more ball.
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `color`.
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -39,45 +41,32 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.SphereNode as SphereNodeImpl
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberOnGestureListener
 import kotlin.random.Random
 
 private data class BallSpec(val id: Int, val spawnPosition: Position)
 
 @Composable
 fun PhysicsScene() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val floorMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.6f)
-    }
-    val ballMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFFE53935), metallic = 0.1f, roughness = 0.35f)
-    }
     var nextId by remember { mutableIntStateOf(0) }
     var balls by remember { mutableStateOf(listOf<BallSpec>()) }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        materialLoader = materialLoader,
         autoCenterContent = false, // keep the floor anchored at y = 0f
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, _ ->
-                val spawn = Position(Random.nextFloat() * 2f - 1f, 2.5f, Random.nextFloat() * 2f - 1f)
-                balls = balls + BallSpec(nextId++, spawn)
-            },
-        ),
+        onTap = { hit ->
+            val point = hit.worldPosition
+            val spawn = if (point != null) Position(point.x, 2.5f, point.z)
+                else Position(Random.nextFloat() * 2f - 1f, 2.5f, Random.nextFloat() * 2f - 1f)
+            balls = balls + BallSpec(nextId++, spawn)
+        },
     ) {
-        CubeNode(size = Size(5f, 0.1f, 5f), materialInstance = floorMaterial, position = Position(y = -0.05f))
+        CubeNode(size = Size(5f, 0.1f, 5f), color = Color.Gray, roughness = 0.6f, position = Position(y = -0.05f))
         balls.forEach { ball ->
             key(ball.id) {
                 var sphereNode by remember { mutableStateOf<SphereNodeImpl?>(null) }
                 SphereNode(
                     radius = 0.15f,
-                    materialInstance = ballMaterial,
+                    color = Color(0xFFE53935), metallic = 0.1f, roughness = 0.35f,
                     position = ball.spawnPosition,
                     apply = { sphereNode = this },
                 )

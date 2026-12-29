@@ -31,20 +31,18 @@ fun viewToWorld(
     z: Float = 1.0f,
     projectionMatrix: Mat4,
     viewMatrix: Mat4
-): Position = unproject(viewPosition, z, inverse(projectionMatrix * viewMatrix))
+): Position = unproject(viewPosition, z, inverse(projectionMatrix * viewMatrix)).positionOrZero()
 
-private fun unproject(viewPosition: Float2, z: Float, worldFromClip: Mat4): Position {
+private fun unproject(viewPosition: Float2, z: Float, worldFromClip: Mat4): Float4 {
     val clipSpacePosition = Float4(
         // Normalize between -1 and 1
         Float3(x = viewPosition.x, y = viewPosition.y, z = z) * 2.0f - 1.0f,
         w = 1.0f
     )
-    val worldPosition = worldFromClip * clipSpacePosition
-    return when {
-        worldPosition.w almostEquals 0.0f -> Position()
-        else -> worldPosition.xyz / worldPosition.w
-    }
+    return worldFromClip * clipSpacePosition
 }
+
+private fun Float4.positionOrZero() = if (w almostEquals 0f) Position() else xyz / w
 
 /**
  * Convert a world-space position to a normalized view-space position.
@@ -94,9 +92,10 @@ fun viewToRay(
     viewMatrix: Mat4
 ): Ray {
     val worldFromClip = inverse(projectionMatrix * viewMatrix)
-    val startPosition = unproject(viewPosition, z = 0.0f, worldFromClip)
-    val endPosition = unproject(viewPosition, z = 1.0f, worldFromClip)
-    val direction = endPosition - startPosition
+    val startPosition = unproject(viewPosition, z = 0.0f, worldFromClip).positionOrZero()
+    val end = unproject(viewPosition, z = 1.0f, worldFromClip)
+    // At infinity (glTF without zfar), the homogeneous point already represents a direction.
+    val direction = if (end.w almostEquals 0f) end.xyz else end.xyz / end.w - startPosition
     return Ray(origin = startPosition, direction = direction)
 }
 

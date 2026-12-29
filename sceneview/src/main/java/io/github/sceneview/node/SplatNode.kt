@@ -37,6 +37,9 @@ import io.github.sceneview.splat.SplatDetailGovernor
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
 import io.github.sceneview.splat.isPointInView
+import io.github.sceneview.splatFramingShape
+import io.github.sceneview.toAabb
+import io.github.sceneview.utils.renderedViewMatrix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -239,6 +242,9 @@ open class SplatNode(
      * overlay and the framing of the camera take it for. `null` for one left as the file has it.
      */
     internal val measuredBox: Box? get() = if (isMeasured) subjectBox else null
+    internal val framingShape by lazy(LazyThreadSafetyMode.NONE) {
+        measuredBox?.let { splatFramingShape(splatCloud, it.toAabb()) }
+    }
     private val isMeasured = scaleToUnits != null || centerOrigin != null
 
     private val quadVertexBuffer: VertexBuffer
@@ -662,7 +668,7 @@ open class SplatNode(
         if (inside) return true
         val worldCentre = world * Float4(centre[0], centre[1], centre[2], 1f)
         return isPointInView(
-            camera.getViewMatrix(viewMatrixScratch),
+            camera.renderedViewMatrix(viewMatrixScratch),
             camera.getProjectionMatrix(projectionMatrixScratch),
             worldCentre.x.toDouble(), worldCentre.y.toDouble(), worldCentre.z.toDouble(),
         )

@@ -21,32 +21,22 @@ All are extension functions in \`io.github.sceneview.material\`.
 \`\`\`kotlin
 @Composable
 fun GoldSphereScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val gold = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            color = Color(0xFFFFC456),
-            metallic = 1f,
-            roughness = 0.3f,
-        )
-    }
-
-    SceneView(engine = engine, materialLoader = materialLoader) {
-        SphereNode(radius = 0.5f, materialInstance = gold)
+    SceneView {
+        SphereNode(radius = 0.5f, color = Color(0xFFFFC456), metallic = 1f, roughness = 0.3f)
     }
 }
 \`\`\`
 
-\`materialLoader\` destroys its instances when it leaves the composition. Change one later with \`gold.setColor(…)\`, then call \`requestRender()\` on the node: SceneView draws on demand and cannot see a write made straight into a material.
+From 4.88, pass a Compose \`Color\` directly. Changes to color or finish wake the scene. SceneView manages the material, including switches between opaque and translucent. For a custom material pass \`materialInstance\` instead.
 
-### Recipes for \`createColorInstance\`
+### Finishes
 
-| Look | color | metallic | roughness | reflectance |
-|------|-------|----------|-----------|-------------|
-| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 | 0.5 |
-| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 | 0.5 |
-| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 | 0.5 |
-| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 | 0.5 |
+| Look | color | metallic | roughness |
+|------|-------|----------|-----------|
+| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 |
+| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 |
+| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 |
+| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 |
 
 Keep \`metallic\` at 0 or 1: values in between are for transitions.
 
@@ -164,10 +154,10 @@ export const COLLISION_GUIDE = withKotlinImports(`# SceneView Collision & Physic
 
 Every node is touchable by default (\`isTouchable = true\`); set \`isTouchable = false\` on decorations that must let taps through. A tap reaches your code in two ways:
 
-- **Per node** — assign \`onSingleTapConfirmed: (MotionEvent) -> Boolean\` in the node's \`apply = { }\` block. For the exact 3D point, \`onTouch = { motionEvent, hitResult -> … false }\` sees every raw event on that node with \`hitResult.getWorldPosition()\`; return \`false\`, because \`true\` hides the event from the gesture detector.
-- **Scene level** — \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })\` on \`SceneView\` / \`ARSceneView\`: \`node\` is the touchable node under the finger, or \`null\` for empty space.
+- **Per node** — assign \`onSingleTapConfirmed: (MotionEvent) -> Boolean\` in the node's \`apply = { }\` block. For the collision point, \`onTouch = { motionEvent, hitResult -> … false }\` sees every raw event on that node with \`hitResult.getWorldPosition()\`; return \`false\`, because \`true\` hides the event from the gesture detector.
+- **Scene level** — \`onTap = { hit -> println(hit.node?.name to hit.worldPosition) }\` on \`SceneView\` or \`ARSceneView\`. The position is on the collider (often a box) or an AR plane. A miss has no position. Use \`onPartTap\` for the mesh surface.
 
-\`Node.onTouchEvent(e, hitResult)\` is an open function you override in a \`Node\` subclass, not a property you assign. The scene-level \`onTouchEvent\` parameter sees every raw \`MotionEvent\` first, and returning \`true\` from it hides the event from nodes and from the gesture detector — use the gesture listener for taps.
+\`Node.onTouchEvent(e, hitResult)\` is an open function you override in a \`Node\` subclass, not a property you assign. The scene-level \`onTouchEvent\` parameter sees every raw \`MotionEvent\` first, and returning \`true\` from it hides the event from nodes and from the gesture detector — use \`onTap\` for confirmed taps.
 
 ### Basic Node Tapping
 
@@ -202,15 +192,13 @@ fun TappableModelScreen() {
 
 ## AR Hit Testing (Tap to Place)
 
-In AR, hit testing detects real-world surfaces: keep the latest ARCore \`Frame\` and hit-test it on a confirmed tap on empty space. Never place on a raw \`ACTION_UP\` in \`onTouchEvent\` — it also fires when a drag or a pinch ends.
+With Android 4.88, \`ARSceneView\` checks the current ARCore frame only when a confirmed tap misses all touchable nodes. It skips depth and feature points and looks for a tracked plane inside its polygon within five meters. A miss or lost tracking leaves the current anchor in place. A drag, pinch or long press never places a model.
+
+Detection covers walls too: an object anchored on a wall lies along it. Set \`planeFindingMode = Config.PlaneFindingMode.HORIZONTAL\`, or check \`hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING\` in \`onTap\`. \`onPlaneTap = { hit, plane -> … }\` runs on a plane only, with the ARCore hit: import \`io.github.sceneview.ar.arcore.createAnchorOrNull\` for that one. If both callbacks are set they share a single hit test. Create the anchor in just one.
 
 \`\`\`kotlin
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun ARTapToPlaceScreen() {
@@ -218,28 +206,13 @@ fun ARTapToPlaceScreen() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
     ARSceneView(
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { _, config ->
-            config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    // frame.hitTest() gives real-world surface intersections, nearest first
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // The old AnchorNode leaves the composition and detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
+        onSessionFailure = { anchor = null }
     ) {
         anchor?.let { a ->
             // A new anchor makes a new AnchorNode: without the key, the model of the old one is lost.
@@ -309,7 +282,7 @@ ModelNode(
 
 ## Tips
 
-1. **Taps go through \`onSingleTapConfirmed\`**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
+1. **Use \`onTap\` for the scene and \`onSingleTapConfirmed\` for one node**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
 2. **\`frame.hitTest(event)\`** tests real surfaces, **\`collisionSystem.hitTest(event)\`** tests your nodes.
 `);
 

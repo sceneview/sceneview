@@ -255,6 +255,9 @@ open class Geometry internal constructor(
     /** What [vertexBuffer] and [indexBuffer] were sized for; a state that differs rebuilds them. */
     private var bufferLayout = GeometryBufferLayout.of(this.vertices, this.primitivesIndices)
 
+    /** A pending upload can already have different attributes in [vertices]. */
+    internal val hasNormals: Boolean get() = bufferLayout.hasNormals
+
     /**
      * Back-pressure on the uploads below, in place and rebuild alike: one in flight, the rest
      * collapsed into the latest — see [LatestWinsUploadGate] for why a geometry cannot simply

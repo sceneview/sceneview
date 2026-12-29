@@ -43,10 +43,9 @@ Without \`animationName\`, \`autoAnimate = true\` (the default) plays **all** th
 
 ### Pause and resume one clip
 
-Clearing playback stops the clip; playing it again starts at zero. For a true pause,
-hold its pose with pauseAt and resume from the saved elapsed time with resumeFrom.
-Keep the node in a plain remembered holder because apply runs during composition.
-The complete recipe uses a looping clip at speed 1 and a button:
+Set \`animationSpeed = 0f\` to pause and \`1f\` to resume from the same pose. Any change of speed
+keeps the pose, and a negative speed plays backward. Setting \`animationName = null\` stops the
+clip instead: naming it again starts it from the beginning. The complete recipe:
 
 \`\`\`kotlin
 ${SAMPLES["animated-model"].code}
@@ -156,10 +155,6 @@ autoAnimate = true. For one selected clip, use a custom anchored ModelNode as be
 
 \`\`\`kotlin
 import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberOnGestureListener
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -177,26 +172,12 @@ fun ARAnimatedModel() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
     ARSceneView(
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true,
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        // A confirmed single tap, never a raw ACTION_UP: the end of a drag or a pinch on the
-        // placed model must not move it. Leaving onTouchEvent unset keeps the model's gestures.
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // The old AnchorNode leaves the composition and detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
+        onSessionFailure = { anchor = null }
     ) {
         anchor?.let { a ->
             // A new anchor makes a new AnchorNode: without the key, the model of the old one is lost.
@@ -277,7 +258,7 @@ A touch on an editable node skips the camera manipulator. There is no built-in t
 
 ## 2. Taps and Selection
 
-Every node is touchable by default. Set \`onSingleTapConfirmed\` in \`apply\`, or listen on the whole scene with \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })\`, where \`node\` is \`null\` for empty space.
+Every node is touchable by default. Set \`onSingleTapConfirmed\` in \`apply\`, or listen on the whole scene with \`onTap = { hit -> … }\`, where \`hit.node\` is \`null\` for empty space.
 
 \`\`\`kotlin
 @Composable
@@ -419,7 +400,7 @@ fun SurfaceCursorAR() {
 
 1. **\`isEditable = true\`** — pinch and twist; for a drag, add \`isPositionEditable = true\` and a parent with a surface.
 2. **Limits** — \`editableScaleRange\` in \`apply\`, no gesture detector to write.
-3. **Taps** — \`onSingleTapConfirmed\` on the node (in \`apply\`) or \`rememberOnGestureListener(onSingleTapConfirmed = { e, node -> … })\` on the scene. Never a raw \`ACTION_UP\`.
+3. **Taps** — \`onSingleTapConfirmed\` on the node (in \`apply\`) or \`onTap = { hit -> … }\` on the scene. Never a raw \`ACTION_UP\`.
 4. **Automatic AR placement** — \`AutoPlacementScene\` with \`AutoPlacementModel\`.
 5. **\`onTouchEvent\`** — last resort; return \`false\` for events you do not handle.
 `);

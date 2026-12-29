@@ -14,6 +14,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.utils.Bookmark
 import com.google.android.filament.utils.Float2
 import com.google.android.filament.utils.Manipulator
+import dev.romainguy.kotlin.math.length
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -49,8 +50,27 @@ enum class OrbitPitchLimit {
  */
 open class CameraGestureDetector(
     private val viewHeight: () -> Int,
-    var cameraManipulator: CameraManipulator?,
+    cameraManipulator: CameraManipulator?,
 ) {
+    private var activeManipulator = cameraManipulator
+
+    /**
+     * A new default orbit owns its own grab coordinates and pinch history, even on the same
+     * camera. A custom controller may just wrap the same orbit again on each recomposition.
+     */
+    var cameraManipulator: CameraManipulator?
+        get() = activeManipulator
+        set(next) {
+            if (next === activeManipulator) return
+            if (next == null || activeManipulator == null ||
+                next is DefaultCameraManipulator && activeManipulator is DefaultCameraManipulator
+            ) {
+                handOver(next)
+            } else {
+                activeManipulator = next
+            }
+        }
+
     /** SceneView supplies this only when it clips; AR and standalone detectors keep their inputs. */
     internal var viewportCoordinates: () -> ViewportCoordinates? = { null }
 
@@ -89,7 +109,8 @@ open class CameraGestureDetector(
         fun setViewport(width: Int, height: Int)
 
         /**
-         * The camera transform for the frame being drawn.
+         * The camera transform for the frame being drawn, in the world: `SceneView` converts it for a
+         * camera under another node.
          *
          * **Called exactly once per frame, and only from the render loop.** Implementations are
          * allowed to advance state from here — an ease, a settle counter, a "what did we last
@@ -192,6 +213,8 @@ open class CameraGestureDetector(
      *                           measures pointer moves: read the camera from [getTransform], not
      *                           from it, and move the camera through this class, not through it.
      *
+     * With the built-in orbit a drag across the shorter side of the viewport turns the camera
+     * 3.24 radians, about half a turn. A supplied Filament [Manipulator] keeps its own orbit speed.
      * The pinch follows the fingers: see [pinchZoomSensitivity].
      */
     open class DefaultCameraManipulator(
@@ -421,6 +444,9 @@ open class CameraGestureDetector(
         private var grabX = 0
         private var grabY = 0
         private var grabStrafe = false
+        private var useViewportOrbit = false
+        private var viewportScale = 1f
+        private var orbitScale = 0f
 
         /**
          * In-flight tap or recenter move, its destination and progress.
@@ -578,6 +604,22 @@ open class CameraGestureDetector(
             recenter()
         }
 
+        /** Return to the suspended orbit without changing where a later recenter takes it. */
+        internal fun resumeFromPath(shown: Transform): Boolean {
+            val destination = currentPose() ?: return false
+            // An upright orbit cannot reproduce roll or a vertical shot. Let the usual
+            // transform blend keep the full orientation in those cases.
+            if (abs(shown.x.y) > 1e-4f || shown.y.y <= 1e-4f) return false
+            val eye = shown.position
+            val radius = length(eye - destination.pivot).takeIf { it.isFinite() && it > 1e-5f }
+                ?: destination.distance
+            val start = orbitPoseFromBack(eye, shown.z.xyz, radius)
+            stopInertia()
+            orbitPose = start
+            animateTo(start, destination, DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS)
+            return true
+        }
+
         /** A staged orbit reports input even between a return request and its first frame. */
         internal var onGestureMove: (() -> Unit)? = null
 
@@ -607,13 +649,12 @@ open class CameraGestureDetector(
                     eyePosition?.let { orbitHomePosition(it) }
                     targetPosition?.let { targetPosition(it) }
                 }
-                // Re-tuned in #1427: orbit/pan felt "beaucoup trop vite" on-device
-                // (2026-05-16 Pixel 9 QA). 0.005 → 0.003 makes finger drag track the
-                // model more calmly without feeling sluggish.
-                .orbitSpeed(0.003f, 0.003f)
+                .orbitSpeed(ORBIT_RADIANS_PER_PIXEL, ORBIT_RADIANS_PER_PIXEL)
                 .zoomSpeed(DEFAULT_ORBIT_ZOOM_SPEED)
                 .build(Manipulator.Mode.ORBIT),
-        )
+        ) {
+            useViewportOrbit = true
+        }
 
         /**
          * The eye-and-target constructor of 4.84 and earlier. [pinchZoomSpeed] and
@@ -677,6 +718,7 @@ open class CameraGestureDetector(
         }
 
         override fun setViewport(width: Int, height: Int) {
+            viewportScale = orbitPixelScale(width, height)
             manipulator.setViewport(width, height)
             // First chance to read a still-truthful pose, and it always runs before any gesture —
             // `getLookAt` stops reporting the orbit radius after the first drag (see
@@ -701,6 +743,8 @@ open class CameraGestureDetector(
             grabX = x
             grabY = y
             grabStrafe = strafe
+            // Freeze the units through release. Pan and caller-built manipulators take real pixels.
+            orbitScale = if (useViewportOrbit && !strafe && pose != null) viewportScale else 0f
             if (pose == null) manipulator.grabBegin(x, y, strafe)
             grabbing = true
             coastX = x.toFloat()
@@ -715,8 +759,15 @@ open class CameraGestureDetector(
             if (grabbing) {
                 coastX = x.toFloat()
                 coastY = y.toFloat()
-                grabInertia.addSample(nowSeconds(), coastX, coastY)
+                val scale = if (orbitScale > 0f) orbitScale else 1f
+                grabInertia.addSample(nowSeconds(), coastX * scale, coastY * scale)
             }
+        }
+
+        private fun turn(pose: CameraOrbitPose, dx: Float, dy: Float) {
+            val next = orbitByDrag(pose, dx, dy, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            if (next != pose) doubleTapState.reset()
+            orbitPose = next
         }
 
         private fun applyGrab(x: Int, y: Int) {
@@ -728,6 +779,13 @@ open class CameraGestureDetector(
                 return
             }
             if (x == grabX && y == grabY) return
+            if (orbitScale > 0f) {
+                // We know the gain. No native probe, integer rounding or wrap at half a turn.
+                turn(pose, (x - grabX) * orbitScale, (y - grabY) * orbitScale)
+                grabX = x
+                grabY = y
+                return
+            }
             // Filament's bookmarks are opaque: it cannot accept our animated pivot or pitch.
             // Use a short native grab to measure this pointer delta, then apply it in our current
             // camera basis. Every sample starts again from a pose where Filament can measure it:
@@ -768,9 +826,13 @@ open class CameraGestureDetector(
         private fun advanceGrabCoast(deltaTime: Float) {
             if (!grabCoasting) return
             val going = grabInertia.advance(deltaTime, coastStep)
-            coastX += coastStep[0]
-            coastY += coastStep[1]
-            applyGrab(coastX.roundToInt(), coastY.roundToInt())
+            if (orbitScale > 0f) {
+                orbitPose?.let { turn(it, coastStep[0], coastStep[1]) }
+            } else {
+                coastX += coastStep[0]
+                coastY += coastStep[1]
+                applyGrab(coastX.roundToInt(), coastY.roundToInt())
+            }
             if (!going) {
                 grabCoasting = false
                 manipulator.grabEnd()
@@ -1331,6 +1393,20 @@ open class CameraGestureDetector(
         return true
     }
 
+    /**
+     * End the gesture and any coast on the old manipulator. The next move establishes a fresh
+     * starting point. Two cameras sharing one manipulator keep the gesture.
+     */
+    internal fun handOver(next: CameraManipulator?) {
+        if (next === cameraManipulator) return
+        // An app can have released it with the camera that it moved.
+        runCatching { abandonGesture() }
+        stopInertia()
+        twoFingerTapDown = null
+        forgetLanding()
+        activeManipulator = next
+    }
+
     private fun endGesture() {
         val ended = currentGesture
         currentGesture = Gesture.NONE
@@ -1386,7 +1462,9 @@ open class CameraGestureDetector(
  *
  * @param inner          Underlying manipulator handling orbit/pan. Pinch events are NOT
  *                       forwarded — the FOV is mutated instead.
- * @param cameraNode     The camera whose FOV is mutated by pinch gestures.
+ * @param cameraNode     The camera whose FOV is mutated by pinch gestures, this one only: remember the
+ *                       manipulator with `remember(cameraNode)`, as below. One kept for another camera
+ *                       turns that one and still zooms the first, which may be destroyed.
  * @param fovRangeDegrees   Allowed FOV range. Pinch is clamped to stay inside.
  * @param pinchFovSpeed  Per-pixel FOV delta in degrees. Default `0.05` is a gentle response.
  *

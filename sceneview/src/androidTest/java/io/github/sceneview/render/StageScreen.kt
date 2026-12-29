@@ -2,6 +2,9 @@ package io.github.sceneview.render
 
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -88,6 +91,52 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
         }
         val y = location[1] + height / 2
         shell("input swipe ${location[0] + width / 4} $y ${location[0] + width * 3 / 4} $y 600")
+    }
+
+    private var downTime = 0L
+
+    /**
+     * One event of the fingers at [points], in shares of the content's size. They stay on the
+     * screen until an `ACTION_UP`, so a test can change the scene under them.
+     */
+    fun touch(action: Int, vararg points: Pair<Float, Float>) {
+        val location = IntArray(2)
+        var width = 0
+        var height = 0
+        instrumentation.runOnMainSync {
+            composeView.getLocationOnScreen(location)
+            width = composeView.width
+            height = composeView.height
+        }
+        val now = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) downTime = now
+        val event = MotionEvent.obtain(
+            downTime, now, action, points.size,
+            Array(points.size) {
+                MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER }
+            },
+            Array(points.size) {
+                MotionEvent.PointerCoords().apply {
+                    x = location[0] + points[it].first * width
+                    y = location[1] + points[it].second * height
+                    pressure = 1f
+                    size = 1f
+                }
+            },
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "touch refused: $event" }
+        event.recycle()
+        Thread.sleep(16)
+    }
+
+    /**
+     * The fingers at [from] go by ([dx], [dy]) and rest there: lifted now, they fling nothing.
+     */
+    fun drag(from: List<Pair<Float, Float>>, dx: Float, dy: Float = 0f) {
+        fun at(share: Float) = from.map { (x, y) -> x + dx * share to y + dy * share }.toTypedArray()
+        for (step in 1..20) touch(MotionEvent.ACTION_MOVE, *at(step / 20f))
+        repeat(20) { touch(MotionEvent.ACTION_MOVE, *at(1f)) }
     }
 
     /**

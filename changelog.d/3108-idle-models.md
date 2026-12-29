@@ -1,0 +1,6 @@
+<!-- category: Fixed -->
+- **Idle Android scenes stop asking for frames ([#6303](https://github.com/sceneview/sceneview/pull/6303)).** A paused or hidden model lets the scene sleep unless a moving clip can still drive a camera or light. A hidden model catches up on the first visible frame. [Two calls to check when you upgrade](https://sceneview.dev/docs/migration/#hidden-and-paused-models-6303).
+- **Android scenes resume drawing after a surface or renderer change ([#6303](https://github.com/sceneview/sceneview/pull/6303)).** Both 3D and AR wait for a surface once pending resources are released. A new lifecycle owner controls rendering immediately.
+- **Switching to `animationName = "Walk"` stops the other automatic clips ([#6303](https://github.com/sceneview/sceneview/pull/6303)).** Clips started separately by the app keep playing.
+- **Retrying a model download fetches fresh bytes after a parse failure ([#6303](https://github.com/sceneview/sceneview/pull/6303)).** An HTML error page served with HTTP 200 no longer blocks retries.
+- **A clip that plays once ends on its last pose ([#6303](https://github.com/sceneview/sceneview/pull/6303)).** It could jump back to its first one. A clip played backward in a loop no longer stops after one pass.

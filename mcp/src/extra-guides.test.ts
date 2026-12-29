@@ -65,15 +65,11 @@ describe("COLLISION_GUIDE", () => {
       COLLISION_GUIDE.indexOf("## AR Hit Testing"),
       COLLISION_GUIDE.indexOf("## Hit-Test from Your Own Code")
     );
-    expect(ar).toContain("onSessionUpdated = { _, frame -> latestFrame = frame }");
-    expect(ar).toContain("onSingleTapConfirmed = { event, node ->");
-    expect(ar).toContain("if (node == null)");
-    expect(ar).toContain("?.createAnchorOrNull()");
+    expect(ar).toContain("onTap = { hit -> hit.createAnchorOrNull()");
+    expect(ar).toContain("onPlaneTap = { hit, plane ->");
     expect(ar).toContain("AnchorNode(anchor = a)");
-    expect(ar).not.toContain("onTouchEvent = {");
-    expect(ar).toContain("import com.google.ar.core.Plane\n");
-    expect(ar).toContain("import io.github.sceneview.ar.arcore.createAnchorOrNull\n");
-    expect(ar).toContain("import io.github.sceneview.rememberOnGestureListener\n");
+    expect(ar).toContain("onSessionFailure = { anchor = null }");
+    expect(ar).not.toMatch(/latestFrame|onTouchEvent = |onGestureListener = /);
   });
 
   it("hit-tests the nodes with the CollisionSystem", () => {

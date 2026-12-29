@@ -19,6 +19,7 @@ import com.google.android.filament.gltfio.isReleased
 import com.google.android.filament.gltfio.releaseSourceDataIfAlive
 import io.github.sceneview.Aabb
 import io.github.sceneview.BuildConfig
+import io.github.sceneview.FramingShape
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.model.ModelUnit
@@ -42,7 +43,9 @@ import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
+import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.getResourceUri
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
@@ -640,6 +643,8 @@ class ModelLoader(
      *
      * A failed read of the main file is logged and handed to [onReadFailed]. The default returns `null`.
      * [awaitModelInstance] and [loadModelForSnapshot] rethrow the original exception.
+     * [onFailure] lets a node keep the cause of a failed load without changing the loader's
+     * policy on unsupported extensions or waiting for texture uploads.
      *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
@@ -649,19 +654,21 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String,
         create: (Buffer) -> Model?,
         onProgress: ((ModelLoadProgress) -> Unit)? = null,
+        onFailure: (Throwable) -> Unit = {},
         onDestroyedMeanwhile: () -> Unit = {
             Log.w(TAG, "${fileLocation.withoutQueryOrFragment()} was destroyed while it loaded")
+            onFailure(IllegalStateException("The model was destroyed while it loaded"))
         },
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
-        onRefused: (GltfLimitException) -> Unit = {},
-        onUnreadable: (RuntimeException) -> Unit = {},
-        onReadFailed: (Exception) -> Unit = {},
+        onRefused: (GltfLimitException) -> Unit = onFailure,
+        onUnreadable: (RuntimeException) -> Unit = onFailure,
+        onReadFailed: (Exception) -> Unit = onFailure,
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
         loadModelThenTracked(
             fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
+            onUnsupported, onFailure, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
         )
     }
 
@@ -673,6 +680,7 @@ class ModelLoader(
         onProgress: ((ModelLoadProgress) -> Unit)?,
         onDestroyedMeanwhile: () -> Unit,
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
+        onFailure: (Throwable) -> Unit,
         onRefused: (GltfLimitException) -> Unit,
         onUnreadable: (RuntimeException) -> Unit,
         onReadFailed: (Exception) -> Unit,
@@ -689,6 +697,7 @@ class ModelLoader(
             readModelFile(
                 fileLocation,
                 onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
+                onFailure,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -700,6 +709,7 @@ class ModelLoader(
             return null
         } ?: run {
             Log.w(TAG, "Could not read $logPath")
+            onFailure(IOException("Could not read $logPath"))
             return null
         }
         // A load abandoned while it read (its screen rotated away) stops here and frees the file,
@@ -714,7 +724,7 @@ class ModelLoader(
         val source = try {
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
-            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare") {
+            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onFailure) {
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     // No step suspends: an abandoned load would otherwise run them all, holding the file.
@@ -726,6 +736,7 @@ class ModelLoader(
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
             val reason = unreadable.modelRefusalReason() ?: throw unreadable
             Log.w(TAG, "Could not load $logPath: $reason")
+            if (unreadable !is GltfLimitException) discardUnreadableDownload(fileLocation)
             onUnreadable(unreadable)
             return null
         }
@@ -734,6 +745,7 @@ class ModelLoader(
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
             Log.w(TAG, "Could not load $logPath: ${refusal.message}")
+            if (gltf.malformedJson) discardUnreadableDownload(fileLocation)
             onRefused(refusal)
             return null
         }
@@ -750,8 +762,11 @@ class ModelLoader(
         } ?: run {
             if (lifecycle.canCreate) {
                 Log.w(TAG, "Could not parse $logPath")
+                discardUnreadableDownload(fileLocation)
+                onFailure(IllegalArgumentException("Could not parse $logPath"))
             } else {
                 Log.w(TAG, "Not loading $logPath: this ModelLoader or its Engine was destroyed")
+                onFailure(IllegalStateException("The ModelLoader or its Engine was destroyed"))
             }
             return null
         }
@@ -770,7 +785,7 @@ class ModelLoader(
                 val bufferUris = kinds.buffers
                 val locations = uris.associateWith(resourceResolver)
                 val resources = uris.mapNotNull { uri ->
-                    loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris)
+                    loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris, onFailure)
                         ?.let { data ->
                             // Only an external WebP image is converted, off the main thread; never
                             // a buffer, even one whose bytes start with a WebP of their own.
@@ -792,9 +807,9 @@ class ModelLoader(
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
-                val (restPose, animationData) = withContext(Dispatchers.Default) {
+                val (restPose, animationData, shapes) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
-                    gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
+                    gltf.framingData(loaded::get, offMain = true)
                 }
                 val pickGeometry =
                     if (keepsTriangles) withContext(Dispatchers.Default) { gltf.pickGeometry(resources.toMap()::get) } else null
@@ -843,7 +858,7 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    recordFraming(model, restPose, hasSkins, animationData)
+                    recordFraming(model, restPose, hasSkins, animationData, shapes)
                     if (keepsTriangles) PickGeometries.read(model) { pickGeometry } else PickGeometries.record(model, pickFile)
                     val loaded = onLoadBegun(model)
                     // The textures decode meanwhile. The first frame that draws the model then
@@ -858,15 +873,31 @@ class ModelLoader(
             }
         } catch (failure: UnloadableModelException) {
             Log.w(TAG, "${failure.message}; the model was destroyed")
+            onFailure(failure)
             null
+        }
+    }
+
+    // HTTP 200 can be an error page. Evict before reporting the failure, since the callback
+    // may retry immediately. A missing side file or a device limit says nothing about these bytes.
+    private suspend fun discardUnreadableDownload(fileLocation: String) {
+        if (!FileCache.enabled) return
+        when (Uri.parse(fileLocation).scheme) {
+            "http", "https" -> withContext(Dispatchers.IO) {
+                FileCache.remove(context.fileCacheDir, fileLocation)
+            }
         }
     }
 
     /**
      * Reads [fileLocation] for [loadModelThen], with the recovery of [afterAbandonedLoadsOnOutOfMemory].
      */
-    private suspend fun readModelFile(fileLocation: String, onRead: ((Float) -> Unit)?): Buffer? =
-        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read") {
+    private suspend fun readModelFile(
+        fileLocation: String,
+        onRead: ((Float) -> Unit)?,
+        onFailure: (Throwable) -> Unit = {},
+    ): Buffer? =
+        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read", onFailure) {
             FileLoader.loadFileBuffer(context, fileLocation, onRead)
         }
 
@@ -880,6 +911,7 @@ class ModelLoader(
     private suspend fun <T : Any> afterAbandonedLoadsOnOutOfMemory(
         fileLocation: String,
         what: String,
+        onFailure: (Throwable) -> Unit,
         step: suspend () -> T?,
     ): T? {
         try {
@@ -903,12 +935,13 @@ class ModelLoader(
         // collection itself before it throws OutOfMemoryError on the retry's allocation.
         return try {
             step()
-        } catch (_: OutOfMemoryError) {
+        } catch (error: OutOfMemoryError) {
             currentCoroutineContext().ensureActive()
             Log.e(
                 TAG,
                 "OutOfMemoryError trying to $what $logPath (heap limit ${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             )
+            onFailure(error)
             null
         }
     }
@@ -928,6 +961,7 @@ class ModelLoader(
         logPath: String,
         resourceLocation: String,
         isBuffer: Boolean,
+        onFailure: (Throwable) -> Unit,
     ): Buffer? {
         val outcome = if (isBuffer) "the model cannot load without it" else "loading the model without it"
         fun warn(error: Exception? = null) {
@@ -940,6 +974,7 @@ class ModelLoader(
             throw cancellation
         } catch (error: Exception) {
             warn(error)
+            if (isBuffer) onFailure(error)
             null
         }
     }
@@ -1064,9 +1099,17 @@ class ModelLoader(
         fileLocation: String,
         unit: ModelUnit?,
         resourceResolver: (resourceFileName: String) -> String = { getFolderPath(fileLocation, it) }
-    ): ModelInstance? = loadModelThen(fileLocation, resourceResolver, ::createAsset, unit = unit) { model ->
-        releasedInstance(model)
-    }
+    ): ModelInstance? = loadModelInstanceForNode(fileLocation, unit, resourceResolver) {}
+
+    internal suspend fun loadModelInstanceForNode(
+        fileLocation: String,
+        unit: ModelUnit?,
+        resourceResolver: (String) -> String,
+        onFailure: (Throwable) -> Unit,
+    ): ModelInstance? = loadModelThen(
+        fileLocation, resourceResolver, ::createAsset, unit = unit, onFailure = onFailure,
+        onLoadBegun = ::releasedInstance,
+    )
 
     private fun releasedInstance(model: Model): ModelInstance {
         // On the main thread, before anything else can destroy the model: releasing it after the
@@ -1865,8 +1908,8 @@ class ModelLoader(
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
-        val (restPose, animationData) = gltf.framingData(resolved::get)
-        recordFraming(model, restPose, gltf.hasSkins, animationData)
+        val (restPose, animationData, shapes) = gltf.framingData(resolved::get)
+        recordFraming(model, restPose, gltf.hasSkins, animationData, shapes)
         return resolved
     }
 
@@ -1924,11 +1967,12 @@ class ModelLoader(
         restPose: FloatArray?,
         hasSkins: Boolean,
         animationData: GltfAnimationData?,
+        shapes: Map<Aabb, FramingShape>,
     ) {
         val trusted = restPose?.takeIf {
             hasSkins || model.boundingBox.let { gltfio -> GltfRestPose.within(it, gltfio.center, gltfio.halfExtent) }
         }
-        RestPoseBounds.record(model, trusted)
+        RestPoseBounds.record(model, trusted, shapes)
         AnimationEnvelopes.record(model, animationData)
     }
 

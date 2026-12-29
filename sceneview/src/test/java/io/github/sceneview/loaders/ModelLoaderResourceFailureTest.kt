@@ -9,7 +9,9 @@ import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.model.Model
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.LoopbackServer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.respond
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,6 +83,64 @@ class ModelLoaderResourceFailureTest {
         ShadowLog.clear()
         engine = FilamentWithoutJni.engine()
         loader = ModelLoader(engine, RuntimeEnvironment.getApplication())
+    }
+
+    @Test
+    fun `retry after HTTP 200 with HTML downloads the repaired model and caches it`() {
+        resourceUris = emptyArray()
+        for (extension in listOf("glb", "stl")) {
+            val reads = AtomicInteger()
+            LoopbackServer {
+                val body = if (reads.incrementAndGet() == 1) {
+                    "<html>Unavailable</html>"
+                } else {
+                    """{"asset":{"version":"2.0"}}"""
+                }
+                respond("200 OK", body.encodeToByteArray())
+            }.use { server ->
+                val location = "${server.baseUrl}/model.$extension?v=2#mesh"
+                assertNull(awaitSuspend { loader.loadModelInstance(location) }.getOrThrow())
+                repeat(2) { assertNotNull(location, awaitSuspend { loader.loadModel(location) }.getOrThrow()) }
+                assertEquals(2, reads.get())
+            }
+        }
+    }
+
+    @Test
+    fun `a model over the joint limit stays cached`() {
+        val reads = AtomicInteger()
+        val joints = (0..256).joinToString(",")
+        val body = """{"asset":{"version":"2.0"},"meshes":[{"primitives":[]}],""" +
+            """"nodes":[{"mesh":0,"skin":0}],"skins":[{"joints":[$joints]}]}"""
+        LoopbackServer {
+            reads.incrementAndGet()
+            respond("200 OK", body.encodeToByteArray())
+        }.use { server ->
+            val location = "${server.baseUrl}/rig.gltf"
+            repeat(2) { assertNull(awaitSuspend { loader.loadModel(location) }.getOrThrow()) }
+            assertEquals(1, reads.get())
+        }
+    }
+
+    @Test
+    fun `a native parse rejection evicts only the unreadable file`() {
+        val reads = AtomicInteger()
+        resourceUris = emptyArray()
+        LoopbackServer {
+            reads.incrementAndGet()
+            respond("200 OK", """{"asset":{"version":"2.0"}}""".encodeToByteArray())
+        }.use { server ->
+            val path = "${server.baseUrl}/chair.gltf"
+            fun load(version: Int) = awaitSuspend { loader.loadModel("$path?v=$version") }.getOrThrow()
+            assertNotNull(load(1))
+            assetHandle = 0L
+            assertNull(load(2))
+            assetHandle = ASSET
+            assertNotNull(load(2))
+            assertEquals(3, reads.get())
+            assertNotNull(load(1))
+            assertEquals(3, reads.get())
+        }
     }
 
     @Test
