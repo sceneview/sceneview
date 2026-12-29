@@ -1,6 +1,7 @@
 package io.github.sceneview.node
 
 import androidx.compose.ui.graphics.Color
+import com.google.android.filament.Box
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.collision.PartPicker
@@ -17,6 +18,7 @@ import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.PickGeometry
+import kotlin.math.nextUp
 import kotlin.math.sqrt
 
 /**
@@ -181,26 +183,55 @@ internal class ModelPartPicking(private val node: ModelNode) {
 
     val parts: List<ModelPart> = renderables.flatMap { it.parts }
 
-    /** While the file is read, the app can hide a mesh, change its material or replace its
-     * geometry. A hidden mesh can also be a joint, so its matrix alone cannot tell us visibility. */
-    class Pose(
+    // Skin membership is fixed for the instance. Only the joint matrices change between frames.
+    private val skins by lazy(LazyThreadSafetyMode.NONE) {
+        List(node.modelInstance.skinCount) { node.modelInstance.getJointsAt(it) }
+    }
+    private val boxScratch = Box()
+
+    /** A hidden mesh can also be a joint, so its matrix alone cannot tell us visibility. */
+    inner class Pose(
         val matrices: Map<Int, FloatArray>,
-        val joints: List<IntArray>,
         val visible: Map<Int, Mesh>,
-    )
+    ) {
+        /** Only saved transforms and cached geometry are safe after destruction. */
+        fun mayBlock(ray: PickRay, distance: Double): Boolean {
+            val geometry = PickGeometries[node.model]
+            for (renderable in renderables) {
+                val entity = renderable.node.entity
+                val mesh = visible[entity] ?: continue
+                val shapes = renderable.position?.let { geometry?.nodes?.getOrNull(it)?.shapes }
+                if (mesh.original && shapes != null && shapes.all { it.mesh != null }) continue
+
+                // A skin can leave its rest box. A mesh with an empty box can still be drawn.
+                val box = mesh.box
+                if (node.hasSkins || box.any { !it.isFinite() } ||
+                    (0..2).any { box[it] > box[it + 3] } || (0..2).all { box[it] == box[it + 3] }
+                ) return true
+                val local = ray.into(matrices.getValue(entity)) ?: return true
+                if (local.boxEntry(box) <= distance) return true
+            }
+            return geometry != null && pick(ray, distance.nextUp(), this, anyHit = true).part != null
+        }
+    }
 
     class Mesh(val original: Boolean, val box: DoubleArray, val singleSided: BooleanArray)
 
     fun pose(): Pose {
-        val joints = List(node.modelInstance.skinCount) { node.modelInstance.getJointsAt(it) }
-        val visible = renderables.filter { it.node.isVisible }.associate {
-            val mesh = it.node
-            mesh.entity to Mesh(
-                mesh.hasModelGeometry, mesh.box(), BooleanArray(it.parts.size) { i -> mesh.isSingleSided(i) },
+        val visible = HashMap<Int, Mesh>(renderables.size)
+        val matrices = HashMap<Int, FloatArray>(renderables.size)
+        for (renderable in renderables) {
+            val mesh = renderable.node
+            if (mesh.isDestroyed || !mesh.isVisible) continue
+            visible[mesh.entity] = Mesh(
+                mesh.hasModelGeometry, mesh.box(), BooleanArray(renderable.parts.size) { mesh.isSingleSided(it) },
             )
+            matrices[mesh.entity] = worldMatrix(mesh.entity, null)
         }
-        val entities = visible.keys + joints.flatMap { it.asList() }
-        return Pose(entities.associateWith { worldMatrix(it, null) }, joints, visible)
+        for (skin in skins) for (joint in skin) {
+            matrices.getOrPut(joint) { worldMatrix(joint, null) }
+        }
+        return Pose(matrices, visible)
     }
 
     /** What [ray] picks before [maxDistance]. Occlusion needs any triangle, a tap needs the closest. */
@@ -213,7 +244,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
         // Asked each time: a part the app keeps must not keep the triangles of a destroyed model.
         val model = PickGeometries[node.model]
         val picker = PartPicker<ModelPart>(maxDistance)
-        val skins = HashMap<Int, FloatArray>()
+        val skinMatrices = HashMap<Int, FloatArray>()
         for (renderable in renderables) {
             val entity = renderable.node.entity
             val held = pose?.visible?.get(entity)
@@ -221,8 +252,8 @@ internal class ModelPartPicking(private val node: ModelNode) {
             val world = worldMatrix(entity, pose)
             val geometry = renderable.position?.takeIf { held?.original ?: renderable.node.hasModelGeometry }
                 ?.let { model?.nodes?.getOrNull(it) }
-            val joints = geometry?.skin?.takeIf { it in 0 until (pose?.joints?.size ?: node.modelInstance.skinCount) }
-                ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin), pose) } }
+            val joints = geometry?.skin?.takeIf { it in skins.indices }
+                ?.let { skin -> skinMatrices.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin), pose) } }
             for (part in renderable.parts) {
                 val shape = if (geometry == null) null else geometry.shapes.getOrNull(part.primitiveIndex) ?: continue
                 if (shape?.isSurface == false) continue
@@ -262,19 +293,20 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private fun ModelNode.RenderableNode.isSingleSided(primitive: Int) =
         runCatching { getMaterialInstanceAt(primitive).cullingMode == Material.CullingMode.BACK }.getOrDefault(false)
 
-    private fun ModelNode.RenderableNode.box(): DoubleArray = axisAlignedBoundingBox.let { box ->
-        DoubleArray(6) {
-            val axis = it % 3
-            (box.center[axis] + if (it < 3) -box.halfExtent[axis] else box.halfExtent[axis]).toDouble()
+    private fun ModelNode.RenderableNode.box(): DoubleArray =
+        renderableManager.getAxisAlignedBoundingBox(renderableInstance, boxScratch).run {
+            doubleArrayOf(
+                (centerX - halfExtentX).toDouble(), (centerY - halfExtentY).toDouble(), (centerZ - halfExtentZ).toDouble(),
+                (centerX + halfExtentX).toDouble(), (centerY + halfExtentY).toDouble(), (centerZ + halfExtentZ).toDouble(),
+            )
         }
-    }
 
     private fun worldMatrix(entity: Int, pose: Pose?): FloatArray =
         pose?.matrices?.getValue(entity)
             ?: node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
 
     private fun jointMatrices(skin: Int, inverseBinds: FloatArray?, pose: Pose?): FloatArray {
-        val joints = pose?.joints?.get(skin) ?: node.modelInstance.getJointsAt(skin)
+        val joints = skins[skin]
         val worlds = FloatArray(joints.size * 16)
         joints.forEachIndexed { index, joint -> worldMatrix(joint, pose).copyInto(worlds, index * 16) }
         return PickMesh.jointMatrices(worlds, inverseBinds)

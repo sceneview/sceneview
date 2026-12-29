@@ -3,6 +3,7 @@ package io.github.sceneview.node
 import com.google.android.filament.Box
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
+import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
@@ -19,7 +20,12 @@ import io.github.sceneview.StageState
 import io.github.sceneview.ViewportPadding
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.frameToBounds
+import io.github.sceneview.managers.getWorldTransform
+import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
+import io.github.sceneview.renderUnscaled
 import io.github.sceneview.resolveStage
 import io.github.sceneview.testing.ShadowFilamentEngine
 import io.github.sceneview.utils.screenToRay
@@ -28,6 +34,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -213,6 +220,76 @@ class ModelCameraTest {
         assertEquals(0.012, node.focalLength, 1e-6)
         node.stageFocalLength = null
         assertEquals(0.012, node.focalLength, 1e-6)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class, Draw::class])
+    fun removingCameraScaleKeepsTheWholeBranchInPlaceDuringRender() {
+        val renderer = Renderer.wrap(1L, engine)
+        val transforms = engine.transformManager
+        // Match Lens.getModelMatrix: scale x by two above the camera at (1, 0, 2).
+        transforms.setTransform(6, Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)))
+        transforms.setParent(7, 6)
+        transforms.setParent(8, 7)
+        transforms.setParent(9, 8)
+        transforms.setTransform(8, Transform(Position(x = 1f)))
+        transforms.setTransform(9, Transform(Position(x = 2f, z = -2f)))
+        val cameraPose = transforms.getWorldTransform(7)
+        val meshPose = transforms.getWorldTransform(9)
+        Shadow.extract<Draw>(renderer).duringRender = {
+            assertEquals(Transform(Position(1f, 0f, 2f)), transforms.getWorldTransform(7))
+            assertEquals(meshPose, transforms.getWorldTransform(9))
+            error("render failed")
+        }
+        assertThrows(IllegalStateException::class.java) { renderer.renderUnscaled(view) }
+        assertEquals(cameraPose, transforms.getWorldTransform(7))
+        assertEquals(meshPose, transforms.getWorldTransform(9))
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class, Draw::class])
+    fun removingCameraScaleWorksWithoutChildren() {
+        val renderer = Renderer.wrap(1L, engine)
+        val transforms = engine.transformManager
+        transforms.setTransform(6, Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)))
+        transforms.setParent(7, 6)
+        val cameraPose = transforms.getWorldTransform(7)
+        Shadow.extract<Draw>(renderer).duringRender = {
+            assertEquals(Transform(Position(1f, 0f, 2f)), transforms.getWorldTransform(7))
+        }
+        renderer.renderUnscaled(view)
+        assertEquals(cameraPose, transforms.getWorldTransform(7))
+        val kept = Shadow.extract<SplatNodeSizeTest.KeptTransforms>(transforms)
+        assertNull(kept.childBuffer)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class, Draw::class])
+    fun removingCameraScaleReusesStorageWhenAChildLeaves() {
+        val renderer = Renderer.wrap(1L, engine)
+        val transforms = engine.transformManager
+        val kept = Shadow.extract<SplatNodeSizeTest.KeptTransforms>(transforms)
+        transforms.setTransform(7, Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)))
+        transforms.setParent(8, 7)
+        transforms.setParent(9, 7)
+        transforms.setTransform(9, Transform(Position(x = 2f)))
+        Shadow.extract<Draw>(renderer).duringRender = {
+            assertEquals(Transform(Position(1f, 0f, 2f)), transforms.getWorldTransform(7))
+            assertEquals(Transform(Position(1f, 0f, 2f), scale = Scale(2f, 1f, 1f)), transforms.getWorldTransform(8))
+        }
+        renderer.renderUnscaled(view)
+        val buffer = checkNotNull(kept.childBuffer)
+        transforms.setParent(9, 0)
+        transforms.setTransform(9, Transform(Position(x = 4f)))
+        renderer.renderUnscaled(view)
+        assertSame(buffer, kept.childBuffer)
+        assertEquals(Transform(Position(x = 4f)), transforms.getWorldTransform(9))
+    }
+
+    @Implements(Renderer::class)
+    class Draw {
+        lateinit var duringRender: () -> Unit
+        @Implementation fun render(view: View) = duringRender()
     }
 
     @Test
