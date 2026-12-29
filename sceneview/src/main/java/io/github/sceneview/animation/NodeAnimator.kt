@@ -24,6 +24,10 @@ import io.github.sceneview.node.Node
  *
  * A `node.position`, `node.quaternion` or `node.scale` that you keep in a variable stays what it was:
  * read it from the node again to follow the animation.
+ *
+ * With `setValues` and a `Property` of your own, give it a name other than "x", "y", "z" and "w" when it
+ * changes the value that it writes, to limit it for example: the node then follows what it wrote, one
+ * frame behind, at the end too. Under one of these names, the node takes the value of the animator.
  */
 object NodeAnimator {
 
@@ -61,12 +65,12 @@ object NodeAnimator {
             PropertyValuesHolder.ofFloat("w", *quaternions.map { it.w }.toFloatArray())
         ).apply {
             addUpdateListener { animator ->
-                animator as ObjectAnimator
+                if ((animator as ObjectAnimator).target !== target) return@addUpdateListener
                 node.quaternion = Quaternion(
-                    x = animator.component("x", target, target.x),
-                    y = animator.component("y", target, target.y),
-                    z = animator.component("z", target, target.z),
-                    w = animator.component("w", target, target.w)
+                    x = animator.component("x", target.x),
+                    y = animator.component("y", target.y),
+                    z = animator.component("z", target.z),
+                    w = animator.component("w", target.w)
                 )
             }
         }
@@ -97,12 +101,12 @@ object NodeAnimator {
             PropertyValuesHolder.ofFloat("z", *keyframes.map { it.z }.toFloatArray())
         ).apply {
             addUpdateListener { animator ->
-                animator as ObjectAnimator
+                if ((animator as ObjectAnimator).target !== target) return@addUpdateListener
                 onUpdate(
                     Float3(
-                        x = animator.component("x", target, target.x),
-                        y = animator.component("y", target, target.y),
-                        z = animator.component("z", target, target.z)
+                        x = animator.component("x", target.x),
+                        y = animator.component("y", target.y),
+                        z = animator.component("z", target.z)
                     )
                 )
             }
@@ -110,12 +114,12 @@ object NodeAnimator {
     }
 
     /**
-     * What the property called [name] is worth on this frame. Android writes it to the [target] after
-     * the update listeners: there, they would find the frame before, and never the last one.
+     * What the property called [name] is worth on this frame. Android writes it to the target after the
+     * update listeners: there, they would find the frame before, and never the last one.
      *
-     * It is [written], what the target holds, when an app gave the animator other values or another
-     * target. Using the target here also keeps it alive: the animator only holds it weakly.
+     * It is [written], what the target holds, when an app gave the animator other values. Using the
+     * target in the listeners also keeps it alive: the animator only holds it weakly.
      */
-    private fun ObjectAnimator.component(name: String, target: Any, written: Float): Float =
-        if (this.target === target) (getAnimatedValue(name) as? Number)?.toFloat() ?: written else written
+    private fun ObjectAnimator.component(name: String, written: Float): Float =
+        (getAnimatedValue(name) as? Number)?.toFloat() ?: written
 }

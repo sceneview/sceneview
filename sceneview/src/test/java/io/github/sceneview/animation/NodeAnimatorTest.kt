@@ -283,11 +283,19 @@ class NodeAnimatorTest {
     fun `a copy with another target leaves the node where it is`() {
         val other = Position()
         val animator = node.animatePositions(Position(), Position(y = 1f))
+        node.position = Position(y = 7f)
         val copy = animator.clone()
         copy.setTarget(other)
         copy.run()
         assertEquals(1f, other.y, 0f)
-        assertEquals(0f, drawnY, 0f)
+        assertEquals(7f, drawnY, 0f)
+
+        node.quaternion = TURNED
+        val turn = node.animateQuaternions(Quaternion(), Quaternion())
+        turn.setTarget(Quaternion())
+        turn.run()
+        assertDrawn(Transform(Position(y = 7f), TURNED))
+        node.quaternion = Quaternion()
 
         animator.run()
         assertEquals(1f, drawnY, 0f)
@@ -301,9 +309,10 @@ class NodeAnimatorTest {
             node.animatePositions(Position(), Position(y = 1f)),
             node.animatePositions(Position(), Position(x = 1f)),
         )
+        node.position = Position(y = 7f)
         set.setTarget(other)
         set.run()
-        assertDrawn(Transform())
+        assertDrawn(Transform(Position(y = 7f)))
         assertTrue("$other", other != Position())
     }
 
