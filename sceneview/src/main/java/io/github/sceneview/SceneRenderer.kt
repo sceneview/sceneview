@@ -202,6 +202,7 @@ class SceneRenderer(
             makeRendererCallback(viewHeight = { surfaceView.height }, votable = true)
         uiHelper.attachTo(surfaceView)
         renderViewRef = WeakReference(surfaceView)
+        SurfaceOnStillPage.watch(surfaceView)
 
         onTouch?.let { dispatch ->
             surfaceView.setOnTouchListener(makeTouchListener(dispatch))
@@ -587,6 +588,50 @@ class SceneRenderer(
             }
         }
     }
+}
+
+/**
+ * Gets a [SurfaceView] its surface on a page where nothing else moves.
+ *
+ * A [SurfaceView] creates its surface before the window draws, once it has a size. In a parent of
+ * fixed size, Compose lays a new view out while the window is drawing: too late for that draw, and
+ * nothing asks for another one. The scene stayed blank until a touch, a scroll or an animation.
+ *
+ * The check is posted, so it runs after the draw in progress. A view that has its surface by then,
+ * as on most pages, costs no redraw. Only a layout or an attachment asks for a check: a redraw
+ * never leads to another. Stateless, so that a view attached twice is watched once.
+ */
+private object SurfaceOnStillPage :
+    android.view.View.OnLayoutChangeListener, android.view.View.OnAttachStateChangeListener {
+
+    fun watch(surfaceView: SurfaceView) {
+        surfaceView.removeOnLayoutChangeListener(this)
+        surfaceView.addOnLayoutChangeListener(this)
+        surfaceView.removeOnAttachStateChangeListener(this)
+        surfaceView.addOnAttachStateChangeListener(this)
+    }
+
+    override fun onLayoutChange(
+        v: android.view.View, left: Int, top: Int, right: Int, bottom: Int,
+        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+    ) = check(v)
+
+    // A view that moves to another parent at the same size is attached, and not laid out again.
+    override fun onViewAttachedToWindow(v: android.view.View) = check(v)
+
+    override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+
+    private fun check(v: android.view.View) {
+        if (!lacksSurface(v)) return
+        // The root of the view's own window, which is a dialog's or a sheet's when it is in one.
+        // Compose does not pass on the `invalidate()` of a view it hosts.
+        v.post { if (lacksSurface(v)) v.rootView.invalidate() }
+    }
+
+    private fun lacksSurface(v: android.view.View): Boolean =
+        v is SurfaceView && v.isAttachedToWindow && v.width > 0 && v.height > 0 &&
+            v.windowVisibility == android.view.View.VISIBLE && v.isShown &&
+            v.holder.surface?.isValid != true
 }
 
 /**
