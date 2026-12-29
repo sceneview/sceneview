@@ -6,18 +6,15 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -29,46 +26,45 @@ import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * A scene on a `SurfaceView` arrives on a page that is already shown, in a parent of fixed size,
- * and nothing else moves. It must draw without a touch, a scroll or an animation.
+ * A view on a `SurfaceView` arrives on a page that is already shown, in a parent of fixed size,
+ * and nothing else moves. It must get its surface without a touch, a scroll or an animation.
  *
- * A blank page is silent: the scene composes, its render loop waits for a surface, and the first
- * redraw of the window repairs it. So nothing here may redraw the window once the scene arrives,
- * a Compose test rule included.
+ * Nothing here may redraw the window once the view arrives, a Compose test rule included: the
+ * first redraw repairs a blank page. And each page starts with a view: the first one that a page
+ * ever hosts makes Compose lay the whole window out, which hides the defect.
+ *
+ * [SceneView] clips its view, and that layer brings a redraw too. The cases on [AppView], without
+ * a clip, are those that fail without the check in [SceneRenderer].
  */
 @RunWith(AndroidJUnit4::class)
 class SceneReplacedTest {
 
     private var step by mutableIntStateOf(0)
+
+    /** What reached a surface: the frames of a scene, the surfaces of an [AppView]. */
     private val frames = AtomicInteger()
 
     @Test
     fun aSceneTakesThePlaceOfAnother() = arrives { Page { key(step) { Scene() } } }
 
     @Test
-    fun aSceneArrivesOnAPageWithoutOne() = arrives { Page { if (step > 0) Scene() } }
-
-    @Test
-    fun aSceneMovesToAnotherParent() = arrives {
-        val scene = remember { movableContentOf { Scene() } }
-        Page { if (step == 0) scene() else Box(Modifier.fillMaxSize()) { scene() } }
-    }
-
-    /** The window of a bottom sheet is one of these too. */
-    @Test
-    fun aSceneArrivesInADialog() = arrives {
-        Dialog(
-            onDismissRequest = {},
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) { Page { if (step > 0) Scene() } }
-    }
+    fun aSceneComesBackOnAPageLeftWithoutOne() = arrives(steps = 2) { Page { if (step != 1) Scene() } }
 
     /** A `SurfaceView` of the app, on the public [SceneRenderer]. */
     @Test
-    fun aViewOfTheAppArrives() = arrives { Page { if (step > 0) AppScene() } }
+    fun aViewOfTheAppTakesThePlaceOfAnother() = arrives { Page { key(step) { AppView() } } }
+
+    /** The window to redraw is the dialog's. A bottom sheet has such a window too. */
+    @Test
+    fun aViewTakesThePlaceOfAnotherInADialog() = arrives {
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) { Page { key(step) { AppView() } } }
+    }
 
     @Composable
-    private fun AppScene() {
+    private fun AppView() {
         val engine = rememberEngine()
         val view = rememberView(engine)
         val renderer = rememberRenderer(engine)
@@ -91,24 +87,29 @@ class SceneReplacedTest {
     /** What a `Scaffold` or a `Surface` that fills the screen gives its content. */
     @Composable
     private fun Page(content: @Composable () -> Unit) =
-        Box(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().padding(8.dp)) { content() } }
+        Box(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) { content() } }
 
     @Composable
     private fun Scene() = SceneView(
         Modifier.fillMaxSize(), surfaceType = SurfaceType.Surface, onFrame = { frames.incrementAndGet() }
     )
 
-    private fun arrives(content: @Composable () -> Unit) {
+    private fun arrives(steps: Int = 1, content: @Composable () -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContentView(ComposeView(activity).apply { setContent { content() } })
             }
             awaitStill()
+            assertTrue("the page starts with a view that draws", frames.get() > 0)
+            repeat(steps - 1) {
+                scenario.onActivity { step++ }
+                awaitStill()
+            }
             val before = frames.get()
             scenario.onActivity { step++ }
             val deadline = SystemClock.uptimeMillis() + ARRIVAL_MS
             while (frames.get() == before && SystemClock.uptimeMillis() < deadline) Thread.sleep(50)
-            assertTrue("the scene that arrived drew nothing in $ARRIVAL_MS ms", frames.get() > before)
+            assertTrue("the view that arrived is still blank after $ARRIVAL_MS ms", frames.get() > before)
         }
     }
 

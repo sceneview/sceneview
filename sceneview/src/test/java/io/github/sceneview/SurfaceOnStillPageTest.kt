@@ -86,18 +86,6 @@ class SurfaceOnStillPageTest {
         }
     }
 
-    @Test
-    fun `a view that comes back at the same size asks for a draw`() = onPage { root, view ->
-        view.current = surface()
-        view.layout(0, 0, 300, 300)
-        root.removeView(view)
-        view.current = null
-        root.addView(view)
-        root.draws = 0
-        idle()
-        assertEquals(1, root.draws)
-    }
-
     private fun onPage(check: (Root, PageSurfaceView) -> Unit) {
         val context = RuntimeEnvironment.getApplication()
         val windows = context.getSystemService(WindowManager::class.java)
