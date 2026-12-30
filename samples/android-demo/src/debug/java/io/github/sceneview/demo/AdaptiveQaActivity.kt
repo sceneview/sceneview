@@ -395,7 +395,7 @@ class AdaptiveQaActivity : ComponentActivity() {
                     if (d >= 3 && SystemClock.elapsedRealtime() - trialStart > 22_000) break
                 }
                 write(subject, subject.trials[i])
-                if (subject.trials[i].isShot) shoot(subject, subject.trials[i])
+                if (subject.trials[i].isShot) shoot(subject, subject.trials[i]) { renderInvalidator.requestRender() }
             }
             table.append('\n')
             onDone()
@@ -455,7 +455,7 @@ class AdaptiveQaActivity : ComponentActivity() {
      * One more untimed drag capturing 6 native-pixel crops (`avant`, `pendant`, `apres 1..3`,
      * `au repos`) from either [TextureView] or [SurfaceView] (`PixelCopy`), and checks for flashes.
      */
-    private suspend fun shoot(subject: Subject, trial: Trial) {
+    private suspend fun shoot(subject: Subject, trial: Trial, requestRender: () -> Unit) {
         val texture = textureView(window.decorView)
         val surface = if (texture == null) surfaceView(window.decorView) else null
         if (texture == null && surface == null) {
@@ -522,7 +522,10 @@ class AdaptiveQaActivity : ComponentActivity() {
         val before = presented
         swipe(toRight = shotCount++ % 2 == 0, millis = 350L) {
             val limit = SystemClock.elapsedRealtime() + 8_000L
-            while (presented < before + 2 && SystemClock.elapsedRealtime() < limit) delay(5)
+            while (presented < before + 2 && SystemClock.elapsedRealtime() < limit) {
+                requestRender()
+                delay(20)
+            }
             takeSync("pendant")
             phase = "apres"
         }

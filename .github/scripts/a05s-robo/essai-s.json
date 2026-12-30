@@ -1,0 +1,63 @@
+[
+{
+"id": 6265,
+"description": "Scans entiers 6265",
+"crawlStage": "crawl",
+"priority": 100,
+"maxNumberOfRuns": 1,
+"contextDescriptor": {
+"condition": "app_under_test_shown"
+},
+"actions": [
+{
+"description": "P0 poser le script",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}IyBTZWFuY2UgZHUgMzAvMTIgc3VyIGwnQTA1cywgY290ZSB0ZWxlcGhvbmUuCmM9JDE7IHNoaWZ0CmNhc2UgJGMgaW4KbmV1Zikgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKc3BsYXQpIHN2YyBwb3dlciBzdGF5b24gdHJ1ZTsgbG9nY2F0IC1HIDE2TTsgc2V0cHJvcCBsb2cudGFnLlNwbGF0RGV0YWlsIFZFUkJPU0U7IGVjaG8gIlNQTEFUX1BST1A9JChnZXRwcm9wIGxvZy50YWcuU3BsYXREZXRhaWwpIjsgcG0gY2xlYXIgJDE7IGVjaG8gIkRFUEFSVCAkKGRhdGUgKyVUKSAkKGR1bXBzeXMgYmF0dGVyeSB8IGdyZXAgdGVtcGVyYXR1cmUpICQoY2F0IC9wcm9jL21lbWluZm8gfCBncmVwIE1lbUF2YWlsYWJsZSkiOyBzaGlmdDsgYW0gc3RhcnQgLVMgLVcgLW4gIiRAIjs7CmF0dGVuZCkgdGltZW91dCAkMyBsb2djYXQgLXYgcmF3IC1zICQxOlYgfCB7IGdyZXAgLW0gMSAtZSAiJDIiOyBwa2lsbCAtZiAibG9nY2F0IC12IHJhdyAtcyAkMSIgfHwgdHJ1ZTsgfTsgZWNobyAiJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSI7OwpuZXh0KSBhbSBicm9hZGNhc3QgLXAgJDEgLWEgaW8uZ2l0aHViLnNjZW5ldmlldy5kZW1vLlFBX05FWFRfUEFHRSA+L2Rldi9udWxsOzsKdGFibGUpIGxvZ2NhdCAtZCAtdiB0aW1lIC1zICQxOlYgfCBncmVwIC1FICJUQUJMRXxGSU58T1VWRVJUfENBREVOQ0V8TUVNfEVUQVBFfEJJTEFOfEVDTEFJUnxQUkVNSUVSU3xDT1VWRVJUVVJFfFNDRU5FX1BSRVRFfFBSRVR8U3BsYXREZXRhaWxWZXJib3NlfFZFUkRJQ1R8RFVTS19TV0FQfEZJUlNUX0ZSQU1FIiB8fCB0cnVlOzsKc3BsYXRsb2cpIGVjaG8gIlNQTEFUREVUQUlMX0xJTkVTPSQobG9nY2F0IC1kIC1zIFNwbGF0RGV0YWlsOlYgfCBncmVwIC1jICdTcGxhdERldGFpbCcgfHwgdHJ1ZSkiOyBsb2djYXQgLWQgLXYgdGltZSAtcyBTcGxhdERldGFpbDpWIHwgaGVhZCAtbiA0NTsgZWNobyAiLS0tIjsgbG9nY2F0IC1kIC12IHRpbWUgLXMgU3BsYXREZXRhaWw6ViB8IHRhaWwgLW4gNDU7IGVjaG8gIkFEUkVOT19HU0w9JChsb2djYXQgLWQgfCBncmVwIC1jICdBZHJlbm8tR1NMJyB8fCB0cnVlKSI7Owplc2FjCg==|base64${IFS}-d>/data/local/tmp/p.sh;wc${IFS}-c${IFS}/data/local/tmp/p.sh"
+},
+{
+"description": "L0 depart froid",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L0;sh${IFS}/data/local/tmp/p.sh${IFS}splat${IFS}io.github.sceneview.demo.a05s489${IFS}io.github.sceneview.demo.a05s489/io.github.sceneview.demo.MainActivity${IFS}--es${IFS}demo${IFS}splat-preview${IFS}--ez${IFS}qa_splat_walk${IFS}true"
+},
+{
+"description": "W0 attendre froid",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W0;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SCENE_PRETE${IFS}45"
+},
+{
+"description": "capture 01_froid",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "01_froid"
+},
+{
+"description": "W1 attendre fin",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SPLAT-WALK-FIN${IFS}85"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 1000
+},
+{
+"description": "capture 02_planche_bilan",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "02_planche_bilan"
+},
+{
+"description": "T table",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}T;sh${IFS}/data/local/tmp/p.sh${IFS}table${IFS}SplatWalk"
+},
+{
+"description": "V splatdetail",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}V;sh${IFS}/data/local/tmp/p.sh${IFS}splatlog"
+},
+{
+"description": "fin",
+"eventType": "TERMINATE_CRAWL"
+}
+]
+}
+]

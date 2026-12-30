@@ -1,0 +1,143 @@
+[
+{
+"id": 6160,
+"description": "Qualite adaptative et scan",
+"crawlStage": "crawl",
+"priority": 100,
+"maxNumberOfRuns": 1,
+"contextDescriptor": {
+"condition": "app_under_test_shown"
+},
+"actions": [
+{
+"description": "P0 poser le script",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}IyBTZWFuY2UgZHUgMzAvMTIgc3VyIGwnQTA1cywgY290ZSB0ZWxlcGhvbmUuCmM9JDE7IHNoaWZ0CmNhc2UgJGMgaW4KbmV1Zikgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKc3BsYXQpIHN2YyBwb3dlciBzdGF5b24gdHJ1ZTsgbG9nY2F0IC1HIDE2TTsgc2V0cHJvcCBsb2cudGFnLlNwbGF0RGV0YWlsIFZFUkJPU0U7IGVjaG8gIlNQTEFUX1BST1A9JChnZXRwcm9wIGxvZy50YWcuU3BsYXREZXRhaWwpIjsgcG0gY2xlYXIgJDE7IGVjaG8gIkRFUEFSVCAkKGRhdGUgKyVUKSAkKGR1bXBzeXMgYmF0dGVyeSB8IGdyZXAgdGVtcGVyYXR1cmUpICQoY2F0IC9wcm9jL21lbWluZm8gfCBncmVwIE1lbUF2YWlsYWJsZSkiOyBzaGlmdDsgYW0gc3RhcnQgLVMgLVcgLW4gIiRAIjs7CmF0dGVuZCkgdGltZW91dCAkMyBsb2djYXQgLXYgcmF3IC1zICQxOlYgfCB7IGdyZXAgLW0gMSAtZSAiJDIiOyBwa2lsbCAtZiAibG9nY2F0IC12IHJhdyAtcyAkMSIgfHwgdHJ1ZTsgfTsgZWNobyAiJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSI7OwpuZXh0KSBhbSBicm9hZGNhc3QgLXAgJDEgLWEgaW8uZ2l0aHViLnNjZW5ldmlldy5kZW1vLlFBX05FWFRfUEFHRSA+L2Rldi9udWxsOzsKdGFibGUpIGxvZ2NhdCAtZCAtdiB0aW1lIC1zICQxOlYgfCBncmVwIC1FICJUQUJMRXxGSU58T1VWRVJUfENBREVOQ0V8TUVNfEVUQVBFfEJJTEFOfEVDTEFJUnxQUkVNSUVSU3xDT1VWRVJUVVJFfFNDRU5FX1BSRVRFfFBSRVR8U3BsYXREZXRhaWxWZXJib3NlfFZFUkRJQ1R8RFVTS19TV0FQfEZJUlNUX0ZSQU1FIiB8fCB0cnVlOzsKc3BsYXRsb2cpIGVjaG8gIlNQTEFUREVUQUlMX0xJTkVTPSQobG9nY2F0IC1kIC1zIFNwbGF0RGV0YWlsOlYgfCBncmVwIC1jICdTcGxhdERldGFpbCcgfHwgdHJ1ZSkiOyBsb2djYXQgLWQgLXYgdGltZSAtcyBTcGxhdERldGFpbDpWIHwgaGVhZCAtbiA0NTsgZWNobyAiLS0tIjsgbG9nY2F0IC1kIC12IHRpbWUgLXMgU3BsYXREZXRhaWw6ViB8IHRhaWwgLW4gNDU7IGVjaG8gIkFEUkVOT19HU0w9JChsb2djYXQgLWQgfCBncmVwIC1jICdBZHJlbm8tR1NMJyB8fCB0cnVlKSI7Owplc2FjCg==|base64${IFS}-d>/data/local/tmp/p.sh;wc${IFS}-c${IFS}/data/local/tmp/p.sh"
+},
+{
+"description": "L0 depart propre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L0;sh${IFS}/data/local/tmp/p.sh${IFS}neuf${IFS}io.github.sceneview.demo.a05s489${IFS}io.github.sceneview.demo.a05s489/io.github.sceneview.demo.AdaptiveQaActivity"
+},
+{
+"description": "A1 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A2 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A2;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A3 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A3;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A4 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A4;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A5 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A5;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 1000
+},
+{
+"description": "capture 01_tableau",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "01_tableau"
+},
+{
+"description": "N1 page",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N1;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 02_bandes_1",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "02_bandes_1"
+},
+{
+"description": "N2 page",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N2;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 03_bandes_2",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "03_bandes_2"
+},
+{
+"description": "N3 page",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N3;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 04_bandes_3",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "04_bandes_3"
+},
+{
+"description": "N4 page",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N4;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 05_bandes_4",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "05_bandes_4"
+},
+{
+"description": "N5 page",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N5;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 06_bandes_5",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "06_bandes_5"
+},
+{
+"description": "T table",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}T;sh${IFS}/data/local/tmp/p.sh${IFS}table${IFS}Adaptatif"
+},
+{
+"description": "fin",
+"eventType": "TERMINATE_CRAWL"
+}
+]
+}
+]
