@@ -1,25 +1,45 @@
 package io.github.sceneview.node
 
+import android.os.Looper
 import com.google.android.filament.Camera
+import com.google.android.filament.RenderableManager
+import com.google.android.filament.Renderer
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import io.github.sceneview.FrameRateGate
+import io.github.sceneview.HotspotPresentationTest
+import io.github.sceneview.RenderedFrames
 import io.github.sceneview.SceneFrameDispatch
 import io.github.sceneview.SplatNodeSizeTest
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.UncaughtExceptions
+import io.github.sceneview.loaders.pumpMainLooperUntil
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.TextNodeTextureUpdateTest.Gpu
+import io.github.sceneview.splat.SplatBuffers
+import io.github.sceneview.splat.SplatDetailGovernor
+import io.github.sceneview.splat.SplatLevel
+import io.github.sceneview.splat.SplatLevels
+import io.github.sceneview.splat.SplatOrderUpload
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 /** What a [SplatNode] uploads fits the textures it made, and its materials read those. */
 @RunWith(RobolectricTestRunner::class)
@@ -36,10 +56,12 @@ import org.robolectric.shadow.api.Shadow
         TextNodeTextureUpdateTest.GpuEntities::class,
         SplatNodeSizeTest.KeptTransforms::class,
         ModelCameraTest.Lens::class,
+        HotspotPresentationTest.Frames::class,
     ]
 )
 class SplatNodeTexturesTest {
 
+    @get:Rule val uncaught = UncaughtExceptions()
     private lateinit var materialLoader: MaterialLoader
 
     @Before
@@ -56,18 +78,10 @@ class SplatNodeTexturesTest {
     private fun assertDrawsAll(node: SplatNode) {
         val count = node.splatCloud.count
         assertEquals(count, node.drawnSplatCount)
-        val textures = mapOf(
-            "splatPositionScale" to node.positionScaleTexture,
-            "splatColorOpacity" to node.colorOpacityTexture,
-            "splatRotationScale" to node.rotationScaleTexture,
-            "splatOrder" to node.orderTexture,
-        )
-        for ((name, texture) in textures) {
-            val state = Gpu.textures.getValue(texture.nativeObject)
+        for (name in listOf("splatPositionScale", "splatColorOpacity", "splatRotationScale", "splatOrder")) {
+            val bound = node.materialInstances.map { Gpu.textureBindings.getValue(it.nativeObject to name).texture }
+            val state = Gpu.textures.getValue(bound.distinct().single())
             assertTrue("$name of $count splats: ${state.rowsWritten} rows", state.rowsWritten * state.width >= count)
-            node.materialInstances.forEach {
-                assertEquals(name, texture.nativeObject, Gpu.textureBindings.getValue(it.nativeObject to name).texture)
-            }
         }
     }
 
@@ -86,6 +100,178 @@ class SplatNodeTexturesTest {
             node.adaptiveDetail = false
 
             assertDrawsAll(node)
+        }
+    }
+
+    // Deliver a completed sort synchronously. The GPU shadow never releases the initial upload.
+    private fun SplatNode.land(count: Int) {
+        val levels = SplatLevels(splatCloud, textureSize)
+        val level = checkNotNull(levels.of(count, null, null, LongArray(splatCloud.count)))
+        val order = SplatBuffers.packOrder(IntArray(count) { it }, count, textureSize)
+        val upload = SplatOrderUpload(order, count, detailBudget = count, level = level)
+        ReflectionHelpers.setField(this, "level", level)
+        SplatNode::class.java.getDeclaredMethod("uploadOrder", SplatOrderUpload::class.java, Function0::class.java)
+            .apply { isAccessible = true }.invoke(this, upload, {})
+    }
+
+    private fun SplatNode.sort(time: Long = 1L, headroom: () -> Long) {
+        ReflectionHelpers.setField(this, "levels", SplatLevels(splatCloud, textureSize, headroom))
+        onFrame(time)
+        pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(this, "sortJob")?.isActive != true }
+        uncaught.assertNone()
+    }
+
+    @Test
+    fun `the first sort retries without a camera move and starts smaller if necessary`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+        node.sort { 0 }
+        assertFalse(node.isFrameActive)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        node.sort(2_000_000_000L) { 1_500_000 }
+        assertEquals(4_096, node.drawnSplatCount)
+        node.destroy()
+    }
+
+    @Test
+    fun `even when a smaller merge cannot fit the camera gets a new order with the lower count`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+        node.land(8_192)
+        node.adaptiveDetail = false
+        val key = node.materialInstances.first().nativeObject to "splatOrder"
+        val first = Gpu.textureBindings.getValue(key).texture
+        node.splatCount = 2_000
+        node.cameraPositionProvider = { Position(200_000f) }
+        node.sort { 0 }
+        assertEquals(2_000, node.drawnSplatCount)
+        assertTrue(first != Gpu.textureBindings.getValue(key).texture)
+        node.destroy()
+    }
+
+    // Filament reports frame N only after N+1. The first frame can still be busy by then.
+    private fun capped(
+        firstMs: Int, periodMs: Int = 200, refuse: Boolean = false, pressure: (() -> Long)? = null,
+    ): Int {
+        val node = SplatNode(materialLoader, cloud(60_000))
+        val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
+        fun grow() = repeat(3) { detail.onSample(16_000_000L, true, 0) }
+        detail.onDrawn(detail.budget)
+        grow()
+        node.land(detail.budget)
+        if (pressure != null) {
+            grow()
+            node.cameraPositionProvider = { Position(0f) }
+            node.sort(headroom = pressure)
+            assertFalse(node.isFrameActive)
+            assertEquals(32_768, node.drawnSplatCount)
+            assertEquals(32_768, detail.budget)
+            node.cameraPositionProvider = null
+            if (firstMs <= periodMs) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        }
+        ReflectionHelpers.setField(node, "wantedPixels", 10_000_000.0)
+        val view = View.wrap(1L)
+        node.collisionSystem = CollisionSystem(view)
+        val renderer = Renderer.wrap(1L, node.engine)
+        val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        val frames = RenderedFrames(renderer)
+        RenderedFrames.register(view, frames)
+        var done = 0
+        repeat(3) { i ->
+            val start = 2_000 + i * periodMs
+            node.onFrame(start * 1_000_000L)
+            if (refuse && i > 0) frames.refused++ else frames.submitted++
+            for (ms in 17 until periodMs step 17) {
+                if (refuse && i > 0 && ms == 34) frames.submitted++
+                gpu.behind = done > start + ms
+                node.onFrame((start + ms) * 1_000_000L)
+            }
+            done = maxOf(start, done) + if (i == 0) firstMs else periodMs
+        }
+        if (firstMs > periodMs) assertTrue(detail.pixelBudget < SplatDetailGovernor.START_PIXELS)
+        if (pressure != null) {
+            node.cameraPositionProvider = { Position(0f) }
+            node.sort(5_000_000_000L) { 10_000_000 }
+            assertEquals(detail.budget, ReflectionHelpers.getField<SplatLevel>(node, "level").splats.count)
+        }
+        RenderedFrames.unregister(view, frames)
+        node.destroy()
+        return detail.budget
+    }
+
+    @Test
+    fun `a cap allows cautious growth and a busy GPU still costs detail before a refusal`() {
+        assertEquals(40_960, capped(180))
+        assertEquals(40_960, capped(16, periodMs = 500))
+        assertTrue(capped(320) < 32_768)
+        assertTrue(capped(16, refuse = true) < 32_768)
+    }
+
+    @Test
+    fun `an unaffordable raise allows cuts and later growth`() {
+        assertTrue(capped(320) { throw OutOfMemoryError() } < 32_768)
+        assertTrue(capped(16) { 0 } > 32_768)
+    }
+
+    @Test
+    fun `two settled scans cannot keep one another rendering at five frames per second`() {
+        // The second scan finished loading 800 ms later. Both already draw their full cloud.
+        val nodes = List(2) { SplatNode(materialLoader, cloud(10_000)) }
+        val governors = nodes.mapIndexed { i, node ->
+            ReflectionHelpers.setField(node, "hasSortCamera", true)
+            ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail").apply {
+                repeat(2) {
+                    onDrawn(budget)
+                    repeat(3) { onSample(16_000_000L, true, i * 800_000_000L) }
+                }
+                assertEquals(10_000, budget)
+                assertFalse(node.isFrameActive)
+            }
+        }
+        val gate = FrameRateGate()
+        for (frame in 4..30) {
+            val now = frame * 200_000_000L
+            val sampling = governors.filter { it.wantsSample(now) }
+            if (gate.shouldRender(nodes.any { it.isFrameActive }, now)) {
+                gate.didRender(now)
+                sampling.forEach { it.onSample(16_000_000L, true, now) }
+            }
+            if (gate.isSettled) break
+        }
+        assertTrue("The scene should have parked", gate.isSettled)
+    }
+
+    @Test
+    @Config(shadows = [BatchMasks::class])
+    fun `a hidden parent masks every batch even when a new sort lands`() {
+        val parent = Node(materialLoader.engine)
+        val node = SplatNode(materialLoader, cloud(40_000)).apply {
+            adaptiveDetail = false
+            this.parent = parent
+        }
+        fun masks() = node.sceneEntities.drop(1).map { BatchMasks.layers.getValue(it) }
+        parent.isVisible = false
+        assertEquals(listOf(0, 0), masks())
+        node.land(4_000)
+        assertEquals(listOf(0, 0), masks())
+        parent.isVisible = true
+        assertEquals(listOf(255, 0), masks())
+        node.isVisible = false
+        assertEquals(listOf(0, 0), masks())
+    }
+
+    @Implements(RenderableManager::class)
+    @Suppress("UnusedParameter")
+    class BatchMasks {
+        companion object {
+            val layers = mutableMapOf<Int, Int>()
+            @JvmStatic @Implementation fun nCreateBuilder(count: Int) = Gpu.handle()
+            @JvmStatic @Implementation fun nBuilderBuild(builder: Long, engine: Long, entity: Int): Boolean {
+                layers[entity] = 1
+                return true
+            }
+            @JvmStatic @Implementation fun nGetInstance(manager: Long, entity: Int) = entity
+            @JvmStatic @Implementation fun nSetLayerMask(manager: Long, instance: Int, select: Int, values: Int) {
+                layers[instance] = values and select
+            }
         }
     }
 

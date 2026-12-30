@@ -36,8 +36,7 @@ import kotlin.math.min
  * cloud, or that draw fewer splats than the budget allows because the caller asked for fewer,
  * say nothing about what the budget costs.
  *
- * Samples only mean something while frames follow one another, so the node keeps its scene
- * rendering while [isJudging]. That lasts a few frames: once the picture holds, the scene is free
+ * The node keeps its scene rendering while it [needsFrames]. Once the picture holds, the scene is free
  * to park, and it is judged again — the camera may have come closer, or moved away —
  * every [WATCH_INTERVAL_NANOS] for as long as something else makes the scene render. A picture
  * held under the whole cloud by slow samples is the one case where the node asks for frames
@@ -100,10 +99,14 @@ internal class SplatDetailGovernor(
 
     /**
      * Whether the picture is being decided: an order is on its way, or the one on screen has not
-     * been judged yet. The scene must keep rendering meanwhile; `false` once it holds.
+     * been judged yet, including periodic checks.
      */
     val isJudging: Boolean
         get() = drawn != budget || !isJudged
+
+    /** A periodic check borrows frames. Two scans must never keep each other's checks running. */
+    val needsFrames: Boolean get() = isJudging && !watching
+    private var watching = false
 
     private var drawn = NOTHING_DRAWN
     private var samples = 0
@@ -138,6 +141,14 @@ internal class SplatDetailGovernor(
         return true
     }
 
+    /** Roll back an unaffordable raise. Keep timing pixels and slow frames. */
+    fun onMemoryLimit(count: Int) {
+        if (drawn == budget && count >= budget) return
+        splats.own = count.coerceIn(floor, budget).toDouble()
+        trial = null
+        judgeAgain(watching = true)
+    }
+
     /**
      * Call on each frame-loop tick: whether the backend should be sampled on this one. Opens a
      * new judgment when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
@@ -152,7 +163,7 @@ internal class SplatDetailGovernor(
         if (isJudged) {
             val isCloser = isNews && isLimitedByPixels
             if (!isCloser && nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
-            judgeAgain()
+            judgeAgain(watching = !isCloser)
         } else if (isNews) {
             judgeAgain()
         }
@@ -247,7 +258,8 @@ internal class SplatDetailGovernor(
         return false
     }
 
-    private fun judgeAgain() {
+    private fun judgeAgain(watching: Boolean = false) {
+        this.watching = watching
         samples = 0
         isJudged = false
     }
@@ -323,7 +335,6 @@ internal class SplatDetailGovernor(
     private class Amount(start: Double, var least: Double, val most: Double) {
         /** What the GPU was found to sustain, which may be less than the [least] to draw now. */
         var own = start
-            private set
         val value get() = max(own, least)
 
         /** Raised alone, it cost time: [TRIES] of them, and it is not tried again. */
@@ -453,9 +464,11 @@ internal class BackendLatencyProbe<F : Any>(
     private val createFence: () -> F?,
     private val isReached: (F) -> Boolean?,
     private val destroyFence: (F) -> Unit,
+    private val waitingForFrame: (F) -> Boolean = { false },
 ) {
     private var fence: F? = null
     private var armedAt = 0L
+    private var skipped = false
     private var overdueReported = false
     private var lastPollAt = NEVER
 
@@ -474,15 +487,23 @@ internal class BackendLatencyProbe<F : Any>(
             arm(nowNanos)
             return NO_SAMPLE
         }
+        if (waitingForFrame(held)) {
+            skipped = true
+            return NO_SAMPLE
+        }
+        // Filament tells us about frame N only after N+1. If N already finished during a
+        // cap, its cost is unknown. Grow at most a quarter. If still busy, time it in full.
+        val elapsed = nowNanos - armedAt
+        val latency = if (skipped) min(elapsed, SplatDetailGovernor.STEADY_NANOS) else elapsed
+        skipped = false
         return when (isReached(held)) {
             true -> {
-                val latency = nowNanos - armedAt
                 val alreadyReported = overdueReported
                 drop()
                 arm(nowNanos)
                 if (alreadyReported) NO_SAMPLE else latency
             }
-            false -> if (!overdueReported && nowNanos - armedAt >= OVERDUE_NANOS) {
+            false -> if (!overdueReported && elapsed >= OVERDUE_NANOS) {
                 overdueReported = true
                 OVERDUE_NANOS
             } else {
@@ -505,6 +526,7 @@ internal class BackendLatencyProbe<F : Any>(
     private fun drop() {
         fence?.let { runCatching { destroyFence(it) } }
         fence = null
+        skipped = false
         overdueReported = false
     }
 
