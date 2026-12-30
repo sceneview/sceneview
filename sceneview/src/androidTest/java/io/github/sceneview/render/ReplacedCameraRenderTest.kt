@@ -437,7 +437,7 @@ class ReplacedCameraRenderTest {
         return captureWhenStill { true }.also { comparator.saveToDisk(it, name) }
     }
 
-    /** `onFrame` counting the frames presented once the model is in the scene. */
+    /** Count submissions after the content effect ran. */
     private fun shown(loaded: AtomicInteger): (Long) -> Unit = {
         if (loaded.get() > 0) loaded.incrementAndGet()
     }

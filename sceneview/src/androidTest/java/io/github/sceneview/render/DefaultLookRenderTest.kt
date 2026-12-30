@@ -1140,8 +1140,8 @@ class DefaultLookRenderTest {
         show {
             Box(Modifier.fillMaxSize().background(app)) { scene(loaded) }
         }
-        // Frames presented with the model in the scene: a software GPU takes seconds to build
-        // the model's programs, and until then the view is as still as an empty one.
+        // A submission can precede the image by seconds while the GPU builds the programs.
+        // A stable capture can still be empty, especially when system bars are visible.
         return captureWhenStill(timeoutMillis = 120_000) {
             loaded.get() >= MODEL_FRAMES && drawsMoreThan(app)
         }
@@ -1156,7 +1156,7 @@ class DefaultLookRenderTest {
         }
     }
 
-    /** `onFrame` counting the frames presented once the model is in the scene. */
+    /** Count submissions after the content effect ran. */
     private fun shown(loaded: AtomicInteger): (Long) -> Unit = {
         if (loaded.get() > 0) loaded.incrementAndGet()
     }
@@ -1175,7 +1175,7 @@ class DefaultLookRenderTest {
         /** A colour no default of the library paints. */
         val APP = Color(0xFFCFE3F5)
 
-        /** One for the model, one for a frame presented with it: an on-demand scene then parks. */
+        /** One for the content effect and one for the next submission. */
         const val MODEL_FRAMES = 2
 
         /** Luminance under which a pixel is the dark cube, lit as it is. */

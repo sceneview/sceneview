@@ -109,7 +109,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
-- `materialLoader.ubershaderProvider` is separate. Its first read, including through `getUbershaderMaterial` or `createUbershaderInstance`, must be on the **main thread**. Models and bundled materials skip it.
+- `MaterialLoader` creates its own `ubershaderProvider` on the **main thread** during construction, even for an empty scene.
 
 ---
 

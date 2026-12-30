@@ -459,11 +459,9 @@ model or direct access. Calling `createModel*` or `createInstancedModel` inside
 `rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel`
 to let the scene draw while the model loads.
 
-`rememberMaterialLoader(engine)` has a separate
-[ubershader provider](https://google.github.io/filament/dup/gltfio.html).
-Only `getUbershaderMaterial`, `createUbershaderInstance` or reading
-`materialLoader.ubershaderProvider` creates it. First access must be on the main
-thread. Models and shapes using bundled `.filamat` files never need this provider.
+`rememberMaterialLoader(engine)` creates its own
+[ubershader provider](https://google.github.io/filament/dup/gltfio.html)
+on the main thread during composition. Its cost also appears in an empty scene.
 
 #### Trace a slow first screen on Android
 
@@ -482,15 +480,17 @@ app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-st
 |---|---|
 | `acquireEngine` | Look for `loadLibraries`, the warm-up handoff (`takeEglContext`), its fallback (`createEglContext`) and `createEngine`. A retained engine skips creation. |
 | `modelLoader` | Inside `resourceLoader`, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
-| `materialLoader`, `bundledMaterial`, `materialProvider` | Creating the loader, a bundled material on demand or the optional ubershader provider. |
+| `materialLoader`, `materialProvider`, `bundledMaterial` | Creating the loader includes its ubershader provider. Bundled materials load on demand. |
 | `view`, `environmentLoader`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
 | `renderer`, `scene`, `camera`, `mainLight`, `fillLight` | Creating the other default scene objects. |
 | `createSwapChain`, `resizeFence` | Connecting the surface and waiting for pending backend work. The initial size also triggers a resize. |
 | `createAsset`, `asyncBeginLoad` | Creating a model and starting its resource load. The first `createAsset` can include `modelProvider`. |
 
 For each `SceneRenderer`, `SceneView.firstSubmit` starts after the first successful
-`beginFrame` and ends when `endFrame` returns. The first visible image and the
-fully textured model can both arrive later. Measure them separately.
+`beginFrame` and ends when `endFrame` returns. Filament can accept two frames
+while the GPU is still working on the first. Compare submissions with a screen
+recording or the surface's presentation track. Measure time to visible content
+and time to the fully textured model separately.
 
 With `EngineWarmUp`, check `loadLibraries`, `warmEglContext` and `warmTextureTables`
 on the warm-up thread for overlap with main-thread waits. Check the scheduling
@@ -553,7 +553,7 @@ environment load
 and it wakes on every one-shot change: a node added, moved or removed, a surface resize, a
 lifecycle resume. A **recomposition is not one of them**: an invalidation comes from the thing
 that changed, not from the fact that the composable ran again — so a counter that writes Compose
-state from `onFrame` recomposes once per presented frame and is measuring itself, not the scene.
+state from `onFrame` recomposes once per submitted frame and measures its own work.
 Once everything stops it draws a short tail of settle frames
 (Filament finalizes texture uploads, IBL and shadow work across several frames) and then **parks**:
 the loop suspends on the snapshot rather than polling, so an idle scene schedules no work at all —
@@ -586,7 +586,7 @@ callback still asks for frames even when the node is hidden.
     ```
 
 !!! warning "`onFrame` cannot be what keeps the loop awake"
-    It fires once per **presented** frame, right after that frame reached the surface. A callback
+    It fires once per **submitted** frame, after `endFrame`. The image can appear later. A callback
     that advances an animation clock or steps a simulation and relies on nothing but its own next
     invocation stops the first time the scene parks, and never restarts — the screen freezes on
     open, with a perfectly correct first frame. A node, a light or, from 4.83.1, a material it

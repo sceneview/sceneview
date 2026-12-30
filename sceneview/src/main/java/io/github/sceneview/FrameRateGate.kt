@@ -42,8 +42,8 @@ const val SETTLE_DURATION_NANOS: Long = 500_000_000L
  * window. The scene then parks on that one frame, which is exactly the "first frame after a change"
  * the window exists not to stop on. A readiness signal that needs a second frame (a loading cover)
  * never gets it, and the scene stays frozen on whatever that frame drew until a touch wakes it
- * (#3982). Two frames is the floor: Filament refuses a new frame while the backend is behind, so an
- * accepted second frame is evidence that the first was executed.
+ * (#3982). Two submissions keep that second callback reachable. Filament can queue both before
+ * the first finishes, so this minimum gives no guarantee about what is on screen.
  */
 internal const val SETTLE_MIN_PRESENTED_FRAMES: Int = 2
 
@@ -95,14 +95,12 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
 
     internal var debugMeter: DebugMeter? = null
 
-    // Filament only takes a frame once the GPU has finished the one before.
     @Volatile
     private var presentedFrames = 0
 
     /**
-     * Whether a frame of this view is on screen: a second one was taken, so the first one is
-     * finished, programs built. The first [didRender] only says that a frame was handed over, and
-     * building the scene's own programs can keep it off the screen for a second.
+     * Startup heuristic for work that can wait for two submissions from this view.
+     * The GPU can still be building the first frame's programs at that point.
      */
     internal val hasPresented: Boolean get() = presentedFrames >= 2
 
@@ -202,10 +200,8 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
 
     /**
      * Closes the settle window once [frameTimeNanos] has reached its deadline and at least
-     * [SETTLE_MIN_PRESENTED_FRAMES] frames were presented since the last change. Called only when a
-     * frame really reached the surface: it is presented frames that carry Filament's upload and
-     * prefiltering work, so a window closed on ticks that drew nothing would not have waited for
-     * anything.
+     * [SETTLE_MIN_PRESENTED_FRAMES] frames were submitted since the last change. Only submitted
+     * frames carry Filament's upload and prefiltering work. Refused ticks do not count.
      */
     fun didRender(frameTimeNanos: Long) {
         debugMeter?.presented(frameTimeNanos)
@@ -223,10 +219,9 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
  *
  * Everything the SDK owns — node transforms, animations, gestures, loads, surface changes — already
  * invalidates on its own. This is the escape hatch for the rest: a Filament material parameter or
- * light property written directly, an external simulation stepping the scene, or a `PixelCopy` or
- * screenshot that needs a fresh frame on the surface first — request it, then wait for your next
- * `onFrame` before reading the surface, because the request itself is fire-and-forget and there is
- * no "await one frame" API to hand you.
+ * light property written directly, or an external simulation stepping the scene. The request
+ * returns immediately. The next `onFrame` reports a submission. A `PixelCopy` or screenshot
+ * taken then can still show the previous image.
  *
  * ```kotlin
  * val invalidator = rememberRenderInvalidator()
@@ -293,7 +288,7 @@ class RenderInvalidator {
     internal var modelLoader: ModelLoader? = null
         private set
 
-    /** Whether a frame of [view] is on screen, see [FrameRateGate.hasPresented]. */
+    /** Whether [view] has submitted two frames. See [FrameRateGate.hasPresented]. */
     internal val hasPresented: Boolean get() = gate?.hasPresented == true
 
     /**
@@ -429,8 +424,8 @@ object EngineRenderInvalidators {
 }
 
 /**
- * Among the views of an engine, those of the composables given [modelLoader] that have a frame on
- * screen: what a model [modelLoader] loads now would join. The other screens of the engine are
+ * Among the views of an engine, those of the composables given [modelLoader] that have submitted
+ * two frames and can start preparing more programs. The other screens of the engine are
  * not its business: their lights select other programs, and their frames say nothing of the
  * screen the model is for.
  */

@@ -226,19 +226,17 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param onTouchEvent          Raw touch event callback with optional hit-test result.
  * @param activity              Host [ComponentActivity] (auto-resolved from [LocalContext]).
  * @param lifecycle             Lifecycle that drives rendering resume/pause.
- * @param onFrame               Called once per **presented** frame, right after it reached the
- *                              surface. A tick on which `Renderer.beginFrame` refused the frame —
- *                              which is most of them while the GPU warms a heavy material up — is
- *                              not a rendered frame and does not call this back (#3444), so "I was
- *                              called" is a sound signal that there are pixels on screen. Use it to
- *                              drop a loading cover or observe per-frame state; it does not fire
- *                              while the render loop is parked on a settled scene.
+ * @param onFrame               Called once per **submitted** frame, after `Renderer.endFrame`.
+ *                              The GPU may still be rendering the first image when this fires.
+ *                              A callback alone cannot tell you when to remove a loading cover
+ *                              or take a screenshot. No callback runs when `Renderer.beginFrame`
+ *                              refuses a frame or while the render loop is parked.
  *                              Subscribing does not keep the loop awake. A node, a light or a
  *                              material changed here asks for one more frame, but half a second
  *                              without a change parks the scene, and this callback with it. Use
  *                              [onAnimationFrame] to drive motion while keeping [FrameRatePolicy.OnDemand], or
  *                              [renderInvalidator] after a change the library cannot observe.
- *                              A write here lands in the next frame, since this one is presented.
+ *                              A write here lands in the next frame, since this one was submitted.
  *
  *                              For a timeline pass [cameraPath]. For a manual pose, as in
  *                              [applyCinematicOrbit], pass `cameraManipulator = null`. Otherwise
@@ -250,7 +248,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              again. Subscribing queues a frame even if the callback is cleared
  *                              before [FrameRatePolicy.maxFps] permits presentation. Use this
  *                              for animation clocks or simulations, and [onFrame] to observe
- *                              presented frames. A [cameraPath] has already advanced here.
+ *                              submitted frames. A [cameraPath] has already advanced here.
  *                              Read its playhead to animate the rest of the scene in sync.
  * @param disallowParentIntercept Android View/Compose interop. Default `false`: a scrolling or
  *                              draggable parent (`verticalScroll`, `LazyColumn`, `HorizontalPager`,
@@ -527,7 +525,7 @@ fun SceneView(
     activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     /**
-     * Observes each presented frame after rendering; does not keep the loop awake.
+     * Observes each submitted frame without keeping the loop awake.
      */
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
     /**
@@ -988,7 +986,7 @@ fun SceneView(
     // ── Gesture detection ────────────────────────────────────────────────────────────────────────
 
     val lastFrameTimeNanosRef = remember { AtomicLong(0L) }
-    // Timestamp of the last frame that actually reached the surface — the phase reference for
+    // Timestamp of the last submitted frame — the phase reference for
     // [FrameRatePolicy.maxFps]. `0L` means "none yet". Distinct from `lastFrameTimeNanosRef`,
     // which tracks every *tick* and feeds the manipulator's delta.
     val lastPresentNanosRef = remember { AtomicLong(0L) }
@@ -1472,22 +1470,13 @@ fun SceneView(
                         frameDispatch.onCameraPlaced()
                     }
 
-                    // `onFrame` fires only for a frame that actually reached the surface (#3444).
-                    // Everything above runs on every tick — `updateLoad`, the node ticks, the
-                    // framing passes and the manipulator must keep advancing or a stalled surface
-                    // would never recover — but the CALLER's callback means "a frame was
-                    // rendered", and `Renderer.beginFrame` refuses frames while the GPU is behind.
-                    // On emulator-5554 the Materials demo presents 4 frames in its first 6.3 s
-                    // (Filament warming the ToyCar's clearcoat / sheen / transmission variants)
-                    // and then runs at 60 fps; firing `onFrame` on the refused attempts told the
-                    // demo scaffold the scene was up while the surface was still black, so it
-                    // dropped its loading cover and every capture in that window — the Maestro
-                    // screenshot included — recorded a blank viewport.
+                    // Keep updating during refusals, but report only submissions (#3444).
+                    // Filament can accept two frames before completing the first (#6334).
                     if (presented) {
                         currentOnFrame.value?.let { frameRateGate.observe(it, frameTimeNanos) }
                     }
 
-                    // Pay down the settle debt only if a frame was really presented. `renderFrame`
+                    // Pay down the settle debt only if a frame was submitted. `renderFrame`
                     // returns early when no swap chain is ready, and `Renderer.beginFrame` can
                     // refuse a frame for pacing — settling on the *attempt* would park with a
                     // blank surface, which is the bug this guards (#3109).
@@ -1831,8 +1820,8 @@ fun rememberModelLoader(
  * `createColorInstance(color, metallic, roughness)` for a quick PBR material.
  *
  * For a colored shape, write `SphereNode(color = Color.Red)`. The scene supplies its own loader.
- * Only explicit ubershader requests create [MaterialLoader.ubershaderProvider]. Models use
- * [ModelLoader.materialProvider] separately.
+ * The loader creates [MaterialLoader.ubershaderProvider] during composition. Models use a
+ * separate [ModelLoader.materialProvider].
  *
  * @param engine  The Filament [Engine] that owns the material instances.
  * @param context Android context used to open bundled material assets. Defaults to [LocalContext].
