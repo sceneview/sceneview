@@ -15,6 +15,7 @@ import io.github.sceneview.math.Transform
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
@@ -191,3 +192,37 @@ internal data class CanyonFlightFrame(
     val focalLength: Double,
     val bank: Float,
 )
+
+/** Projected river-surface headlight pool pose (`y = 0.018f`) and height fade for Dusk flight. */
+internal data class CanyonHeadlightPoolSample(
+    val position: Position,
+    val yawRadians: Float,
+    val scale: Scale,
+    val alpha: Float,
+) {
+    fun transform(): Transform = Transform(
+        position = position,
+        quaternion = Quaternion(0f, sin(yawRadians * 0.5f), 0f, cos(yawRadians * 0.5f)),
+        scale = scale,
+    )
+}
+
+/**
+ * Computes the world-space water headlight pool ahead of the drone on `y = 0.018f` as a pure
+ * function of flight [seconds], fading cleanly to zero as the drone climbs over the canyon rim.
+ */
+internal fun canyonHeadlightPoolSample(flight: CanyonFlight, seconds: Float): CanyonHeadlightPoolSample {
+    val altitude = flight.positionAt(seconds).y
+    val alpha = canyonSmoothstep(4.2f, 1.4f, altitude)
+    val aheadPos = flight.positionAt(seconds + 0.16f)
+    val dir = flight.directionAt(seconds + 0.12f)
+    val yaw = atan2(-dir.x, -dir.z)
+    val lateral = (0.90f + 0.25f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
+    val reach = (0.95f + 0.20f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
+    return CanyonHeadlightPoolSample(
+        position = Position(aheadPos.x, 0.018f, aheadPos.z),
+        yawRadians = yaw,
+        scale = Scale(lateral, 1f, reach),
+        alpha = alpha,
+    )
+}

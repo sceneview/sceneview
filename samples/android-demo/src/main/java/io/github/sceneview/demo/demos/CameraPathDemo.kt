@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
@@ -40,7 +41,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
-import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.Texture
@@ -73,6 +73,7 @@ import io.github.sceneview.demo.demos.internal.canyonGateAlpha
 import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.canyonGatePoses
 import io.github.sceneview.demo.demos.internal.canyonGateTransform
+import io.github.sceneview.demo.demos.internal.canyonHeadlightPoolSample
 import io.github.sceneview.demo.demos.internal.canyonMix
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.demos.internal.rememberCanyonSkyStage
@@ -171,9 +172,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
     LaunchedEffect(sun) {
         sun.updateShadowOptions {
             mapSize = 1024
-            shadowCascades = 2
-            setCascadeSplitPositions(0.24f, 0.5f, 0.75f)
-            shadowFar = 34f
+            shadowCascades = 1
+            shadowFar = 28f
             constantBias = 0.002f
             normalBias = 1.5f
         }
@@ -204,6 +204,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         cameraNode.focalLength = frame.focalLength
         rig.drone?.transform = frame.drone.transform()
         rig.spinPropellers(seconds)
+        rig.updateHeadlightPool(flight, seconds, currentSkyDark)
         route.update(seconds, currentSkyDark)
         renderInvalidator.requestRender()
     }
@@ -285,6 +286,28 @@ fun CameraPathDemo(onBack: () -> Unit) {
         ) {
             canyon?.let { set ->
                 Canyon(set, skyDark, renderInvalidator::requestRender)
+                if (skyDark) {
+                    val poolGeometry = rememberGeometry(set.headlightPool.vertices, set.headlightPool.indices)
+                    val poolMaterial = rememberTexturedMaterial(
+                        engine = engine,
+                        materialLoader = materialLoader,
+                        pixels = set.headlightPoolPixels,
+                    ) { texture ->
+                        materialLoader.createImageInstance(texture)
+                    }
+                    DisposableEffect(rig, poolGeometry) {
+                        onDispose { rig.attachHeadlightPool(null, flight, currentSkyDark) }
+                    }
+                    GeometryNode(
+                        geometry = poolGeometry,
+                        materialInstance = poolMaterial,
+                        apply = {
+                            isShadowCaster = false
+                            isShadowReceiver = false
+                            rig.attachHeadlightPool(this, flight, currentSkyDark)
+                        },
+                    )
+                }
                 val gateGeometry = rememberGeometry(set.gate.vertices, set.gate.indices)
                 route.Draw(this, gateGeometry)
                 instance?.let {
@@ -365,18 +388,6 @@ fun CameraPathDemo(onBack: () -> Unit) {
                                     isShadowReceiver = false
                                 },
                             )
-                            LightNode(
-                                type = LightManager.Type.FOCUSED_SPOT,
-                                direction = Direction(0f, -0.07f, -1f),
-                                position = Position(y = 0.03f, z = -0.2f),
-                                apply = {
-                                    color(1f, 0.94f, 0.82f)
-                                    intensityCandela(HEADLIGHT_CANDELA)
-                                    falloff(55f)
-                                    spotLightCone(0.10f, 0.64f)
-                                    castShadows(false)
-                                },
-                            )
                         }
                     }
                 }
@@ -385,12 +396,15 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
 
     // Applied after SceneView's RenderQuality effect (#1078) so bloom, SSAO, and fog tweaks stick.
-    LaunchedEffect(view, sun, look, sky, skyDark) {
+    LaunchedEffect(view, sun, look, sky, skyDark, DemoSettings.qaMode) {
         sun.lightDirection = look.sunDirection
         sun.color = look.sunColor
         sun.intensity = look.sunLux
         sky?.indirectLight?.intensity = look.skyLux
         view.applyHaze(look, skyDark)
+        view.renderQuality = view.renderQuality.apply {
+            hdrColorBuffer = View.QualityLevel.LOW
+        }
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
             it.enabled = false
         }
@@ -398,10 +412,17 @@ fun CameraPathDemo(onBack: () -> Unit) {
         view.bloomOptions = view.bloomOptions.also {
             it.enabled = true
             it.threshold = true
-            it.levels = 6
-            it.resolution = 384
-            it.strength = if (skyDark) 0.18f else 0.12f
+            it.levels = 4
+            it.resolution = 192
+            it.strength = if (skyDark) 0.16f else 0.10f
             it.lensFlare = false
+        }
+        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply {
+            enabled = !DemoSettings.qaMode
+            homogeneousScaling = true
+            minScale = 0.56f
+            maxScale = 1f
+            quality = View.QualityLevel.MEDIUM
         }
         renderInvalidator.requestRender()
     }
@@ -430,11 +451,11 @@ private val DayLook = CanyonLook(
 
 private val DuskLook = CanyonLook(
     sunDirection = Direction(0.54f, -0.57f, -0.62f),
-    sunColor = colorOf(0.98f, 0.62f, 0.50f),
-    sunLux = 11_500f,
-    skyLux = 17_500f,
-    haze = colorOf(0.26f, 0.13f, 0.21f),
-    hazeDensity = 0.0085f,
+    sunColor = colorOf(0.98f, 0.65f, 0.52f),
+    sunLux = 13_500f,
+    skyLux = 20_000f,
+    haze = colorOf(0.27f, 0.14f, 0.21f),
+    hazeDensity = 0.0080f,
     hazeHeightFalloff = 0.025f,
 )
 
@@ -455,7 +476,6 @@ private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
     }
 }
 
-private const val HEADLIGHT_CANDELA = 1_350_000f
 private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
 private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
 
@@ -480,7 +500,7 @@ private fun SceneScope.Canyon(
         materialLoader = materialLoader,
         pixels = canyon.rockPixels,
     ) { rock ->
-        materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.88f, reflectance = 0.35f).apply {
+        materialLoader.createTextureInstance(rock, metallic = 0f, roughness = 0.91f, reflectance = 0.28f).apply {
             setTexture(rock, rockSampler)
         }
     }
@@ -749,6 +769,27 @@ private class FlightRig {
     var lastTime = Float.NaN
     private var propellers = emptyList<Propeller>()
     private val rotorDiscs = arrayOfNulls<Node>(4)
+    private var headlightPool: Node? = null
+
+    fun attachHeadlightPool(node: Node?, flight: CanyonFlight, dark: Boolean) {
+        headlightPool = node
+        if (node != null) {
+            val seconds = if (lastTime.isFinite()) lastTime else 0f
+            updateHeadlightPool(flight, seconds, dark)
+        }
+    }
+
+    fun updateHeadlightPool(flight: CanyonFlight, seconds: Float, dark: Boolean) {
+        val node = headlightPool ?: return
+        if (!dark) {
+            node.isVisible = false
+            return
+        }
+        val pool = canyonHeadlightPoolSample(flight, seconds)
+        val visible = pool.alpha > 0.01f
+        node.isVisible = visible
+        if (visible) node.transform = pool.transform()
+    }
 
     fun attach(model: ModelNode) {
         drone = model

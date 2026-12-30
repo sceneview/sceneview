@@ -19,6 +19,7 @@ import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
 import io.github.sceneview.demo.demos.internal.canyonGatePoses
 import io.github.sceneview.demo.demos.internal.canyonGateTransform
+import io.github.sceneview.demo.demos.internal.canyonHeadlightPoolSample
 import io.github.sceneview.demo.demos.internal.paintStrata
 import io.github.sceneview.demo.demos.internal.paintWater
 import io.github.sceneview.demo.demos.internal.spineHeight
@@ -320,5 +321,41 @@ class CanyonFlightTest {
             }
         }
         assertEquals(25, checks)
+    }
+
+    @Test
+    fun `rock strata stay warm without harsh repeating dark column stripes`() {
+        val strata = paintStrata()
+        val rowStart = (strata.height * 0.12f).toInt()
+        val rowEnd = (strata.height * 0.85f).toInt()
+        val columnRedMeans = (0 until strata.width).map { col ->
+            var sum = 0
+            for (row in rowStart until rowEnd) {
+                sum += strata.argb[row * strata.width + col] shr 16 and 0xFF
+            }
+            sum.toFloat() / (rowEnd - rowStart)
+        }
+        val minCol = columnRedMeans.min()
+        val maxCol = columnRedMeans.max()
+        val avgRed = columnRedMeans.average()
+        assertTrue("warm cliff sandstone red channel mean too dark: $avgRed", avgRed > 205.0)
+        assertTrue(
+            "horizontal column stripe contrast too harsh ($minCol..$maxCol)",
+            (maxCol - minCol) / maxCol < 0.12f,
+        )
+    }
+
+    @Test
+    fun `dusk headlight pool stays on water while skimming, fades above rim, and loops cleanly`() {
+        val low = canyonHeadlightPoolSample(flight, 0f)
+        val high = canyonHeadlightPoolSample(flight, 8f)
+        val end = canyonHeadlightPoolSample(flight, flight.durationSeconds)
+        assertTrue("expected bright water pool near start, got alpha=${low.alpha}", low.alpha > 0.9f)
+        assertEquals(0.018f, low.position.y, 1e-4f)
+        assertEquals(0f, high.alpha, 1e-4f)
+        assertEquals(low.alpha, end.alpha, 1e-4f)
+        assertEquals(0f, length(low.position - end.position), 1e-4f)
+        assertEquals(sin(low.yawRadians), sin(end.yawRadians), 1e-4f)
+        assertEquals(cos(low.yawRadians), cos(end.yawRadians), 1e-4f)
     }
 }

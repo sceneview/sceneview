@@ -29,10 +29,12 @@ internal class CanyonSet(
     val gate: CanyonMesh,
     val rotorDisc: CanyonMesh,
     val headlightBeam: CanyonMesh,
+    val headlightPool: CanyonMesh,
     val rockPixels: CanyonPixels,
     val waterPixels: CanyonPixels,
     val rotorPixels: CanyonPixels,
     val headlightBeamPixels: CanyonPixels,
+    val headlightPoolPixels: CanyonPixels,
 )
 
 internal fun buildCanyonSet(
@@ -50,6 +52,7 @@ internal fun buildCanyonSet(
     val gate = buildGateMesh()
     val rotorDisc = buildRotorDiscMesh()
     val headlightBeam = buildHeadlightBeamMesh()
+    val headlightPool = buildHeadlightPoolMesh()
     checkCancelled()
     val rockPixels = paintStrata(checkCancelled)
     checkCancelled()
@@ -57,6 +60,7 @@ internal fun buildCanyonSet(
     checkCancelled()
     val rotorPixels = paintRotorBlur()
     val headlightBeamPixels = paintHeadlightBeam()
+    val headlightPoolPixels = paintHeadlightPool()
     return CanyonSet(
         rock = rock,
         water = water,
@@ -64,16 +68,18 @@ internal fun buildCanyonSet(
         gate = gate,
         rotorDisc = rotorDisc,
         headlightBeam = headlightBeam,
+        headlightPool = headlightPool,
         rockPixels = rockPixels,
         waterPixels = waterPixels,
         rotorPixels = rotorPixels,
         headlightBeamPixels = headlightBeamPixels,
+        headlightPoolPixels = headlightPoolPixels,
     )
 }
 
 private const val STATIONS = 320
-/** Radial samples on one bank: 0.20 m on the cliff faces so shadows stay smooth, lighter outside. */
-private val bankOffsets = listOf(1.20f, 1.80f) + List(25) { 2.05f + it * 0.20f } +
+/** Radial samples on one bank: 0.24 m steps on cliff faces keep shadows smooth with lighter mesh cost. */
+private val bankOffsets = listOf(1.20f, 1.80f) + List(21) { 2.05f + it * 0.24f } +
     listOf(7.4f, 8.3f, 9.5f, 10.9f, 12.6f, 14.5f, 16.6f, 19.0f)
 private val outerOffsets = listOf(21.6f, 24.5f, 28.5f, 36.0f)
 // The inner bank stops short of the loop's center, whatever the river's radius there.
@@ -263,32 +269,80 @@ private fun addGrid(
     point: (row: Int, column: Int) -> Pair<Position, UvCoordinate>,
 ) {
     val base = vertices.size
-    val samples = ArrayList<Pair<Position, UvCoordinate>>((rows + 1) * columns)
+    val count = (rows + 1) * columns
+    val px = FloatArray(count)
+    val py = FloatArray(count)
+    val pz = FloatArray(count)
+    val pu = FloatArray(count)
+    val pv = FloatArray(count)
     for (row in 0..rows) {
         checkCancelled()
-        for (column in 0 until columns) samples.add(point(row, column))
-    }
-    fun at(row: Int, column: Int) = samples[row.mod(rows) * columns + column.coerceIn(0, columns - 1)].first
-    for (row in 0..rows) {
-        checkCancelled()
+        val rowOffset = row * columns
         for (column in 0 until columns) {
-            val normal = cross(
-                at(row, column + 1) - at(row, column - 1),
-                at(row + 1, column) - at(row - 1, column),
+            val (pos, uv) = point(row, column)
+            val idx = rowOffset + column
+            px[idx] = pos.x
+            py[idx] = pos.y
+            pz[idx] = pos.z
+            pu[idx] = uv.x
+            pv[idx] = uv.y
+        }
+    }
+    for (row in 0..rows) {
+        checkCancelled()
+        val rPrev = (row - 1).mod(rows) * columns
+        val rCurr = row.mod(rows) * columns
+        val rNext = (row + 1).mod(rows) * columns
+        val currRow = row * columns
+        for (column in 0 until columns) {
+            val cPrev = (column - 1).coerceAtLeast(0)
+            val cNext = (column + 1).coerceAtMost(columns - 1)
+            val dx = px[rCurr + cNext] - px[rCurr + cPrev]
+            val dy = py[rCurr + cNext] - py[rCurr + cPrev]
+            val dz = pz[rCurr + cNext] - pz[rCurr + cPrev]
+            val ex = px[rNext + column] - px[rPrev + column]
+            val ey = py[rNext + column] - py[rPrev + column]
+            val ez = pz[rNext + column] - pz[rPrev + column]
+            // Negated cross(dAcross, dAlong) so the ground faces the sky cleanly without allocating Position.
+            val nx = -(dy * ez - dz * ey)
+            val ny = -(dz * ex - dx * ez)
+            val nz = -(dx * ey - dy * ex)
+            val invLen = 1f / sqrt(nx * nx + ny * ny + nz * nz).let { if (it > 1e-6f) it else 1f }
+            val unit = if (nx * nx + ny * ny + nz * nz > 1e-12f) {
+                Position(nx * invLen, ny * invLen, nz * invLen)
+            } else {
+                Position(0f, 1f, 0f)
+            }
+            val idx = currRow + column
+            vertices.add(
+                Geometry.Vertex(
+                    Position(px[idx], py[idx], pz[idx]),
+                    unit,
+                    UvCoordinate(pu[idx], pv[idx]),
+                ),
             )
-            val (position, uv) = samples[row * columns + column]
-            val unit = if (length(normal) > 1e-6f) normalize(normal) else Position(0f, 1f, 0f)
-            vertices.add(Geometry.Vertex(position, unit * -1f, uv))
         }
     }
     for (row in 0 until rows) {
         checkCancelled()
+        val rowBase = base + row * columns
         for (column in 0 until columns - 1) {
-            val a = base + row * columns + column
+            val a = rowBase + column
+            val b = a + columns
             if ((row + column) and 1 == 0) {
-                indices.addAll(listOf(a, a + columns, a + 1, a + 1, a + columns, a + columns + 1))
+                indices.add(a)
+                indices.add(b)
+                indices.add(a + 1)
+                indices.add(a + 1)
+                indices.add(b)
+                indices.add(b + 1)
             } else {
-                indices.addAll(listOf(a, a + columns, a + columns + 1, a, a + columns + 1, a + 1))
+                indices.add(a)
+                indices.add(b)
+                indices.add(b + 1)
+                indices.add(a)
+                indices.add(b + 1)
+                indices.add(a + 1)
             }
         }
     }
@@ -311,18 +365,18 @@ private const val STRATA_REPEATS = 18f
 private const val STRATA_METRES = 44f
 private const val WATER_REPEATS = 26f
 
-private const val STRATA_WIDTH = 512
-private const val STRATA_HEIGHT = 896
+private const val STRATA_WIDTH = 256
+private const val STRATA_HEIGHT = 512
 
-// Bottom to top: wet dark waterline, red beds, pale marker bed, orange cliff, weathered mesa caprock.
-// Lower stops mirror the original 34 m cliff rhythm scaled to STRATA_METRES = 44 m so high mesas
-// never wrap v < 0 back onto the wet waterline band.
+// Bottom to top: warm wet waterline, Navajo red beds, pale cream marker beds, orange cliff, apricot caprock.
+// Lower waterline stops warm cleanly at y = 0 (norm ≈ 0.068) while upper stops cover STRATA_METRES = 44 m
+// so mesa tops keep organic variation and never wrap v < 0 back onto the wet riverbed.
 private val strata = listOf(
-    0.000f to 0x452115, 0.019f to 0x703723, 0.042f to 0x9A5336, 0.073f to 0xC6875B,
-    0.093f to 0xA24327, 0.139f to 0xC25B30, 0.166f to 0xE2AA79, 0.182f to 0xAC4628,
-    0.232f to 0xD2703B, 0.267f to 0xE6BA8B, 0.282f to 0xBC512C, 0.340f to 0xD88249,
-    0.402f to 0xB44D2B, 0.464f to 0xDE935D, 0.556f to 0xC6693D, 0.657f to 0xCF8354,
-    0.773f to 0xD89768, 0.845f to 0xCE8252, 0.920f to 0xDFA273, 1.000f to 0xE4B284,
+    0.000f to 0x7A422D, 0.048f to 0xB5744B, 0.072f to 0xC98B5E, 0.095f to 0xB14C2C,
+    0.140f to 0xCA6236, 0.168f to 0xECB888, 0.184f to 0xB54E2C, 0.232f to 0xDA7942,
+    0.268f to 0xF1C99B, 0.284f to 0xC2562F, 0.340f to 0xE28E53, 0.402f to 0xBC5230,
+    0.464f to 0xE7A16B, 0.560f to 0xCC6B3E, 0.660f to 0xDE8F5B, 0.775f to 0xECC18F,
+    0.855f to 0xDF9662, 0.930f to 0xECB884, 1.000f to 0xF1CA9B,
 )
 
 /** Fast zero-allocation tiled 2D value noise in `-1..1` for pixel loops. */
@@ -352,52 +406,49 @@ private fun fastHash(col: Int, row: Int, seed: Int): Float {
     return ((bits xor (bits ushr 16)) ushr 8) * (1f / 8388608f) - 1f
 }
 
-/** Sandstone: wet waterline, crisp sedimentary laminations, fractures, and desert varnish. */
+/**
+ * Luminous layered Navajo sandstone with organic sedimentary waves and subtle diagonal desert
+ * patina — free of harsh vertical fracture bars or repeating dark fence-post stripes.
+ */
 internal fun paintStrata(checkCancelled: () -> Unit = {}): CanyonPixels {
     val pixels = IntArray(STRATA_WIDTH * STRATA_HEIGHT)
-    // Precompute the 1D bed gradient + multi-frequency lamination table so each pixel only pays
-    // for local warp, grain, fracture, and desert varnish.
-    val bedTableSize = 2048
+    val bedTableSize = 1024
     val bedColors = IntArray(bedTableSize)
     val bedLamination = FloatArray(bedTableSize)
     for (k in 0 until bedTableSize) {
         val norm = k / (bedTableSize - 1f)
         val bed = norm * STRATA_METRES
         bedColors[k] = gradient(strata, norm)
-        bedLamination[k] = 0.11f * fastTileNoise(3f, bed * 3.7f, 13, 0) +
-            0.12f * fastTileNoise(9f, bed * 11.5f, 14, 0)
+        bedLamination[k] = 0.09f * fastTileNoise(3f, bed * 3.7f, 13, 0) +
+            0.09f * fastTileNoise(9f, bed * 11f, 14, 0)
     }
     for (row in 0 until STRATA_HEIGHT) {
         checkCancelled()
         val height = row * STRATA_METRES / STRATA_HEIGHT
         val hWarp0 = height * 0.9f
-        val hWarp1 = height * 2.3f
-        val hGrain = height * 36f
-        val hFrac = height * 0.45f
-        val hStreak0 = height * 0.13f
-        val hStreak1 = height * 0.2f
+        val hWarp1 = height * 2.2f
+        val hPatina = height * 0.22f
+        val hGrain = height * 16f
+        val uShear = (height * 0.014f).mod(1f)
         val rowOffset = row * STRATA_WIDTH
         for (column in 0 until STRATA_WIDTH) {
             val u = column / STRATA_WIDTH.toFloat()
-            val warp = 0.16f * fastTileNoise(u * 6f, hWarp0, 11, 6) +
-                0.05f * fastTileNoise(u * 22f, hWarp1, 12, 22)
+            val warp = 0.18f * fastTileNoise(u * 5f, hWarp0, 11, 5) +
+                0.05f * fastTileNoise(u * 14f, hWarp1, 12, 14)
             val bedNorm = ((height + warp) / STRATA_METRES).coerceIn(0f, 1f)
             val lutIdx = (bedNorm * (bedTableSize - 1)).toInt()
-            val lamination = bedLamination[lutIdx]
-            val grain = 0.08f * fastTileNoise(u * 160f, hGrain, 15, 160)
-            val fracRaw = 1f - abs(fastTileNoise(u * 36f, hFrac, 18, 36))
-            val frac2 = fracRaw * fracRaw
-            val fracture = frac2 * frac2 * frac2
-            val streak = canyonSmoothstep(-0.05f, 0.95f, fastTileNoise(u * 26f, hStreak0, 16, 26)) *
-                canyonSmoothstep(-0.5f, 0.7f, fastTileNoise(u * 7f, hStreak1, 17, 7))
-            val light = (1f + lamination + grain) * (1f - 0.34f * streak - 0.22f * fracture)
+            // Gentle sheared patina breaks up horizontal tiling across 18 wraps without vertical pinstripes.
+            val uPatina = (u + uShear + warp * 0.12f).mod(1f)
+            val patina = canyonSmoothstep(-0.10f, 0.85f, fastTileNoise(uPatina * 8f, hPatina, 16, 8))
+            val grain = 0.045f * fastTileNoise(u * 64f, hGrain, 15, 64)
+            val light = (1f + bedLamination[lutIdx] + grain) * (1f - 0.14f * patina)
             pixels[rowOffset + column] = shade(bedColors[lutIdx], light)
         }
     }
     return CanyonPixels(STRATA_WIDTH, STRATA_HEIGHT, pixels)
 }
 
-private const val WATER_SIZE = 384
+private const val WATER_SIZE = 256
 
 // Bank shallows to deep emerald-jade canyon river.
 private val water = listOf(0f to 0x6F7E54, 0.22f to 0x3D7E73, 0.55f to 0x106875, 1f to 0x074354)
@@ -475,8 +526,16 @@ private fun buildDust(
         }
         for (side in 0 until 3) {
             val next = (side + 1) % 3
-            indices.addAll(listOf(base + side, base + next, base + side + 3))
-            indices.addAll(listOf(base + next, base + next + 3, base + side + 3))
+            val a = base + side
+            val b = base + next
+            val c = a + 3
+            val d = b + 3
+            indices.add(a)
+            indices.add(b)
+            indices.add(c)
+            indices.add(b)
+            indices.add(d)
+            indices.add(c)
         }
     }
     return CanyonMesh(vertices, indices)
@@ -538,7 +597,12 @@ private fun appendSweptRing(
             val b = base + (i + 1) * radialSides + j
             val c = base + i * radialSides + nextJ
             val d = base + (i + 1) * radialSides + nextJ
-            indices.addAll(listOf(a, b, c, c, b, d))
+            indices.add(a)
+            indices.add(b)
+            indices.add(c)
+            indices.add(c)
+            indices.add(b)
+            indices.add(d)
         }
     }
 }
@@ -564,8 +628,16 @@ private fun appendSweptSegment(
     }
     for (j in 0 until radialSides) {
         val nextJ = (j + 1) % radialSides
-        indices.addAll(listOf(base + j, base + radialSides + j, base + nextJ))
-        indices.addAll(listOf(base + nextJ, base + radialSides + j, base + radialSides + nextJ))
+        val a = base + j
+        val b = base + radialSides + j
+        val c = base + nextJ
+        val d = base + radialSides + nextJ
+        indices.add(a)
+        indices.add(b)
+        indices.add(c)
+        indices.add(c)
+        indices.add(b)
+        indices.add(d)
     }
 }
 
@@ -612,10 +684,10 @@ private fun buildHeadlightBeamMesh(): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
     val sides = 14
-    val length = 0.95f
+    val length = 1.45f
     val nearRadius = 0.012f
-    val farRadius = 0.16f
-    val drop = -length * 0.07f
+    val farRadius = 0.23f
+    val drop = -length * 0.08f
     for (ring in 0..1) {
         val z = if (ring == 0) 0f else -length
         val cy = if (ring == 0) 0f else drop
@@ -638,7 +710,12 @@ private fun buildHeadlightBeamMesh(): CanyonMesh {
     for (s in 0 until sides) {
         val a = s
         val b = stride + s
-        indices.addAll(listOf(a, b, a + 1, a + 1, b, b + 1))
+        indices.add(a)
+        indices.add(b)
+        indices.add(a + 1)
+        indices.add(a + 1)
+        indices.add(b)
+        indices.add(b + 1)
     }
     return CanyonMesh(vertices, indices)
 }
@@ -651,12 +728,50 @@ private fun paintHeadlightBeam(): CanyonPixels {
     for (col in 0 until width) {
         val u = col / (width - 1f)
         val axial = canyonSmoothstep(0.02f, 0.14f, u) * (1f - u) * (1f - u)
-        val alpha = (0.085f * axial).coerceIn(0f, 1f)
+        val alpha = (0.125f * axial).coerceIn(0f, 1f)
         val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        val pixel = (a shl 24) or (255 shl 16) or (235 shl 8) or 204
+        val pixel = (a shl 24) or (255 shl 16) or (232 shl 8) or 190
         for (row in 0 until height) pixels[row * width + col] = pixel
     }
     return CanyonPixels(width, height, pixels)
+}
+
+/** Flat feathered quad hovered just above the river (`y = 0.018f`) for the dusk headlight pool. */
+private fun buildHeadlightPoolMesh(): CanyonMesh {
+    val halfWidth = 0.92f
+    val nearZ = 0.55f
+    val farZ = -2.25f
+    val normal = Position(0f, 1f, 0f)
+    val vertices = listOf(
+        Geometry.Vertex(Position(-halfWidth, 0f, nearZ), normal, UvCoordinate(0f, 1f)),
+        Geometry.Vertex(Position(halfWidth, 0f, nearZ), normal, UvCoordinate(1f, 1f)),
+        Geometry.Vertex(Position(halfWidth, 0f, farZ), normal, UvCoordinate(1f, 0f)),
+        Geometry.Vertex(Position(-halfWidth, 0f, farZ), normal, UvCoordinate(0f, 0f)),
+    )
+    return CanyonMesh(vertices, listOf(0, 1, 2, 0, 2, 3))
+}
+
+/** Soft warm radial Gaussian beam footprint peaking near the nose and feathering cleanly to zero. */
+private fun paintHeadlightPool(): CanyonPixels {
+    val size = 96
+    val pixels = IntArray(size * size)
+    for (row in 0 until size) {
+        val v = row / (size - 1f)
+        // v = 0 is the leading edge (-Z); v = 1 is closest to the drone nose (+Z).
+        val longitudinal = canyonSmoothstep(0f, 0.42f, v) * (1f - canyonSmoothstep(0.68f, 1f, v))
+        val dz = (v - 0.58f) * 1.9f
+        for (col in 0 until size) {
+            val u = col / (size - 1f)
+            val dx = (u - 0.5f) * 2.15f
+            val r2 = dx * dx + dz * dz
+            val edgeFade = (1f - canyonSmoothstep(0.55f, 1.0f, sqrt(r2))).coerceIn(0f, 1f)
+            val core = kotlin.math.exp(-3.4f * r2)
+            val alpha = (0.44f * core * (0.45f + 0.55f * longitudinal) * edgeFade).coerceIn(0f, 1f)
+            val a = (alpha * 255f).toInt().coerceIn(0, 255)
+            pixels[row * size + col] = (a shl 24) or (255 shl 16) or (234 shl 8) or 194
+        }
+    }
+    return CanyonPixels(size, size, pixels)
 }
 
 private fun gradient(stops: List<Pair<Float, Int>>, at: Float): Int {
