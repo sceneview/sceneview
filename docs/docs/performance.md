@@ -452,12 +452,37 @@ drawn rather than in `Application.onCreate()`.
 A prepared context that no engine takes within 5 seconds is released; the libraries
 and tables stay loaded.
 
-`rememberModelLoader(engine)` costs nothing until its first model: gltfio's material
-provider is built then. Creating a model synchronously in the screen's first
-composition (`createModel*` or `createInstancedModel` inside `remember { }`) brings
-both that build and the glTF parse back into the first frame; load it with
-`rememberModelInstance`, or the `suspend` `loadModelInstance` / `loadInstancedModel`,
-and the first frame shows the scene while the model follows.
+`rememberModelLoader(engine)` creates gltfio's `ResourceLoader` during composition,
+even for an empty scene. Its material provider and asset loader wait for the first
+model or direct access. Calling `createModel*` or `createInstancedModel` inside
+`remember { }` brings that work and the glTF parse into composition too. Use
+`rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel`
+to let the scene draw while the model loads.
+
+#### Trace a slow first screen on Android
+
+Record a [system trace](https://developer.android.com/topic/performance/tracing/custom-events)
+of a profileable release build. Start recording before navigation and include your
+app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-started/atrace#recording-the-trace).
+Open `SceneView { }` in a fresh process, then reopen it in the same process. Repeat
+with a local model. Keep the device, build settings and warm-up policy the same.
+
+Find the longest gap between UI frames and search for `SceneView.` on the main
+thread. Each parent includes its nested sections. Count that time only once.
+
+| Section after `SceneView.` | What it measures |
+|---|---|
+| `acquireEngine` | On first use, look for `loadLibraries`, `takeEglContext`, `createEglContext` and `createEngine`. A retained engine skips creation. |
+| `modelLoader` | Inside `resourceLoader`, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
+| `materialLoader`, `materialProvider`, `bundledMaterial` | Creating the loader, its gltfio provider and individual bundled materials. |
+| `view`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
+| `createSwapChain`, `resizeFence` | Connecting the surface and waiting for pending backend work. The initial size also triggers a resize. |
+| `createAsset`, `asyncBeginLoad` | Creating a model and starting its resource load. The first `createAsset` can include `modelProvider`. |
+
+`SceneView.firstSubmit` covers rendering through `endFrame` for the first frame
+Filament accepts per renderer. The display and the model's textures can follow later.
+Check the surrounding frame and scheduling tracks too. Class loading, Compose work
+and time spent waiting to run can all contribute to the gap.
 
 ### Lazy loading
 

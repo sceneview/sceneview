@@ -1674,7 +1674,9 @@ fun rememberEngine(
     eglContextCreator: () -> EGLContext = defaultEglContextCreator,
     engineCreator: (eglContext: EGLContext) -> Engine = defaultEngineCreator
 ): Engine = remember(eglContextCreator, engineCreator) {
-    defaultEnginePool.acquire(eglContextCreator, engineCreator)
+    traceScene("SceneView.acquireEngine") {
+        defaultEnginePool.acquire(eglContextCreator, engineCreator)
+    }
 }.engine
 
 /**
@@ -1724,7 +1726,8 @@ fun rememberNode(engine: Engine, creator: Node.() -> Unit = {}) =
  */
 @Composable
 fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }) =
-    remember(engine, creator).releaseOnExit { engine.safeDestroyScene(it) }
+    remember(engine) { traceScene("SceneView.scene", creator) }
+        .releaseOnExit { engine.safeDestroyScene(it) }
 
 /**
  * Creates and remembers a Filament [View].
@@ -1747,7 +1750,8 @@ fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }
  */
 @Composable
 fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
-    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
+    remember(engine) { traceScene("SceneView.view", creator) }
+        .releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
  * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
@@ -1786,7 +1790,7 @@ fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) 
 fun rememberRenderer(
     engine: Engine,
     creator: () -> Renderer = { createRenderer(engine) }
-) = remember(engine, creator).releaseOnExit { renderer ->
+) = remember(engine) { traceScene("SceneView.renderer", creator) }.releaseOnExit { renderer ->
     // Renderer teardown waits for queued backend commands (#3799).
     engine.destroyRendererWhenBackendIdle(renderer)
 }
@@ -1816,7 +1820,9 @@ fun rememberModelLoader(
     creator: () -> ModelLoader = {
         engine.createModelLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyModelLoader(it) }
+) = remember(engine, context) {
+    traceScene("SceneView.modelLoader", creator)
+}.releaseOnExit { engine.safeDestroyModelLoader(it) }
 
 /**
  * Creates and remembers a [MaterialLoader] for building Filament material instances.
@@ -1838,7 +1844,9 @@ fun rememberMaterialLoader(
     creator: () -> MaterialLoader = {
         engine.createMaterialLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyMaterialLoader(it) }
+) = remember(engine, context) {
+    traceScene("SceneView.materialLoader", creator)
+}.releaseOnExit { engine.safeDestroyMaterialLoader(it) }
 
 /**
  * Creates and remembers an [EnvironmentLoader] for decoding HDR and KTX1 environment assets.
@@ -1858,7 +1866,9 @@ fun rememberEnvironmentLoader(
     creator: () -> EnvironmentLoader = {
         engine.createEnvironmentLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { loader ->
+) = remember(engine, context) {
+    traceScene("SceneView.environmentLoader", creator)
+}.releaseOnExit { loader ->
     // The IBL prefilter owns a renderer whose teardown can block on queued work (#3885).
     loader.destroyWhenBackendIdle()
 }
@@ -1886,7 +1896,7 @@ fun rememberCameraNode(
     engine: Engine,
     apply: CameraNode.() -> Unit = {},
 ) = rememberNode {
-    createCameraNode(engine).apply(apply)
+    traceScene("SceneView.camera") { createCameraNode(engine).apply(apply) }
 }
 
 /**
@@ -1921,7 +1931,7 @@ fun rememberMainLightNode(
     engine: Engine,
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
-    createMainLightNode(engine)
+    traceScene("SceneView.mainLight") { createMainLightNode(engine) }
 }.also { node ->
     // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
     // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
@@ -2002,7 +2012,7 @@ fun rememberFillLightNode(
     engine: Engine,
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
-    createFillLightNode(engine)
+    traceScene("SceneView.fillLight") { createFillLightNode(engine) }
 }.also { node ->
     // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
     // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
@@ -2062,7 +2072,9 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(environmentLoader, isOpaque)
     }
-) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
+) = remember(environmentLoader, isOpaque, key) {
+    traceScene("SceneView.environment", environment)
+}.releaseOnExit {
     environmentLoader.destroyEnvironment(it)
 }
 

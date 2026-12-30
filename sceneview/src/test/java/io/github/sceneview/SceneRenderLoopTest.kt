@@ -48,6 +48,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowTrace
 
 /** Drive the real Compose loop, including frames requested without presenting anything. */
 @RunWith(RobolectricTestRunner::class)
@@ -141,6 +143,30 @@ class SceneRenderLoopTest {
         queue.drainAll()
         controller.pause().stop().destroy()
         buffers.forEach { it.release() }
+    }
+
+    @Test
+    fun startupTraceWaitsForAnAcceptedFrameAndStopsAfterTheFirstSubmission() = runTest {
+        val backend = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        backend.accept = false
+        compose()
+        attach()
+        assertEquals(0, presented)
+        assertFalse("SceneView.firstSubmit" in ShadowTrace.getPreviousSections())
+
+        backend.accept = true
+        frames()
+        showsSecond = true
+        frames()
+        assertTrue(presented > 1)
+        val sections = ShadowTrace.getPreviousSections()
+        val expected = listOf(
+            "resourceLoader", "modelLoader", "materialLoader", "createSwapChain", "resizeFence", "firstSubmit"
+        )
+        for (name in expected) {
+            assertEquals(name, 1, sections.count { it == "SceneView.$name" })
+        }
+        assertTrue(ShadowTrace.getCurrentSections().none { it.startsWith("SceneView.") })
     }
 
     @Test

@@ -31,6 +31,7 @@ import io.github.sceneview.safeDestroyMaterial
 import io.github.sceneview.safeDestroyMaterialInstance
 import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.texture.TextureSampler2D
+import io.github.sceneview.traceScene
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,7 @@ class MaterialLoader(
 
     val assets get() = context.assets
 
-    val ubershaderProvider = UbershaderProvider(engine)
+    val ubershaderProvider = traceScene("SceneView.materialProvider") { UbershaderProvider(engine) }
 
     private val opaqueColoredMaterial by bundledMaterial("opaque_colored")
     private val transparentColoredMaterial by bundledMaterial("transparent_colored")
@@ -159,7 +160,9 @@ class MaterialLoader(
     }
 
     /** A material shipped in the SDK's own assets, created the first time an instance needs it. */
-    private fun bundledMaterial(name: String) = lazy { createMaterial("materials/$name.filamat") }
+    private fun bundledMaterial(name: String) = lazy {
+        traceScene("SceneView.bundledMaterial") { createMaterial("materials/$name.filamat") }
+    }
 
     /**
      * Creates and returns a [Material] object from Filamat asset file.
