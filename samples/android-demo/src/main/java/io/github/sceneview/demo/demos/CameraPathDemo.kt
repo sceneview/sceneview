@@ -57,6 +57,7 @@ import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.LocalCanyonQaObserver
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
@@ -107,6 +108,7 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberView
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.sample.ui.StudioSlider
@@ -138,7 +140,9 @@ fun CameraPathDemo(onBack: () -> Unit) {
 
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val engine = rememberEngine()
+    val renderer = rememberRenderer(engine)
     val view = rememberView(engine)
+    val canyonQa = LocalCanyonQaObserver.current
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
@@ -214,6 +218,19 @@ fun CameraPathDemo(onBack: () -> Unit) {
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
     val sceneReady by firstFrame.sceneReady
     val contentIssue by skyStage.contentIssue
+    LaunchedEffect(player, canyonQa) {
+        canyonQa?.onPlayerAttached(player)
+    }
+    LaunchedEffect(canyon != null, sky != null, instance != null, skyDark, firstFrame.rendered.value, sceneReady, canyonQa) {
+        canyonQa?.onMilestones(
+            hasCanyon = canyon != null,
+            hasSky = sky != null,
+            hasDrone = instance != null,
+            skyDark = skyDark,
+            rendered = firstFrame.rendered.value,
+            sceneReady = sceneReady,
+        )
+    }
     if (DemoSettings.qaMode) {
         LocalDemoFilm.current?.let { film ->
             CanyonFilmEffect(
@@ -267,6 +284,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
+            renderer = renderer,
             view = view,
             modelLoader = modelLoader,
             materialLoader = materialLoader,
@@ -284,7 +302,10 @@ fun CameraPathDemo(onBack: () -> Unit) {
             cameraNode = cameraNode,
             cameraPath = player,
             onAnimationFrame = if (player.isPlaying) { _ -> animateDroneAndLens(player.seconds) } else null,
-            onFrame = { firstFrame.onFrame(it) },
+            onFrame = {
+                firstFrame.onFrame(it)
+                canyonQa?.onFrame(it, view, renderer, skyDark)
+            },
         ) {
             canyon?.let { set ->
                 Canyon(set, skyDark, renderInvalidator::requestRender)

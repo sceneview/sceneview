@@ -727,6 +727,7 @@ private fun SingleModelSection(
     }
     val homeCapture = rememberHomeSceneCapture(homeState)
     val homeStagePresented = remember { mutableStateOf(false) }
+    val hostActivity = LocalContext.current as? android.app.Activity
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
@@ -1168,6 +1169,14 @@ private fun SingleModelSection(
     }
     val homeStage = resolveHomeStage(homeReady, modelFailed || homeCapture?.readFailed == true, homeTimedOut)
     val homeError = homeState != null && homeStage == HomeStage.Error
+    if (homeState != null) {
+        LaunchedEffect(homeReady, homeError) {
+            if (homeReady) io.github.sceneview.demo.LaunchTiming.onHome3dReady(hostActivity)
+            else if (homeError) io.github.sceneview.demo.LaunchTiming.onHomeError(
+                if (homeTimedOut) "timeout" else "failed",
+            )
+        }
+    }
     val renderReady = homeState == null || (homeVisible && homeStage == HomeStage.Ready)
     val homeSceneReady = remember(homeStage) { mutableStateOf(homeStage == HomeStage.Ready) }
     // No frame reports that the scene has come to rest, so the clock takes the rate off the badge.

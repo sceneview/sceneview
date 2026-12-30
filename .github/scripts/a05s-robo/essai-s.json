@@ -1,0 +1,153 @@
+[
+{
+"id": 6265,
+"description": "Scans entiers 6265 et 6331",
+"crawlStage": "crawl",
+"priority": 100,
+"maxNumberOfRuns": 1,
+"contextDescriptor": {
+"condition": "app_under_test_shown"
+},
+"actions": [
+{
+"description": "P0 poser le script",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}IyBTZWFuY2UgZHUgMzEvMTIgc3VyIGwnQTA1cywgY290ZSB0ZWxlcGhvbmUuCmM9JDE7IHNoaWZ0CmNhc2UgJGMgaW4KbmV1Zikgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY29sZCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBhbSBmb3JjZS1zdG9wICQxOyBzbGVlcCAyOyBlY2hvICJERVBBUlQgJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSAkKGNhdCAvcHJvYy9tZW1pbmZvIHwgZ3JlcCBNZW1BdmFpbGFibGUpIjsgc2hpZnQ7IGFtIHN0YXJ0IC1TIC1XIC1uICIkQCI7OwpzcGxhdCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBzZXRwcm9wIGxvZy50YWcuU3BsYXREZXRhaWwgVkVSQk9TRTsgZWNobyAiU1BMQVRfUFJPUD0kKGdldHByb3AgbG9nLnRhZy5TcGxhdERldGFpbCkiOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY2FueW9uMikgcD0kKGxvZ2NhdCAtZCAtcyBDYW55b25RYTpJIHwgc2VkIC1uICdzLy4qSk9VUl9QQUNLPS8vcCcgfCB0YWlsIC1uIDEpOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUMiAkKGRhdGUgKyVUKSAkKGR1bXBzeXMgYmF0dGVyeSB8IGdyZXAgdGVtcGVyYXR1cmUpICQoY2F0IC9wcm9jL21lbWluZm8gfCBncmVwIE1lbUF2YWlsYWJsZSkiOyBzaGlmdDsgaWYgWyAtbiAiJHAiIF07IHRoZW4gYW0gc3RhcnQgLVMgLVcgLW4gIiRAIiAtLWVzIGRheV9wYWNrICIkcCI7IGVsc2UgYW0gc3RhcnQgLVMgLVcgLW4gIiRAIjsgZmk7OwphdHRlbmQpIHRpbWVvdXQgJDMgbG9nY2F0IC12IHJhdyAtcyAkMTpWIHwgeyBncmVwIC1tIDEgLWUgIiQyIjsgcGtpbGwgLWYgImxvZ2NhdCAtdiByYXcgLXMgJDE6ViIgfHwgdHJ1ZTsgfTsgZWNobyAiJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSI7OwphdHRlbmRuKSB0aW1lb3V0ICQ0IGxvZ2NhdCAtdiByYXcgLXMgJDE6ViB8IHsgbj0kMzsgd2hpbGUgSUZTPSByZWFkIC1yIGw7IGRvIGNhc2UgIiRsIiBpbiAqIiQyIiopIG49JCgobi0xKSk7IFsgIiRuIiAtbGUgMCBdICYmIHsgZWNobyAiJGwiOyBicmVhazsgfTs7IGVzYWM7IGRvbmU7IHBraWxsIC1mICJsb2djYXQgLXYgcmF3IC1zICQxOlYiIHx8IHRydWU7IH07IGVjaG8gIiQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkiOzsKc3RlcCkgYW0gYnJvYWRjYXN0IC1wICQxIC1hIGlvLmdpdGh1Yi5zY2VuZXZpZXcuZGVtby5RQV9ORVhUID4vZGV2L251bGw7OwpuZXh0KSBhbSBicm9hZGNhc3QgLXAgJDEgLWEgaW8uZ2l0aHViLnNjZW5ldmlldy5kZW1vLlFBX05FWFRfUEFHRSA+L2Rldi9udWxsOzsKdGFibGUpIGxvZ2NhdCAtZCAtdiB0aW1lIC1zICQxOlYgfCBncmVwIC1FICJUQUJMRXxGSU58T1VWRVJUfENBREVOQ0V8TUVNfEVUQVBFfFBIT1RPfFNIT1RfUkVBRFl8U1BMQVRfSlVNUHxQUkVNSUVSU3xDT1VWRVJUVVJFfFNDRU5FX1BSRVRFfFNwbGF0RGV0YWlsVmVyYm9zZXxWRVJESUNUfEZJUlNUX0ZSQU1FfENPVkVSX0xJRlRFRHxTQ0VORV9SRUFEWXxDQU5ZT05fQlVJTFR8U0tZX0xPQURFRHxEUk9ORV9MT0FERUR8Sk9VUl9QQUNLfFdBTEtfRVJST1IiIHx8IHRydWU7OwpzcGxhdGxvZykgZWNobyAiU1BMQVRERVRBSUxfTElORVM9JChsb2djYXQgLWQgLXMgU3BsYXREZXRhaWw6ViB8IGdyZXAgLWMgJ1NwbGF0RGV0YWlsJyB8fCB0cnVlKSI7IGxvZ2NhdCAtZCAtdiB0aW1lIC1zIFNwbGF0RGV0YWlsOlYgfCBoZWFkIC1uIDUwOyBlY2hvICItLS0iOyBsb2djYXQgLWQgLXYgdGltZSAtcyBTcGxhdERldGFpbDpWIHwgdGFpbCAtbiA1MDsgZWNobyAiQURSRU5PX0dTTD0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ0FkcmVuby1HU0wnIHx8IHRydWUpIjsgZWNobyAiT09NX0VSUj0kKGxvZ2NhdCAtZCB8IGdyZXAgLWNFICdPdXRPZk1lbW9yeUVycm9yfG9uTWVtb3J5TGltaXQnIHx8IHRydWUpIjs7CnJ0YWJsZSkgZWNobyAiPT09IExBVU5DSF9USU1JTkcgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgLXMgTGF1bmNoUWE6ViB8fCB0cnVlOyBlY2hvICI9PT0gQU5EUk9JRF9ESVNQTEFZRUQgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgfCBncmVwIC1FICJBY3Rpdml0eVRhc2tNYW5hZ2VyOiAoRGlzcGxheWVkfEZ1bGx5IGRyYXduKS4qaW9cLmdpdGh1Ylwuc2NlbmV2aWV3XC5kZW1vIiB8fCB0cnVlOyBlY2hvICI9PT0gQkdfTE9BRCA9PT0iOyBlY2hvICJWRU5ESU5HX0xJTkVTPSQobG9nY2F0IC1kIHwgZ3JlcCAtYyAnY29tLmFuZHJvaWQudmVuZGluZycgfHwgdHJ1ZSkgREVYMk9BVF9MSU5FUz0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ2RleDJvYXQnIHx8IHRydWUpIjsgZHVtcHN5cyBjcHVpbmZvIHwgaGVhZCAtbiAyMCB8fCB0cnVlOzsKZXNhYwo=|base64${IFS}-d>/data/local/tmp/p.sh;wc${IFS}-c${IFS}/data/local/tmp/p.sh"
+},
+{
+"description": "L0 depart froid",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L0;sh${IFS}/data/local/tmp/p.sh${IFS}splat${IFS}io.github.sceneview.demo.a05s489${IFS}io.github.sceneview.demo.a05s489/io.github.sceneview.demo.MainActivity${IFS}--es${IFS}demo${IFS}splat-preview${IFS}--ez${IFS}qa_splat_walk${IFS}true${IFS}--ez${IFS}qa_step_wait${IFS}true"
+},
+{
+"description": "W0 voile leve",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W0;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.01_voile_leve${IFS}50"
+},
+{
+"description": "W0b voile leve",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W0b;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.01_voile_leve${IFS}35"
+},
+{
+"description": "capture 01_voile_leve",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "01_voile_leve"
+},
+{
+"description": "S0 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S0;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W1 orbite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.02_orbite${IFS}50"
+},
+{
+"description": "capture 02_orbite",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "02_orbite"
+},
+{
+"description": "S1 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S1;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W2 zoom moyen",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W2;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.03_zoom_moyen${IFS}40"
+},
+{
+"description": "capture 03_zoom_moyen",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "03_zoom_moyen"
+},
+{
+"description": "S2 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S2;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W3 zoom pres",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W3;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.04_zoom_pres${IFS}40"
+},
+{
+"description": "capture 04_zoom_pres",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "04_zoom_pres"
+},
+{
+"description": "S3 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S3;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W4 zoom orbite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W4;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SHOT_READY.05_zoom_orbite${IFS}40"
+},
+{
+"description": "capture 05_zoom_orbite",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "05_zoom_orbite"
+},
+{
+"description": "S4 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S4;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W5 attendre fin",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W5;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SPLAT-WALK-FIN${IFS}55"
+},
+{
+"description": "W5b attendre fin",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W5b;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SPLAT-WALK-FIN${IFS}45"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 1000
+},
+{
+"description": "capture 06_planche_bilan",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "06_planche_bilan"
+},
+{
+"description": "N1 vues",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}N1;sh${IFS}/data/local/tmp/p.sh${IFS}next${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 900
+},
+{
+"description": "capture 07_planche_vues",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "07_planche_vues"
+},
+{
+"description": "T table",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}T;sh${IFS}/data/local/tmp/p.sh${IFS}table${IFS}SplatWalk"
+},
+{
+"description": "V splatdetail",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}V;sh${IFS}/data/local/tmp/p.sh${IFS}splatlog"
+},
+{
+"description": "fin",
+"eventType": "TERMINATE_CRAWL"
+}
+]
+}
+]

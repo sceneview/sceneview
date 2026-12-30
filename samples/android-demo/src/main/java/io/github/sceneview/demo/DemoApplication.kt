@@ -34,6 +34,7 @@ class DemoApplication : Application() {
     }
 
     override fun onCreate() {
+        LaunchTiming.onAppCreate()
         super.onCreate()
         // Support SceneView: the interstitial's counters (cold starts, last ask, opt-out).
         io.github.sceneview.demo.support.SupportPrompt.init(this)

@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
 import android.util.Log
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.LocalSplatWalkQa
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.common.demoStrings
@@ -53,6 +56,7 @@ import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -125,8 +129,10 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
 
     val context = LocalContext.current
     val engine = rememberEngine()
+    val renderer = rememberRenderer(engine)
     val camera = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
+    val walkQa = LocalSplatWalkQa.current
 
     val opened by rememberSaveable(stateSaver = OpenedModelSaver) {
         val pending = DemoSettings.openedModel?.takeIf { it.isSplat }
@@ -194,10 +200,19 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // own order. Frames presented before that first sort are not the scan's picture yet, so
     // they neither lift the loading cover nor count towards "Scene ready" (#4459).
     val splatNode = remember { arrayOfNulls<SplatNode>(1) }
-    val onFrame = remember(firstFrame) {
+    val cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM }
+    LaunchedEffect(scan, walkQa) {
+        val loaded = scan ?: return@LaunchedEffect
+        walkQa?.onScanLoaded(loaded.cloud.count, loaded.decodeMillis)
+    }
+    LaunchedEffect(drawnPoints, totalPoints, walkQa) {
+        walkQa?.onSliderValues(drawnPoints, totalPoints)
+    }
+    val onFrame = remember(firstFrame, walkQa) {
         { frameTimeNanos: Long ->
             // Read on each frame, written only when it changed: no recomposition per frame.
             splatNode[0]?.drawnSplatCount?.let { if (it != pointsOnScreen) pointsOnScreen = it }
+            walkQa?.onFrame(frameTimeNanos, splatNode[0], cameraNode, renderer, firstFrame, drawnPoints)
             val sorting = !firstFrame.sceneReady.value && splatNode[0]?.let {
                 awaitsFirstSort(it.drawnSplatCount, it.splatCount, it.isFrameActive)
             } == true
@@ -235,6 +250,9 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 fileBytes = scan?.fileBytes ?: 0,
                 decodeMillis = scan?.decodeMillis ?: 0,
                 onDrawnPointsChange = { drawnPoints = it },
+                sliderModifier = if (walkQa != null) {
+                    Modifier.onGloballyPositioned { walkQa.onSliderBounds(it.boundsInWindow()) }
+                } else Modifier,
             )
         },
     ) {
@@ -255,14 +273,19 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 val frame = demoSceneFrame()
                 val fit = remember(frame.restingAspect) { bundledScanFit(frame.restingAspect) }
                 SceneView(
-                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding).then(
+                        if (walkQa != null) {
+                            Modifier.onGloballyPositioned { walkQa.onSceneBounds(it.boundsInWindow()) }
+                        } else Modifier
+                    ),
                     contentPadding = frame.contentPadding,
                     // Not a SceneStage: its multisampling is paid on every overlapping point, and
                     // a splat's edges are soft already.
                     surfaceType = SurfaceType.TextureSurface,
                     isOpaque = false,
                     engine = engine,
-                    cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
+                    renderer = renderer,
+                    cameraNode = cameraNode,
                     cameraState = camera,
                     cameraManipulator = rememberCameraManipulator(
                         orbitHomePosition = fit.eye,
@@ -357,6 +380,7 @@ internal fun SplatPreviewControls(
     onDrawnPointsChange: (Int) -> Unit,
     pointsOnScreen: Int = drawnPoints,
     bundled: Boolean = true,
+    sliderModifier: Modifier = Modifier,
 ) {
     val strings = demoStrings()
     if (bundled) {
@@ -377,6 +401,7 @@ internal fun SplatPreviewControls(
             ArDebugFormat.count(totalPoints, strings.locale),
         ),
         enabled = totalPoints > 0,
+        sliderModifier = sliderModifier,
     )
     Spacer(modifier = Modifier.height(8.dp))
     Text(

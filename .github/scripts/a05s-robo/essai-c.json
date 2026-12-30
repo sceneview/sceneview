@@ -1,0 +1,128 @@
+[
+{
+"id": 6323,
+"description": "Canyon Flight jour et crepuscule a froid",
+"crawlStage": "crawl",
+"priority": 100,
+"maxNumberOfRuns": 1,
+"contextDescriptor": {
+"condition": "app_under_test_shown"
+},
+"actions": [
+{
+"description": "P0 poser le script",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}IyBTZWFuY2UgZHUgMzEvMTIgc3VyIGwnQTA1cywgY290ZSB0ZWxlcGhvbmUuCmM9JDE7IHNoaWZ0CmNhc2UgJGMgaW4KbmV1Zikgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY29sZCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBhbSBmb3JjZS1zdG9wICQxOyBzbGVlcCAyOyBlY2hvICJERVBBUlQgJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSAkKGNhdCAvcHJvYy9tZW1pbmZvIHwgZ3JlcCBNZW1BdmFpbGFibGUpIjsgc2hpZnQ7IGFtIHN0YXJ0IC1TIC1XIC1uICIkQCI7OwpzcGxhdCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBzZXRwcm9wIGxvZy50YWcuU3BsYXREZXRhaWwgVkVSQk9TRTsgZWNobyAiU1BMQVRfUFJPUD0kKGdldHByb3AgbG9nLnRhZy5TcGxhdERldGFpbCkiOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY2FueW9uMikgcD0kKGxvZ2NhdCAtZCAtcyBDYW55b25RYTpJIHwgc2VkIC1uICdzLy4qSk9VUl9QQUNLPS8vcCcgfCB0YWlsIC1uIDEpOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUMiAkKGRhdGUgKyVUKSAkKGR1bXBzeXMgYmF0dGVyeSB8IGdyZXAgdGVtcGVyYXR1cmUpICQoY2F0IC9wcm9jL21lbWluZm8gfCBncmVwIE1lbUF2YWlsYWJsZSkiOyBzaGlmdDsgaWYgWyAtbiAiJHAiIF07IHRoZW4gYW0gc3RhcnQgLVMgLVcgLW4gIiRAIiAtLWVzIGRheV9wYWNrICIkcCI7IGVsc2UgYW0gc3RhcnQgLVMgLVcgLW4gIiRAIjsgZmk7OwphdHRlbmQpIHRpbWVvdXQgJDMgbG9nY2F0IC12IHJhdyAtcyAkMTpWIHwgeyBncmVwIC1tIDEgLWUgIiQyIjsgcGtpbGwgLWYgImxvZ2NhdCAtdiByYXcgLXMgJDE6ViIgfHwgdHJ1ZTsgfTsgZWNobyAiJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSI7OwphdHRlbmRuKSB0aW1lb3V0ICQ0IGxvZ2NhdCAtdiByYXcgLXMgJDE6ViB8IHsgbj0kMzsgd2hpbGUgSUZTPSByZWFkIC1yIGw7IGRvIGNhc2UgIiRsIiBpbiAqIiQyIiopIG49JCgobi0xKSk7IFsgIiRuIiAtbGUgMCBdICYmIHsgZWNobyAiJGwiOyBicmVhazsgfTs7IGVzYWM7IGRvbmU7IHBraWxsIC1mICJsb2djYXQgLXYgcmF3IC1zICQxOlYiIHx8IHRydWU7IH07IGVjaG8gIiQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkiOzsKc3RlcCkgYW0gYnJvYWRjYXN0IC1wICQxIC1hIGlvLmdpdGh1Yi5zY2VuZXZpZXcuZGVtby5RQV9ORVhUID4vZGV2L251bGw7OwpuZXh0KSBhbSBicm9hZGNhc3QgLXAgJDEgLWEgaW8uZ2l0aHViLnNjZW5ldmlldy5kZW1vLlFBX05FWFRfUEFHRSA+L2Rldi9udWxsOzsKdGFibGUpIGxvZ2NhdCAtZCAtdiB0aW1lIC1zICQxOlYgfCBncmVwIC1FICJUQUJMRXxGSU58T1VWRVJUfENBREVOQ0V8TUVNfEVUQVBFfFBIT1RPfFNIT1RfUkVBRFl8U1BMQVRfSlVNUHxQUkVNSUVSU3xDT1VWRVJUVVJFfFNDRU5FX1BSRVRFfFNwbGF0RGV0YWlsVmVyYm9zZXxWRVJESUNUfEZJUlNUX0ZSQU1FfENPVkVSX0xJRlRFRHxTQ0VORV9SRUFEWXxDQU5ZT05fQlVJTFR8U0tZX0xPQURFRHxEUk9ORV9MT0FERUR8Sk9VUl9QQUNLfFdBTEtfRVJST1IiIHx8IHRydWU7OwpzcGxhdGxvZykgZWNobyAiU1BMQVRERVRBSUxfTElORVM9JChsb2djYXQgLWQgLXMgU3BsYXREZXRhaWw6ViB8IGdyZXAgLWMgJ1NwbGF0RGV0YWlsJyB8fCB0cnVlKSI7IGxvZ2NhdCAtZCAtdiB0aW1lIC1zIFNwbGF0RGV0YWlsOlYgfCBoZWFkIC1uIDUwOyBlY2hvICItLS0iOyBsb2djYXQgLWQgLXYgdGltZSAtcyBTcGxhdERldGFpbDpWIHwgdGFpbCAtbiA1MDsgZWNobyAiQURSRU5PX0dTTD0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ0FkcmVuby1HU0wnIHx8IHRydWUpIjsgZWNobyAiT09NX0VSUj0kKGxvZ2NhdCAtZCB8IGdyZXAgLWNFICdPdXRPZk1lbW9yeUVycm9yfG9uTWVtb3J5TGltaXQnIHx8IHRydWUpIjs7CnJ0YWJsZSkgZWNobyAiPT09IExBVU5DSF9USU1JTkcgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgLXMgTGF1bmNoUWE6ViB8fCB0cnVlOyBlY2hvICI9PT0gQU5EUk9JRF9ESVNQTEFZRUQgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgfCBncmVwIC1FICJBY3Rpdml0eVRhc2tNYW5hZ2VyOiAoRGlzcGxheWVkfEZ1bGx5IGRyYXduKS4qaW9cLmdpdGh1Ylwuc2NlbmV2aWV3XC5kZW1vIiB8fCB0cnVlOyBlY2hvICI9PT0gQkdfTE9BRCA9PT0iOyBlY2hvICJWRU5ESU5HX0xJTkVTPSQobG9nY2F0IC1kIHwgZ3JlcCAtYyAnY29tLmFuZHJvaWQudmVuZGluZycgfHwgdHJ1ZSkgREVYMk9BVF9MSU5FUz0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ2RleDJvYXQnIHx8IHRydWUpIjsgZHVtcHN5cyBjcHVpbmZvIHwgaGVhZCAtbiAyMCB8fCB0cnVlOzsKZXNhYwo=|base64${IFS}-d>/data/local/tmp/p.sh;wc${IFS}-c${IFS}/data/local/tmp/p.sh"
+},
+{
+"description": "L0 depart jour",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L0;sh${IFS}/data/local/tmp/p.sh${IFS}neuf${IFS}io.github.sceneview.demo.a05s489${IFS}io.github.sceneview.demo.a05s489/io.github.sceneview.demo.CanyonQaActivity${IFS}--ez${IFS}dark${IFS}false${IFS}--ez${IFS}qa_step_wait${IFS}true"
+},
+{
+"description": "W1 jour gorge",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.01_jour_gorge${IFS}55"
+},
+{
+"description": "W1b jour gorge",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W1b;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.01_jour_gorge${IFS}35"
+},
+{
+"description": "capture 01_jour_gorge",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "01_jour_gorge"
+},
+{
+"description": "S1 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S1;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W2 jour mur",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W2;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.02_jour_mur${IFS}30"
+},
+{
+"description": "capture 02_jour_mur",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "02_jour_mur"
+},
+{
+"description": "S2 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S2;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W3 jour fin",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W3;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}CANYON-JOUR-FIN${IFS}30"
+},
+{
+"description": "L1 depart crepuscule",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L1;sh${IFS}/data/local/tmp/p.sh${IFS}canyon2${IFS}io.github.sceneview.demo.a05s489${IFS}io.github.sceneview.demo.a05s489/io.github.sceneview.demo.CanyonQaActivity${IFS}--ez${IFS}dark${IFS}true${IFS}--ez${IFS}qa_step_wait${IFS}true"
+},
+{
+"description": "W4 crepuscule gorge",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W4;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.03_crepuscule_gorge${IFS}55"
+},
+{
+"description": "W4b crepuscule gorge",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W4b;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.03_crepuscule_gorge${IFS}35"
+},
+{
+"description": "capture 03_crepuscule_gorge",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "03_crepuscule_gorge"
+},
+{
+"description": "S3 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S3;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W5 crepuscule mur",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W5;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}SHOT_READY.04_crepuscule_mur${IFS}30"
+},
+{
+"description": "capture 04_crepuscule_mur",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "04_crepuscule_mur"
+},
+{
+"description": "S4 suite",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}S4;sh${IFS}/data/local/tmp/p.sh${IFS}step${IFS}io.github.sceneview.demo.a05s489"
+},
+{
+"description": "W6 attendre fin",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W6;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}CanyonQa${IFS}CANYON-FIN${IFS}45"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 1200
+},
+{
+"description": "capture 05_tableau",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "05_tableau"
+},
+{
+"description": "T table",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}T;sh${IFS}/data/local/tmp/p.sh${IFS}table${IFS}CanyonQa"
+},
+{
+"description": "fin",
+"eventType": "TERMINATE_CRAWL"
+}
+]
+}
+]

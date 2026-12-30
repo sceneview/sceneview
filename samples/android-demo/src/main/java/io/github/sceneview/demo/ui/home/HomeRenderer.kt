@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.ui.home
 
 import android.os.Build
+import io.github.sceneview.demo.LaunchTiming
 import io.github.sceneview.demo.telemetry.CrashKey
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.utils.GlRenderer
@@ -31,7 +32,10 @@ internal object HomeRenderer {
                 setCrashKey(CrashKey.GlVersion, renderer?.version ?: "none")
                 setCrashKey(CrashKey.Abi, Build.SUPPORTED_ABIS.joinToString(","))
             }
-            _canRender.value = homeRendersOn(renderer)
+            val ready = homeRendersOn(renderer)
+            _canRender.value = ready
+            LaunchTiming.onGlProbe(ready, renderer?.renderer ?: "none")
+            if (!ready) LaunchTiming.onHomeError("legacy-swiftshader")
         }
     }
 

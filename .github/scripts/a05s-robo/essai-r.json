@@ -1,0 +1,133 @@
+[
+{
+"id": 4890,
+"description": "Ouverture a froid Release R8",
+"crawlStage": "crawl",
+"priority": 100,
+"maxNumberOfRuns": 1,
+"contextDescriptor": {
+"condition": "app_under_test_shown"
+},
+"actions": [
+{
+"description": "P0 poser le script",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}IyBTZWFuY2UgZHUgMzEvMTIgc3VyIGwnQTA1cywgY290ZSB0ZWxlcGhvbmUuCmM9JDE7IHNoaWZ0CmNhc2UgJGMgaW4KbmV1Zikgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY29sZCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBhbSBmb3JjZS1zdG9wICQxOyBzbGVlcCAyOyBlY2hvICJERVBBUlQgJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSAkKGNhdCAvcHJvYy9tZW1pbmZvIHwgZ3JlcCBNZW1BdmFpbGFibGUpIjsgc2hpZnQ7IGFtIHN0YXJ0IC1TIC1XIC1uICIkQCI7OwpzcGxhdCkgc3ZjIHBvd2VyIHN0YXlvbiB0cnVlOyBsb2djYXQgLUcgMTZNOyBzZXRwcm9wIGxvZy50YWcuU3BsYXREZXRhaWwgVkVSQk9TRTsgZWNobyAiU1BMQVRfUFJPUD0kKGdldHByb3AgbG9nLnRhZy5TcGxhdERldGFpbCkiOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUICQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkgJChjYXQgL3Byb2MvbWVtaW5mbyB8IGdyZXAgTWVtQXZhaWxhYmxlKSI7IHNoaWZ0OyBhbSBzdGFydCAtUyAtVyAtbiAiJEAiOzsKY2FueW9uMikgcD0kKGxvZ2NhdCAtZCAtcyBDYW55b25RYTpJIHwgc2VkIC1uICdzLy4qSk9VUl9QQUNLPS8vcCcgfCB0YWlsIC1uIDEpOyBwbSBjbGVhciAkMTsgZWNobyAiREVQQVJUMiAkKGRhdGUgKyVUKSAkKGR1bXBzeXMgYmF0dGVyeSB8IGdyZXAgdGVtcGVyYXR1cmUpICQoY2F0IC9wcm9jL21lbWluZm8gfCBncmVwIE1lbUF2YWlsYWJsZSkiOyBzaGlmdDsgaWYgWyAtbiAiJHAiIF07IHRoZW4gYW0gc3RhcnQgLVMgLVcgLW4gIiRAIiAtLWVzIGRheV9wYWNrICIkcCI7IGVsc2UgYW0gc3RhcnQgLVMgLVcgLW4gIiRAIjsgZmk7OwphdHRlbmQpIHRpbWVvdXQgJDMgbG9nY2F0IC12IHJhdyAtcyAkMTpWIHwgeyBncmVwIC1tIDEgLWUgIiQyIjsgcGtpbGwgLWYgImxvZ2NhdCAtdiByYXcgLXMgJDE6ViIgfHwgdHJ1ZTsgfTsgZWNobyAiJChkYXRlICslVCkgJChkdW1wc3lzIGJhdHRlcnkgfCBncmVwIHRlbXBlcmF0dXJlKSI7OwphdHRlbmRuKSB0aW1lb3V0ICQ0IGxvZ2NhdCAtdiByYXcgLXMgJDE6ViB8IHsgbj0kMzsgd2hpbGUgSUZTPSByZWFkIC1yIGw7IGRvIGNhc2UgIiRsIiBpbiAqIiQyIiopIG49JCgobi0xKSk7IFsgIiRuIiAtbGUgMCBdICYmIHsgZWNobyAiJGwiOyBicmVhazsgfTs7IGVzYWM7IGRvbmU7IHBraWxsIC1mICJsb2djYXQgLXYgcmF3IC1zICQxOlYiIHx8IHRydWU7IH07IGVjaG8gIiQoZGF0ZSArJVQpICQoZHVtcHN5cyBiYXR0ZXJ5IHwgZ3JlcCB0ZW1wZXJhdHVyZSkiOzsKc3RlcCkgYW0gYnJvYWRjYXN0IC1wICQxIC1hIGlvLmdpdGh1Yi5zY2VuZXZpZXcuZGVtby5RQV9ORVhUID4vZGV2L251bGw7OwpuZXh0KSBhbSBicm9hZGNhc3QgLXAgJDEgLWEgaW8uZ2l0aHViLnNjZW5ldmlldy5kZW1vLlFBX05FWFRfUEFHRSA+L2Rldi9udWxsOzsKdGFibGUpIGxvZ2NhdCAtZCAtdiB0aW1lIC1zICQxOlYgfCBncmVwIC1FICJUQUJMRXxGSU58T1VWRVJUfENBREVOQ0V8TUVNfEVUQVBFfFBIT1RPfFNIT1RfUkVBRFl8U1BMQVRfSlVNUHxQUkVNSUVSU3xDT1VWRVJUVVJFfFNDRU5FX1BSRVRFfFNwbGF0RGV0YWlsVmVyYm9zZXxWRVJESUNUfEZJUlNUX0ZSQU1FfENPVkVSX0xJRlRFRHxTQ0VORV9SRUFEWXxDQU5ZT05fQlVJTFR8U0tZX0xPQURFRHxEUk9ORV9MT0FERUR8Sk9VUl9QQUNLfFdBTEtfRVJST1IiIHx8IHRydWU7OwpzcGxhdGxvZykgZWNobyAiU1BMQVRERVRBSUxfTElORVM9JChsb2djYXQgLWQgLXMgU3BsYXREZXRhaWw6ViB8IGdyZXAgLWMgJ1NwbGF0RGV0YWlsJyB8fCB0cnVlKSI7IGxvZ2NhdCAtZCAtdiB0aW1lIC1zIFNwbGF0RGV0YWlsOlYgfCBoZWFkIC1uIDUwOyBlY2hvICItLS0iOyBsb2djYXQgLWQgLXYgdGltZSAtcyBTcGxhdERldGFpbDpWIHwgdGFpbCAtbiA1MDsgZWNobyAiQURSRU5PX0dTTD0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ0FkcmVuby1HU0wnIHx8IHRydWUpIjsgZWNobyAiT09NX0VSUj0kKGxvZ2NhdCAtZCB8IGdyZXAgLWNFICdPdXRPZk1lbW9yeUVycm9yfG9uTWVtb3J5TGltaXQnIHx8IHRydWUpIjs7CnJ0YWJsZSkgZWNobyAiPT09IExBVU5DSF9USU1JTkcgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgLXMgTGF1bmNoUWE6ViB8fCB0cnVlOyBlY2hvICI9PT0gQU5EUk9JRF9ESVNQTEFZRUQgPT09IjsgbG9nY2F0IC1kIC12IHRpbWUgfCBncmVwIC1FICJBY3Rpdml0eVRhc2tNYW5hZ2VyOiAoRGlzcGxheWVkfEZ1bGx5IGRyYXduKS4qaW9cLmdpdGh1Ylwuc2NlbmV2aWV3XC5kZW1vIiB8fCB0cnVlOyBlY2hvICI9PT0gQkdfTE9BRCA9PT0iOyBlY2hvICJWRU5ESU5HX0xJTkVTPSQobG9nY2F0IC1kIHwgZ3JlcCAtYyAnY29tLmFuZHJvaWQudmVuZGluZycgfHwgdHJ1ZSkgREVYMk9BVF9MSU5FUz0kKGxvZ2NhdCAtZCB8IGdyZXAgLWMgJ2RleDJvYXQnIHx8IHRydWUpIjsgZHVtcHN5cyBjcHVpbmZvIHwgaGVhZCAtbiAyMCB8fCB0cnVlOzsKZXNhYwo=|base64${IFS}-d>/data/local/tmp/p.sh;wc${IFS}-c${IFS}/data/local/tmp/p.sh"
+},
+{
+"description": "W0 attendre install",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W0;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}50"
+},
+{
+"description": "W0b attendre install",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W0b;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}40"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 400
+},
+{
+"description": "capture 01_install_accueil",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "01_install_accueil"
+},
+{
+"description": "L1 froid 1",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L1;sh${IFS}/data/local/tmp/p.sh${IFS}cold${IFS}io.github.sceneview.demo${IFS}io.github.sceneview.demo/io.github.sceneview.demo.MainActivity"
+},
+{
+"description": "W1 attendre froid 1",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}2${IFS}50"
+},
+{
+"description": "L2 froid 2",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L2;sh${IFS}/data/local/tmp/p.sh${IFS}cold${IFS}io.github.sceneview.demo${IFS}io.github.sceneview.demo/io.github.sceneview.demo.MainActivity"
+},
+{
+"description": "W2 attendre froid 2",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W2;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}3${IFS}50"
+},
+{
+"description": "L3 froid 3",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L3;sh${IFS}/data/local/tmp/p.sh${IFS}cold${IFS}io.github.sceneview.demo${IFS}io.github.sceneview.demo/io.github.sceneview.demo.MainActivity"
+},
+{
+"description": "W3 attendre froid 3",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W3;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}4${IFS}50"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 400
+},
+{
+"description": "capture 02_froid_3",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "02_froid_3"
+},
+{
+"description": "L4 pm_clear",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L4;sh${IFS}/data/local/tmp/p.sh${IFS}neuf${IFS}io.github.sceneview.demo${IFS}io.github.sceneview.demo/io.github.sceneview.demo.MainActivity"
+},
+{
+"description": "W4 attendre pm_clear",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W4;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}5${IFS}50"
+},
+{
+"description": "W4b attendre pm_clear",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W4b;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}5${IFS}40"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 400
+},
+{
+"description": "capture 03_apres_pm_clear",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "03_apres_pm_clear"
+},
+{
+"description": "L5 froid 4",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}L5;sh${IFS}/data/local/tmp/p.sh${IFS}cold${IFS}io.github.sceneview.demo${IFS}io.github.sceneview.demo/io.github.sceneview.demo.MainActivity"
+},
+{
+"description": "W5 attendre froid 4",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}W5;sh${IFS}/data/local/tmp/p.sh${IFS}attendn${IFS}LaunchQa${IFS}LAUNCH_HOME_3D_READY${IFS}6${IFS}50"
+},
+{
+"description": "laisser peindre",
+"eventType": "WAIT",
+"delayTime": 400
+},
+{
+"description": "capture 04_froid_final",
+"eventType": "TAKE_SCREENSHOT",
+"screenshotName": "04_froid_final"
+},
+{
+"description": "T table",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}T;sh${IFS}/data/local/tmp/p.sh${IFS}rtable"
+},
+{
+"description": "fin",
+"eventType": "TERMINATE_CRAWL"
+}
+]
+}
+]

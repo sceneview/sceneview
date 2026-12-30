@@ -1,149 +1,103 @@
-name: Preview
-
-# Builds the demo of a branch, with screenshots, so nobody has to compile it to see it.
-#
-#   gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer     debug APK and captures
-#   gh workflow run preview.yml --ref <branch> -f suffix=.floordrag           an APK that installs next
-#                                                                             to the store one, no capture
-#   gh workflow run preview.yml --ref <branch> -f platform=ios                simulator app and captures
-#   gh workflow run preview.yml --ref <branch> -f screen=landscape -f demos=model-viewer -f gestures=auto
-#                                                                             the screens under a finger, QA
-#                                                                             mode off: a board, a film, and
-#                                                                             a warning for what looks wrong
-#   gh workflow run preview.yml --ref <branch> -f language=fr -f demos=home   either of them on a phone in French
-#
-# The files are in the artifacts of the run for 7 days: gh run download <id>. Captures are drawn by a
-# software GPU: look at them, never make a test reference of them.
+name: Measure A05s 4.89
 
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        type: choice
-        options: [android, ios]
-        default: android
-      demos:
-        description: Demo ids, comma-separated, and `home` for the first screen
-        default: home,model-viewer
-      suffix:
-        description: "Android: application id suffix for a side-by-side APK, such as .floordrag"
-        default: ''
-      gestures:
-        description: "Android: touch these screens instead. `auto`, or a list such as: tap 50 43, drag 50 43 80 43, pinch 2"
-        default: ''
-      screen:
-        description: "Android stills and films at 952 × 426 dp or 426 × 952 dp"
-        type: choice
-        options: [default, landscape, portrait]
-        default: default
-      language:
-        description: "Android: language of the phone"
-        type: choice
-        options: [en, fr]
-        default: en
-      before:
-        description: "Android: use demo sources from the previous commit on this branch (HEAD^) with the same preview tools"
-        type: boolean
-        default: false
 
 concurrency:
-  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}-${{ inputs.gestures && 'gestures' }}-${{ inputs.screen }}-${{ inputs.language }}-${{ inputs.before }}
+  group: measure-a05s-489-b
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-env:
-  DEMOS: ${{ inputs.demos }}
-  SUFFIX: ${{ inputs.suffix }}
-  GESTURES: ${{ inputs.gestures }}
-  PREVIEW_SIZE: ${{ inputs.screen == 'landscape' && '952x426' || inputs.screen == 'portrait' && '426x952' || '' }}
-
 jobs:
-  android:
-    if: inputs.platform == 'android'
+  build:
+    name: Build & slim Debug + Release APKs (arm64 + emu)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - if: inputs.suffix
-        run: |
-          # .qa is the app that local builds install, signed with another key.
-          [[ "$SUFFIX" =~ ^\.[a-z][a-z0-9_]{0,30}$ && "$SUFFIX" != .qa ]] || { echo "::error::A suffix looks like .floordrag, and .qa is taken."; exit 1; }
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ inputs.before && 2 || 1 }}
-      - if: inputs.before
-        run: git restore --source=HEAD^ -- samples/android-demo/src
-      - if: inputs.gestures
-        run: python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES"
       - uses: ./.github/actions/fetch-assets
         with:
           scopes: android
       - uses: ./.github/actions/setup-gradle
-      # Anyone can download these artifacts, so the plain build has no key. The side-by-side one has
-      # what the public APK of a release has: its ARCore key and its signature.
-      - run: |
-          if [ -n "$SUFFIX" ] && [ -n "$KEYSTORE" ]; then
-            base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/github.jks"
-            export SCENEVIEW_GITHUB_KEYSTORE_FILE="$RUNNER_TEMP/github.jks"
-          fi
-          ./gradlew :samples:android-demo:assembleDebug ${SUFFIX:+-PdemoApplicationIdSuffix="$SUFFIX"}
-          mkdir apk
-          cp samples/android-demo/build/outputs/apk/debug/*.apk "apk/sceneview-android-demo${SUFFIX:-.qa}.apk"
+      - name: Assemble debug (.a05s489) and release (R8) APKs
         env:
-          KEYSTORE: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEYSTORE_BASE64 }}
-          SCENEVIEW_GITHUB_KEYSTORE_PASSWORD: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEYSTORE_PASSWORD }}
-          SCENEVIEW_GITHUB_KEY_ALIAS: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEY_ALIAS }}
-          SCENEVIEW_GITHUB_KEY_PASSWORD: ${{ inputs.suffix && secrets.SCENEVIEW_GITHUB_KEY_PASSWORD }}
-          ARCORE_API_KEY: ${{ inputs.suffix && secrets.ARCORE_API_KEY }}
+          SV_ALLOW_MISSING_SECRETS: "1"
+        run: |
+          ./gradlew :samples:android-demo:assembleDebug -PdemoApplicationIdSuffix=.a05s489 --stacktrace
+          ./gradlew :samples:android-demo:assembleRelease -PdemoGithubApk=true -PSV_ALLOW_MISSING_SECRETS=1 --stacktrace
+      - name: Slim, align and sign APKs
+        run: |
+          DBG=$(ls samples/android-demo/build/outputs/apk/debug/*.apk | head -1)
+          REL=$(ls samples/android-demo/build/outputs/apk/release/*.apk | head -1)
+          echo "Full debug APK: $DBG ($(stat -c%s "$DBG") bytes)"
+          echo "Full release APK: $REL ($(stat -c%s "$REL") bytes)"
+
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ls ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname CN=debug
+
+          mkdir -p out-a05s out-emu
+
+          pack_apk() {
+            local src="$1" abi="$2" work="$3" dest="$4" expect_dbg="$5"
+            python3 .github/scripts/slim_apk.py "$src" "$abi" "$work"
+            "$T/zipalign" -f -P 16 4 "$work" "$dest"
+            "$T/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey "$dest"
+            "$T/apksigner" verify --print-certs "$dest"
+            local badging
+            badging=$("$T/aapt2" dump badging "$dest")
+            echo "$badging" | grep -E "^(package:|launchable|native-code|testOnly|sdkVersion|application-debuggable)" || true
+            if [ "$expect_dbg" = "false" ] && echo "$badging" | grep -q '^application-debuggable'; then
+              echo "::error::$dest must NOT be debuggable!"
+              exit 1
+            fi
+            if [ "$expect_dbg" = "true" ] && ! echo "$badging" | grep -q '^application-debuggable'; then
+              echo "::error::$dest must be debuggable!"
+              exit 1
+            fi
+            local sz
+            sz=$(stat -c%s "$dest")
+            echo "$dest bytes=$sz"
+            [ "$sz" -le 150000000 ] || { echo "::error::$dest exceeds 150 MB ($sz)"; exit 1; }
+          }
+
+          pack_apk "$DBG" arm64-v8a work-dbg-arm64.zip out-a05s/a05s-489-debug.apk true
+          pack_apk "$REL" arm64-v8a work-rel-arm64.zip out-a05s/a05s-489-release.apk false
+          pack_apk "$DBG" x86_64 work-dbg-emu.zip out-emu/app-emu-debug.apk true
+          pack_apk "$REL" x86_64 work-rel-emu.zip out-emu/app-emu-release.apk false
       - uses: actions/upload-artifact@v7
         with:
-          name: apk
-          path: apk/
-          retention-days: 7
-      # `swangle_indirect` is the one software GPU that survives the full demo at the size of a phone.
-      - if: ${{ !inputs.suffix && !inputs.gestures }}
-        uses: ./.github/actions/emulator
+          name: a05s-apks
+          path: out-a05s/
+          retention-days: 2
+      - uses: actions/upload-artifact@v7
         with:
-          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '1080x2400' }} -partition-size 4096
-          locale: ${{ inputs.language == 'fr' && 'fr-FR' || '' }}
-          script: >-
-            adb shell wm density ${{ env.PREVIEW_SIZE && '160' || '420' }} &&
-            PREVIEW_SETTLE_SECONDS=60 bash .claude/scripts/ci-preview-android.sh apk/sceneview-android-demo.qa.apk captures "$DEMOS"
-      - if: ${{ !inputs.suffix && inputs.gestures }}
-        uses: ./.github/actions/emulator
-        with:
-          options: -gpu swangle_indirect -skin ${{ env.PREVIEW_SIZE || '360x800' }} -partition-size 4096
-          locale: ${{ inputs.language == 'fr' && 'fr-FR' || '' }}
-          script: >-
-            python3 -m pip install --quiet --user --break-system-packages pillow==13.0.0 &&
-            python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES" apk/sceneview-android-demo.qa.apk captures
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: captures
-          path: captures/
-          if-no-files-found: ignore
-          retention-days: 7
+          name: emu-apks
+          path: out-emu/
+          retention-days: 1
 
-  ios:
-    if: inputs.platform == 'ios'
-    runs-on: macos-15
-    timeout-minutes: 45
+  rehearse:
+    name: Rehearse Robo scripts (emulator)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/fetch-assets
         with:
-          scopes: ios
-      - run: |
-          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)"
-          export DEVELOPER_DIR="${xcode:-/Applications/Xcode.app}/Contents/Developer"
-          xcodebuild -version
-          bash .claude/scripts/ci-preview-ios.sh captures "$DEMOS"
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v7
+        with:
+          name: emu-apks
+          path: emu-apks
+      - uses: ./.github/actions/emulator
+        with:
+          options: -gpu swangle_indirect -skin 1080x2400 -partition-size 4096
+          script: python3 -u .github/scripts/a05s-rehearse.py emu-apks/app-emu-debug.apk emu-apks/app-emu-release.apk captures
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: captures
           path: captures/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 2
