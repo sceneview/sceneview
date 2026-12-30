@@ -12,6 +12,7 @@ import io.github.sceneview.math.viewToRay
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.ModelPartPicking
+import io.github.sceneview.node.Node
 import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.utils.renderedCullingProjectionTransform
 import io.github.sceneview.utils.screenToRay
@@ -160,21 +161,23 @@ class CollisionSystem(var view: View) {
         return view.motionEventToRay(motionEvent)?.let { aim(it).hold() }
     }
 
-    private inline fun targets(model: (ModelNode) -> Unit, other: (CollisionShape) -> Unit) {
-        for (collider in colliders) {
+    private inline fun targets(snapshot: Boolean, model: (ModelNode) -> Unit, other: (Collider) -> Unit) {
+        for (index in colliders.indices) {
+            val collider = colliders[index]
             val node = collider.node
             // A sub-node of a model is part of it, collider or not.
-            if (!node.isHittable || !node.isTouchable || !node.isVisible || node is ModelNode.ChildNode) continue
+            if (node is ModelNode.ChildNode || !node.isVisible) continue
+            if (!snapshot && !node.acceptsTouch) continue
             if (node is ModelNode) {
                 if (node.alive()) model(node)
-            } else collider.getTransformedShape()?.let(other)
+            } else other(collider)
         }
     }
 
     private fun aim(ray: dev.romainguy.kotlin.math.Ray): PartAim {
         val models = mutableListOf<ModelNode>()
         val blockers = mutableListOf<CollisionShape>()
-        targets(models::add, blockers::add)
+        targets(snapshot = false, models::add) { it.getTransformedShape()?.let(blockers::add) }
         return PartAim(ray, models, blockers)
     }
 
@@ -182,7 +185,9 @@ class CollisionSystem(var view: View) {
     internal fun partFrame(time: Long): PartFrame? {
         val camera = view.camera ?: return null
         val frame = PartFrame(time, view.frameViewport, camera)
-        targets({ frame.poses[it] = it.partPose() }) { frame.blockers += it.makeCopy() }
+        targets(snapshot = true, { frame.poses[it] = it.partPose() }) {
+            it.partBlocker()?.let(frame.blockers::add)
+        }
         return frame
     }
 
@@ -264,16 +269,23 @@ internal class PartFrames {
     }
 }
 
+private val Node.acceptsTouch get() = isHittable && isTouchable
+
+internal class PartBlocker(val node: Node, val shape: CollisionShape)
+
 internal class PartFrame(val time: Long, private val viewport: ViewportCoordinates, camera: Camera) {
     private val projection = camera.renderedCullingProjectionTransform
     private val view = camera.viewTransform
     val poses = mutableMapOf<ModelNode, ModelPartPicking.Pose>()
-    val blockers = mutableListOf<CollisionShape>()
+    val blockers = mutableListOf<PartBlocker>()
 
     fun tap(event: MotionEvent): HeldAim? {
         if (viewport.width <= 0 || viewport.height <= 0) return null
         val pixel = viewport.toViewportPixels(event.x, event.y)
         val ray = viewToRay(Float2(pixel.x / viewport.width, pixel.y / viewport.height), projection, view)
-        return PartAim(ray, poses.keys.filter { it.alive() }, blockers, poses).hold()
+        // An app can change touch flags without drawing. Freeze them at DOWN against this image.
+        val targets = poses.filterKeys { it.acceptsTouch }
+        val shapes = blockers.mapNotNull { if (it.node.acceptsTouch) it.shape else null }
+        return PartAim(ray, targets.keys.filter { it.alive() }, shapes, targets).hold()
     }
 }

@@ -154,6 +154,35 @@ class SplatNodeSizeTest {
     }
 
     @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun aScanUnderAnOnFrameOverrideKeepsFullResolutionAndTicksOnce() {
+        val root = object : Node(engine) {
+            override fun onFrame(frameTimeNanos: Long) = super.onFrame(frameTimeNanos)
+        }
+        val group = Node(engine).apply { parent = root }
+        var ticks = 0
+        val large = SplatNode(materialLoader, scan).apply {
+            parent = group
+            onFrame = { ticks++ }
+        }
+        val roots = listOf(root)
+        val dispatch = SceneFrameDispatch()
+        var scale = 1f
+        val quality = AdaptiveQuality(null, { scale = it.resolutionScale }, AdaptiveSavings(0.5f))
+
+        repeat(2) { dispatch.dispatch(roots, it.toLong()) }
+        quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        assertEquals(2, ticks)
+        assertEquals(1, dispatch.buildCount)
+        assertEquals(1f, scale, 0f)
+
+        large.parent = null
+        dispatch.dispatch(roots, 2L)
+        quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        assertEquals(0.5f, scale, 0f)
+    }
+
+    @Test
     fun `scaleToUnits is the size of the subject, whatever is lost around it`() {
         assertEquals(0.5f, SplatNode(materialLoader, scan, scaleToUnits = 1f).scale.x, 0.01f)
         assertEquals(0.15f, SplatNode(materialLoader, scan, scaleToUnits = 0.3f).scale.y, 0.003f)
