@@ -555,7 +555,7 @@ test('sponsor API failures retain the static fallback without stale terms or fac
 test('one Demos entry leads to a focused index of core demos, and company pages are in every footer', () => {
   const index = read('demos/index.html');
   assert.doesNotMatch(index, /http-equiv="refresh"/);
-  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/'])
+  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/', '/true-size/'])
     assert.ok(index.includes('href="' + href + '"'), 'demos index ' + href);
   assert.doesNotMatch(index, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   for (const file of ['playground.html', 'view.html', 'showcase.html', 'geometry-demo.html', 'scene-lab.html', 'rerun/index.html']) {
@@ -1991,5 +1991,50 @@ test('GA4 loader counts page views and stores nothing, in a real browser with li
     server.close();
     await sleep(300);
     try { rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}); } catch {}
+  }
+});
+
+test('True Size uses the same dimensions for the camera, credits and downloadable models', async () => {
+  const { objects, measurement } = await import(resolve(root, 'true-size/scale.mjs'));
+  const html = read('true-size/index.html');
+  for (const item of objects) {
+    const glb = readFileSync(resolve(root, 'true-size/models', item.id + '.glb'));
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+    const doc = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+    const bounds = doc.meshes[0].primitives.map(p => doc.accessors[p.attributes.POSITION]);
+    for (const [k, size] of item.size.entries()) {
+      const extent = Math.max(...bounds.map(b => b.max[k])) - Math.min(...bounds.map(b => b.min[k]));
+      assert.ok(Math.abs(extent - size) < 0.00001, item.id);
+    }
+    const row = html.split('<li id="' + item.id + '">')[1].split('</li>')[0];
+    assert.ok(row.includes(measurement(item.value).join(' ')), item.id);
+    assert.ok(row.includes(doc.asset.extras.source), item.id);
+    assert.ok(row.includes('creativecommons.org/'), item.id);
+    assert.ok(existsSync(resolve(root, 'true-size/prints', item.id + '.webp')), item.id);
+  }
+  assert.ok(html.includes('utm_campaign%3Dtrue_size'));
+  assert.ok(existsSync(resolve(root, 'true-size/og.jpg')));
+});
+
+test('True Size keeps a continuous zoom and a 1.70 m figure while crossing the row', async () => {
+  const { objects, layout, tick, positionAt, last } = await import(resolve(root, 'true-size/scale.mjs'));
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1440, 900]]) {
+    const view = layout(width, height);
+    let previous, before;
+    for (let i = 0; i <= last * 200; i++) {
+      const v = view(i / 200);
+      assert.ok(Math.abs(v.figure.height * v.span / height - 1.70) < 1e-8);
+      assert.ok(Math.abs(positionAt(tick(v.value)) - v.position) < 0.0001);
+      if (i % 200 === 0) assert.ok(Math.abs(v.value - objects[i / 200].value) < 1e-8);
+      if (previous) {
+        assert.ok(v.value > previous.value && v.x >= previous.x && v.span >= previous.span);
+        assert.ok(Math.abs(v.figure.foot - previous.figure.foot) < 2);
+        assert.ok(Math.abs(v.figure.opacity - previous.figure.opacity) < 0.01);
+      }
+      // A sharp change of log zoom speed at a stop feels like a cut.
+      if (before) assert.ok(Math.abs(Math.log(v.span * before.span / previous.span ** 2)) < 0.0003);
+      before = previous;
+      previous = v;
+    }
   }
 });
