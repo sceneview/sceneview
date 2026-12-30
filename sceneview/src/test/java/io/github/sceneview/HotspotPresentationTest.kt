@@ -243,6 +243,54 @@ class HotspotPresentationTest {
 
     @Test
     @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aNewlyTouchableBlockerStopsTheFirstTapAtItsDisplayedPosition() {
+        attachTexture()
+        listenForParts()
+        val blocker = Node(engine, 4).apply {
+            collisionShape = Sphere(0.25f)
+            collisionSystem = scene.collisionSystem
+            isTouchable = false
+        }
+        submit(10, 0f)
+        show(10)
+        assertEquals(2, partAtCenter())
+        blocker.isTouchable = true
+        assertNull(partAtCenter())
+
+        blocker.position = Position(x = 0.75f)
+        submit(20, 0f)
+        assertNull(partAtCenter())
+        blocker.isHittable = false
+        assertEquals(2, partAtCenter())
+        blocker.isHittable = true
+        assertNull(partAtCenter())
+        show(20)
+        assertEquals(2, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aNewlyHittableModelUsesItsDisplayedPoseOnTheFirstTap() {
+        attachSurface()
+        layer.remove(anchor)
+        listenForParts()
+        val front = prop(10, Position(z = -0.5f)).apply {
+            onPartTap = {}
+            isHittable = false
+        }
+        submit(10, 0f)
+        front.position = Position(x = 2f)
+        assertEquals(2, partAtCenter())
+        front.isHittable = true
+        assertEquals(11, partAtCenter())
+        front.isTouchable = false
+        assertEquals(2, partAtCenter())
+        front.destroy()
+        assertEquals(2, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
     fun partTapsUseTheCameraOfTheDisplayedTextureEvenWithoutButtons() {
         attachTexture()
         listenForParts()
