@@ -77,7 +77,9 @@ import io.github.sceneview.demo.demos.internal.canyonHeadlightPoolSample
 import io.github.sceneview.demo.demos.internal.canyonMix
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.demos.internal.rememberCanyonSkyStage
+import io.github.sceneview.demo.demos.internal.resolveCanyonCanFly
 import io.github.sceneview.demo.demos.internal.resolveCanyonFilmAction
+import io.github.sceneview.demo.demos.internal.shouldAttachHeadlightPool
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -112,7 +114,6 @@ import io.github.sceneview.texture.ImageTexture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -229,9 +230,10 @@ fun CameraPathDemo(onBack: () -> Unit) {
             )
         }
     }
-    LaunchedEffect(player) {
-        snapshotFlow { firstFrame.sceneReady.value }.first { it }
-        if (!DemoSettings.qaMode) player.restart()
+    // A failed load also releases Continuous rendering via sceneReady; only fly when the drone exists.
+    val canFly = resolveCanyonCanFly(sceneReady = sceneReady, hasDrone = instance != null)
+    LaunchedEffect(player, canFly, DemoSettings.qaMode) {
+        if (canFly && !DemoSettings.qaMode) player.play() else player.pause()
     }
     LaunchedEffect(player, rig, canyon, skyDark) {
         // Keep the drone, rotor blur, gates, and lens in sync when paused, loaded, or theme-toggled.
@@ -243,16 +245,16 @@ fun CameraPathDemo(onBack: () -> Unit) {
     DemoScaffold(
         title = stringResource(R.string.demo_camera_path_title),
         onBack = onBack,
-        firstFrameRendered = firstFrame.sceneReady,
+        firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = skyStage.contentIssue,
-        onReset = { if (sceneReady) player.restart() },
+        onReset = if (canFly) player::restart else null,
         actionsMenu = true,
         themedStage = true,
         bottomOverlay = {
             CameraPathTimeline(
                 player = player,
-                enabled = sceneReady,
+                enabled = canFly,
                 modifier = Modifier
                     .offset(y = (dockGap - SceneViewTokens.Space.sm).coerceAtLeast(0.dp))
                     .padding(horizontal = SceneViewTokens.Space.md)
@@ -286,7 +288,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
         ) {
             canyon?.let { set ->
                 Canyon(set, skyDark, renderInvalidator::requestRender)
-                if (skyDark) {
+                // GeometryNode runs apply once: attach only to the FlightRig owned by the loaded drone.
+                if (shouldAttachHeadlightPool(skyDark = skyDark, hasDrone = instance != null)) {
                     val poolGeometry = rememberGeometry(set.headlightPool.vertices, set.headlightPool.indices)
                     val poolMaterial = rememberTexturedMaterial(
                         engine = engine,
@@ -396,10 +399,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
 
     // Applied after SceneView's RenderQuality effect (#1078) so bloom, SSAO, and fog tweaks stick.
-    LaunchedEffect(view, sun, look, sky, skyDark, DemoSettings.qaMode, DemoSettings.qaQuality) {
-        sun.lightDirection = look.sunDirection
-        sun.color = look.sunColor
-        sun.intensity = look.sunLux
+    LaunchedEffect(view, look, sky, skyDark, DemoSettings.qaMode, DemoSettings.qaQuality) {
         sky?.indirectLight?.intensity = look.skyLux
         view.applyHaze(look, skyDark)
         view.renderQuality = view.renderQuality.apply {
@@ -797,7 +797,7 @@ private class FlightRig {
             return
         }
         val pool = canyonHeadlightPoolSample(flight, seconds)
-        val visible = pool.alpha > 0.01f
+        val visible = pool.presence > 0.01f
         node.isVisible = visible
         if (visible) node.transform = pool.transform()
     }

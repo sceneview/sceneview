@@ -10,7 +10,9 @@ import io.github.sceneview.demo.demos.internal.CanyonFilmAction
 import io.github.sceneview.demo.demos.internal.CanyonFilmEffect
 import io.github.sceneview.demo.demos.internal.CanyonSkyStage
 import io.github.sceneview.demo.demos.internal.rememberCanyonSkyStage
+import io.github.sceneview.demo.demos.internal.resolveCanyonCanFly
 import io.github.sceneview.demo.demos.internal.resolveCanyonFilmAction
+import io.github.sceneview.demo.demos.internal.shouldAttachHeadlightPool
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -311,5 +313,16 @@ class CanyonCameraPathStageTest {
         assertSame(daySky, stage.sky)
         assertFalse(stage.isDark)
         assertNull("returning to working day HDR must clear temporary dusk error", stage.contentIssue.value)
+    }
+
+    @Test
+    fun `flight controls and dusk headlight wait for a loaded drone even after sceneReady`() {
+        assertFalse(resolveCanyonCanFly(sceneReady = true, hasDrone = false))
+        assertFalse(resolveCanyonCanFly(sceneReady = false, hasDrone = true))
+        assertTrue(resolveCanyonCanFly(sceneReady = true, hasDrone = true))
+
+        assertFalse(shouldAttachHeadlightPool(skyDark = false, hasDrone = true))
+        assertFalse(shouldAttachHeadlightPool(skyDark = true, hasDrone = false))
+        assertTrue(shouldAttachHeadlightPool(skyDark = true, hasDrone = true))
     }
 }

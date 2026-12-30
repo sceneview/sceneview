@@ -49,13 +49,20 @@ internal class CanyonFlight : CameraTimeline {
         val phase = wrap(seconds) / keyframeSeconds
         val segment = floor(phase).toInt()
         val t = phase - segment
-        val a = keyframes[(segment - 1).mod(keyframes.size)]
-        val b = keyframes[segment % keyframes.size]
-        val c = keyframes[(segment + 1) % keyframes.size]
-        val d = keyframes[(segment + 2) % keyframes.size]
-        // Uniform Catmull–Rom with wrapped neighbours at the seam.
-        return b + ((c - a) + ((a * 2f - b * 5f + c * 4f - d) +
-            (b * 3f - c * 3f + d - a) * t) * t) * (0.5f * t)
+        val count = keyframes.size
+        val a = keyframes[(segment - 1).mod(count)]
+        val b = keyframes[segment % count]
+        val c = keyframes[(segment + 1) % count]
+        val d = keyframes[(segment + 2) % count]
+        val h = 0.5f * t
+        // Scalar Catmull–Rom evaluation avoids ~18 temporary Float3 allocations per call.
+        val x = b.x + ((c.x - a.x) + ((a.x * 2f - b.x * 5f + c.x * 4f - d.x) +
+            (b.x * 3f - c.x * 3f + d.x - a.x) * t) * t) * h
+        val y = b.y + ((c.y - a.y) + ((a.y * 2f - b.y * 5f + c.y * 4f - d.y) +
+            (b.y * 3f - c.y * 3f + d.y - a.y) * t) * t) * h
+        val z = b.z + ((c.z - a.z) + ((a.z * 2f - b.z * 5f + c.z * 4f - d.z) +
+            (b.z * 3f - c.z * 3f + d.z - a.z) * t) * t) * h
+        return Position(x, y, z)
     }
 
     /** The unit direction of travel. */
@@ -193,12 +200,16 @@ internal data class CanyonFlightFrame(
     val bank: Float,
 )
 
-/** Projected river-surface headlight pool pose (`y = 0.018f`) and height fade for Dusk flight. */
+/**
+ * Projected river-surface headlight pool pose (`y = 0.018f`) and height [presence] (`0..1`) for
+ * Dusk flight. `image_texture.mat` keeps baked texel alpha, so [presence] scales the pool footprint
+ * smoothly to zero as the drone climbs over the canyon rim.
+ */
 internal data class CanyonHeadlightPoolSample(
     val position: Position,
     val yawRadians: Float,
     val scale: Scale,
-    val alpha: Float,
+    val presence: Float,
 ) {
     fun transform(): Transform = Transform(
         position = position,
@@ -209,19 +220,19 @@ internal data class CanyonHeadlightPoolSample(
 
 /**
  * Computes the world-space water headlight pool ahead of the drone on `y = 0.018f` as a pure
- * function of flight [seconds], fading cleanly to zero as the drone climbs over the canyon rim.
+ * function of flight [seconds], shrinking to zero [presence] as the drone climbs over the rim.
  */
 internal fun canyonHeadlightPoolSample(flight: CanyonFlight, seconds: Float): CanyonHeadlightPoolSample {
     val altitude = flight.positionAt(seconds).y
-    val alpha = canyonSmoothstep(4.2f, 1.4f, altitude)
+    val presence = canyonSmoothstep(4.2f, 1.4f, altitude)
     val aheadPos = flight.positionAt(seconds + 0.28f)
     val dir = flight.directionAt(seconds + 0.22f)
     val yaw = atan2(-dir.x, -dir.z)
-    val spread = (0.85f + 0.25f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
+    val spread = (0.85f + 0.25f * canyonSmoothstep(0.8f, 3.4f, altitude)) * presence
     return CanyonHeadlightPoolSample(
         position = Position(aheadPos.x, 0.018f, aheadPos.z),
         yawRadians = yaw,
         scale = Scale(spread, 1f, spread),
-        alpha = alpha,
+        presence = presence,
     )
 }

@@ -62,7 +62,7 @@ def encode(raw, look, part, first, end, total):
     name = CLIPS / f"{look}-{part}"
     source = ["-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{WIDTH}x{HEIGHT}",
               "-framerate", str(FPS)]
-    # The first gate is flaring and the first arch is ahead. Save the original RGB pixels.
+    # The first gate is flaring ahead in the canyon bend. Save the original RGB pixels.
     poster = min(round(0.75 * FPS), total - 1)
     if first <= poster < end:
         with raw.open("rb") as frames:

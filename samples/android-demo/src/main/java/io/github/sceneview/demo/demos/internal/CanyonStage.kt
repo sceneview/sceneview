@@ -72,6 +72,12 @@ internal fun <T : Any> rememberCanyonSkyStage(
     return CanyonSkyStage(sky = sky, isDark = skyDark, contentIssue = contentIssue)
 }
 
+internal fun resolveCanyonCanFly(sceneReady: Boolean, hasDrone: Boolean): Boolean =
+    sceneReady && hasDrone
+
+internal fun shouldAttachHeadlightPool(skyDark: Boolean, hasDrone: Boolean): Boolean =
+    skyDark && hasDrone
+
 internal fun resolveCanyonFilmAction(
     sceneReady: Boolean,
     contentIssue: DemoContentIssue?,

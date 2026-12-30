@@ -240,8 +240,8 @@ class CanyonFlightTest {
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
         // Grid rock uses 321 station rings * CANYON_ROCK_GRID_COLUMNS; waterline boulders follow directly.
-        val gridAndArchVerts = 321 * CANYON_ROCK_GRID_COLUMNS
-        val boulderVerts = set.rock.vertices.drop(gridAndArchVerts)
+        val gridVerts = 321 * CANYON_ROCK_GRID_COLUMNS
+        val boulderVerts = set.rock.vertices.drop(gridVerts)
         val boulderCount = boulderVerts.size / 12
         assertTrue("only $boulderCount waterline boulders survived", boulderCount >= 16)
         for (boulder in boulderVerts.chunked(12)) {
@@ -335,16 +335,39 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `dusk headlight pool stays on water while skimming, fades above rim, and loops cleanly`() {
+    fun `dusk headlight pool stays on water while skimming, shrinks above rim, and loops cleanly`() {
         val low = canyonHeadlightPoolSample(flight, 0f)
         val high = canyonHeadlightPoolSample(flight, 8f)
         val end = canyonHeadlightPoolSample(flight, flight.durationSeconds)
-        assertTrue("expected bright water pool near start, got alpha=${low.alpha}", low.alpha > 0.9f)
+        assertTrue("expected full water pool footprint near start, got presence=${low.presence}", low.presence > 0.9f)
         assertEquals(0.018f, low.position.y, 1e-4f)
-        assertEquals(0f, high.alpha, 1e-4f)
-        assertEquals(low.alpha, end.alpha, 1e-4f)
+        assertEquals(0f, high.presence, 1e-4f)
+        assertEquals(0f, high.scale.x, 1e-4f)
+        assertEquals(low.presence, end.presence, 1e-4f)
         assertEquals(0f, length(low.position - end.position), 1e-4f)
         assertEquals(sin(low.yawRadians), sin(end.yawRadians), 1e-4f)
         assertEquals(cos(low.yawRadians), cos(end.yawRadians), 1e-4f)
+    }
+
+    @Test
+    fun `scalar Catmull-Rom positionAt matches vector formulation across the loop`() {
+        val kf = flight.keyframes
+        val kfSec = flight.keyframeSeconds
+        for (i in 0..1200) {
+            val seconds = flight.durationSeconds * i / 1200f
+            val phase = seconds.mod(flight.durationSeconds) / kfSec
+            val seg = kotlin.math.floor(phase).toInt()
+            val t = phase - seg
+            val a = kf[(seg - 1).mod(kf.size)]
+            val b = kf[seg % kf.size]
+            val c = kf[(seg + 1) % kf.size]
+            val d = kf[(seg + 2) % kf.size]
+            val ref = b + ((c - a) + ((a * 2f - b * 5f + c * 4f - d) +
+                (b * 3f - c * 3f + d - a) * t) * t) * (0.5f * t)
+            val got = flight.positionAt(seconds)
+            assertEquals("x at $seconds", ref.x, got.x, 1e-4f)
+            assertEquals("y at $seconds", ref.y, got.y, 1e-4f)
+            assertEquals("z at $seconds", ref.z, got.z, 1e-4f)
+        }
     }
 }
