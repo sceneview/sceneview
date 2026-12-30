@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://sceneview.dev/</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/16kb/</loc>
@@ -14,7 +14,7 @@
   </url>
   <url>
     <loc>https://sceneview.dev/ai-3d.html</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/android-stl-3mf-viewer.html</loc>
@@ -34,15 +34,15 @@
   </url>
   <url>
     <loc>https://sceneview.dev/credits.html</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/demos/</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-30</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/docs/</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-28</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/gaussian-splats.html</loc>
@@ -50,11 +50,11 @@
   </url>
   <url>
     <loc>https://sceneview.dev/llms-full.txt</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/llms.txt</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/meshy/</loc>
@@ -70,7 +70,7 @@
   </url>
   <url>
     <loc>https://sceneview.dev/playground.html</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/privacy.html</loc>
@@ -78,7 +78,7 @@
   </url>
   <url>
     <loc>https://sceneview.dev/product-configurator.html</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-28</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/production.html</loc>
@@ -133,19 +133,23 @@
     <lastmod>2026-12-26</lastmod>
   </url>
   <url>
+    <loc>https://sceneview.dev/true-size/</loc>
+    <lastmod>2026-12-30</lastmod>
+  </url>
+  <url>
     <loc>https://sceneview.dev/use-cases.html</loc>
     <lastmod>2026-12-26</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/view</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-27</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/web-demo/</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://sceneview.dev/web.html</loc>
-    <lastmod>2026-12-26</lastmod>
+    <lastmod>2026-12-29</lastmod>
   </url>
 </urlset>
