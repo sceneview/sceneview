@@ -291,9 +291,6 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
         val memSummary = mems.joinToString(" | ") {
             "${it.stage}:${fmt1(it.totalPssMb)}/${fmt1(it.graphicsMb)}/${fmt1(it.nativeHeapMb)}/${it.sysAvailMb}"
         }
-        val photoSummary = photos.joinToString(" ") {
-            "${it.label}=${it.drawn}f(span=${it.span},blank=${it.blank})"
-        }
         val pack = String.format(
             Locale.ROOT,
             "look=%s;canyon=%d;sky=%d;drone=%d;f1=%d;cov=%d;rdy=%d;img=%d;fps=%.1f;med=%.1f;p90=%.1f;max=%.1f;gmed=%.1f;gp90=%.1f;gmax=%.1f;o33=%d;o50=%d;o100=%d;surf=%s;pss=%.1f->%.1f;gfx=%.1f->%.1f;heap=%.1f->%.1f;free=%d->%d;photos=%s;ok=%s",
@@ -315,7 +312,7 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
 
         val dayMap = dayPackArg?.let(::parsePack)
         val bothOk = thisOk && (dayMap == null || dayMap["ok"] == "true")
-        val table = buildReportTable(look, cadence, mems, photos, memSummary, photoSummary, heat, thisOk, dayMap, bothOk)
+        val table = buildReportTable(look, cadence, mems, photos, memSummary, heat, thisOk, dayMap, bothOk)
         table.lines().forEach { Log.i(TAG, "TABLE $it") }
 
         reportShots = photos.mapNotNull { p -> p.bitmap?.let { p.label to it } }
@@ -501,7 +498,6 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
         mems: List<MemSnap>,
         photos: List<PhotoCheck>,
         memSummary: String,
-        photoSummary: String,
         heat: Int,
         thisOk: Boolean,
         dayMap: Map<String, String>?,
@@ -528,12 +524,12 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
             ),
         )
         append("\nCadence (16 s):\n")
-        append("look   img  i/s   med   p90   max gpuMed gpu90 gpuMax >33 >50 >100 surf\n")
+        append("look  img  i/s   med   p90   max gMed g90 gMax >33 >50 >100 surf\n")
         if (dayMap != null) {
             append(
                 String.format(
                     Locale.ROOT,
-                    "%-5s %4s %4s %5s %5s %5s %6s %5s %6s %3s %3s %4s %s\n",
+                    "%-5s %3s %4s %5s %5s %5s %4s %3s %4s %3s %3s %4s %s\n",
                     "jour", dayMap["img"] ?: "?", dayMap["fps"] ?: "?",
                     dayMap["med"] ?: "?", dayMap["p90"] ?: "?", dayMap["max"] ?: "?",
                     dayMap["gmed"] ?: "?", dayMap["gp90"] ?: "?", dayMap["gmax"] ?: "?",
@@ -545,7 +541,7 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
         append(
             String.format(
                 Locale.ROOT,
-                "%-5s %4d %4.1f %5.1f %5.1f %5.1f %6.1f %5.1f %6.1f %3d %3d %4d %s\n",
+                "%-5s %3d %4.1f %5.1f %5.1f %5.1f %4.0f %3.0f %4.0f %3d %3d %4d %s\n",
                 st.label, st.frames, st.fps, st.medMs, st.p90Ms, st.maxMs,
                 st.gpuMedMs, st.gpuP90Ms, st.gpuMaxMs, st.over33, st.over50, st.over100, st.validSurface,
             ),
@@ -564,7 +560,9 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
                 ),
             )
         }
-        append("Photos: $photoSummary\n")
+        photos.forEach { p ->
+            append("Photo ${p.label}: ${p.drawn}f t=${p.seconds}s span=${p.span} blank=${p.blank}\n")
+        }
         append("Mem($look): $memSummary\n")
         val finalOk = if (darkMode) bothOk else thisOk
         append(if (finalOk) "VERDICT: JOUR ET NUIT A FROID DESSINES\n" else "VERDICT: ECHEC (phase sans image)\n")

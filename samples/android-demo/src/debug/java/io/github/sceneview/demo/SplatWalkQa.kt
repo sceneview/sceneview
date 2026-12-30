@@ -125,6 +125,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
     private val targetEstimate = Position(0f, 0.39f, 0f)
 
     private var firstDrawnMs = -1L
+    private var firstDrawnCount = 0
     private var scrimLiftedMs = -1L
     private var sceneReadyMs = -1L
     private var firstDrawnShotTaken = false
@@ -203,10 +204,13 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
         askedPoints = drawnPoints
         val drawn = node?.drawnSplatCount ?: 0
 
-        if (firstDrawnMs < 0 && drawn > 0) {
-            firstDrawnMs = elapsedMs()
-            Log.i(TAG, "PREMIERS_POINTS drawn=$drawn/$totalPoints t=${firstDrawnMs}ms")
-            if (!firstDrawnShotTaken) {
+        if (drawn > 0) {
+            firstDrawnCount++
+            if (firstDrawnMs < 0) {
+                firstDrawnMs = elapsedMs()
+                Log.i(TAG, "PREMIERS_POINTS drawn=$drawn/$totalPoints t=${firstDrawnMs}ms")
+            }
+            if (!firstDrawnShotTaken && firstDrawnCount >= 2) {
                 firstDrawnShotTaken = true
                 grabShot("1_premiers_pts")
             }
@@ -413,12 +417,12 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
                     fontFamily = FontFamily.Monospace,
                 )
                 Spacer(Modifier.height(6.dp))
-                val rows = shots.chunked(2)
-                rows.forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        pair.forEach { shot ->
+                val rows = shots.chunked(3)
+                rows.forEach { triple ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        triple.forEach { shot ->
                             Column(Modifier.weight(1f)) {
-                                Text(shot.label, color = Color.Black, fontSize = 9.sp, maxLines = 1)
+                                Text(shot.label, color = Color.Black, fontSize = 8.sp, maxLines = 1)
                                 Image(
                                     shot.bitmap.asImageBitmap(),
                                     shot.label,
@@ -427,9 +431,9 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
                                 )
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(3 - triple.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(5.dp))
                 }
             }
         }
@@ -478,17 +482,17 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
             mems += snapshotMem("orbite")
             pauseForRoboShot("02_orbite")
 
-            // 3. Medium pinch zoom in.
+            // 3. Medium pinch zoom in (frame close-up rock face).
             beginStep("zoom_moy")
-            pinch(cx, cy, fromGap = minDim * 0.16f, toGap = minDim * 0.58f, durationMs = 520L)
+            pinch(cx, cy, fromGap = minDim * 0.16f, toGap = minDim * 0.44f, durationMs = 520L)
             delay(1_200)
             grabShot("4_zoom_moyen")
             endStep()
             pauseForRoboShot("03_zoom_moyen")
 
-            // 4. Deep close-up pinch zoom into the raccoons + 2.2 s settle for pixelBudget/budget re-judge.
+            // 4. Deep close-up pinch zoom into the rock & 2.2 s settle for pixelBudget/budget re-judge.
             beginStep("zoom_pres")
-            pinch(cx, cy, fromGap = minDim * 0.20f, toGap = minDim * 0.84f, durationMs = 520L)
+            pinch(cx, cy, fromGap = minDim * 0.20f, toGap = minDim * 0.72f, durationMs = 520L)
             delay(2_200)
             grabShot("5_zoom_pres")
             endStep()
@@ -536,7 +540,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
 
                 beginStep("0pct")
                 curFrac = dragSlider(sliderBounds ?: sb, curFrac, targetFrac = 0.0f, tolerance = 0.001f)
-                delay(1_100)
+                delay(1_800)
                 endStep()
 
                 beginStep("5pct")
@@ -644,16 +648,17 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
 
     private suspend fun dragSlider(bounds: Rect, fromFrac: Float, targetFrac: Float, tolerance: Float): Float {
         if (bounds.width <= 8f) return fromFrac
+        val decorW = activity.window.decorView.width.toFloat().coerceAtLeast(bounds.right + 1f)
         val pad = (bounds.height * 0.28f).coerceAtMost(bounds.width * 0.12f)
         val trackLeft = bounds.left + pad
         val trackWidth = (bounds.width - 2f * pad).coerceAtLeast(10f)
         val cy = bounds.center.y
         fun xFor(frac: Float): Float = when {
-            frac <= 0.0001f -> bounds.left + 2f
-            frac >= 0.9999f -> bounds.right - 2f
+            frac <= 0.0001f -> (bounds.left - 24f).coerceAtLeast(1f)
+            frac >= 0.9999f -> (bounds.right + 24f).coerceAtMost(decorW - 1f)
             else -> (trackLeft + trackWidth * frac).coerceIn(bounds.left + 2f, bounds.right - 2f)
         }
-        val x0 = xFor(fromFrac)
+        val x0 = (trackLeft + trackWidth * fromFrac.coerceIn(0.03f, 0.97f)).coerceIn(bounds.left + 4f, bounds.right - 4f)
         var xCur = xFor(targetFrac)
         val down = SystemClock.uptimeMillis()
         sendSingle(MotionEvent.ACTION_DOWN, down, down, x0, cy)

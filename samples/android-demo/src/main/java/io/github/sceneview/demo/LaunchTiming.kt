@@ -48,6 +48,12 @@ internal object LaunchTiming {
     private var homeReadyLoggedId: Int = 0
 
     @Volatile
+    private var homeErrorLoggedId: Int = 0
+
+    @Volatile
+    private var homeErrorAtMs: Long = -1L
+
+    @Volatile
     private var glProbeLoggedId: Int = 0
 
     private var trackedActivityRef: WeakReference<Activity>? = null
@@ -99,6 +105,8 @@ internal object LaunchTiming {
         actCreateMs = now
         uiDrawnMs = -1L
         homeReadyLoggedId = 0
+        homeErrorLoggedId = 0
+        homeErrorAtMs = -1L
         glProbeLoggedId = 0
         lastFrameMs = -1L
         maxStallMs = 0L
@@ -167,10 +175,11 @@ internal object LaunchTiming {
 
         val now = SystemClock.elapsedRealtime()
         val uiTo3d = if (uiDrawnMs >= 0L) now - uiDrawnMs else -1L
+        val afterErr = if (homeErrorLoggedId == id && homeErrorAtMs >= 0L) "${now - homeErrorAtMs}ms" else "no"
         Log.i(
             TAG,
             "LAUNCH_HOME_3D_READY id=$id procMs=${now - procStartMs}ms actMs=${now - actCreateMs}ms " +
-                "uiTo3d=${uiTo3d}ms maxStall=${maxStallMs}ms stalls100=$stalls100 stalls500=$stalls500",
+                "uiTo3d=${uiTo3d}ms maxStall=${maxStallMs}ms stalls100=$stalls100 stalls500=$stalls500 afterErr=$afterErr",
         )
         runCatching {
             val target = activity ?: trackedActivityRef?.get()
@@ -201,11 +210,14 @@ internal object LaunchTiming {
 
     fun onHomeError(reason: String) {
         val id = activeId
-        if (id <= 0 || homeReadyLoggedId == id) return
-        homeReadyLoggedId = id
-        trackingActive = false
-        runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+        if (id <= 0 || homeErrorLoggedId == id || homeReadyLoggedId == id) return
+        homeErrorLoggedId = id
         val now = SystemClock.elapsedRealtime()
+        homeErrorAtMs = now
+        if (reason != "timeout") {
+            trackingActive = false
+            runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+        }
         Log.w(TAG, "LAUNCH_HOME_ERROR id=$id reason=$reason procMs=${now - procStartMs}ms actMs=${now - actCreateMs}ms")
     }
 

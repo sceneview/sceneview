@@ -53,18 +53,23 @@ def verify_run(key: str, stdout_text: str, logcat_text: str, captures: Path) -> 
         starts = [l for l in logcat_text.splitlines() if "LAUNCH_START " in l]
         uis = [l for l in logcat_text.splitlines() if "LAUNCH_UI_DRAWN " in l]
         readies = [l for l in logcat_text.splitlines() if "LAUNCH_HOME_3D_READY " in l]
+        mems = [l for l in logcat_text.splitlines() if "LAUNCH_MEM " in l]
         if len(starts) < 6:
             errs.append(f"r: expected >=6 LAUNCH_START lines, got {len(starts)}")
         if len(uis) < 6:
             errs.append(f"r: expected >=6 LAUNCH_UI_DRAWN lines, got {len(uis)}")
         if len(readies) < 6:
             errs.append(f"r: expected >=6 LAUNCH_HOME_3D_READY lines, got {len(readies)}")
+        if len(mems) < 6:
+            errs.append(f"r: expected >=6 LAUNCH_MEM lines, got {len(mems)}")
         if not any("debuggable=false" in l for l in starts):
             errs.append("r: debuggable=false missing in LAUNCH_START")
         if "Displayed io.github.sceneview.demo/" not in logcat_text:
             errs.append("r: ActivityTaskManager Displayed missing")
         if "Fully drawn io.github.sceneview.demo/" not in logcat_text:
             errs.append("r: ActivityTaskManager Fully drawn missing")
+        if "NO_FRAMES_DRAWN" in logcat_text:
+            errs.append("r: NO_FRAMES_DRAWN found in logcat")
         for shot in ("01_install_accueil", "02_froid_3", "03_apres_pm_clear", "04_froid_final"):
             p = captures / f"r-{shot}.png"
             if not p.exists() or p.stat().st_size < 10_000:
@@ -198,6 +203,8 @@ def main() -> None:
     summary = "\n".join(all_errors) if all_errors else "ALL_REHEARSALS_OK"
     (captures / "rehearsal-summary.txt").write_text(summary + "\n")
     print("\n" + summary)
+    if all_errors:
+        sys.exit(1)
     if all_errors:
         raise SystemExit(1)
 
