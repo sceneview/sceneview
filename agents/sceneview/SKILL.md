@@ -376,7 +376,7 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | Import from | What |
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
-| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `AssetLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
+| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `AssetLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `LocalRenderQuality`, `AdaptiveSavings`, `LocalAdaptiveSavings`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
 | `io.github.sceneview.ar` | `ARSceneView`, `ARTap`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
 | `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf`, `toLinearSpace` |
 | `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
@@ -503,6 +503,12 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
     ([complete screen](references/recipes.md#shapes-and-colors)).
 
 ## Performance / hot paths
+
+**Slow drags on Android 4.89+.** Opt in with `@OptIn(ExperimentalSceneViewApi::class)` and
+pass `renderQuality = RenderQuality.Adaptive` to `SceneView`. A slow gesture can lower
+resolution for the next one. Release restores full resolution. For several 3D scenes use
+`CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { … }`.
+Explicit presets win. Leave `Default` for full resolution throughout. AR ignores the provider.
 
 Android 4.88, with `@OptIn(ExperimentalSceneViewApi::class)`:
 

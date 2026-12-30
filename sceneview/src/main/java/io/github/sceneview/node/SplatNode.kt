@@ -676,8 +676,11 @@ open class SplatNode(
         maybeResort()
     }
 
+    internal val adaptsDetail: Boolean
+        get() = !isDestroyed && adaptiveDetail && detail.canAdapt
+
     private val isJudgingDetail: Boolean
-        get() = !isDestroyed && adaptiveDetail && detail.canAdapt && hasSortCamera && detail.isJudging
+        get() = adaptsDetail && hasSortCamera && detail.isJudging
 
     /**
      * Asks the backend how late it is and lets [detail] decide whether the next sort draws more
@@ -685,7 +688,7 @@ open class SplatNode(
      * being judged; nothing at all for a cloud small enough to be drawn whole from the start.
      */
     private fun adaptDetail() {
-        if (isDestroyed || !adaptiveDetail || !detail.canAdapt) return
+        if (!adaptsDetail) return
         val now = System.nanoTime()
         val isShort = wantedPixels > detail.pixelBudget
         if (!detail.wantsSample(now, isShort)) return

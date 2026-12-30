@@ -2,9 +2,11 @@ package io.github.sceneview
 
 import android.graphics.SurfaceTexture
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.TextureView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCompositionContext
@@ -27,6 +29,8 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.testing.HeadlessComposition
+import io.github.sceneview.utils.GlRenderer
+import io.github.sceneview.utils.OpenGL
 import java.time.Duration
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -67,7 +71,7 @@ class SceneRenderLoopTest {
     private val root = ComposeView(controller.get()).also(controller.get()::setContentView)
     private val engine = FilamentWithoutJni.engine()
     private val queue = EngineDestroyQueue.of(engine)
-    private val scene = Scene.wrap(1L)
+    private var scene by mutableStateOf(Scene.wrap(1L))
     private val instance = FilamentWithoutJni.modelInstance(engine)
     private val camera = object : CameraNode(engine, 1) { override val camera = Camera.wrap(1L) }
     private var view by mutableStateOf(newView(1L))
@@ -83,18 +87,29 @@ class SceneRenderLoopTest {
     private var keepsAwake by mutableStateOf(true)
     private var showsSecond by mutableStateOf(false)
     private var modelLoader by mutableStateOf<ModelLoader?>(null)
+    private var frameRatePolicy by mutableStateOf<FrameRatePolicy>(FrameRatePolicy.OnDemand())
+    private var adaptiveSavings by mutableStateOf<AdaptiveSavings?>(AdaptiveSavings(0.5f))
     private val second by lazy { FilamentWithoutJni.modelInstance(engine) }
 
     private fun newView(id: Long) = View.wrap(id).apply { viewport = Viewport(0, 0, 200, 200) }
 
-    private fun TestScope.compose() {
-        clock = HeadlessComposition(this) { root.setParentCompositionContext(rememberCompositionContext()) }
+    @OptIn(ExperimentalSceneViewApi::class)
+    private fun TestScope.compose(quality: RenderQuality = RenderQuality.Default) {
+        clock = HeadlessComposition(this) {
+            CompositionLocalProvider(
+                LocalRenderQuality provides quality,
+                LocalAdaptiveSavings provides adaptiveSavings,
+            ) {
+                root.setParentCompositionContext(rememberCompositionContext())
+            }
+        }
         root.setContent {
             SceneView(
                 modifier = Modifier.size(200.dp), surfaceType = SurfaceType.TextureSurface,
                 engine = engine, view = view, renderer = renderer, scene = scene,
                 environment = Environment(), mainLightNode = null, fillLightNode = null,
                 cameraNode = camera, cameraManipulator = null, lifecycle = host.lifecycle,
+                frameRatePolicy = frameRatePolicy,
                 modelLoader = modelLoader ?: rememberModelLoader(engine),
                 autoCenterContent = keepsAwake,
                 onAnimationFrame = if (keepsAwake) ({ animationFrames++ }) else null,
@@ -169,6 +184,154 @@ class SceneRenderLoopTest {
         assertTrue(presented > count)
     }
 
+    @Implements(OpenGL::class, isInAndroidSdk = false)
+    class Hardware {
+        @Implementation fun queryRenderer() = GlRenderer("Qualcomm", "Adreno", "ES 3.2")
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Config(shadows = [Hardware::class])
+    fun pausingDuringADragWithoutAnUpEventLeavesASharpParkedSceneOnResume() = runTest {
+        keepsAwake = false
+        compose(RenderQuality.Adaptive)
+        attach()
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 100f, 100f, 0)
+        texture.dispatchTouchEvent(down)
+        down.recycle()
+        // The probe runs on Dispatchers.Default, outside the test clock.
+        clock.settleUntil {
+            frames(1, nanos = 16_000_000L)
+            view.dynamicResolutionOptions.enabled
+        }
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+
+        host.lifecycle.currentState = Lifecycle.State.STARTED
+        frames()
+        host.lifecycle.currentState = Lifecycle.State.RESUMED
+        frames(60, nanos = 16_000_000L)
+        assertFalse("The interrupted drag lowered resolution again", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+    }
+
+    private fun dispatchPointer(action: Int, pointers: Int = 1, x: Float = 100f, y: Float = 100f) {
+        val props = Array(pointers) { i -> MotionEvent.PointerProperties().apply { id = i } }
+        val coords = Array(pointers) { i ->
+            MotionEvent.PointerCoords().apply { this.x = x + i * 20f; this.y = y }
+        }
+        val event = MotionEvent.obtain(0, 0, action, pointers, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)
+        try {
+            texture.dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Config(shadows = [Hardware::class])
+    fun cancelledAndTwoFingerGesturesReturnToSharpAndPark() = runTest {
+        keepsAwake = false
+        compose(RenderQuality.Adaptive)
+        attach()
+
+        dispatchPointer(MotionEvent.ACTION_DOWN)
+        clock.settleUntil {
+            frames(1, nanos = 16_000_000L)
+            view.dynamicResolutionOptions.enabled
+        }
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_CANCEL)
+        frames(60, nanos = 16_000_000L)
+        assertFalse("Cancelled drag stayed blurry", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+
+        dispatchPointer(MotionEvent.ACTION_DOWN)
+        frames(2, nanos = 16_000_000L)
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), pointers = 2)
+        frames(2, nanos = 16_000_000L)
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), pointers = 2)
+        frames(4, nanos = 16_000_000L)
+        assertEquals("Lifting one of two fingers restored early", 0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_UP)
+        frames(60, nanos = 16_000_000L)
+        assertFalse("Two-finger drag stayed blurry after release", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Config(shadows = [Hardware::class])
+    fun replacingTheSceneMidDragRestoresTheViewAndResetsLearnedQuality() = runTest {
+        keepsAwake = false
+        adaptiveSavings = null
+        compose(RenderQuality.Adaptive)
+        attach()
+
+        // First wait for the hardware probe and learn reduced resolution (600ms > 500ms settle tail).
+        clock.settleUntil {
+            dispatchPointer(MotionEvent.ACTION_DOWN)
+            frames(3, nanos = 600_000_000L)
+            val adapted = view.dynamicResolutionOptions.enabled
+            if (!adapted) {
+                dispatchPointer(MotionEvent.ACTION_UP)
+                frames(60, nanos = 16_000_000L)
+            }
+            adapted
+        }
+        assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
+        scene = Scene.wrap(2L)
+        frames()
+        assertFalse("Replacing the scene kept the old lowered resolution", view.dynamicResolutionOptions.enabled)
+        dispatchPointer(MotionEvent.ACTION_UP)
+        frames(60, nanos = 16_000_000L)
+        assertFalse(view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+
+        // The replacement scene has no learned savings until it misses frames of its own.
+        dispatchPointer(MotionEvent.ACTION_DOWN)
+        frames(3, nanos = 16_000_000L)
+        assertFalse("Learned savings survived a scene replacement", view.dynamicResolutionOptions.enabled)
+        dispatchPointer(MotionEvent.ACTION_UP)
+        frames(60, nanos = 16_000_000L)
+        assertFalse(clock.hasFrameAwaiters)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Config(shadows = [Hardware::class])
+    fun cappedFrameRateAndContinuousSwitchReturnToSharpAndPark() = runTest {
+        keepsAwake = false
+        frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 15)
+        compose(RenderQuality.Adaptive)
+        attach()
+
+        dispatchPointer(MotionEvent.ACTION_DOWN)
+        clock.settleUntil {
+            frames(1, nanos = 16_000_000L)
+            view.dynamicResolutionOptions.enabled
+        }
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_UP)
+        frames(60, nanos = 16_000_000L)
+        assertFalse("Capped OnDemand stayed blurry", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+
+        frameRatePolicy = FrameRatePolicy.Continuous(maxFps = 15)
+        frames(6, nanos = 16_000_000L)
+        dispatchPointer(MotionEvent.ACTION_DOWN)
+        frames(6, nanos = 16_000_000L)
+        assertEquals(0.5f, view.dynamicResolutionOptions.maxScale, 0f)
+        dispatchPointer(MotionEvent.ACTION_UP)
+        frames(4, nanos = 16_000_000L) // Advance once through cap into release.
+        frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 15)
+        frames(60, nanos = 16_000_000L)
+        assertFalse("Switching Continuous -> OnDemand left scene blurry", view.dynamicResolutionOptions.enabled)
+        assertFalse(clock.hasFrameAwaiters)
+    }
+
     @Test
     fun replacingEitherFilamentObjectReconnectsOnlyTheSurface() = runTest {
         compose()
@@ -218,15 +381,24 @@ class SceneRenderLoopTest {
         modelLoader = loaders[1]
         frames()
         TextureLoader.updated.clear()
+        TextureLoader.queried.clear()
         frames()
         assertEquals(1, TextureLoader.updated.toSet().size)
         assertTrue("The old loader is still the one updated", before.none { it in TextureLoader.updated })
+        assertEquals("Frame timing must use the active loader", TextureLoader.updated.toSet(), TextureLoader.queried)
     }
 
     @Implements(ResourceLoader::class)
     class TextureLoader {
         @RealObject private lateinit var loader: ResourceLoader
         @Implementation fun asyncUpdateLoad() { updated += loader }
-        companion object { val updated = mutableListOf<ResourceLoader>() }
+        @Implementation fun asyncGetLoadProgress(): Float {
+            queried += loader
+            return 0f
+        }
+        companion object {
+            val updated = mutableListOf<ResourceLoader>()
+            val queried = mutableSetOf<ResourceLoader>()
+        }
     }
 }

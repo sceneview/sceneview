@@ -133,7 +133,7 @@ for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
     push(constants, name, { file: basename(file, ".kt"), value });
   }
   for (const [, name] of source.matchAll(
-    /^(?:public )?const val ([A-Z][A-Z0-9_]+)\b/gm
+    /^(?:public |inline |const |lateinit )*va[lr] (\w+)(?=\s*(?::|=|by\b|get\b))/gm
   )) {
     if (pkg) {
       push(importable, name, pkg);

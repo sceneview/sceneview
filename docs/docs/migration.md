@@ -29,7 +29,13 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## Changes after 4.88 (Android)
+## SceneView 4.88.x → 4.89 (Android)
+
+### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
+
+If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
+`RenderQuality.Default` for the initial look. Mark code that names the new entry with
+`@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
 
 ### `splatCount` keeps the scan whole ([#6265](https://github.com/sceneview/sceneview/pull/6265))
 
