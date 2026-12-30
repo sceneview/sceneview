@@ -225,12 +225,15 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
         val memNightReady = snapshotMem("nuit_pret")
         delay(2_000)
 
-        // Night cadence (16 s)
+        // Night cadence (16 s; extend up to +10 s only if 0 frames landed yet on software GPU)
         activePhase = Phase.NIGHT
         beginWindow(Phase.NIGHT)
         delay(6_000)
         captureSurface { nightShot = it }
-        delay(10_000)
+        val nightEnd = SystemClock.elapsedRealtime() + 10_000L
+        while (SystemClock.elapsedRealtime() < nightEnd || (phaseFrames == 0 && SystemClock.elapsedRealtime() < nightEnd + 10_000L)) {
+            delay(200)
+        }
         val night = endWindow("nuit")
         val memNightEnd = snapshotMem("nuit_fin")
 
@@ -378,7 +381,7 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
         LaunchedEffect(report) {
             androidx.compose.runtime.withFrameNanos { }
             androidx.compose.runtime.withFrameNanos { }
-            kotlinx.coroutines.delay(800)
+            kotlinx.coroutines.delay(3_200)
             Log.i(TAG, "CANYON-FIN ok=$pendingOk")
         }
         Column(

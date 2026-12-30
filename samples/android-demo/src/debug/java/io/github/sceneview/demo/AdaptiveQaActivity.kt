@@ -349,7 +349,7 @@ class AdaptiveQaActivity : ComponentActivity() {
                 modelLoader = modelLoader,
                 view = view,
                 surfaceType = SurfaceType.TextureSurface,
-                isOpaque = subject.splat == null,
+                isOpaque = false,
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
                 cameraManipulator = rememberCameraManipulator(
@@ -403,7 +403,7 @@ class AdaptiveQaActivity : ComponentActivity() {
                     }
                     delay(550)
                     // Keep ultra-slow software emulator within CI rehearsal bounds without skewing A05s.
-                    if (d >= 3 && SystemClock.elapsedRealtime() - trialStart > 18_000) break
+                    if (d >= 3 && SystemClock.elapsedRealtime() - trialStart > 14_000) break
                 }
                 write(subject, subject.trials[i])
                 if (subject.trials[i].isShot) shoot(subject, subject.trials[i]) { renderInvalidator.requestRender() }
