@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35]) // API 34 can lose the last lazy Parcel in StateRestorationTester.
 class CosmosRestorationTest {
     @get:Rule val rule = createComposeRule()
 

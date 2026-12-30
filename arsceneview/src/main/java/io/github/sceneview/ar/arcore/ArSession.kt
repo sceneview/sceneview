@@ -22,6 +22,7 @@ import io.github.sceneview.ar.OwedCamera
 import io.github.sceneview.ar.beginSessionClose
 import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
+import io.github.sceneview.ar.replay.beforeARSessionResume
 
 class ARSession(
     context: Context,
@@ -228,6 +229,7 @@ class ARSession(
                 .onFailure { android.util.Log.w("ARCore", "Could not change the depth mode", it) }
         }
         try {
+            beforeARSessionResume(this)
             super.resume()
         } catch (exception: Exception) {
             isResumed = false

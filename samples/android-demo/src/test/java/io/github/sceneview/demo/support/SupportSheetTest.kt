@@ -327,6 +327,7 @@ class SupportSheetTest {
 
 
     @Test
+    @Config(sdk = [35]) // Avoid API 34's lazy Parcel race in StateRestorationTester.
     fun selectedTierSurvivesSavedStateRestoration() {
         val restoration = StateRestorationTester(rule)
         var launched: SupportTier? = null
