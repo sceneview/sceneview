@@ -1120,6 +1120,7 @@ fun SceneView(
     // Wire resize and surface callbacks.
     SideEffect {
         sceneRenderer.viewportCamera = cameraNode
+        sceneRenderer.collisionSystem = collisionSystem
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.disallowParentIntercept = disallowParentIntercept
         sceneRenderer.onSurfaceResized = { _, _ ->
@@ -1468,6 +1469,7 @@ fun SceneView(
                                 cameraNode.moveFor(manipulator, localTransform)
                             }
                         }
+                        frameDispatch.onCameraPlaced()
                     }
 
                     // `onFrame` fires only for a frame that actually reached the surface (#3444).

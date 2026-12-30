@@ -1846,7 +1846,7 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
 @Composable fun SplatNode(
     splatCloud: SplatCloud,          // io.github.sceneview.core.splat.SplatCloud (must be non-empty)
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
-    splatCount: Int = splatCloud.count,  // render only the first N texels — LOD / reveal hook
+    splatCount: Int = splatCloud.count,  // cap the count. After 4.88, neighbors merge at lower counts. Zero hides the scan.
     shownSplats: BooleanArray? = null,   // false = splat hidden, without rebuilding the node; pass a new array, applied at the next sort
     scaleToUnits: Float? = null,         // from 4.85: size of the subject's longest side, in meters; scale is then ignored
     centerOrigin: Position? = null,      // from 4.85: point of the subject's box that becomes the origin of the node, -1..1 per axis; Position(0f, -1f, 0f) stands it there
@@ -1946,15 +1946,14 @@ decoding (default 1 GiB for SPLAT and SPZ). SPLAT needs 56 decoded bytes per poi
 addition to the 32 input bytes. Android budgets the file, cloud, sorting and texture
 uploads against the remaining app heap. A missing whole record cannot be detected.
 
-**Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
-and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
-which some drivers answer by ending the process. So the node never draws a large cloud at once:
-it starts with 8 192 splats, measures how far behind the GPU is, and adds splats while it stays
-responsive. A phone that keeps up draws the whole cloud a few frames later, exactly as before; a
-phone that does not settles on what it sustains — a lighter picture of the whole scan — and is
-checked again about once a second while the scene renders. `splatCount` and `shownSplats` still
-apply, among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
-on screen; because it ramps up across frames (starting at 0 before frame 1), read it in `SceneView(onFrame = { … })`, not inside `apply = { … }`.
+**Adaptive detail (on by default).** A large Android scan starts at 8,192 splats. The node adds
+detail while the GPU keeps up and checks again about once a second while the scene renders.
+After 4.88, the renderer can merge neighboring splats to keep the subject whole or shorten their
+reach to blend fewer pixels. `splatCount` caps the number of splats. Lowering it used to remove
+the nearest splats. It now merges them after a background sort. Zero still hides the scan immediately.
+Use `shownSplats` to hide specific points. Read `SplatNode.drawnSplatCount` inside
+`SceneView(onFrame = { … })` to follow the actual count, which starts at zero until the first sort
+finishes for a large scan.
 ```kotlin
 val cloud = rememberSplatCloud("splats/scan.spz")
 SceneView {
@@ -5690,6 +5689,9 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     // GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH (io.github.sceneview.core.model.ModelFormat)
     val supportedFormats: Set<ModelFormat>
 
+    // Android 4.84. Default true: see "Swapping models without a freeze" below.
+    var compileShadersAhead: Boolean
+
     // Android 4.86. Reads the file off the main thread each time. Model-space bounds with all
     // clips applied at time zero in file order, including morphs and skinning. Null for no
     // animation, unreadable geometry (Draco, meshopt, data URI), or a model over budget.
@@ -5750,6 +5752,27 @@ data class ModelLoadProgress(val stage: Stage, val fraction: Float) {   // fract
 }
 class UnsupportedGltfExtensionException(val extensions: List<String>) : IllegalArgumentException()
 ```
+
+**Swapping models without a freeze (Android, from 4.84):** the first time a kind of material is drawn,
+the driver has to build its shaders. `modelLoader.compileShadersAhead` chooses who waits, for a model
+asked for while its scene is already on screen:
+
+| | `true` (default) | `false` |
+|---|---|---|
+| The picture | keeps drawing, with some dropped frames; longest freeze 0.08 to 0.18 s, 0.33 s at worst | freezes for 0.23 to 0.53 s, 0.88 s at worst |
+| The new model, complete with its textures | 0.84 to 2.07 s after the request | 0.64 to 1.22 s: 0.2 to 0.85 s sooner |
+
+Medians per phone on four Samsung phones (A51, A70, Note10 Lite, S20 Ultra), five models, 4.85, **debug build**: compare the
+two columns, do not expect these durations in a release app. Keep the default when something on screen
+must not stop: the previous model, an animation, the AR camera image. Set `false` when the new model
+matters more than a smooth picture, or for a GPU whose driver your crash reports name:
+
+```kotlin
+val modelLoader = rememberModelLoader(engine).apply { compileShadersAhead = false }
+```
+
+It changes nothing for a model that opens with its screen, nor for the synchronous `createModel*`
+methods: their shaders are built at the first draw. The default waits 3 s at most.
 
 **Large / AI-generated GLBs (5–60 MB, 4K textures):** in the `suspend`/`Async` loaders, file reading, WebP/3MF conversion and the `extensionsRequired` scan run off the main thread; the synchronous `createModel*` methods run that conversion and scan on the calling thread (the main one), so prefer the async loaders for such files. Either way, only Filament's `createAsset` (tens of ms for 500k triangles) runs on main, then gltfio decodes textures on its JobSystem and `updateLoad()` (called by `SceneView` every frame) finalizes them. A local file or asset is read into one array of its size (Java heap peak ≈ file size, not twice); an `http(s)` download, or a `content://` stream that does not report its length, still grows and copies its buffer, up to about twice the file size. `loadModelInstance` returns before the textures are final (`modelLoader.isLoading`, `modelLoader.progress`); `awaitModelInstance` returns after, reporting `Reading` → `Creating` → `Textures` progress on the main thread.
 

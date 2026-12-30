@@ -1,25 +1,15 @@
-# Filament — JNI bridge classes must not be renamed or stripped
--keep class com.google.android.filament.** { *; }
+# Rules that every app using SceneView's AR inherits. Filament's are in sceneview/consumer-rules.pro,
+# which comes with this library, and ARCore ships its own inside its AAR.
 
-# ARCore — JNI bridge
--keep class com.google.ar.core.** { *; }
-
-# Kotlin-Math — used reflectively for transform operations
--keep class dev.romainguy.kotlin.math.** { *; }
-
-# SceneView collision system — uses reflection for shape intersection
--keep class io.github.sceneview.collision.** { *; }
-
-# Google Play Services Location — reflectively linked by ARCore's Geospatial /
-# Terrain / Rooftop / Streetscape paths when Config.GeospatialMode.ENABLED is
-# set. Without these keeps, R8 in release builds strips the FusedLocationProvider
-# classes (no static call from consumer code) and ARCore raises:
-#   "The Google Fused Location Provider for Android classes must be linked
-#    into the app's binary when calling Session.configure() with Geospatial
-#    mode enabled (Config.GeospatialMode.ENABLED)."
-# Pixel 9 v4.3.0 production reproduces this — see issue #1178.
+# Google Play Services Location. SceneView does not depend on it: only an app that turns Geospatial
+# on adds it. ARCore then finds it by name, and `Session.configure()` throws
+# GooglePlayServicesLocationLibraryNotLinkedException when R8 renamed or removed part of the package
+# (#1178, seen in production on a Pixel 9). `common.api` and `tasks` are the types of its calls: they
+# are kept only in an app that ships the location library, because Firebase and others bring them too.
 -keep class com.google.android.gms.location.** { *; }
+-if class com.google.android.gms.location.LocationServices
 -keep class com.google.android.gms.common.api.** { *; }
+-if class com.google.android.gms.location.LocationServices
 -keep class com.google.android.gms.tasks.** { *; }
 
 # Nearby Connections — `compileOnly` (see build.gradle). Only the optional
