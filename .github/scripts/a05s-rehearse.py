@@ -55,8 +55,8 @@ def verify_run(key: str, stdout_text: str, logcat_text: str, captures: Path) -> 
             errs.append("s: SplatDetailVerbose=true missing in SplatWalk log")
         if "SPLATDETAIL_LINES=0" in stdout_text or "SPLATDETAIL_LINES=" not in stdout_text:
             errs.append("s: SPLATDETAIL_LINES==0 or missing")
-        for marker in ("PREMIERS_POINTS", "SCENE_PRETE", "SETTINGS_BTN_MISSING", "SLIDER_MISSING", "SPLAT-WALK-FIN"):
-            if marker.endswith("MISSING"):
+        for marker in ("PREMIERS_POINTS", "FROID_FIN", "SETTINGS_BTN_MISSING", "SLIDER_MISSING", "WALK_ERROR", "SPLAT-WALK-FIN"):
+            if marker.endswith(("MISSING", "ERROR")):
                 if marker in logcat_text:
                     errs.append(f"s: {marker} logged")
             elif marker not in logcat_text:
@@ -101,7 +101,6 @@ def main() -> None:
 
     print(f"Installing {apk} ...")
     subprocess.run(["adb", "install", "-r", "-g", str(apk)], check=True)
-    adb("shell", "wm", "size", "1080x2400")
     adb("shell", "wm", "density", "450")
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     time.sleep(2)

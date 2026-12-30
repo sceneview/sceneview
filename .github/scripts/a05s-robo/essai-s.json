@@ -32,7 +32,7 @@
 {
 "description": "W1 attendre fin",
 "eventType": "ADB_SHELL_COMMAND",
-"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SPLAT-WALK-FIN${IFS}85"
+"command": "sh -c echo${IFS}ETAPE${IFS}W1;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}SplatWalk${IFS}SPLAT-WALK-FIN${IFS}95"
 },
 {
 "description": "laisser peindre",

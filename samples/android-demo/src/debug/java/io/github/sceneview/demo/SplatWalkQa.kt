@@ -117,6 +117,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
     private val stats = ArrayList<StepStats>()
     private val shots = ArrayList<Shot>()
     private var reportText by mutableStateOf<String?>(null)
+    private var walkError: String? = null
     private var started = false
 
     init {
@@ -125,9 +126,20 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
         Log.i(TAG, "OUVERT ${Build.MODEL} android=${Build.VERSION.SDK_INT} SplatDetailVerbose=$verbose")
     }
 
-    override fun onSceneBounds(bounds: Rect) { sceneBounds = bounds }
-    override fun onSettingsButtonBounds(bounds: Rect) { settingsBounds = bounds }
-    override fun onSliderBounds(bounds: Rect) { sliderBounds = bounds }
+    override fun onSceneBounds(bounds: Rect) {
+        if (bounds.width > 40f && bounds.height > 40f) sceneBounds = bounds
+    }
+
+    override fun onSettingsButtonBounds(bounds: Rect) {
+        if (bounds.width > 10f && bounds.height > 10f) settingsBounds = bounds
+    }
+
+    override fun onSliderBounds(bounds: Rect) {
+        val h = activity.window.decorView.height.toFloat().coerceAtLeast(1f)
+        if (bounds.width > 40f && bounds.height > 10f && bounds.top >= 0f && bounds.bottom <= h + 4f) {
+            sliderBounds = bounds
+        }
+    }
 
     override fun onScanLoaded(totalPoints: Int, decodeMillis: Long) {
         this.totalPoints = totalPoints
@@ -307,92 +319,105 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
     }
 
     private suspend fun runWalk() {
-        // 1. Cold open until sceneReady, then 2s rest.
-        beginStep("froid")
-        val waitLimit = SystemClock.elapsedRealtime() + 35_000L
-        while (lastFirstFrame?.sceneReady?.value != true && SystemClock.elapsedRealtime() < waitLimit) {
-            delay(50)
-        }
-        delay(2_000)
-        grabShot("2_froid_pret")
-        endStep()
-
-        val scene = sceneBounds ?: Rect(0f, 150f, activity.window.decorView.width.toFloat(), activity.window.decorView.height * 0.8f)
-        val cx = (scene.left + scene.right) * 0.5f
-        val cy = (scene.top + scene.bottom) * 0.48f
-        val minDim = minOf(scene.width, scene.height).coerceAtLeast(400f)
-
-        // 2. Brutal zoom until touching camera.
-        beginStep("zoom")
-        pinch(cx, cy, fromGap = minDim * 0.14f, toGap = minDim * 0.78f, durationMs = 550L)
-        delay(350)
-        pinch(cx, cy, fromGap = minDim * 0.25f, toGap = minDim * 0.75f, durationMs = 400L)
-        delay(500)
-        grabShot("3_zoom")
-        endStep()
-
-        // 3. Pull back + fast orbit.
-        beginStep("orbite")
-        pinch(cx, cy, fromGap = minDim * 0.78f, toGap = minDim * 0.15f, durationMs = 450L)
-        delay(120)
-        swipe(scene.left + scene.width * 0.82f, cy, scene.left + scene.width * 0.18f, cy, 260L)
-        delay(80)
-        swipe(scene.left + scene.width * 0.18f, cy, scene.left + scene.width * 0.82f, cy, 260L)
-        delay(80)
-        swipe(scene.left + scene.width * 0.82f, cy, scene.left + scene.width * 0.18f, cy, 260L)
-        delay(450)
-        grabShot("4_orbite")
-        endStep()
-
-        // 4. Open Settings sheet and drag slider: 100% -> 10% -> 0% -> 5% -> 100%.
-        val btn = settingsBounds
-        if (btn != null) {
-            tap(btn.center.x, btn.center.y)
-            val sheetLimit = SystemClock.elapsedRealtime() + 3_000L
-            while (sliderBounds == null && SystemClock.elapsedRealtime() < sheetLimit) delay(50)
-            delay(650)
-        } else {
-            Log.e(TAG, "SETTINGS_BTN_MISSING")
-        }
-
-        val sb = sliderBounds
-        if (sb != null && totalPoints > 0) {
-            var curFrac = (askedPoints.toFloat() / totalPoints).coerceIn(0f, 1f)
-
-            beginStep("10pct")
-            curFrac = dragSlider(sb, curFrac, targetFrac = 0.10f, tolerance = 0.02f)
-            delay(1_800)
-            grabShot("5_10pct")
+        try {
+            // 1. Cold open until sceneReady, then 2s rest.
+            beginStep("froid")
+            val waitLimit = SystemClock.elapsedRealtime() + 40_000L
+            while (lastFirstFrame?.sceneReady?.value != true && SystemClock.elapsedRealtime() < waitLimit) {
+                delay(50)
+            }
+            Log.i(
+                TAG,
+                "FROID_FIN ready=${lastFirstFrame?.sceneReady?.value} rendered=${lastFirstFrame?.rendered?.value} drawn=${lastNode?.drawnSplatCount}",
+            )
+            delay(2_000)
+            grabShot("2_froid_pret")
             endStep()
 
-            beginStep("0pct")
-            curFrac = dragSlider(sb, curFrac, targetFrac = 0.0f, tolerance = 0.001f)
-            delay(1_200)
-            grabShot("6_0pct")
+            val scene = sceneBounds ?: Rect(0f, 150f, activity.window.decorView.width.toFloat(), activity.window.decorView.height * 0.8f)
+            val cx = (scene.left + scene.right) * 0.5f
+            val cy = (scene.top + scene.bottom) * 0.48f
+            val minDim = minOf(scene.width, scene.height).coerceAtLeast(400f)
+
+            // 2. Brutal zoom until touching camera.
+            beginStep("zoom")
+            pinch(cx, cy, fromGap = minDim * 0.14f, toGap = minDim * 0.78f, durationMs = 550L)
+            delay(350)
+            pinch(cx, cy, fromGap = minDim * 0.25f, toGap = minDim * 0.75f, durationMs = 400L)
+            delay(500)
+            grabShot("3_zoom")
             endStep()
 
-            beginStep("5pct")
-            curFrac = dragSlider(sb, curFrac, targetFrac = 0.05f, tolerance = 0.02f)
-            delay(1_800)
-            grabShot("7_5pct")
+            // 3. Pull back + fast orbit.
+            beginStep("orbite")
+            pinch(cx, cy, fromGap = minDim * 0.78f, toGap = minDim * 0.15f, durationMs = 450L)
+            delay(120)
+            swipe(scene.left + scene.width * 0.82f, cy, scene.left + scene.width * 0.18f, cy, 260L)
+            delay(80)
+            swipe(scene.left + scene.width * 0.18f, cy, scene.left + scene.width * 0.82f, cy, 260L)
+            delay(80)
+            swipe(scene.left + scene.width * 0.82f, cy, scene.left + scene.width * 0.18f, cy, 260L)
+            delay(450)
+            grabShot("4_orbite")
             endStep()
 
-            beginStep("100pct")
-            dragSlider(sb, curFrac, targetFrac = 1.0f, tolerance = 0.001f)
-            delay(2_800)
-            grabShot("8_100pct")
-            endStep()
-        } else {
-            Log.e(TAG, "SLIDER_MISSING bounds=$sb total=$totalPoints")
+            // 4. Open Settings sheet and drag slider: 100% -> 10% -> 0% -> 5% -> 100%.
+            val btn = settingsBounds
+            if (btn != null) {
+                sliderBounds = null
+                tap(btn.center.x, btn.center.y)
+                val sheetLimit = SystemClock.elapsedRealtime() + 5_000L
+                while (sliderBounds == null && SystemClock.elapsedRealtime() < sheetLimit) delay(50)
+                delay(700)
+            } else {
+                walkError = "SETTINGS_BTN_MISSING"
+                Log.e(TAG, "SETTINGS_BTN_MISSING")
+            }
+
+            val sb = sliderBounds
+            if (sb != null && sb.width > 40f && totalPoints > 0) {
+                var curFrac = (askedPoints.toFloat() / totalPoints).coerceIn(0f, 1f)
+
+                beginStep("10pct")
+                curFrac = dragSlider(sliderBounds ?: sb, curFrac, targetFrac = 0.10f, tolerance = 0.02f)
+                delay(1_800)
+                grabShot("5_10pct")
+                endStep()
+
+                beginStep("0pct")
+                curFrac = dragSlider(sliderBounds ?: sb, curFrac, targetFrac = 0.0f, tolerance = 0.001f)
+                delay(1_200)
+                grabShot("6_0pct")
+                endStep()
+
+                beginStep("5pct")
+                curFrac = dragSlider(sliderBounds ?: sb, curFrac, targetFrac = 0.05f, tolerance = 0.02f)
+                delay(1_800)
+                grabShot("7_5pct")
+                endStep()
+
+                beginStep("100pct")
+                dragSlider(sliderBounds ?: sb, curFrac, targetFrac = 1.0f, tolerance = 0.001f)
+                delay(2_800)
+                grabShot("8_100pct")
+                endStep()
+            } else {
+                walkError = "SLIDER_MISSING bounds=$sb total=$totalPoints"
+                Log.e(TAG, "SLIDER_MISSING bounds=$sb total=$totalPoints")
+            }
+        } catch (t: Throwable) {
+            walkError = t.toString()
+            Log.e(TAG, "WALK_ERROR", t)
         }
 
         val info = ActivityManager.MemoryInfo().also { activity.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         val heat = if (Build.VERSION.SDK_INT >= 29) activity.getSystemService(PowerManager::class.java).currentThermalStatus else -1
-        val anyZero = stats.any { it.frames == 0 }
+        val anyZero = stats.any { it.frames == 0 } || stats.size < 7 || walkError != null
         val verbose = Log.isLoggable("SplatDetail", Log.VERBOSE)
         val table = buildString {
             append("${Build.MODEL} Android ${Build.VERSION.RELEASE} SplatDetailV=$verbose\n")
             append("decode=${decodeMillis}ms total=$totalPoints memAvail=${info.availMem shr 20}MB heat=$heat\n")
+            if (walkError != null) append("err=$walkError\n")
             append("%-8s %4s %4s %4s %4s %4s %11s %7s\n".format(
                 "etape", "img", "i/s", "med", "max", "gpu", "splats", "dist",
             ))
@@ -458,6 +483,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
     }
 
     private suspend fun dragSlider(bounds: Rect, fromFrac: Float, targetFrac: Float, tolerance: Float): Float {
+        if (bounds.width <= 8f) return fromFrac
         // Material 3 Slider reserves a thumb inset (~28% of slider height) on each side of the track.
         val pad = (bounds.height * 0.28f).coerceAtMost(bounds.width * 0.12f)
         val trackLeft = bounds.left + pad

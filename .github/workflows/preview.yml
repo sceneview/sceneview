@@ -58,37 +58,22 @@ jobs:
           retention-days: 1
 
   rehearse:
-    name: Rehearse Robo scripts (Android 15 emulator)
+    name: Rehearse Robo scripts (emulator)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: .github
       - uses: actions/download-artifact@v7
         with:
           name: emu-apk
           path: emu-apk
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: ReactiveCircus/android-emulator-runner@v2
+      - uses: ./.github/actions/emulator
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          cores: 4
-          ram-size: 8192M
-          heap-size: 512M
-          emulator-boot-timeout: 900
-          disable-animations: true
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -no-metrics -gpu swangle_indirect -skin 1080x2400 -partition-size 4096
-          script: |
-            adb shell settings put global hide_error_dialogs 1
-            python3 -u .github/scripts/a05s-rehearse.py emu-apk/app-emu.apk captures
+          options: -gpu swangle_indirect -skin 1080x2400 -partition-size 4096
+          script: python3 -u .github/scripts/a05s-rehearse.py emu-apk/app-emu.apk captures
       - if: always()
         uses: actions/upload-artifact@v7
         with:
