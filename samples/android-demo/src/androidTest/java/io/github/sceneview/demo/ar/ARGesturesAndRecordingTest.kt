@@ -1,10 +1,8 @@
 package io.github.sceneview.demo.ar
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.media.Image
 import android.media.MediaMetadataRetriever
 import android.opengl.Matrix
 import android.os.Bundle
@@ -47,9 +45,9 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Pose
+import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
-import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.AutoPlacementNode
 import io.github.sceneview.ar.AutoPlacementResult
@@ -58,6 +56,7 @@ import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.recording.ARRecorder
 import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.ar.replay.withCameraResumeRefused
 import io.github.sceneview.capture.SceneRecorder
 import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.demo.demoPackage
@@ -75,6 +74,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -533,7 +534,6 @@ class ARGesturesAndRecordingTest {
         val file = start(if (atAnotherSize) anotherImageSize() else null)
         val size = imageSize()
         film()
-        assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
         val error = stop(file)
         if (atAnotherSize && error?.contains("did not restart") == true) {
             // ARCore now and then refuses the camera of an emulator after a change of image size,
@@ -548,40 +548,45 @@ class ARGesturesAndRecordingTest {
         assertEquals("The image size in the file", size, playBack(file))
     }
 
-    /** The app keeps an image open, so ARCore refuses the camera each time (#6109). */
+    /** A fatal resume failure after restoring the camera config must leave the take playable (#6109). */
     @Test
     fun takeWhoseCameraIsRefused_isKept_andTryAgainBringsTheCameraBack() {
         showCamera()
         val file = start(anotherImageSize())
         film()
-        val image = holdAnImage()
-        assertNotNull("The recorder says so", stop(file))
-        tryAgain()
-        onMain { image.close() }
+        // CPU images are optional even when the camera is recording. Fail at resume
+        // instead of trying to acquire an image from a frame after its callback.
+        withCameraResumeRefused(checkNotNull(live.session)) {
+            assertNotNull("The recorder reports the refusal", stop(file))
+            assertEquals(ARRecorder.State.ERROR, onMain { recorder.state })
+            tryAgain()
+        }
         playBack(file)
     }
 
     @Test
     fun takeCutByHome_isReturned_andPlaysBack() {
-        showCamera()
+        val paused = CountDownLatch(1)
+        showCamera(onSessionPaused = { paused.countDown() })
         val file = start(size = null)
-        awaitImages(6, "during the take")
-        device.pressHome()
-        SystemClock.sleep(6_000) // Android refuses to bring an app back within five seconds.
-        val away = live.images
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        while (live.images == away && SystemClock.uptimeMillis() < deadline) {
-            onMain { context.getSystemService(ActivityManager::class.java).appTasks.first().moveToFront() }
-            SystemClock.sleep(1_000)
-        }
+        // Six live images can span only 200 ms. Playback can finish before the
+        // renderer sees three of them. Record the same camera time as the other takes.
+        film()
+        val taskId = onMain { activity.taskId }
+        assertTrue("Home key delivered", device.pressHome())
+        assertTrue("Home must pause the AR session", paused.await(IMAGES_MILLIS, TimeUnit.MILLISECONDS))
+        assertEquals("Pause must end the native take", RecordingStatus.NONE, onMain { live.session!!.recordingStatus })
+        // Bring this task back from the shell. Android throttles app-initiated switches after Home.
+        device.executeShellCommand("am task focus $taskId")
         awaitImages(4, "back from the launcher")
-        stop(file)
+        assertEquals("Stop must still be available", ARRecorder.State.RECORDING, onMain { recorder.state })
+        assertNull(stop(file))
         awaitImages(4, "after stop()")
         playBack(file)
     }
 
     /** At ARCore's own default image size, the smallest: an emulator encodes 1080p too slowly. */
-    private fun showCamera() {
+    private fun showCamera(onSessionPaused: ((Session) -> Unit)? = null) {
         onMain {
             activity.setContent {
                 val clip = playback.value
@@ -592,6 +597,7 @@ class ARGesturesAndRecordingTest {
                         playbackDataset = clip,
                         sessionCameraConfig = null,
                         planeRenderer = false,
+                        onSessionPaused = onSessionPaused,
                         onSessionFailed = { live.failure = it.toString() },
                         onSessionUpdated = { session, frame ->
                             if (clip == null) recorder.recordFrame(session)
@@ -622,8 +628,18 @@ class ARGesturesAndRecordingTest {
     }
 
     private fun film() {
-        val until = SystemClock.uptimeMillis() + TAKE_MILLIS
-        while (SystemClock.uptimeMillis() < until) awaitImages(1, "during the take")
+        val start = live.images
+        awaitImages(1, "at the start of the take")
+        val until = live.timestamp + TimeUnit.MILLISECONDS.toNanos(TAKE_MILLIS)
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        while (live.images - start < 6 || live.timestamp < until) {
+            check(SystemClock.uptimeMillis() < deadline) {
+                "Camera stalled after ${live.images - start} images during the take: ${live.failure}"
+            }
+            SystemClock.sleep(10)
+        }
+        assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
+        assertEquals("ARCore is recording", RecordingStatus.OK, onMain { live.session!!.recordingStatus })
     }
 
     /** Returns what the recorder complains about. */
@@ -653,27 +669,13 @@ class ARGesturesAndRecordingTest {
         awaitImages(8, "after \"$label\"", replaced = refused)
     }
 
-    private fun holdAnImage(): Image {
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        while (SystemClock.uptimeMillis() < deadline) {
-            onMain {
-                try {
-                    live.frame?.acquireCameraImage()
-                } catch (_: NotYetAvailableException) {
-                    null
-                }
-            }?.let { return it }
-            SystemClock.sleep(50)
-        }
-        throw AssertionError("No camera image to hold")
-    }
-
     /** The file opens, and ARCore replays it to its end. Returns the image size it holds. */
     private fun playBack(file: File): Size {
         val size = MediaMetadataRetriever().run {
             try {
                 setDataSource(file.path) // Throws on an MP4 whose end was never written.
                 fun number(key: Int) = checkNotNull(extractMetadata(key)) { "No video in the file" }.toInt()
+                Log.i(TAG, "Recorded ${extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)} ms before playback")
                 Size(
                     number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
                     number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
@@ -700,7 +702,7 @@ class ARGesturesAndRecordingTest {
     private class LiveView {
         @Volatile var session: Session? = null
             private set
-        @Volatile var frame: Frame? = null
+        @Volatile var timestamp = 0L
             private set
 
         /** Distinct camera images of [session]: a frozen camera repeats the last one. */
@@ -711,7 +713,6 @@ class ARGesturesAndRecordingTest {
         @Volatile var failure: String? = null
         var camera = Position()
             private set
-        private var timestamp = 0L
         private val viewProjection = FloatArray(16)
 
         fun onFrame(session: Session, frame: Frame) {
@@ -720,7 +721,6 @@ class ARGesturesAndRecordingTest {
                 timestamp = 0L
                 this.session = session
             }
-            this.frame = frame
             isTracking = frame.camera.trackingState == TrackingState.TRACKING
             camera = frame.camera.pose.run { Position(tx(), ty(), tz()) }
             val view = FloatArray(16).also { frame.camera.getViewMatrix(it, 0) }
