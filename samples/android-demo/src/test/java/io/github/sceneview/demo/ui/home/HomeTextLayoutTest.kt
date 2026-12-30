@@ -35,7 +35,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -57,6 +57,7 @@ import io.github.sceneview.demo.demos.viewerModelBand
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -285,8 +286,18 @@ class HomeTextLayoutTest {
     fun smallFrenchRailAtMaximumTextInDarkTheme() = checkLargeFrenchRail()
 
     private fun checkLargeFrenchRail() {
-        val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        // Contrast needs the final pictures. A cache entry can appear before the card
+        // receives it, and PixelCopy redraws the whole row, including its neighbours.
+        runBlocking {
+            for (demo in catalogue.demos) {
+                DemoPreviews.bitmap(resources, checkNotNull(DemoPreviews.resourceFor(demo.id, dark)))
+            }
+        }
+        setRail(catalogue) { 2f }
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
         val exploreLayout = rule.onNodeWithText(explore, useUnmergedTree = true).textLayout()
         assertEquals(1, exploreLayout.lineCount)
@@ -298,12 +309,6 @@ class HomeTextLayoutTest {
             val title = railLabels(demo.id).assertCountEquals(1)[0]
                 .assertTextEquals(resources.getString(demo.titleRes)).assertTextFits(maxLines = 2)
             if (demo.id == "product-page" || demo.id == "rolling-balls") {
-                // Wait for the shipped image, including its fade from the placeholder.
-                val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                    Configuration.UI_MODE_NIGHT_YES
-                val preview = checkNotNull(DemoPreviews.resourceFor(demo.id, dark))
-                rule.waitUntil { DemoPreviews.cachedBitmap(preview) != null }
-                rule.mainClock.advanceTimeBy(500)
                 // Sample the background at the top of the first line, above the glyphs.
                 val pixels = card.captureToImage().toPixelMap()
                 val y = (title.fetchSemanticsNode().boundsInRoot.top -
@@ -330,8 +335,10 @@ class HomeTextLayoutTest {
         useUnmergedTree = true,
     )
 
-    private fun setRail(scale: () -> Float): HomeDemoCatalogue {
-        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+    private fun setRail(
+        catalogue: HomeDemoCatalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false)),
+        scale: () -> Float,
+    ): HomeDemoCatalogue {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale())) {
                 SceneViewDemoTheme(dynamicColor = false) {

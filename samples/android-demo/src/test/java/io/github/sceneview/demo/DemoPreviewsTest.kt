@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
@@ -115,12 +115,11 @@ class DemoPreviewsTest {
             pixels(observed.first()!!),
         )
         decodeGate!!.countDown()
-        composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-            DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun"))) != null
-        }
+        // The IO worker caches the bitmap before produceState publishes it. An unrelated
+        // recomposition can still give us the placeholder. Only the picture has a size.
         composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
             composeRule.mainClock.advanceTimeByFrame()
-            observed.size > 1
+            observed.last()!!.intrinsicSize != Size.Unspecified
         }
         val expected = pixels(
             BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun")))!!),
@@ -182,10 +181,10 @@ class DemoPreviewsTest {
         assertNull(DemoPreviews.cachedBitmap(dark))
         assertEquals(expected, pixels(observed.last()))
 
-        val beforeDecode = observed.size
+        val beforeDecode = observed.last()
         gate.countDown()
         composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-            DemoPreviews.cachedBitmap(dark) != null && observed.size > beforeDecode
+            observed.last() !== beforeDecode
         }
         val replacement = requireNotNull(DemoPreviews.cachedBitmap(dark))
         assertEquals(pixels(BitmapPainter(replacement)), pixels(observed.last()))

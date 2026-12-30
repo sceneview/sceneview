@@ -60,6 +60,7 @@ class CosmosMotionControlsTest {
     }
 
     @Test
+    @Config(sdk = [35]) // Avoid API 34's lazy Parcel race in StateRestorationTester.
     fun galaxyRestoresDefaultAutoplayWhenMotionReturnsButKeepsAnExplicitPause() {
         val restoration = StateRestorationTester(composeRule)
         var motionEnabled = false
@@ -88,6 +89,7 @@ class CosmosMotionControlsTest {
     }
 
     @Test
+    @Config(sdk = [35])
     fun restoringGalaxyWithMotionOffHoldsTheVoyageWithoutClearingAutoplay() {
         val restoration = StateRestorationTester(composeRule)
         var motionEnabled = true
