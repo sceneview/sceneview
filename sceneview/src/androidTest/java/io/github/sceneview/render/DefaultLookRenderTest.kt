@@ -734,24 +734,44 @@ class DefaultLookRenderTest {
     @Test
     fun a_scan_given_a_size_stands_on_the_ground_with_the_rest() {
         StageScreen(dark = false).use { screen ->
+            var cube: Node? = null
+            var scan: Node? = null
+            val first = CompletableFuture<Boolean>()
             val shot = screen.shoot("default_look_scan") { loaded ->
+                val count = shown(loaded)
                 SceneView(
                     Modifier.fillMaxSize(),
-                    onFrame = shown(loaded),
+                    onFrame = {
+                        if (!first.isDone) {
+                            val scene = cube?.attachedScene
+                            first.complete(
+                                scene != null && scene === scan?.attachedScene &&
+                                    scene === cube?.collisionSystem?.view?.scene
+                            )
+                        }
+                        count(it)
+                    },
                     stage = SceneStage.Studio
                 ) {
                     LaunchedEffect(Unit) { loaded.incrementAndGet() }
                     // Held in the air on the left: the ground is under the foot of the scan.
-                    CubeNode(size = Size(0.4f), position = Position(x = -0.9f, y = 0.7f))
+                    CubeNode(
+                        size = Size(0.4f), position = Position(x = -0.9f, y = 0.7f),
+                        apply = { cube = this },
+                    )
                     SplatNode(
                         splatCloud = remember { vase() },
                         scaleToUnits = 1f,
                         centerOrigin = Position(0f, -1f, 0f),
                         position = Position(x = 0.5f),
-                        apply = { adaptiveDetail = false },
+                        apply = {
+                            scan = this
+                            adaptiveDetail = false
+                        },
                     )
                 }
             }
+            screen.assertPicture("default_look_scan", shot, first.getNow(false)) { cube?.collisionSystem?.view }
             val shaded = shadowColumns(shot)
             val underTheScan = (shot.width / 2 until shot.width).count { shaded[it] }
             assertTrue(

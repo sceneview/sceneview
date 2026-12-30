@@ -104,7 +104,15 @@ class ReplacedCameraRenderTest {
     @Test
     fun the_example_of_the_migration_guide_shows_what_the_scene_showed() {
         StageScreen(dark = false).use { screen ->
-            val free = screen.shoot("guide_free_default") { Orbited(it) }
+            val first = AtomicInteger(-1)
+            val free = screen.shoot("guide_free_default") { loaded ->
+                val count = shown(loaded)
+                Orbited(loaded, onFrame = {
+                    if (first.get() < 0) first.set(cameras[0].view?.scene?.renderableCount ?: 0)
+                    count(it)
+                })
+            }
+            screen.assertPicture("guide_free_default", free, first.get() > 0) { cameras[0].view }
             val film = screen.shoot("guide_film_alone") { loaded ->
                 val engine = rememberEngine()
                 SceneView(
@@ -195,10 +203,10 @@ class ReplacedCameraRenderTest {
         StageScreen(dark = false).use { screen ->
             second = true
             val placed: CameraNode.() -> Unit = { focalLength = 50.0 }
-            screen.shoot("moving_second_from_the_start") { Orbited(it, STAGE, joined = true, placed) }
+            screen.shoot("moving_second_from_the_start") { Orbited(it, STAGE, joined = true, placed = placed) }
             val framed = eye(1)
             second = false
-            screen.shoot("moving_first") { Orbited(it, STAGE, joined = true, placed) }
+            screen.shoot("moving_first") { Orbited(it, STAGE, joined = true, placed = placed) }
             screen.touch(MotionEvent.ACTION_DOWN, 0.5f to 0.5f)
             screen.drag(listOf(0.5f to 0.5f), dx = 0.06f)
             second = true
@@ -342,6 +350,7 @@ class ReplacedCameraRenderTest {
     private fun Orbited(
         loaded: AtomicInteger,
         stage: SceneStage = SceneStage.None,
+        onFrame: (Long) -> Unit = shown(loaded),
         joined: Boolean = false,
         placed: CameraNode.() -> Unit = { fromTheLeft() },
     ) {
@@ -353,7 +362,7 @@ class ReplacedCameraRenderTest {
             engine = engine,
             cameraNode = cameras[if (second) 1 else 0],
             cameraState = state,
-            onFrame = shown(loaded),
+            onFrame = onFrame,
             stage = stage,
         ) {
             Bar(loaded)

@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.View
+import io.github.sceneview.RenderedFrames
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -155,6 +157,54 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
             previous = next
         }
         return previous
+    }
+
+    /**
+     * The two opening scenes have a subject against a flat background. System icons and the
+     * gesture bar can be the only marks on an edge-to-edge screen. Check the original capture
+     * before leaving the scene. Later pictures only explain a failure and can never pass it.
+     */
+    fun assertPicture(name: String, shot: Bitmap, contentOnFirstSubmit: Boolean, view: () -> View?) {
+        fun hasSubject(image: Bitmap): Boolean {
+            val background = image.getPixel(image.width / 8, image.height / 4)
+            for (y in image.height / 4 until image.height * 3 / 4 step 8) {
+                for (x in image.width / 10 until image.width * 9 / 10 step 8) {
+                    if (distance(image.getPixel(x, y), background) > 12) return true
+                }
+            }
+            return false
+        }
+        if (hasSubject(shot)) {
+            if (!contentOnFirstSubmit) throw AssertionError("$name missed content on the first submission")
+            return
+        }
+
+        fun state(): String {
+            var result = "no view"
+            instrumentation.runOnMainSync {
+                val current = view() ?: return@runOnMainSync
+                val frames = RenderedFrames.of(current)
+                result = "objects=${current.scene?.renderableCount} submitted=${frames?.submitted} " +
+                    "refused=${frames?.refused} busy=${frames?.isGpuBehind}"
+            }
+            return result
+        }
+        val start = SystemClock.elapsedRealtime()
+        val before = state()
+        var later: Bitmap
+        var visible: Boolean
+        do {
+            Thread.sleep(250)
+            later = capture()
+            visible = hasSubject(later)
+        } while (!visible && SystemClock.elapsedRealtime() - start < 10_000)
+        val elapsed = SystemClock.elapsedRealtime() - start
+        val outcome = if (visible) "visible" else "still empty"
+        val after = state()
+        GoldenImageComparator().saveToDisk(later, "${name}_later")
+        throw AssertionError(
+            "$name empty (first content=$contentOnFirstSubmit, $before), $outcome after +${elapsed}ms ($after)"
+        )
     }
 
     override fun close() {
