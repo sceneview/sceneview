@@ -139,6 +139,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
@@ -2532,12 +2533,19 @@ private fun BoxScope.DemoDock(
         // every other floating element (WCAG 1.4.11, 3:1).
         val dockShape = RoundedCornerShape(SceneViewTokens.Radius.full)
         val chrome = LocalStageChrome.current
+        val walkQa = LocalSplatWalkQa.current
         val buttons: @Composable () -> Unit = {
             items.forEach { item ->
                 DockIconButton(
                     item = item,
                     modifier = if (item === controlsItem) {
-                        Modifier.testTag(DemoScaffoldTestTags.SETTINGS_FAB)
+                        Modifier
+                            .testTag(DemoScaffoldTestTags.SETTINGS_FAB)
+                            .then(
+                                if (walkQa != null) {
+                                    Modifier.onGloballyPositioned { walkQa.onSettingsButtonBounds(it.boundsInWindow()) }
+                                } else Modifier
+                            )
                     } else Modifier,
                 )
             }

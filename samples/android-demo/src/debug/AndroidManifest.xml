@@ -79,5 +79,19 @@
             android:name=".AutoFitQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Galaxy A05s 4.89 QA: adaptive quality & scan interaction. -->
+        <activity
+            android:name=".AdaptiveQaActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Galaxy A05s 4.89 QA: Canyon Flight day/night cadence, first frame & memory. -->
+        <activity
+            android:name=".CanyonQaActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.SceneViewDemo" />
     </application>
 </manifest>

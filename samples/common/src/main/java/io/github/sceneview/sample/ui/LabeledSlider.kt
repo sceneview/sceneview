@@ -62,6 +62,7 @@ fun LabeledSlider(
     unit: String? = null,
     valueText: String? = null,
     onValueChangeFinished: (() -> Unit)? = null,
+    sliderModifier: Modifier = Modifier,
 ) {
     val rendered = valueText ?: formatSliderValue(value, decimals, unit)
     // The track is the control's one node to a screen reader, and it keeps everything [StudioSlider]
@@ -99,7 +100,7 @@ fun LabeledSlider(
         StudioSlider(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.semantics {
+            modifier = sliderModifier.semantics {
                 contentDescription = label
                 stateDescription = rendered
             },

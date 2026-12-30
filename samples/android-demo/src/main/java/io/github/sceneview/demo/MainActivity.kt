@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
     private var pendingOpenedTicket = 0
 
     private var donationPreview by mutableStateOf<PlayDonationState?>(null)
+    private var qaSplatWalkHook by mutableStateOf<SplatWalkQaHook?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme (Theme.SceneViewDemo.Starting) for
@@ -267,6 +268,13 @@ class MainActivity : ComponentActivity() {
         openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
         if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
         configureReplay(intent)
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("qa_splat_walk", false) == true) {
+            qaSplatWalkHook = runCatching {
+                Class.forName("io.github.sceneview.demo.SplatWalkQaFactory")
+                    .getMethod("create", ComponentActivity::class.java)
+                    .invoke(null, this) as? SplatWalkQaHook
+            }.getOrNull()
+        }
         setContent {
             SceneViewDemoTheme {
                 // The only writer of the status-bar icon appearance: screens request light
@@ -280,8 +288,12 @@ class MainActivity : ComponentActivity() {
                         LocalAdaptiveSavings provides quality.savings,
                         LocalARSessionProbe provides DemoSettings.arSessionProbe,
                         LocalSupportPreview provides donationPreview,
+                        LocalSplatWalkQa provides qaSplatWalkHook,
                     ) {
-                        SceneViewDemoApp(activity = this)
+                        Box(Modifier.fillMaxSize()) {
+                            SceneViewDemoApp(activity = this@MainActivity)
+                            qaSplatWalkHook?.Overlay()
+                        }
                     }
                 }
             }
