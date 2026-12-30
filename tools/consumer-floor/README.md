@@ -14,3 +14,7 @@ gradle :app:assembleDebug -Psv=4.34.0 -Pagp=8.9.1 -Pkotlin=2.3.20 -Psdk=36 -Pjvm
 
 On AGP 9, add `-Pandroid.builtInKotlin=false -Pandroid.newDsl=false`. The defaults in
 `gradle.properties` are the top row of the matrix.
+
+The release build is minified, with the R8 rules our libraries carry (`consumer-rules.pro`) and none of its
+own. It opens a 3D scene and an AR scene that go through what Filament's native code finds by name:
+`gh workflow run nightly-ci.yml --ref <branch> -f part=minified` runs both on an emulator.
