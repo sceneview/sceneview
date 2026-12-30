@@ -141,6 +141,14 @@ internal class SplatDetailGovernor(
         return true
     }
 
+    /** Roll back an unaffordable raise. Keep timing pixels and slow frames. */
+    fun onMemoryLimit(count: Int) {
+        if (drawn == budget && count >= budget) return
+        splats.own = count.coerceIn(floor, budget).toDouble()
+        trial = null
+        judgeAgain(watching = true)
+    }
+
     /**
      * Call on each frame-loop tick: whether the backend should be sampled on this one. Opens a
      * new judgment when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
@@ -327,7 +335,6 @@ internal class SplatDetailGovernor(
     private class Amount(start: Double, var least: Double, val most: Double) {
         /** What the GPU was found to sustain, which may be less than the [least] to draw now. */
         var own = start
-            private set
         val value get() = max(own, least)
 
         /** Raised alone, it cost time: [TRIES] of them, and it is not tried again. */
@@ -461,6 +468,7 @@ internal class BackendLatencyProbe<F : Any>(
 ) {
     private var fence: F? = null
     private var armedAt = 0L
+    private var skipped = false
     private var overdueReported = false
     private var lastPollAt = NEVER
 
@@ -479,21 +487,23 @@ internal class BackendLatencyProbe<F : Any>(
             arm(nowNanos)
             return NO_SAMPLE
         }
-        // The frame loop ticks even under a presentation cap. Start timing at the first
-        // attempt, including a refusal, and keep timing until the GPU catches up.
         if (waitingForFrame(held)) {
-            armedAt = nowNanos
+            skipped = true
             return NO_SAMPLE
         }
+        // Filament tells us about frame N only after N+1. If N already finished during a
+        // cap, its cost is unknown. Grow at most a quarter. If still busy, time it in full.
+        val elapsed = nowNanos - armedAt
+        val latency = if (skipped) min(elapsed, SplatDetailGovernor.STEADY_NANOS) else elapsed
+        skipped = false
         return when (isReached(held)) {
             true -> {
-                val latency = nowNanos - armedAt
                 val alreadyReported = overdueReported
                 drop()
                 arm(nowNanos)
                 if (alreadyReported) NO_SAMPLE else latency
             }
-            false -> if (!overdueReported && nowNanos - armedAt >= OVERDUE_NANOS) {
+            false -> if (!overdueReported && elapsed >= OVERDUE_NANOS) {
                 overdueReported = true
                 OVERDUE_NANOS
             } else {
@@ -516,6 +526,7 @@ internal class BackendLatencyProbe<F : Any>(
     private fun drop() {
         fence?.let { runCatching { destroyFence(it) } }
         fence = null
+        skipped = false
         overdueReported = false
     }
 

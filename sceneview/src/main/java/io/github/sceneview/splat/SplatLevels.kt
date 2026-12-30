@@ -19,7 +19,7 @@ internal class SplatLevel(
     /** `true` for the cloud's own splats: the order leaves out the ones that are not shown. */
     val isWhole: Boolean,
     private val budget: Int,
-    private val shown: BooleanArray?,
+    val shown: BooleanArray?,
     texels: SplatTexels,
 ) {
     private var texels: SplatTexels? = texels
@@ -55,8 +55,7 @@ internal class SplatLevels(
     private val cloud: SplatCloud,
     private val textureSize: Int,
     private val headroom: () -> Long = {
-        val heap = Runtime.getRuntime()
-        splatHeapHeadroom(heap.maxMemory(), heap.totalMemory(), heap.freeMemory())
+        with(Runtime.getRuntime()) { splatHeapHeadroom(maxMemory(), totalMemory(), freeMemory()) }
     },
 ) {
 
@@ -66,22 +65,15 @@ internal class SplatLevels(
      */
     private var tree: SplatTree? = null
 
-    /**
-     * The heap already includes the source, sort scratch, displayed level and pending uploads.
-     * Reserve a quarter of what remains, as when decoding. Count even direct buffers here:
-     * three four-channel attributes and the order, padded to rows, plus the identity indices.
-     */
+    // Reserve room for the identity indices, three RGBA buffers and the order, padded to rows.
     private fun fits(count: Int, extraBytes: Long): Boolean {
         val texels = textureSize.toLong() * SplatBuffers.rows(count, textureSize)
         val bytes = extraBytes + 4L * count + 52L * texels
         return bytes <= splatDecodeBudget(headroom(), 0)
     }
 
-    /** The cloud's own splats, or null if even packing them would leave too little room. */
-    fun whole(): SplatLevel? {
-        if (!fits(cloud.count, 0)) return null
-        return SplatLevel(cloud, isWhole = true, cloud.count, shown = null, SplatTexels(cloud, textureSize))
-    }
+    fun whole(): SplatLevel? = if (!fits(cloud.count, 0)) null else
+        SplatLevel(cloud, isWhole = true, cloud.count, shown = null, SplatTexels(cloud, textureSize))
 
     /**
      * The level that draws the splats [shown] keeps with at most [budget] of them, which is [last]
@@ -89,12 +81,10 @@ internal class SplatLevels(
      *
      * @param keys Scratch of at least `cloud.count` longs.
      */
-    fun of(
-        budget: Int, shown: BooleanArray?, last: SplatLevel?, keys: LongArray, retainedWhole: SplatLevel? = null,
-    ): SplatLevel? {
+    fun of(budget: Int, shown: BooleanArray?, last: SplatLevel?, keys: LongArray): SplatLevel? {
         if (last != null && last.isMergedFor(budget, shown)) return last
         if (budget >= cloud.count || (shown != null && budget >= countShown(shown))) {
-            return retainedWhole ?: last?.takeIf { it.isWhole } ?: whole()
+            return last?.takeIf { it.isWhole } ?: whole()
         }
         // First build: order, errors and splits. Each merge needs range flags, a filtered
         // merge also needs three index arrays and useful splits. The result has 14 floats.
@@ -105,6 +95,11 @@ internal class SplatLevels(
         val merged = tree.merge(budget, shown)
         return SplatLevel(merged, isWhole = false, budget, shown, SplatTexels(merged, textureSize))
     }
+
+    /** No previous picture to keep. Try smaller merges down to a single splat. */
+    fun first(wanted: Int, shown: BooleanArray?, keys: LongArray): SplatLevel? =
+        generateSequence(minOf(wanted / 2, SplatDetailGovernor.START_BUDGET)) { it / 2 }
+            .takeWhile { it > 0 }.firstNotNullOfOrNull { of(it, shown, null, keys) }
 
     private fun countShown(shown: BooleanArray): Int {
         var count = 0

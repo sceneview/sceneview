@@ -309,31 +309,20 @@ class SplatTreeTest {
     }
 
     @Test
-    fun `a slider change must fit alongside the displayed cloud and the upload buffers`() {
-        var available = 200_000L
-        val levels = SplatLevels(wall(40), 40) { available }
-        val displayed = checkNotNull(levels.of(700, null, null, keys))
-        displayed.takeTexels()
-
-        // The new float arrays alone would fit. The packed textures and order would not.
-        available = 100_000L
-        assertNull(levels.of(950, null, displayed, keys))
-        assertSame(displayed, levels.of(700, null, displayed, keys))
-        available = 200_000L
-        assertEquals(950, levels.of(950, null, displayed, keys)?.splats?.count)
-    }
-
-    @Test
-    fun `the first tree and a filter need scratch even at low detail`() {
+    fun `the heap must fit the tree, filter scratch and packed rows alongside the displayed level`() {
         var available = 20_000L
         val levels = SplatLevels(wall(40), 40) { available }
         assertNull(levels.of(10, null, null, keys))
         assertNull(levels.whole())
-        available = 50_000L
-        val first = checkNotNull(levels.of(10, null, null, keys))
+        available = 200_000L
+        val displayed = checkNotNull(levels.of(700, null, null, keys))
+        displayed.takeTexels()
+        available = 100_000L // The float arrays alone would fit.
+        assertNull(levels.of(950, null, displayed, keys))
+        assertSame(displayed, levels.of(700, null, displayed, keys))
         available = 20_000L
-        assertNull(levels.of(20, BooleanArray(1600) { it % 2 == 0 }, first, keys))
-        assertNotNull(levels.of(20, null, first, keys))
+        assertNull(levels.of(20, BooleanArray(1600) { it % 2 == 0 }, displayed, keys))
+        assertNotNull(levels.of(20, null, displayed, keys))
     }
 
     @Test

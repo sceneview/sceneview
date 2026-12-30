@@ -1,12 +1,13 @@
 package io.github.sceneview.node
 
+import android.os.Looper
 import com.google.android.filament.Camera
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
-import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.FrameRateGate
+import io.github.sceneview.HotspotPresentationTest
 import io.github.sceneview.RenderedFrames
 import io.github.sceneview.SceneFrameDispatch
 import io.github.sceneview.SplatNodeSizeTest
@@ -17,15 +18,14 @@ import io.github.sceneview.loaders.UncaughtExceptions
 import io.github.sceneview.loaders.pumpMainLooperUntil
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.TextNodeTextureUpdateTest.Gpu
-import io.github.sceneview.splat.BackendLatencyProbe
 import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.splat.SplatDetailGovernor
+import io.github.sceneview.splat.SplatLevel
 import io.github.sceneview.splat.SplatLevels
 import io.github.sceneview.splat.SplatOrderUpload
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -33,11 +33,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 /** What a [SplatNode] uploads fits the textures it made, and its materials read those. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +56,7 @@ import org.robolectric.util.ReflectionHelpers
         TextNodeTextureUpdateTest.GpuEntities::class,
         SplatNodeSizeTest.KeptTransforms::class,
         ModelCameraTest.Lens::class,
+        HotspotPresentationTest.Frames::class,
     ]
 )
 class SplatNodeTexturesTest {
@@ -75,18 +78,10 @@ class SplatNodeTexturesTest {
     private fun assertDrawsAll(node: SplatNode) {
         val count = node.splatCloud.count
         assertEquals(count, node.drawnSplatCount)
-        val textures = mapOf(
-            "splatPositionScale" to node.positionScaleTexture,
-            "splatColorOpacity" to node.colorOpacityTexture,
-            "splatRotationScale" to node.rotationScaleTexture,
-            "splatOrder" to node.orderTexture,
-        )
-        for ((name, texture) in textures) {
-            val state = Gpu.textures.getValue(texture.nativeObject)
+        for (name in listOf("splatPositionScale", "splatColorOpacity", "splatRotationScale", "splatOrder")) {
+            val bound = node.materialInstances.map { Gpu.textureBindings.getValue(it.nativeObject to name).texture }
+            val state = Gpu.textures.getValue(bound.distinct().single())
             assertTrue("$name of $count splats: ${state.rowsWritten} rows", state.rowsWritten * state.width >= count)
-            node.materialInstances.forEach {
-                assertEquals(name, texture.nativeObject, Gpu.textureBindings.getValue(it.nativeObject to name).texture)
-            }
         }
     }
 
@@ -113,69 +108,107 @@ class SplatNodeTexturesTest {
         val levels = SplatLevels(splatCloud, textureSize)
         val level = checkNotNull(levels.of(count, null, null, LongArray(splatCloud.count)))
         val order = SplatBuffers.packOrder(IntArray(count) { it }, count, textureSize)
-        val upload = SplatOrderUpload(order, count, level = level)
+        val upload = SplatOrderUpload(order, count, detailBudget = count, level = level)
+        ReflectionHelpers.setField(this, "level", level)
         SplatNode::class.java.getDeclaredMethod("uploadOrder", SplatOrderUpload::class.java, Function0::class.java)
             .apply { isAccessible = true }.invoke(this, upload, {})
     }
 
-    @Test
-    fun `textures cached by a material survive detail changes until the node is destroyed`() {
-        val node = SplatNode(materialLoader, cloud(8_000))
-        fun textures() = listOf(
-            node.positionScaleTexture, node.colorOpacityTexture, node.rotationScaleTexture, node.orderTexture,
-        )
-        val cached = textures()
-        val heights = cached.map { it.getHeight(0) }
-        val queue = EngineDestroyQueue.of(node.engine)
-        for (count in listOf(4_000, 2_000, 8_000)) {
-            node.splatCount = count
-            ReflectionHelpers.setField(node, "ownFrames", count.toLong())
-            node.land(count)
-            repeat(EngineDestroyQueue.GRACE_FRAMES) { queue.drain() }
-            assertEquals(heights, cached.map { it.getHeight(0) })
-            cached.zip(textures()).forEach { (before, after) -> assertSame(before, after) }
-            assertEquals(count, node.drawnSplatCount)
-        }
-        node.destroy()
-        repeat(EngineDestroyQueue.GRACE_FRAMES) { queue.drain() }
-        cached.forEach { assertThrows(IllegalStateException::class.java) { it.getHeight(0) } }
+    private fun SplatNode.sort(time: Long = 1L, headroom: () -> Long) {
+        ReflectionHelpers.setField(this, "levels", SplatLevels(splatCloud, textureSize, headroom))
+        onFrame(time)
+        pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(this, "sortJob")?.isActive != true }
+        uncaught.assertNone()
     }
 
     @Test
-    fun `only an external reader needs full textures before the first sort`() {
-        val node = SplatNode(materialLoader, cloud(40_000))
-        assertTrue(Gpu.textures.values.all { it.height < node.textureSize && it.rowsWritten == 0 })
-        val cached = node.positionScaleTexture
-        assertEquals(node.textureSize, Gpu.textures.getValue(cached.nativeObject).rowsWritten)
+    fun `the first sort retries without a camera move and starts smaller if necessary`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+        node.sort { 0 }
+        assertFalse(node.isFrameActive)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        node.sort(2_000_000_000L) { 1_500_000 }
+        assertEquals(4_096, node.drawnSplatCount)
+        node.destroy()
+    }
+
+    @Test
+    fun `even when a smaller merge cannot fit the camera gets a new order with the lower count`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
         node.land(8_192)
-        assertEquals(8_192, node.drawnSplatCount)
-        node.land(40_000)
-        assertSame(cached, node.positionScaleTexture)
-        assertDrawsAll(node)
+        node.adaptiveDetail = false
+        val key = node.materialInstances.first().nativeObject to "splatOrder"
+        val first = Gpu.textureBindings.getValue(key).texture
+        node.splatCount = 2_000
+        node.cameraPositionProvider = { Position(200_000f) }
+        node.sort { 0 }
+        assertEquals(2_000, node.drawnSplatCount)
+        assertTrue(first != Gpu.textureBindings.getValue(key).texture)
         node.destroy()
     }
 
-    @Test
-    fun `a failed allocation on the sort worker keeps the last picture and lets the scene park`() {
-        val node = SplatNode(materialLoader, cloud(40_000), cameraPositionProvider = { Position(0f) })
-        try {
-            node.onFrame(1L)
-            pumpMainLooperUntil { node.drawnSplatCount > 0 }
-            assertEquals(8_192, node.drawnSplatCount)
-            val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
-            repeat(3) { detail.onSample(16_000_000L, true, it * 16_000_000L) }
-            assertEquals(32_768, detail.budget)
-            val pressure = SplatLevels(node.splatCloud, node.textureSize) { throw OutOfMemoryError() }
-            ReflectionHelpers.setField(node, "levels", pressure)
-            node.splatCount = 35_000
-            node.onFrame(2L)
-            pumpMainLooperUntil { !node.isFrameActive }
-            uncaught.assertNone()
+    // Filament reports frame N only after N+1. The first frame can still be busy by then.
+    private fun capped(
+        firstMs: Int, periodMs: Int = 200, refuse: Boolean = false, pressure: (() -> Long)? = null,
+    ): Int {
+        val node = SplatNode(materialLoader, cloud(60_000))
+        val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
+        fun grow() = repeat(3) { detail.onSample(16_000_000L, true, 0) }
+        detail.onDrawn(detail.budget)
+        grow()
+        node.land(detail.budget)
+        if (pressure != null) {
+            grow()
+            node.cameraPositionProvider = { Position(0f) }
+            node.sort(headroom = pressure)
             assertFalse(node.isFrameActive)
-            assertEquals(8_192, node.drawnSplatCount)
-        } finally {
-            node.destroy()
+            assertEquals(32_768, node.drawnSplatCount)
+            assertEquals(32_768, detail.budget)
+            node.cameraPositionProvider = null
+            if (firstMs <= periodMs) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         }
+        ReflectionHelpers.setField(node, "wantedPixels", 10_000_000.0)
+        val view = View.wrap(1L)
+        node.collisionSystem = CollisionSystem(view)
+        val renderer = Renderer.wrap(1L, node.engine)
+        val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        val frames = RenderedFrames(renderer)
+        RenderedFrames.register(view, frames)
+        var done = 0
+        repeat(3) { i ->
+            val start = 2_000 + i * periodMs
+            node.onFrame(start * 1_000_000L)
+            if (refuse && i > 0) frames.refused++ else frames.submitted++
+            for (ms in 17 until periodMs step 17) {
+                if (refuse && i > 0 && ms == 34) frames.submitted++
+                gpu.behind = done > start + ms
+                node.onFrame((start + ms) * 1_000_000L)
+            }
+            done = maxOf(start, done) + if (i == 0) firstMs else periodMs
+        }
+        if (firstMs > periodMs) assertTrue(detail.pixelBudget < SplatDetailGovernor.START_PIXELS)
+        if (pressure != null) {
+            node.cameraPositionProvider = { Position(0f) }
+            node.sort(5_000_000_000L) { 10_000_000 }
+            assertEquals(detail.budget, ReflectionHelpers.getField<SplatLevel>(node, "level").splats.count)
+        }
+        RenderedFrames.unregister(view, frames)
+        node.destroy()
+        return detail.budget
+    }
+
+    @Test
+    fun `a cap allows cautious growth and a busy GPU still costs detail before a refusal`() {
+        assertEquals(40_960, capped(180))
+        assertEquals(40_960, capped(16, periodMs = 500))
+        assertTrue(capped(320) < 32_768)
+        assertTrue(capped(16, refuse = true) < 32_768)
+    }
+
+    @Test
+    fun `an unaffordable raise allows cuts and later growth`() {
+        assertTrue(capped(320) { throw OutOfMemoryError() } < 32_768)
+        assertTrue(capped(16) { 0 } > 32_768)
     }
 
     @Test
@@ -204,28 +237,6 @@ class SplatNodeTexturesTest {
             if (gate.isSettled) break
         }
         assertTrue("The scene should have parked", gate.isSettled)
-    }
-
-    @Test
-    fun `a two fps cap costs no GPU time but a refused frame still does`() {
-        val node = SplatNode(materialLoader, cloud(10_000))
-        val view = View.wrap(1L)
-        node.collisionSystem = CollisionSystem(view)
-        val frames = RenderedFrames(Renderer.wrap(1L, node.engine))
-        RenderedFrames.register(view, frames)
-        try {
-            val probe = ReflectionHelpers.getField<BackendLatencyProbe<*>>(node, "backendLatency")
-            val ms = 1_000_000L
-            // Ticks continue. Nothing was submitted or refused for half a second.
-            for (tick in 0..30) assertEquals(BackendLatencyProbe.NO_SAMPLE, probe.poll(tick * 16_666_667L))
-            frames.submitted++
-            assertEquals(16_666_667L, probe.poll(31 * 16_666_667L))
-            frames.refused++
-            assertEquals(BackendLatencyProbe.OVERDUE_NANOS, probe.poll(917 * ms))
-        } finally {
-            RenderedFrames.unregister(view, frames)
-            node.destroy()
-        }
     }
 
     @Test
