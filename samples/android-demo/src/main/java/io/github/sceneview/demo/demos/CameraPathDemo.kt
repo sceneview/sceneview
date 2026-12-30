@@ -396,7 +396,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     }
 
     // Applied after SceneView's RenderQuality effect (#1078) so bloom, SSAO, and fog tweaks stick.
-    LaunchedEffect(view, sun, look, sky, skyDark, DemoSettings.qaMode) {
+    LaunchedEffect(view, sun, look, sky, skyDark, DemoSettings.qaMode, DemoSettings.qaQuality) {
         sun.lightDirection = look.sunDirection
         sun.color = look.sunColor
         sun.intensity = look.sunLux
@@ -417,12 +417,14 @@ fun CameraPathDemo(onBack: () -> Unit) {
             it.strength = if (skyDark) 0.16f else 0.10f
             it.lensFlare = false
         }
-        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply {
-            enabled = !DemoSettings.qaMode
-            homogeneousScaling = true
-            minScale = 0.56f
-            maxScale = 1f
-            quality = View.QualityLevel.MEDIUM
+        if (DemoSettings.qaQuality == null) {
+            view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply {
+                enabled = !DemoSettings.qaMode
+                homogeneousScaling = true
+                minScale = 0.56f
+                maxScale = 1f
+                quality = View.QualityLevel.MEDIUM
+            }
         }
         renderInvalidator.requestRender()
     }
@@ -665,7 +667,7 @@ private class CanyonRoute(
     @Composable
     private fun SceneScope.GlowLine(section: Section) = TubeNode(
         points = section.points,
-        radius = 0.0135f,
+        radius = 0.017f,
         radialSegments = 6,
         closed = false,
         capStyle = Tube.CapStyle.None,
@@ -741,24 +743,33 @@ private class CanyonRoute(
             lastTint = tint
             node?.isVisible = alpha > 0f
             if (alpha == 0f) return
-            val baseR = canyonMix(SKY_CYAN.r, SAPPHIRE.r, distance)
-            val baseG = canyonMix(SKY_CYAN.g, SAPPHIRE.g, distance)
-            val baseB = canyonMix(SKY_CYAN.b, SAPPHIRE.b, distance)
-            val flareMix = flare * 0.45f
+            val near = if (dark) DUSK_CYAN else DAY_COBALT
+            val far = if (dark) DUSK_SAPPHIRE else DAY_AZURE
+            val baseR = canyonMix(near.r, far.r, distance)
+            val baseG = canyonMix(near.g, far.g, distance)
+            val baseB = canyonMix(near.b, far.b, distance)
+            val flareMix = flare * (if (dark) 0.55f else 0.80f)
             val r = canyonMix(baseR, ICE_CYAN.r, flareMix)
             val g = canyonMix(baseG, ICE_CYAN.g, flareMix)
             val b = canyonMix(baseB, ICE_CYAN.b, flareMix)
-            // Linear, self-lit HDR values feed the bloom pass without blowing out into flat white.
-            val radiance = (if (dark) 2.55f else 2.2f) * (1f + 0.35f * flare)
+            // Keep daylight rings richly saturated in cobalt blue over pale sandstone, blazing
+            // white-cyan as the drone passes through and feeds bloom.
+            val radiance = if (dark) {
+                2.45f * (1f + 0.50f * flare)
+            } else {
+                1.55f + 1.35f * flare
+            }
             material.setParameter("color", r * radiance, g * radiance, b * radiance, alpha)
         }
     }
 
     private companion object {
         const val SECTION_COUNT = 48
-        val SAPPHIRE = colorOf(0xFF1D4ED8.toInt()).toLinearSpace()
-        val SKY_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
-        val ICE_CYAN = colorOf(0xFFBAE6FD.toInt()).toLinearSpace()
+        val DAY_COBALT = colorOf(0xFF1348D8.toInt()).toLinearSpace()
+        val DAY_AZURE = colorOf(0xFF2563EB.toInt()).toLinearSpace()
+        val DUSK_SAPPHIRE = colorOf(0xFF2563EB.toInt()).toLinearSpace()
+        val DUSK_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
+        val ICE_CYAN = colorOf(0xFFE6F6FF.toInt()).toLinearSpace()
     }
 }
 

@@ -109,6 +109,10 @@ private fun buildRock(
     return CanyonMesh(vertices, indices)
 }
 
+internal const val CANYON_ARCH_SIDES = 22
+internal const val CANYON_ARCH_SPANS = 36
+internal const val CANYON_ARCH_REACH_WALL_FACTOR = 1.45f
+
 private fun addArch(
     terrain: CanyonTerrain,
     arch: CanyonTerrain.Arch,
@@ -117,23 +121,23 @@ private fun addArch(
     indices: MutableList<Int>,
     checkCancelled: () -> Unit = {},
 ) {
-    val sides = 22
-    val spans = 30
-    val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * 0.95f
-    addGrid(vertices, indices, sides, spans + 1, checkCancelled) { side, span ->
-        val across = span * 2f / spans - 1f
+    val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * CANYON_ARCH_REACH_WALL_FACTOR
+    addGrid(vertices, indices, CANYON_ARCH_SIDES, CANYON_ARCH_SPANS + 1, checkCancelled) { side, span ->
+        val across = span * 2f / CANYON_ARCH_SPANS - 1f
         // Clockwise seen from the outer wall, so the surface faces out like the ground faces up.
-        val turn = -2f * PI.toFloat() * (side % sides) / sides
+        val turn = -2f * PI.toFloat() * (side % CANYON_ARCH_SIDES) / CANYON_ARCH_SIDES
         val cosT = cos(turn)
         val sinT = sin(turn)
-        val lump = 1f + 0.16f * canyonNoise(across * 3.8f + index * 9f, cosT * 1.6f + 5f, 77) +
-            0.09f * canyonNoise(across * 10f, sinT * 3.6f + index * 4f, 78)
-        // Stratified sandstone profile: smooth C-infinity cross-section with flatter caprock on top
-        // and vaulted arch ceiling underneath, flaring into heavy canyon-wall abutments.
-        val abutmentFlare = 1f + 0.95f * abs(across) * abs(across) * abs(across)
-        val baseRadius = arch.thickness * lump * abutmentFlare
-        val vertical = baseRadius * sinT * (0.76f - 0.18f * sinT)
-        val along = baseRadius * 1.42f * cosT / CanyonTerrain.riverRadius(arch.angle)
+        val shoulder = canyonSmoothstep(0.38f, 0.88f, abs(across))
+        val lumpNoise = 0.14f * canyonNoise(across * 4.2f + index * 9f, cosT * 1.6f + 5f, 77) +
+            0.08f * canyonNoise(across * 10f, sinT * 3.6f + index * 4f, 78)
+        val lump = 1f + (1f - 0.45f * shoulder) * lumpNoise
+        // Heavy flared sandstone bridge piers root downward into ledges and wide along both cliffs
+        // so the arch merges into solid canyon walls without bulbous mid-air stumps.
+        val verticalFlare = if (sinT < 0f) 1f + 1.45f * shoulder else 1f + 0.85f * shoulder
+        val horizFlare = 1f + 1.25f * shoulder
+        val vertical = arch.thickness * lump * sinT * (0.72f - 0.16f * sinT) * verticalFlare
+        val along = arch.thickness * lump * horizFlare * 1.42f * cosT / CanyonTerrain.riverRadius(arch.angle)
         val point = CanyonTerrain.riverPoint(
             arch.angle + along, across * reach, arch.spineHeight(across) + vertical,
         )
@@ -558,11 +562,11 @@ private fun buildGateMesh(): CanyonMesh {
         val centerAngle = quadrant * (PI.toFloat() * 0.5f)
         val arcHalf = 0.26f
         appendSweptRing(
-            vertices, indices, radius = 0.90f, tubeRadius = 0.010f, segments = 6,
+            vertices, indices, radius = 0.89f, tubeRadius = 0.015f, segments = 6,
             startAngle = centerAngle - arcHalf, sweep = arcHalf * 2f, closed = false,
         )
         val radial = Position(cos(centerAngle), sin(centerAngle), 0f)
-        appendSweptSegment(vertices, indices, radial * 0.90f, radial * 0.80f, tubeRadius = 0.008f)
+        appendSweptSegment(vertices, indices, radial * 0.89f, radial * 0.78f, tubeRadius = 0.012f)
     }
     return CanyonMesh(vertices, indices)
 }

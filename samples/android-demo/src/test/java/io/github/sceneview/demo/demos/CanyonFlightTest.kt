@@ -7,6 +7,9 @@ import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.camera.CameraPathPlayer
+import io.github.sceneview.demo.demos.internal.CANYON_ARCH_REACH_WALL_FACTOR
+import io.github.sceneview.demo.demos.internal.CANYON_ARCH_SIDES
+import io.github.sceneview.demo.demos.internal.CANYON_ARCH_SPANS
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
@@ -20,6 +23,7 @@ import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
 import io.github.sceneview.demo.demos.internal.canyonGatePoses
 import io.github.sceneview.demo.demos.internal.canyonGateTransform
 import io.github.sceneview.demo.demos.internal.canyonHeadlightPoolSample
+import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.demos.internal.paintStrata
 import io.github.sceneview.demo.demos.internal.paintWater
 import io.github.sceneview.demo.demos.internal.spineHeight
@@ -77,12 +81,12 @@ class CanyonFlightTest {
                     assertTrue("$name into the rock at ${t}s", point.y - ground > 0.25f)
                 }
                 for (arch in terrain.arches) {
-                    // The spine's thickest lump is 1.32 times its nominal thickness.
                     val gap = (-20..20).minOf { sample ->
                         val across = sample / 20f
-                        val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * 0.8f
+                        val shoulder = canyonSmoothstep(0.38f, 0.88f, abs(across))
+                        val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * CANYON_ARCH_REACH_WALL_FACTOR
                         val spine = CanyonTerrain.riverPoint(arch.angle, across * reach, arch.spineHeight(across))
-                        length(point - spine) - arch.thickness * 1.32f * (1f + 0.9f * abs(across * across * across))
+                        length(point - spine) - arch.thickness * 1.25f * (1f + 1.45f * shoulder)
                     }
                     assertTrue("$name into an arch at ${t}s: $gap m", gap > 0.2f)
                 }
@@ -250,8 +254,10 @@ class CanyonFlightTest {
     @Test
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
-        // Grid rock uses 321 station rings * CANYON_ROCK_GRID_COLUMNS; arches use 4 * 23 * 31; boulders follow.
-        val gridAndArchVerts = 321 * CANYON_ROCK_GRID_COLUMNS + 4 * 23 * 31
+        // Grid rock uses 321 station rings * CANYON_ROCK_GRID_COLUMNS; arches follow; then boulders.
+        val gridVerts = 321 * CANYON_ROCK_GRID_COLUMNS
+        val archVerts = terrain.arches.size * (CANYON_ARCH_SIDES + 1) * (CANYON_ARCH_SPANS + 1)
+        val gridAndArchVerts = gridVerts + archVerts
         val boulderVerts = set.rock.vertices.drop(gridAndArchVerts)
         val boulderCount = boulderVerts.size / 12
         assertTrue("only $boulderCount waterline boulders survived", boulderCount >= 16)
@@ -357,5 +363,26 @@ class CanyonFlightTest {
         assertEquals(0f, length(low.position - end.position), 1e-4f)
         assertEquals(sin(low.yawRadians), sin(end.yawRadians), 1e-4f)
         assertEquals(cos(low.yawRadians), cos(end.yawRadians), 1e-4f)
+    }
+
+    @Test
+    fun `every canyon arch pier anchors deep inside both canyon walls without a hanging tip`() {
+        val set = buildCanyonSet(terrain, flight)
+        val gridVerts = 321 * CANYON_ROCK_GRID_COLUMNS
+        val archSpanStride = CANYON_ARCH_SPANS + 1
+        val vertsPerArch = (CANYON_ARCH_SIDES + 1) * archSpanStride
+        for (archIndex in terrain.arches.indices) {
+            val start = gridVerts + archIndex * vertsPerArch
+            for (span in listOf(0, 2, CANYON_ARCH_SPANS - 2, CANYON_ARCH_SPANS)) {
+                for (side in 0 until CANYON_ARCH_SIDES) {
+                    val v = set.rock.vertices[start + side * archSpanStride + span].position
+                    val wallY = terrain.height(v.x, v.z)
+                    assertTrue(
+                        "arch $archIndex span=$span side=$side protrudes above wall ($v vs wall=$wallY)",
+                        v.y < wallY - 0.5f,
+                    )
+                }
+            }
+        }
     }
 }

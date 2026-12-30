@@ -97,7 +97,7 @@ internal const val CANYON_KEYFRAMES = 12
 
 /** Height of an arch's spine, [across] going from -1 (inner wall) to 1 (outer wall). */
 internal fun CanyonTerrain.Arch.spineHeight(across: Float) =
-    clearance + thickness - 1.9f * across * across
+    clearance + thickness - 0.55f * across * across
 
 /** Bilinear value noise in `-1..1`; [period] cells wrap [x], for a texture that tiles. */
 internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float {

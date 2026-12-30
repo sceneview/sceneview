@@ -128,7 +128,7 @@ internal class CanyonFlight : CameraTimeline {
 internal const val CANYON_GATE_RADIUS = 1.15f
 
 /** Tube half-thickness of the outer ring in normalized gate-mesh coordinates. */
-internal const val CANYON_GATE_TUBE_RADIUS = 0.018f
+internal const val CANYON_GATE_TUBE_RADIUS = 0.032f
 
 /** Vertical offset along the spline up vector applied to every racing gate. */
 internal const val CANYON_GATE_LIFT = 0.18f
