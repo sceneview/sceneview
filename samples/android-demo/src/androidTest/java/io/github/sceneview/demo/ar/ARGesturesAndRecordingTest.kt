@@ -1,10 +1,8 @@
 package io.github.sceneview.demo.ar
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.media.Image
 import android.media.MediaMetadataRetriever
 import android.opengl.Matrix
 import android.os.Bundle
@@ -47,9 +45,9 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Pose
+import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
-import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.AutoPlacementNode
 import io.github.sceneview.ar.AutoPlacementResult
@@ -58,6 +56,7 @@ import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.recording.ARRecorder
 import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.ar.replay.withCameraResumeRefused
 import io.github.sceneview.capture.SceneRecorder
 import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.demo.demoPackage
@@ -75,6 +74,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -99,7 +100,6 @@ class ARGesturesAndRecordingTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val folder = context.getExternalFilesDir("ar-gestures")!!
     private val live = LiveView()
-    private val nothingYet = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private lateinit var activity: ComponentActivity
 
     @Before
@@ -183,55 +183,111 @@ class ARGesturesAndRecordingTest {
     fun photoAndVideo_holdTheRoomAndTheObject() {
         place(ownAnchorNode = false)
         // The camera of the recording walks on: the video has to run while the object is in view.
-        assertTrue("It records: ${sceneRecorder.lastError}", onMain { sceneRecorder.startRecording() })
+        val file = File(context.filesDir, "video.mp4")
+        val started = onMain { sceneRecorder.startRecording(file) }
+        assertTrue("It records: ${sceneRecorder.lastError}", started)
         // An emulator shows the object seconds after ARCore placed it, and a person taps once they see it.
         photo("photo")
-        val shownAt = onMain { sceneRecorder.elapsedMillis }
         SystemClock.sleep(HOLD_MILLIS)
         val video = checkNotNull(onMain { sceneRecorder.stopRecording() }) { "No video: ${sceneRecorder.lastError}" }
-        MediaMetadataRetriever().run {
-            setDataSource(video.file.path)
-            // The photo is a moment old once it is judged.
-            val moments = (shownAt downTo 0L step 250L).asSequence()
-            firstThatShows("video", moments.mapNotNull { getFrameAtTime(it * 1_000, MediaMetadataRetriever.OPTION_CLOSEST) })
-            release()
+        checkVideo(video.file)
+    }
+
+    private fun photo(name: String) {
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        do {
+            SystemClock.sleep(200)
+            val image = runBlocking { sceneRecorder.takePhoto() }
+            val last = SystemClock.uptimeMillis() >= deadline
+            try {
+                if (image != null && showsTheRoomAndTheObject(name, image, last)) return
+            } finally {
+                image?.recycle()
+            }
+        } while (!last)
+        throw AssertionError("No $name showed both the room and the object")
+    }
+
+    /**
+     * The encoder can receive its first frame seconds after startRecording(). Seeking by the photo's
+     * elapsed time can then land past the end of the MP4 over and over. Read the actual frames in
+     * order, including the ones recorded after the photo, a few bitmaps at a time.
+     */
+    private fun checkVideo(file: File) {
+        val reader = MediaMetadataRetriever()
+        try {
+            reader.setDataSource(file.path)
+            val count = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()
+            check(count != null && count > 0) { "No video frames in ${file.length()} bytes" }
+            val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            Log.i(TAG, "Video: $count frames, $duration ms")
+            val deadline = SystemClock.uptimeMillis() + PLAYBACK_MILLIS
+            var next = 0
+            while (next < count) {
+                check(SystemClock.uptimeMillis() < deadline) { "Timed out after $next of $count video frames" }
+                val frames = reader.readFrames(next, count)
+                try {
+                    // A decoder can return a short batch. Advance only by what it delivered.
+                    for (image in frames) {
+                        next++
+                        if (showsTheRoomAndTheObject("video", image, last = next == count)) {
+                            Log.i(TAG, "Found the room and the object in video frame $next of $count")
+                            return
+                        }
+                    }
+                } finally {
+                    frames.forEach(Bitmap::recycle)
+                }
+            }
+            throw AssertionError("None of $count video frames showed both the room and the object")
+        } finally {
+            reader.release()
         }
     }
 
-    private fun photo(name: String) = firstThatShows(name, generateSequence {
-        SystemClock.sleep(200)
-        runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
-    })
-
-    private fun firstThatShows(name: String, images: Sequence<Bitmap>) {
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        var failure = AssertionError("No $name")
-        for (image in images) {
-            try {
-                return assertShowsTheRoomAndTheObject(name, image)
-            } catch (notYet: AssertionError) {
-                failure = notYet
-            }
-            if (SystemClock.uptimeMillis() > deadline) break
+    private fun MediaMetadataRetriever.readFrames(start: Int, count: Int): List<Bitmap> {
+        // The bench decoder occasionally reports WOULD_BLOCK. Retry the same frame once.
+        val batch = try {
+            getFramesAtIndex(start, minOf(4, count - start))
+        } catch (failure: IllegalStateException) {
+            Log.w(TAG, "Retrying video frame ${start + 1} of $count", failure)
+            emptyList()
         }
-        throw failure
+        return batch.ifEmpty { getFramesAtIndex(start, 1) }.also {
+            check(it.isNotEmpty()) { "Could not decode video frame ${start + 1} of $count" }
+        }
     }
 
     /** The box is the only thing this red in the recording, whose room is neither black nor plain. */
-    private fun assertShowsTheRoomAndTheObject(name: String, image: Bitmap) {
-        // In the app's own files: the shell may not read Android/data, and `run-as` may read these.
-        val saved = File(context.filesDir, "$name.png")
-        saved.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun showsTheRoomAndTheObject(name: String, image: Bitmap, last: Boolean): Boolean {
         val pixels = IntArray(image.width * image.height)
         image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-        val (box, room) = pixels.map { Color(it) }.partition { it.red > 0.25f && it.red > 3 * maxOf(it.green, it.blue) }
-        val light = room.map { (it.red + it.green + it.blue) / 3 }
-        val mean = light.average()
-        val contrast = sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size)
-        Log.i(TAG, "$name: ${image.width} x ${image.height}, box ${box.size} px, room $mean +- $contrast")
+        // Avoid allocating several lists of boxed values for every frame on the software renderer.
+        var box = 0
+        var sum = 0.0
+        var sumSquares = 0.0
+        for (pixel in pixels) {
+            val color = Color(pixel)
+            if (color.red > 0.25f && color.red > 3 * maxOf(color.green, color.blue)) {
+                box++
+            } else {
+                val light = ((color.red + color.green + color.blue) / 3).toDouble()
+                sum += light
+                sumSquares += light * light
+            }
+        }
+        val room = pixels.size - box
+        val mean = if (room == 0) 0.0 else sum / room
+        val contrast = if (room == 0) 0.0 else sqrt((sumSquares / room - mean * mean).coerceAtLeast(0.0))
+        Log.i(TAG, "$name: ${image.width} x ${image.height}, box $box px, room $mean +- $contrast")
         val minimum = if (boxSize == TOY) 40 else pixels.size / 500
-        assertTrue("The object is in the $name", box.size > minimum)
-        assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
+        val match = box > minimum && mean > 0.05 && contrast > 0.03
+        if (match || last) {
+            File(context.filesDir, "$name.png").outputStream().use {
+                image.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        return match
     }
 
     // ── In a page ───────────────────────────────────────────────────────────
@@ -533,7 +589,6 @@ class ARGesturesAndRecordingTest {
         val file = start(if (atAnotherSize) anotherImageSize() else null)
         val size = imageSize()
         film()
-        assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
         val error = stop(file)
         if (atAnotherSize && error?.contains("did not restart") == true) {
             // ARCore now and then refuses the camera of an emulator after a change of image size,
@@ -548,40 +603,43 @@ class ARGesturesAndRecordingTest {
         assertEquals("The image size in the file", size, playBack(file))
     }
 
-    /** The app keeps an image open, so ARCore refuses the camera each time (#6109). */
+    /** A fatal resume failure after restoring the camera config must leave the take playable (#6109). */
     @Test
     fun takeWhoseCameraIsRefused_isKept_andTryAgainBringsTheCameraBack() {
         showCamera()
         val file = start(anotherImageSize())
         film()
-        val image = holdAnImage()
-        assertNotNull("The recorder says so", stop(file))
-        tryAgain()
-        onMain { image.close() }
+        // CPU images are optional even when the camera is recording. Fail at resume
+        // instead of trying to acquire an image from a frame after its callback.
+        withCameraResumeRefused(checkNotNull(live.session)) {
+            assertNotNull("The recorder reports the refusal", stop(file))
+            assertEquals(ARRecorder.State.ERROR, onMain { recorder.state })
+            tryAgain()
+        }
         playBack(file)
     }
 
     @Test
     fun takeCutByHome_isReturned_andPlaysBack() {
-        showCamera()
+        val paused = CountDownLatch(1)
+        showCamera(onSessionPaused = { paused.countDown() })
         val file = start(size = null)
-        awaitImages(6, "during the take")
-        device.pressHome()
-        SystemClock.sleep(6_000) // Android refuses to bring an app back within five seconds.
-        val away = live.images
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        while (live.images == away && SystemClock.uptimeMillis() < deadline) {
-            onMain { context.getSystemService(ActivityManager::class.java).appTasks.first().moveToFront() }
-            SystemClock.sleep(1_000)
-        }
+        film()
+        val taskId = onMain { activity.taskId }
+        assertTrue("Home key delivered", device.pressHome())
+        assertTrue("Home must pause the AR session", paused.await(IMAGES_MILLIS, TimeUnit.MILLISECONDS))
+        assertEquals("Pause must end the native take", RecordingStatus.NONE, onMain { live.session!!.recordingStatus })
+        // Bring this task back from the shell. Android throttles app-initiated switches after Home.
+        device.executeShellCommand("am task focus $taskId")
         awaitImages(4, "back from the launcher")
-        stop(file)
+        assertEquals("Stop must still be available", ARRecorder.State.RECORDING, onMain { recorder.state })
+        assertNull(stop(file))
         awaitImages(4, "after stop()")
         playBack(file)
     }
 
     /** At ARCore's own default image size, the smallest: an emulator encodes 1080p too slowly. */
-    private fun showCamera() {
+    private fun showCamera(onSessionPaused: ((Session) -> Unit)? = null) {
         onMain {
             activity.setContent {
                 val clip = playback.value
@@ -592,6 +650,7 @@ class ARGesturesAndRecordingTest {
                         playbackDataset = clip,
                         sessionCameraConfig = null,
                         planeRenderer = false,
+                        onSessionPaused = onSessionPaused,
                         onSessionFailed = { live.failure = it.toString() },
                         onSessionUpdated = { session, frame ->
                             if (clip == null) recorder.recordFrame(session)
@@ -622,8 +681,22 @@ class ARGesturesAndRecordingTest {
     }
 
     private fun film() {
-        val until = SystemClock.uptimeMillis() + TAKE_MILLIS
-        while (SystemClock.uptimeMillis() < until) awaitImages(1, "during the take")
+        val before = live.images
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        awaitImages(1, "at the start of the take")
+        val firstImageAt = live.lastImageAt
+        val firstTimestamp = live.timestamp
+        fun progress() = "${live.images - before} images spanning ${live.lastImageAt - firstImageAt} ms " +
+            "during the take (Frame.timestamp delta ${live.timestamp - firstTimestamp})"
+        while (live.images - before < PLAYBACK_IMAGES || live.lastImageAt - firstImageAt < TAKE_MILLIS) {
+            check(SystemClock.uptimeMillis() < deadline) {
+                "Timed out with ${progress()}" + (live.failure?.let { " ($it)" } ?: "")
+            }
+            SystemClock.sleep(10)
+        }
+        Log.i(TAG, progress())
+        assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
+        assertEquals("ARCore is recording", RecordingStatus.OK, onMain { live.session!!.recordingStatus })
     }
 
     /** Returns what the recorder complains about. */
@@ -653,27 +726,13 @@ class ARGesturesAndRecordingTest {
         awaitImages(8, "after \"$label\"", replaced = refused)
     }
 
-    private fun holdAnImage(): Image {
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        while (SystemClock.uptimeMillis() < deadline) {
-            onMain {
-                try {
-                    live.frame?.acquireCameraImage()
-                } catch (_: NotYetAvailableException) {
-                    null
-                }
-            }?.let { return it }
-            SystemClock.sleep(50)
-        }
-        throw AssertionError("No camera image to hold")
-    }
-
     /** The file opens, and ARCore replays it to its end. Returns the image size it holds. */
     private fun playBack(file: File): Size {
         val size = MediaMetadataRetriever().run {
             try {
                 setDataSource(file.path) // Throws on an MP4 whose end was never written.
                 fun number(key: Int) = checkNotNull(extractMetadata(key)) { "No video in the file" }.toInt()
+                Log.i(TAG, "Recorded ${extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)} ms before playback")
                 Size(
                     number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
                     number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
@@ -684,7 +743,7 @@ class ARGesturesAndRecordingTest {
         }
         val camera = live.session
         onMain { playback.value = file }
-        awaitImages(3, "from the recording", replaced = camera)
+        awaitImages(PLAYBACK_IMAGES, "from the recording", replaced = camera)
         fun status() = onMain { live.session?.playbackStatus }
         val deadline = SystemClock.uptimeMillis() + PLAYBACK_MILLIS
         while (status() == PlaybackStatus.OK && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(200)
@@ -700,34 +759,39 @@ class ARGesturesAndRecordingTest {
     private class LiveView {
         @Volatile var session: Session? = null
             private set
-        @Volatile var frame: Frame? = null
+        @Volatile var timestamp = 0L
             private set
 
         /** Distinct camera images of [session]: a frozen camera repeats the last one. */
         @Volatile var images = 0
+            private set
+        @Volatile var lastImageAt = 0L
             private set
         @Volatile var isTracking = false
             private set
         @Volatile var failure: String? = null
         var camera = Position()
             private set
-        private var timestamp = 0L
         private val viewProjection = FloatArray(16)
 
         fun onFrame(session: Session, frame: Frame) {
             if (session !== this.session) {
                 images = 0
                 timestamp = 0L
+                lastImageAt = 0L
                 this.session = session
             }
-            this.frame = frame
             isTracking = frame.camera.trackingState == TrackingState.TRACKING
             camera = frame.camera.pose.run { Position(tx(), ty(), tz()) }
             val view = FloatArray(16).also { frame.camera.getViewMatrix(it, 0) }
             val projection = FloatArray(16).also { frame.camera.getProjectionMatrix(it, 0, 0.1f, 100f) }
             Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
-            if (frame.timestamp != 0L && frame.timestamp != timestamp) {
-                timestamp = frame.timestamp
+            // Camera3 on the emulator logs repeated timestamps and about a million ticks
+            // per second. Use timestamps to identify images and uptime to time their arrival.
+            val current = frame.timestamp
+            if (current != 0L && current != timestamp) {
+                timestamp = current
+                lastImageAt = SystemClock.uptimeMillis()
                 images++
             }
         }
@@ -789,7 +853,11 @@ class ARGesturesAndRecordingTest {
         const val LEVEL_M = 0.15f
 
         const val HOLD_MILLIS = 5_000L
-        const val TAKE_MILLIS = 15_000L
+
+        // On the bench six live images arrived in 303 ms, but three at playback took 5.8 s at 720p.
+        const val PLAYBACK_IMAGES = 3
+        const val TAKE_MILLIS = 8_000L
+
         const val PLACEMENT_MILLIS = 120_000L
         const val PLAYBACK_MILLIS = 180_000L
         const val IMAGES_MILLIS = 45_000L

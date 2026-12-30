@@ -271,7 +271,7 @@ class SplatTreeTest {
         val wall = wall(40)
         val levels = SplatLevels(wall, SplatBuffers.textureSize(wall.count))
 
-        val whole = levels.of(1_600, shown = null, last = null, keys)
+        val whole = checkNotNull(levels.of(1_600, shown = null, last = null, keys))
 
         assertTrue(whole.isWhole)
         assertSame(wall, whole.splats)
@@ -286,26 +286,43 @@ class SplatTreeTest {
         val levels = SplatLevels(wall, SplatBuffers.textureSize(wall.count))
         val shown = BooleanArray(1_600) { it % 2 == 0 }
 
-        val few = levels.of(100, shown = null, last = null, keys)
+        val few = checkNotNull(levels.of(100, shown = null, last = null, keys))
         assertFalse(few.isWhole)
         assertEquals(100, few.splats.count)
         assertSame("The camera moved: only the order changes", few, levels.of(100, shown = null, last = few, keys))
-        val more = levels.of(200, shown = null, last = few, keys)
+        val more = checkNotNull(levels.of(200, shown = null, last = few, keys))
         assertEquals(200, more.splats.count)
-        val filtered = levels.of(200, shown, last = more, keys)
+        val filtered = checkNotNull(levels.of(200, shown, last = more, keys))
         assertNotSame(more, filtered)
         assertNotSame("Another array may hold another filter", filtered, levels.of(200, shown.copyOf(), last = filtered, keys))
-        val back = levels.of(1_600, shown = null, last = filtered, keys)
+        val back = checkNotNull(levels.of(1_600, shown = null, last = filtered, keys))
         assertTrue(back.isWhole)
         assertNotNull("The merged splats took their place in the textures: they go up again", back.takeTexels())
     }
 
     @Test
     fun `the texels of a level are uploaded once and let go`() {
-        val level = SplatLevels(wall(40), 40).of(100, shown = null, last = null, keys)
+        val level = checkNotNull(SplatLevels(wall(40), 40).of(100, shown = null, last = null, keys))
 
         assertEquals("100 splats take three rows of the forty", 3, level.takeTexels()!!.rows)
         assertNull(level.takeTexels())
+    }
+
+    @Test
+    fun `the heap must fit the tree, filter scratch and packed rows alongside the displayed level`() {
+        var available = 20_000L
+        val levels = SplatLevels(wall(40), 40) { available }
+        assertNull(levels.of(10, null, null, keys))
+        assertNull(levels.whole())
+        available = 200_000L
+        val displayed = checkNotNull(levels.of(700, null, null, keys))
+        displayed.takeTexels()
+        available = 100_000L // The float arrays alone would fit.
+        assertNull(levels.of(950, null, displayed, keys))
+        assertSame(displayed, levels.of(700, null, displayed, keys))
+        available = 20_000L
+        assertNull(levels.of(20, BooleanArray(1600) { it % 2 == 0 }, displayed, keys))
+        assertNotNull(levels.of(20, null, displayed, keys))
     }
 
     @Test

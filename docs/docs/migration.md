@@ -31,11 +31,24 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.88.x → 4.89 (Android)
 
+### Custom splat materials ([#6331](https://github.com/sceneview/sceneview/pull/6331))
+
+`SplatNode` replaces its textures as detail changes. If you read `positionScaleTexture`, `colorOpacityTexture`,
+`rotationScaleTexture` or `orderTexture`, rebuild against 4.89 without those properties. Create your own
+textures from `node.splatCloud` using `io.github.sceneview.splat.SplatBuffers`. Pack the three attributes in
+file order and use `packOrder` with `sortBackToFront` as the camera moves. Pass the four textures and their
+width to `MaterialLoader.createSplatInstance` on the main thread. Ordinary `SplatNode` calls need no changes.
+
 ### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
 
 If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
 `RenderQuality.Default` for the initial look. Mark code that names the new entry with
 `@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
+
+A component compiled against 4.88 that loops over `RenderQuality.entries` and uses an exhaustive
+`when` expression can throw `NoWhenBranchMatchedException` on `Adaptive`, even without opting in.
+Upgrade to a compatible version of the component or rebuild it against 4.89 with an `Adaptive` branch
+or an `else` fallback.
 
 ### `splatCount` keeps the scan whole ([#6265](https://github.com/sceneview/sceneview/pull/6265))
 

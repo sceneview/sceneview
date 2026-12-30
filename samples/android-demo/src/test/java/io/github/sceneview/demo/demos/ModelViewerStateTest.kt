@@ -96,7 +96,10 @@ class ModelViewerStateTest {
         }
     }
 
+    // Run StateRestorationTester on API 35. API 34's BaseBundle throws if GC clears
+    // the backing Parcel after the last lazy value is read, before Compose can restore.
     @Test
+    @Config(sdk = [35])
     fun recreationDuringConversionLeavesTheOriginalUnitUnanswered() {
         val original = staged("part.stl")
         DemoSettings.openedModel = original
@@ -136,6 +139,7 @@ class ModelViewerStateTest {
     }
 
     @Test
+    @Config(sdk = [35])
     fun parkSurvivesRecreationWithoutConsumingAnotherLaunchTab() {
         val restoration = StateRestorationTester(rule)
         DemoSettings.initialTab = 1
@@ -154,6 +158,7 @@ class ModelViewerStateTest {
     }
 
     @Test
+    @Config(sdk = [35])
     fun parkRestoresTheFileUntilAnExplicitPickReplacesIt() {
         val opened = staged("part.stl")
         DemoSettings.openedModel = opened
