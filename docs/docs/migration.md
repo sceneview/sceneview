@@ -29,6 +29,40 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.88.x → 4.89 (Android)
+
+### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
+
+If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
+`RenderQuality.Default` for the initial look. Mark code that names the new entry with
+`@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
+
+### `splatCount` keeps the scan whole ([#6265](https://github.com/sceneview/sceneview/pull/6265))
+
+Lowering `splatCount` used to remove the splats closest to the camera. It now merges neighboring
+splats into larger ones. The scan looks softer and keeps its shape. The new count takes effect
+when the background sort finishes. Setting it to `0` still hides the scan immediately.
+
+**If you set a limit for performance**, you can remove it and let `SplatNode` adapt to the GPU.
+Merging reduces sorting and vertex work. At the same count, the scan can cover more pixels
+than before because the front of the subject stays visible.
+
+**If you used the count for a reveal effect**, use `shownSplats` to choose which points to draw.
+This example shows just the points above `height` in the file's coordinates.
+
+```kotlin
+SceneView {
+    SplatNode(
+        splatCloud = cloud,
+        shownSplats = remember(cloud, height) {
+            BooleanArray(cloud.count) { cloud.positions[it * 3 + 1] > height }
+        },
+    )
+}
+```
+
+---
+
 ## SceneView 4.87.x → 4.88 (Android)
 
 If you defined `fun SceneScope.ModelNode(path: String, …)` or `fun SceneScope.SplatNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.

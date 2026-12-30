@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Gaussian scans keep their shape at lower detail on Android ([#6265](https://github.com/sceneview/sceneview/pull/6265)).** `SplatNode` merges neighboring splats and adjusts how many pixels they cover as the GPU load changes. Lowering `splatCount` now softens the scan. If you relied on it to reveal part of a scan, [use `shownSplats`](https://sceneview.dev/docs/migration/#splatcount-keeps-the-scan-whole-6265). The web viewer still omits splats above its budget.

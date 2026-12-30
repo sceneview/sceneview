@@ -126,6 +126,14 @@ const GUIDES = new Map([
   ["get_web_setup", WEB_SETUP],
 ]);
 
+// The enum choices come from the working tree, while a compact signature can be from an older release.
+function adaptiveNote(signature: string): string[] {
+  if (!/\b(RenderQuality|AdaptiveSavings)\b/.test(signature)) return [];
+  return [
+    "// Android 4.89+ with @OptIn(ExperimentalSceneViewApi::class). SceneView can inherit RenderQuality.Adaptive from LocalRenderQuality. ARSceneView ignores the provider and never adapts.",
+  ];
+}
+
 /**
  * What the reference says about `asked`: its section, or its signature and the places that show
  * it. `undefined` for a name that SceneView does not declare.
@@ -147,7 +155,7 @@ function referenceOf(asked: string): string | undefined {
     : withoutOlderOverloads(surface.content[0].text);
   const declared = new RegExp(`\\b(?:fun|class|interface|object)\\s[^(\\n]*\\b${name}\\b`);
   if (signature && !declared.test(section?.content ?? "")) {
-    lines.push("```kotlin", signature, "```", ``);
+    lines.push("```kotlin", signature, ...adaptiveNote(signature), "```", ``);
   }
   if (section) {
     lines.push(section.content);
@@ -215,7 +223,8 @@ function surfaceOf(asked: AskedName, inPackage?: string): ToolResult {
   if (known) return plain(known);
   const surface = getApiSurface({ name, package: pkg });
   if (surface.isError) return outsideSurface(name, pkg);
-  const text = [completeSurface(name, surface.content[0].text, pkg)];
+  const declaration = completeSurface(name, surface.content[0].text, pkg);
+  const text = [declaration, ...adaptiveNote(declaration)];
   // A signature alone cannot say it.
   const ignored = readOnceParameters(name);
   if (ignored) {

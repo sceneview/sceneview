@@ -6,6 +6,7 @@ import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Looper
 import android.view.Display
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -17,11 +18,20 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
 import com.google.android.filament.View
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.Sphere
+import io.github.sceneview.gesture.SceneTapTest
+import io.github.sceneview.loaders.GltfPickGeometry
 import io.github.sceneview.math.Position
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelNodeResetTest
+import io.github.sceneview.node.Node
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,6 +130,244 @@ class HotspotPresentationTest {
     private fun show(time: Long) {
         draw(time)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Implements(FilamentInstance::class)
+    class TwoParts {
+        var rootEntity = 1
+        var meshes = intArrayOf(2, 3)
+        @Implementation fun getRoot() = rootEntity
+        @Implementation fun getEntities() = meshes
+    }
+
+    private fun prop(root: Int, pos: Position) = ModelNode(
+        FilamentWithoutJni.modelInstance(engine).also {
+            Shadow.extract<TwoParts>(it).apply {
+                rootEntity = root
+                meshes = intArrayOf(root + 1)
+            }
+        },
+        autoAnimate = false,
+    ).apply {
+        collisionSystem = scene.collisionSystem
+        position = pos
+    }
+
+    private fun listenForParts() {
+        val collisions = CollisionSystem(view)
+        scene.collisionSystem = collisions
+        model.collisionSystem = collisions
+        model.onPartTap = {}
+        model.renderableNodes[1].position = Position(x = 0.5f)
+    }
+
+    private fun ModelNode.loadTriangle(topX: Float, topY: Float) {
+        Shadow.extract<SceneTapTest.Asset>(model).primary = modelInstance
+        val roots = renderableNodes.indices.joinToString()
+        val nodes = renderableNodes.joinToString { """{"mesh":0}""" }
+        PickGeometries.read(model) {
+            GltfPickGeometry.read(JSONObject("""
+                {"scenes":[{"nodes":[$roots]}],"nodes":[$nodes],"accessors":[{"count":3}],
+                "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}
+            """)) { floatArrayOf(-0.1f, -0.1f, 0f, 0.1f, -0.1f, 0f, topX, topY, 0f) }
+        }
+        assertTrue(checkNotNull(PickGeometries[model]).byteCount > 0)
+    }
+
+    private fun partAtCenter(): Int? {
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 400f, 200f, 0)
+        var entity: Int? = null
+        scene.collisionSystem!!.tappedPart(down)?.whenKnown { entity = it.part.renderableNode.entity }
+        down.recycle()
+        return entity
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun partPosesReuseTheFilamentBoxAndKeepTheirOwnCoordinates() {
+        val renderables = Shadow.extract<SceneTapTest.OnePart>(engine.renderableManager)
+        val pose = model.partPose()
+        val scratch = checkNotNull(renderables.lastBox)
+        scratch.setCenter(1f, 2f, 3f)
+        assertEquals(-0.1, pose.visible.getValue(2).box[0], 1e-6)
+        model.partPose()
+        assertSame(scratch, renderables.lastBox)
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aSkippedOrRejectedFrameCannotSwapThePartsUnderTheFinger() {
+        attachSurface()
+        layer.remove(anchor)
+        listenForParts()
+        submit(10, 0f)
+        assertEquals(2, partAtCenter())
+        assertFalse(scene.renderFrame(20, shouldPresent = { false }) {
+            model.renderableNodes[0].position = Position(x = 0.5f)
+            model.renderableNodes[1].position = Position()
+        })
+        assertEquals(2, partAtCenter())
+        frames.accept = false
+        assertFalse(scene.renderFrame(30) {})
+        assertEquals(2, partAtCenter())
+        frames.accept = true
+        submit(40, 0f)
+        assertEquals(3, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun aBlockerKeepsCoveringThePartUntilTheNextImage() {
+        attachTexture()
+        listenForParts()
+        val blocker = Node(engine, 4).apply {
+            collisionShape = Sphere(0.25f)
+            collisionSystem = scene.collisionSystem
+        }
+        submit(10, 0f)
+        show(10)
+        blocker.position = Position(x = 0.75f)
+        submit(20, 0f)
+        assertNull(partAtCenter())
+        show(20)
+        assertEquals(2, partAtCenter())
+        model.onPartTap = null
+        submit(30, 0f)
+        assertEquals(listOf(10L, 20L), frames.stamps)
+        model.onPartTap = {}
+        assertNull(partAtCenter())
+        submit(40, 0f)
+        show(40)
+        assertEquals(2, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun partTapsUseTheCameraOfTheDisplayedTextureEvenWithoutButtons() {
+        attachTexture()
+        listenForParts()
+        submit(10, 0f)
+        assertNull(partAtCenter())
+        show(10)
+        assertEquals(2, partAtCenter())
+        Shadow.extract<Lens>(view.camera).x = -0.5
+        submit(20, 0f)
+        assertEquals(2, partAtCenter())
+        show(20)
+        assertEquals(3, partAtCenter())
+        assertFalse(scene.renderFrame(30, shouldPresent = { false }) {
+            Shadow.extract<Lens>(view.camera).x = 0.0
+        })
+        assertEquals(3, partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun anUnrelatedDestroyedModelDoesNotDropPartTapsWhileADestroyedOccluderStillBlocks() {
+        attachTexture()
+        listenForParts()
+        val aside = prop(10, Position(x = 2f))
+        val disposedAsset = prop(14, Position(x = -2f))
+        val behind = prop(12, Position(z = 0.5f))
+        submit(10, 0f)
+        show(10)
+        aside.collisionSystem = null
+        aside.destroy()
+        FilamentAsset::class.java.getDeclaredMethod("clearNativeObject")
+            .apply { isAccessible = true }.invoke(disposedAsset.model)
+        behind.collisionSystem = null
+        behind.destroy()
+        assertEquals(2, partAtCenter())
+
+        val inFront = prop(20, Position(z = -0.5f))
+        submit(20, 0f)
+        show(20)
+        inFront.collisionSystem = null
+        inFront.destroy()
+        assertNull(partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class, SceneTapTest.Asset::class])
+    fun aMissingModelCanCancelATapButCannotChangeThePart() {
+        attachTexture()
+        listenForParts()
+        // Part 2 is a triangle behind an opening. Part 3 only has a box near the camera.
+        model.loadTriangle(0f, 0.1f)
+        model.renderableNodes[1].apply {
+            onGeometryApplied()
+            position = Position(z = -0.6f)
+        }
+        val frame = prop(10, Position(z = -0.3f))
+        submit(10, 0f)
+        show(10)
+        assertEquals(2, partAtCenter())
+        frame.destroy()
+        assertNull(partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class, SceneTapTest.Asset::class])
+    fun cachedTrianglesStillLeaveAnOpeningAfterTheNodeIsDestroyed() {
+        attachTexture()
+        listenForParts()
+        val front = prop(10, Position(z = -0.5f))
+        front.loadTriangle(-0.1f, 0.05f)
+        submit(10, 0f)
+        show(10)
+        front.destroy()
+        assertEquals(2, partAtCenter())
+
+        val solid = prop(12, Position(z = -0.5f))
+        solid.loadTriangle(0f, 0.1f)
+        submit(20, 0f)
+        show(20)
+        solid.destroy()
+        assertNull(partAtCenter())
+    }
+
+    @Test
+    @Config(shadows = [TwoParts::class, SceneTapTest.OnePart::class])
+    fun anEmptyBoxCannotProveThatADestroyedMeshWasOutOfTheWay() {
+        attachTexture()
+        listenForParts()
+        val front = prop(10, Position(z = -0.5f))
+        submit(10, 0f)
+        show(10)
+        val pose = scene.collisionSystem!!.partFrames!!.displayed!!.poses.getValue(front)
+        pose.visible.getValue(11).box.fill(0.05)
+        front.destroy()
+        assertNull(partAtCenter())
+    }
+
+    @Test
+    fun splatsCountOnlyFilamentRefusalsAndShareTheModelArrivalFrame() {
+        val timing = checkNotNull(RenderedFrames.of(view))
+        assertFalse(scene.renderFrame(1) { error("No surface") })
+        attachTexture()
+        layer.add(anchor)
+        assertFalse(scene.renderFrame(2, shouldPresent = { false }) {})
+        assertEquals(0L, timing.refused)
+
+        frames.accept = false
+        assertFalse(scene.renderFrame(3) {})
+        assertEquals(1L, timing.refused)
+        assertEquals(0L, timing.submitted)
+        assertNull(scene.submittedView)
+        assertTrue(frames.stamps.isEmpty())
+        assertTrue(scene.modelArrivals.isEmpty())
+
+        frames.accept = true
+        submit(4, 0f)
+        assertEquals(listOf(4L), frames.stamps)
+        assertEquals(1L, timing.submitted)
+        assertEquals(timing.submitted, scene.modelArrivals[model])
+        assertSame(view, scene.submittedView)
+        assertNull(button.point)
+        show(4)
+        assertEquals(IntOffset(400, 200), button.point)
+        scene.destroy()
+        assertNull(RenderedFrames.of(view))
     }
 
     @Test

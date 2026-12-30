@@ -98,9 +98,10 @@ private const val TAG = "SplatPreviewDemo"
  * capture made with Scaniverse / Polycam / Luma look like in my app, and what does it cost?*
  *
  * Everything on screen comes from the capture: the points it is drawn with, its size on disk, how
- * long it took to open. The single control is the one that matters in production — how many of those points
- * you draw ([io.github.sceneview.node.SplatNode.splatCount]), which is how a large capture stays
- * smooth on a cheaper phone without re-exporting anything.
+ * long it took to open. The single control is how many of those points you draw
+ * ([io.github.sceneview.node.SplatNode.splatCount]): fewer are merged into larger ones, softer and
+ * lighter, without re-exporting anything. A cheaper phone gets there by itself
+ * ([io.github.sceneview.node.SplatNode.adaptiveDetail]).
  *
  * Rendering is [io.github.sceneview.node.SplatNode] (#2646): hardware-instanced oriented
  * gaussian ellipses, re-sorted back-to-front for the scene camera on a background thread whenever
@@ -190,14 +191,16 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     firstFrame.holdUntil(landed = scan != null, what = "scan")
 
     // The node sorts its points for the camera on a background thread and starts from the file's
-    // own order. Frames presented while a sort is in flight are not the scan's picture yet, so
+    // own order. Frames presented before that first sort are not the scan's picture yet, so
     // they neither lift the loading cover nor count towards "Scene ready" (#4459).
     val splatNode = remember { arrayOfNulls<SplatNode>(1) }
     val onFrame = remember(firstFrame) {
         { frameTimeNanos: Long ->
             // Read on each frame, written only when it changed: no recomposition per frame.
             splatNode[0]?.drawnSplatCount?.let { if (it != pointsOnScreen) pointsOnScreen = it }
-            val sorting = !firstFrame.sceneReady.value && splatNode[0]?.isFrameActive == true
+            val sorting = !firstFrame.sceneReady.value && splatNode[0]?.let {
+                awaitsFirstSort(it.drawnSplatCount, it.splatCount, it.isFrameActive)
+            } == true
             if (!sorting) firstFrame.onFrame(frameTimeNanos)
         }
     }
@@ -395,6 +398,14 @@ internal fun SplatPreviewControls(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
+
+/**
+ * Whether the scan on screen is still in the file's own order. A node that is [active] with only
+ * some of its [asked] splats [drawn] shows a sorted, merged scan that gains detail while the GPU
+ * keeps up: ten more seconds on a Galaxy A05s, spent looking at the scan rather than at a cover.
+ */
+internal fun awaitsFirstSort(drawn: Int, asked: Int, active: Boolean): Boolean =
+    active && (drawn == 0 || drawn >= asked)
 
 internal fun splatHeader(points: Int, fileBytes: Int, strings: DemoStrings): String =
     strings.get(R.string.demo_splat_preview_peek, ArDebugFormat.count(points, strings.locale), formatMegabytes(fileBytes, strings))

@@ -77,6 +77,19 @@ presented, then disappears immediately. This extra is independent of `qa_mode`, 
 in release builds, and resets to false on the next intent that omits it. Use the installed
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
+Adaptive quality is off in the published demo and on normal debug launches. Lighting keeps
+`Cinematic`. In a 4.89 debug build, pass `--es quality default` or `--es quality adaptive` to
+compare the same starting settings, including in Lighting. A launch without the extra clears it.
+To hold a single change under the finger, pass `67` or `50` (resolution in percent, 25–100),
+`shadows` (PCF), `ssao` (off) or `aa` (FXAA or the stage's MSAA off). Combine with `+`.
+Use the same model for three short drags. Leave the scene open between drags and release
+between them. In Lighting, changing an SSAO or antialiasing switch ends the comparison.
+Use a scene without a large adaptive scan. Such a scan controls detail even during a comparison.
+
+```bash
+adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao
+```
+
 A debug build is a **separate app** that installs next to the Play Store one instead of
 replacing it: application id `io.github.sceneview.demo.qa`, version `<version>-qa`,
 launcher label **SV QA** and an icon with an amber **QA** badge (themed icon included). Uninstall it with

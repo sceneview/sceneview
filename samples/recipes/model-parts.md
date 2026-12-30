@@ -93,9 +93,9 @@ fun TapModelPart() {
 
 ## Key Points
 
-- `onPartTap = { hit -> }` gives the part drawn under the finger, `hit.part`, found on the triangles of
-  the model where its node and its animation have them, and the point touched, `hit.worldPosition`.
-  A tap beside the model, or on another node in front, calls nothing
+- `onPartTap = { hit -> }` gives the part under the finger, `hit.part`, and the point touched,
+  `hit.worldPosition`. It uses the camera and model poses from the same frame, even when an
+  animation advances between frames. A tap beside the model or on a node in front calls nothing
 - `hit.worldPosition` is in the world, `position` in the parent of the node. By default `SceneView`
   moves its content to center it, and the marker would move with it, 41 cm under the finger for this
   chair. With `autoCenterContent = false` the two are the same, and `SceneStage.Studio` frames the
@@ -120,9 +120,9 @@ fun TapModelPart() {
   asked about once the others keep 24 MB of triangles
 - A model created from a `Buffer` cannot be read again, and is told by its boxes too: set
   `modelLoader.keepPartTriangles = true` before creating it. The log says when this is needed
-- From a gesture or a ray of your own, such as a crosshair: `collisionSystem.nearestPart(motionEvent)`
-  or `nearestPart(ray)`, which return the same `hit`. They do not wait for the triangles, read once a ray
-  first meets the model: until then `hit.isExact` is `false`, and the part is told by its box
+- For a gesture or a ray of your own, use `collisionSystem.nearestPart(motionEvent)` or
+  `nearestPart(ray)`. These query the live pose immediately. While the triangles load, the query
+  uses the part's box and `hit.isExact` is `false`
 
 ## See Also
 

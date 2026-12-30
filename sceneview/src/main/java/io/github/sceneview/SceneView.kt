@@ -148,8 +148,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param renderInvalidator     Escape hatch for scene changes the library cannot observe — a
  *                              Filament material or texture written directly. Use
  *                              [rememberRenderInvalidator] and call `requestRender()` after.
- * @param renderQuality         One-line preset applied to `view` ([RenderQuality.Default],
- *                              [RenderQuality.Cinematic], or [RenderQuality.Performance]).
+ * @param renderQuality         Preset for [view]. Inherits [LocalRenderQuality] ([RenderQuality.Default]
+ *                              unless provided). [RenderQuality.Adaptive] is experimental.
  * @param autoCenterContent     When `true` (default), the library translates all DSL [content]
  *                              nodes once — on the first frame their union bounding box is
  *                              non-empty — so the content centroid lands on the **world origin**
@@ -381,13 +381,10 @@ fun SceneView(
      */
     renderInvalidator: RenderInvalidator? = null,
     /**
-     * One-line rendering quality preset applied to [view]. Default [RenderQuality.Default] matches
-     * the out-of-the-box `SceneView` settings. Use [RenderQuality.Cinematic] for hero shots on
-     * capable devices, or [RenderQuality.Performance] on low-end Android or AR backgrounds where
-     * the GPU budget is constrained. Individual [view] settings can still be tweaked after the
-     * preset is applied.
+     * [RenderQuality.Default] unless provided by [LocalRenderQuality]. An explicit preset wins.
+     * [RenderQuality.Adaptive] can lower resolution under the finger on a slow scene.
      */
-    renderQuality: RenderQuality = RenderQuality.Default,
+    renderQuality: RenderQuality = LocalRenderQuality.current,
     /**
      * When `true` (default), all DSL [content] nodes are parented to an intermediate content-root
      * node which is translated once — on the first frame the content's union bounding box is
@@ -745,6 +742,9 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
+    val adaptive = rememberAdaptiveQuality(
+        renderQuality, scene, view, stagedSeeThrough, frameRatePolicy, frameRateGate
+    )
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
     // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
     // recomposition and silently overwrote any post-Scene `view.colorGrading`,
@@ -943,6 +943,12 @@ fun SceneView(
     val currentCameraPath = rememberUpdatedState(cameraPath)
     CameraPathEffect(frameRateGate, cameraPath)
 
+    // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
+    // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
+    // so the per-event `requestRender()` below would let the scene settle under a motionless
+    // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
+    val gestureInFlightRef = remember { AtomicBoolean(false) }
+
     // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
     // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember { MutableStateFlow(false) }
@@ -965,6 +971,8 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
+                // A dialog can interrupt a drag without a final UP or CANCEL on this surface.
+                gestureInFlightRef.set(false)
                 // Rendering stops on pause, so no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
             }
@@ -972,6 +980,7 @@ fun SceneView(
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            gestureInFlightRef.set(false)
             frameRateGate.restartPresenting()
         }
     }
@@ -1009,12 +1018,6 @@ fun SceneView(
         if (lastViewportRef.getAndSet(size) == size && seededManipulatorRef.get() === manipulator) return
         seededManipulatorRef.set(manipulator.takeIf { CameraViewportSeed.seed(it, size) })
     }
-
-    // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
-    // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
-    // so the per-event `requestRender()` below would let the scene settle under a motionless
-    // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
-    val gestureInFlightRef = remember { AtomicBoolean(false) }
 
     // The camera of the last composition, for the frame loop.
     val activeCameraRef = remember { AtomicReference(cameraNode) }
@@ -1117,6 +1120,7 @@ fun SceneView(
     // Wire resize and surface callbacks.
     SideEffect {
         sceneRenderer.viewportCamera = cameraNode
+        sceneRenderer.collisionSystem = collisionSystem
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.disallowParentIntercept = disallowParentIntercept
         sceneRenderer.onSurfaceResized = { _, _ ->
@@ -1217,7 +1221,7 @@ fun SceneView(
 
     // The loop outlives a change of loader. The new one finishes its textures here.
     val currentModelLoader by rememberUpdatedState(modelLoader)
-    LaunchedEffect(engine, renderer, view, scene) {
+    LaunchedEffect(engine, renderer, view, scene, adaptive) {
         while (true) {
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
@@ -1267,8 +1271,10 @@ fun SceneView(
                         // it always runs, so loads, node ticks and the manipulator keep advancing
                         // whether or not the frame reaches the screen.
                         shouldPresent = {
+                            val touching = gestureInFlightRef.get()
+                            val loading = currentModelLoader.isLoading
                             val active = isSceneFrameActive(
-                                gestureInFlight = gestureInFlightRef.get(),
+                                gestureInFlight = touching,
                                 cameraMoved = cameraMoved,
                                 // A node edit coasting after release moves the scene with no
                                 // finger down and, in a scene with no manipulator, no camera.
@@ -1277,7 +1283,7 @@ fun SceneView(
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
-                                isLoading = currentModelLoader.isLoading,
+                                isLoading = loading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
                                 hasAnimationFrame = currentOnAnimationFrame.value != null ||
                                     currentCameraPath.value?.needsFrames == true,
@@ -1304,15 +1310,22 @@ fun SceneView(
                             )
                             // Both questions of [FrameRatePolicy] — the mode and the optional cap —
                             // in the order that keeps them independent. See [shouldPresentFrame].
-                            shouldPresentFrame(
+                            val period = vsyncPeriodNanos(sceneRenderer.refreshRate)
+                            val present = shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
                                 lastPresentNanos = lastPresentNanosRef.get(),
                                 // The panel's *current* mode, not a constant and not its
                                 // ceiling: the cap can only be met on whole vsyncs, and on a
                                 // VRR panel which vsyncs those are changes under us.
-                                vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
+                                vsyncPeriodNanos = period
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
+                            // The stage can be baking a shadow, a path playing or an orbit waiting
+                            // to resume. Only a touch tells us how this scene drags.
+                            if (present) adaptive?.beforeFrame(
+                                touching, loading, frameRateGate.hasPresented, period, frameDispatch
+                            )
+                            present
                         }
                     ) {
                         // Advance before the app animates actors at the same playhead. Write the
@@ -1456,6 +1469,7 @@ fun SceneView(
                                 cameraNode.moveFor(manipulator, localTransform)
                             }
                         }
+                        frameDispatch.onCameraPlaced()
                     }
 
                     // `onFrame` fires only for a frame that actually reached the surface (#3444).
@@ -1479,6 +1493,7 @@ fun SceneView(
                     // blank surface, which is the bug this guards (#3109).
                     if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
+                        adaptive?.presented(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
                     }
 

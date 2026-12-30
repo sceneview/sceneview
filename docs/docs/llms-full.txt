@@ -260,6 +260,8 @@ Two Android shortcuts from 4.88 require `@OptIn(ExperimentalSceneViewApi::class)
 - For a [thumbnail](https://sceneview.dev/docs/recipes/model-thumbnails/), import `io.github.sceneview.snapshot.ModelThumbnail` and write `ModelThumbnail("models/chair.glb", contentDescription = "Chair")`. Cells measure themselves and share a renderer and cache.
 - For [frame stats](https://sceneview.dev/docs/recipes/debug-overlay/), write `SceneView { DebugOverlay() }` or `ARSceneView { DebugOverlay() }`. The scope member needs no import, counts descendants and sleeps when the scene goes idle.
 
+From 4.89, with the same opt-in, try [adaptive quality](https://sceneview.dev/docs/performance/#adaptive-quality-on-android-489-experimental) for slow drags with `SceneView(renderQuality = RenderQuality.Adaptive)`. Each scene can lower resolution on the next touch and restores full detail after release. `LocalRenderQuality` sets the default for 3D scenes only. Import both names from `io.github.sceneview`.
+
 ### SceneView — 3D viewport from 4.88
 
 ```kotlin

@@ -77,6 +77,7 @@ class SceneFrameDispatch {
     private var planRoots: List<Node>? = null
     private var planEpoch = 0
     private val grounds = mutableListOf<GroundFit>()
+    private val splats = mutableListOf<SplatNode>()
 
     /** The plan: one `kind to node` pair per step. Replaced as a whole, never edited. */
     private var steps: List<Pair<Byte, Node>> = emptyList()
@@ -119,16 +120,31 @@ class SceneFrameDispatch {
         }
     }
 
+    /** Recheck only the clouds after framing or orbit places the camera for this frame. */
+    internal fun onCameraPlaced() {
+        for (index in splats.indices) splats[index].fitReach()
+    }
+
     /** Lets go of every node. A node kept alive by its owner must not be kept by its old scene. */
     fun clear() {
         planRoots = null
         steps = emptyList()
         grounds.clear()
+        splats.clear()
         roundShapes.clear()
     }
 
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
     internal val stepCount: Int get() = steps.size
+
+    /** Only asked during adaptive gestures. A scan already has a step for its camera and sort. */
+    internal fun hasAdaptiveScan(): Boolean {
+        for (index in steps.indices) {
+            val node = steps[index].second
+            if (node is SplatNode && node.adaptsDetail && node.splatCount > 0 && node.isVisible) return true
+        }
+        return false
+    }
 
     /** The current plan. Exposed so tests can check the order. */
     internal fun steps(): List<Pair<Byte, Node>> = steps
@@ -169,6 +185,7 @@ class SceneFrameDispatch {
 
     private fun build(roots: List<Node>, epoch: Int) {
         grounds.clear()
+        splats.clear()
         roundShapes.clear()
         steps = buildList { roots.forEach { plan(it, roots) } }
         planRoots = roots
@@ -178,6 +195,7 @@ class SceneFrameDispatch {
 
     private fun MutableList<Pair<Byte, Node>>.plan(node: Node, roots: List<Node>) {
         if (node is ShadowGroundNode && node.automatic) grounds.add(GroundFit(node, roots))
+        if (node is SplatNode) splats.add(node)
         if (node.overridesOnFrame) {
             add(FRAME_STEP_OVERRIDE to node)
             return
