@@ -119,9 +119,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * A drone races up a sandstone gorge: it skims the river, dives under stone arches, shoots over the
- * rim, rolls, and drops back in, on a loop. By day under a late-afternoon sky; in dark theme at
- * dusk, on its own headlight.
+ * A drone races up a sandstone gorge: it skims the river, weaves through glowing racing gates,
+ * shoots over the rim, rolls, and drops back in, on a loop. By day under a late-afternoon sky; in
+ * dark theme at dusk, on its own headlight.
  *
  * The luminous racing gates are the keyframes and the line through them is the Catmull-Rom spline
  * ([CanyonFlight]). One [CameraPathPlayer] drives the drone, rotor blur, banked chase camera, and

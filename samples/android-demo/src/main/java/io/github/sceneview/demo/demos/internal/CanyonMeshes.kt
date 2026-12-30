@@ -87,7 +87,7 @@ private val rockOffsets = bankOffsets.reversed().map { -it } + 0f + bankOffsets 
 
 internal val CANYON_ROCK_GRID_COLUMNS: Int get() = rockOffsets.size
 
-/** The gorge, stone arches, and waterline river boulders as one draw call. */
+/** The gorge walls and waterline river boulders as one draw call. */
 private fun buildRock(
     terrain: CanyonTerrain,
     flight: CanyonFlight,
@@ -101,48 +101,8 @@ private fun buildRock(
         val point = CanyonTerrain.riverPoint(angle, offset, terrain.heightAt(angle, offset))
         point to strataUv(station.toFloat() / STATIONS, offset, point)
     }
-    terrain.arches.forEachIndexed { index, arch ->
-        checkCancelled()
-        addArch(terrain, arch, index, vertices, indices, checkCancelled)
-    }
     addWaterlineBoulders(terrain, flight, vertices, indices, checkCancelled)
     return CanyonMesh(vertices, indices)
-}
-
-internal const val CANYON_ARCH_SIDES = 22
-internal const val CANYON_ARCH_SPANS = 36
-internal const val CANYON_ARCH_REACH_WALL_FACTOR = 1.45f
-
-private fun addArch(
-    terrain: CanyonTerrain,
-    arch: CanyonTerrain.Arch,
-    index: Int,
-    vertices: MutableList<Geometry.Vertex>,
-    indices: MutableList<Int>,
-    checkCancelled: () -> Unit = {},
-) {
-    val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * CANYON_ARCH_REACH_WALL_FACTOR
-    addGrid(vertices, indices, CANYON_ARCH_SIDES, CANYON_ARCH_SPANS + 1, checkCancelled) { side, span ->
-        val across = span * 2f / CANYON_ARCH_SPANS - 1f
-        // Clockwise seen from the outer wall, so the surface faces out like the ground faces up.
-        val turn = -2f * PI.toFloat() * (side % CANYON_ARCH_SIDES) / CANYON_ARCH_SIDES
-        val cosT = cos(turn)
-        val sinT = sin(turn)
-        val shoulder = canyonSmoothstep(0.38f, 0.88f, abs(across))
-        val lumpNoise = 0.14f * canyonNoise(across * 4.2f + index * 9f, cosT * 1.6f + 5f, 77) +
-            0.08f * canyonNoise(across * 10f, sinT * 3.6f + index * 4f, 78)
-        val lump = 1f + (1f - 0.45f * shoulder) * lumpNoise
-        // Heavy flared sandstone bridge piers root downward into ledges and wide along both cliffs
-        // so the arch merges into solid canyon walls without bulbous mid-air stumps.
-        val verticalFlare = if (sinT < 0f) 1f + 1.45f * shoulder else 1f + 0.85f * shoulder
-        val horizFlare = 1f + 1.25f * shoulder
-        val vertical = arch.thickness * lump * sinT * (0.72f - 0.16f * sinT) * verticalFlare
-        val along = arch.thickness * lump * horizFlare * 1.42f * cosT / CanyonTerrain.riverRadius(arch.angle)
-        val point = CanyonTerrain.riverPoint(
-            arch.angle + along, across * reach, arch.spineHeight(across) + vertical,
-        )
-        point to strataUv((arch.angle + along) / (2f * PI.toFloat()), across * reach, point)
-    }
 }
 
 /**

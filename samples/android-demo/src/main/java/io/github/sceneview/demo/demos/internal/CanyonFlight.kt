@@ -21,9 +21,9 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * Twelve keyframes, one a second, joined by a cyclic Catmull–Rom spline: skim the river, dive under
- * the arches, shoot up over the rim, roll, and drop back in. The drone, the chase camera, the gates
- * and the drawn route all read this one timeline.
+ * Twelve keyframes, one a second, joined by a cyclic Catmull–Rom spline: skim the river, bank
+ * between stratified sandstone walls, shoot up over the rim, roll, and drop back in. The drone,
+ * the chase camera, the gates, and the drawn route all read this one timeline.
  */
 internal class CanyonFlight : CameraTimeline {
     override val durationSeconds = CANYON_KEYFRAMES.toFloat()

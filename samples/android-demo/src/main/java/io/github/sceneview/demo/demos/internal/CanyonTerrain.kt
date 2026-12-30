@@ -14,19 +14,9 @@ import kotlin.math.sqrt
  * A narrow sandstone gorge that winds round a mesa, with a river at `y = 0`. World units are metres.
  *
  * Everything is a function of the [angle] round the loop and the signed radial `offset` from the
- * middle of the river, so the ground, the water, the arches and the flight share one frame.
+ * middle of the river, so the ground, the water, and the flight share one frame.
  */
 internal class CanyonTerrain(private val seed: Int = 1729) {
-
-    /** A stone bridge from wall to wall, at [angle], its underside [clearance] metres over the water. */
-    data class Arch(val angle: Float, val clearance: Float, val thickness: Float)
-
-    val arches = listOf(
-        Arch(angle = turn(1.55f), clearance = 3.6f, thickness = 0.95f),
-        Arch(angle = turn(4.5f), clearance = 3.3f, thickness = 1.25f),
-        Arch(angle = turn(5.42f), clearance = 4.6f, thickness = 0.8f),
-        Arch(angle = turn(10.45f), clearance = 3.5f, thickness = 1.1f),
-    )
 
     fun height(x: Float, z: Float): Float {
         val stretched = z / Z_STRETCH
@@ -94,10 +84,6 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
 }
 
 internal const val CANYON_KEYFRAMES = 12
-
-/** Height of an arch's spine, [across] going from -1 (inner wall) to 1 (outer wall). */
-internal fun CanyonTerrain.Arch.spineHeight(across: Float) =
-    clearance + thickness - 0.55f * across * across
 
 /** Bilinear value noise in `-1..1`; [period] cells wrap [x], for a texture that tiles. */
 internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float {
