@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Phones joining a shared AR room together can recover missing objects if another phone leaves ([#4435](https://github.com/sceneview/sceneview/issues/4435)).** Android's `CollaborativeSession` shares the placements and removals that reached a remaining phone. Compose shows the shared anchor node only after the current ID resolves, and a late result cannot replace a newer anchor.

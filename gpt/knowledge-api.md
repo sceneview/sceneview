@@ -4829,28 +4829,56 @@ class CollaborativeSession {
 }
 ```
 
-**Usage** — one device hosts the shared anchor, the rest resolve it; every device broadcasts its camera pose each frame and mirrors `placedNodes`:
+**Joining a room on Android after 4.89.** One phone calls `session.host(arSession, anchor, engine)`. On each joining phone, pass the started Nearby transport to this screen. Increment `retry` when the user asks to try again, including if ARCore has not answered. The app supplies `render` to draw its own models in the shared frame.
 
 ```kotlin
+import androidx.compose.runtime.*
+import com.google.ar.core.Config
+import com.google.ar.core.Session
+import io.github.sceneview.ar.ARSceneScope
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.collaborative.CollaborativeTransport
+import io.github.sceneview.ar.collaborative.PlacedNode
+import io.github.sceneview.ar.collaborative.rememberCollaborativeSession
+import io.github.sceneview.ar.node.CloudAnchorNode
+import io.github.sceneview.rememberEngine
+
 @Composable
-fun MultiplayerARScreen() {
-    val transport = remember { LoopbackCollaborativeTransport.LoopbackHub().join("me") }
-    val session = rememberCollaborativeSession(transport, displayName = "Alice")
+fun JoinRoom(
+    transport: CollaborativeTransport,
+    retry: Int,
+    onResolveFailed: (String) -> Unit,
+    render: @Composable ARSceneScope.(CloudAnchorNode, List<PlacedNode>) -> Unit,
+) {
+    val engine = rememberEngine()
+    val session = rememberCollaborativeSession(transport)
+    var active by remember { mutableStateOf<Session?>(null) }
+    val id = session.sharedCloudAnchorId
+    val failed by rememberUpdatedState(onResolveFailed)
+    LaunchedEffect(session, active, id, retry) {
+        val ar = active ?: return@LaunchedEffect
+        if (id == null || session.sharedAnchorNode != null) return@LaunchedEffect
+        session.resolve(engine, ar, id) { node ->
+            if (node == null && session.sharedCloudAnchorId == id) failed(id)
+        }
+    }
     ARSceneView(
-        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
+        onSessionResumed = { active = it },
+        onSessionPaused = { active = null },
         onSessionUpdated = { _, frame -> session.onFrame(frame) },
     ) {
-        // Parent collaborative content to session.sharedAnchorNode (the shared
-        // Cloud Anchor) and reconcile your scene against session.placedNodes
-        // and session.participants every frame.
+        session.sharedAnchorNode?.let { render(it, session.placedNodes) }
     }
 }
 ```
 
 - **Wire format** — `CollaborativeWireFormat`: JSON-lines (`hello` / `anchor` / `pose` / `node` / `remove` / `bye`), pure Kotlin, zero new runtime deps, fully unit-tested. A `node` line ends with a `clock` counter and a `remove` line carries one. Peers on 4.53.0 and older interoperate both ways: they ignore `clock`, drop `remove` lines as an unknown type, and their `node` lines, which have no `clock`, are applied in arrival order. All transforms are in the shared anchor's local space so they are comparable across devices.
 - **Conflict policy** — a node key holds one `PlacedNode`, the last write to that key, and "last" is the same on every current-version device: each `placeNode` / `removeNode` carries a per-key counter, set above every counter the writer has seen for that key and never below its wall clock in milliseconds, and equal counters are settled by the greater peer id. A remote counter more than 24 hours ahead of both the receiver's clock and the current key version is rejected, so an untrusted `Long.MAX_VALUE` cannot lock the key. Two peers writing the *same* key at the same moment end on the same node whatever order the lines arrive in. `placeNode` on an existing key moves that node, including one a peer placed. `removeNode(nodeKey)` removes a node on every peer, whoever placed it: a placement written before the removal and delivered after it does not bring the node back, and a later `placeNode` places it again. Tombstones remain capped at `MAX_NODES`; evicted removals advance a constant-space `(counter, peer id)` high-water mark that blocks older late placements, at the cost of rejecting a genuinely old first placement for a different key after heavy removal churn (a current wall-clock write succeeds). Stale poses are dropped by epoch.
-- **Joining a session (4.86)** — each connected peer running 4.86 or later answers a `hello` containing a `sync` request ID. It broadcasts one `replay` line per numbered placement, remembered removal and shared anchor ID. Only the requesting session applies these lines. Reconcile `placedNodes` as updates arrive. Live and replayed writes use the same counter and original writer ID. Within the limits above, the scene converges once a copy of each winning write arrives, even if another sender disconnects halfway. There is no completion event or server copy. Peers through 4.85 ignore the extension and exchange live writes only. Placements without counters and evicted removals cannot be replayed. Treat a replayed `ownerPeerId` as the sender's report, never as proof of identity.
-- **Shared frame** — replay can fill a missing `sharedCloudAnchorId`. Call `resolve` on the main thread and wait for a successful callback before showing shared content. If resolution fails, the ID and nodes remain available for a retry.
+- **Joining a session** — since 4.86, every connected peer that understands the `sync` request ID in a `hello` answers with one `replay` line per numbered placement, remembered removal and shared anchor ID. Only the requesting session applies these lines. Live and replayed writes use the same counter and original writer ID. Reconcile `placedNodes` by key as replies arrive. Peers through 4.85 exchange live writes only. Placements without counters and evicted removals cannot be replayed. Treat a replayed `ownerPeerId` as the sender's report, never as proof of identity.
+- **If a phone leaves mid-transfer** — after 4.89, phones that received part of its reply resend the current writes they learned from it to the other requesters. Two phones that initially answered each other with empty scenes can fill each other's gaps. Within the limits above, they agree once each has received every winning write. There is no completion event or server copy. Anything lost with the last holder is unavailable.
+- **Shared frame** — replay can fill a missing `sharedCloudAnchorId`. Resolution on the main thread is independent of scene updates. After 4.89, Compose observes `sharedAnchorNode` becoming available on success and returning to `null` if a new ID arrives. A failed resolve reports `null` to the callback. A retry cancels the previous attempt. While resolution is pending or after a failure, the session keeps the ID and nodes, processes edits and answers other phones.
 - **Restart** — `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Connected peers can restore earlier writes, including this device's own. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session. `stop()` destroys the shared anchor node and its children and resets `sharedAnchorNode` to `null`. Resolved anchors are detached, while anchors supplied to `host()` remain caller-owned.
 - **Threading** — `host`/`resolve`/`stop` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
 - **Privacy** — the shared anchor is an ARCore Cloud Anchor; the same disclosure requirement as `CloudAnchorNode.host` applies (feature points uploaded to Google).
