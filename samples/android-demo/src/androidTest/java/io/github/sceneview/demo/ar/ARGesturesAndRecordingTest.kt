@@ -100,7 +100,6 @@ class ARGesturesAndRecordingTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val folder = context.getExternalFilesDir("ar-gestures")!!
     private val live = LiveView()
-    private val nothingYet = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private lateinit var activity: ComponentActivity
 
     @Before
@@ -184,55 +183,111 @@ class ARGesturesAndRecordingTest {
     fun photoAndVideo_holdTheRoomAndTheObject() {
         place(ownAnchorNode = false)
         // The camera of the recording walks on: the video has to run while the object is in view.
-        assertTrue("It records: ${sceneRecorder.lastError}", onMain { sceneRecorder.startRecording() })
+        val file = File(context.filesDir, "video.mp4")
+        val started = onMain { sceneRecorder.startRecording(file) }
+        assertTrue("It records: ${sceneRecorder.lastError}", started)
         // An emulator shows the object seconds after ARCore placed it, and a person taps once they see it.
         photo("photo")
-        val shownAt = onMain { sceneRecorder.elapsedMillis }
         SystemClock.sleep(HOLD_MILLIS)
         val video = checkNotNull(onMain { sceneRecorder.stopRecording() }) { "No video: ${sceneRecorder.lastError}" }
-        MediaMetadataRetriever().run {
-            setDataSource(video.file.path)
-            // The photo is a moment old once it is judged.
-            val moments = (shownAt downTo 0L step 250L).asSequence()
-            firstThatShows("video", moments.mapNotNull { getFrameAtTime(it * 1_000, MediaMetadataRetriever.OPTION_CLOSEST) })
-            release()
+        checkVideo(video.file)
+    }
+
+    private fun photo(name: String) {
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        do {
+            SystemClock.sleep(200)
+            val image = runBlocking { sceneRecorder.takePhoto() }
+            val last = SystemClock.uptimeMillis() >= deadline
+            try {
+                if (image != null && showsTheRoomAndTheObject(name, image, last)) return
+            } finally {
+                image?.recycle()
+            }
+        } while (!last)
+        throw AssertionError("No $name showed both the room and the object")
+    }
+
+    /**
+     * The encoder can receive its first frame seconds after startRecording(). Seeking by the photo's
+     * elapsed time can then land past the end of the MP4 over and over. Read the actual frames in
+     * order, including the ones recorded after the photo, a few bitmaps at a time.
+     */
+    private fun checkVideo(file: File) {
+        val reader = MediaMetadataRetriever()
+        try {
+            reader.setDataSource(file.path)
+            val count = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()
+            check(count != null && count > 0) { "No video frames in ${file.length()} bytes" }
+            val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            Log.i(TAG, "Video: $count frames, $duration ms")
+            val deadline = SystemClock.uptimeMillis() + PLAYBACK_MILLIS
+            var next = 0
+            while (next < count) {
+                check(SystemClock.uptimeMillis() < deadline) { "Timed out after $next of $count video frames" }
+                val frames = reader.readFrames(next, count)
+                try {
+                    // A decoder can return a short batch. Advance only by what it delivered.
+                    for (image in frames) {
+                        next++
+                        if (showsTheRoomAndTheObject("video", image, last = next == count)) {
+                            Log.i(TAG, "Found the room and the object in video frame $next of $count")
+                            return
+                        }
+                    }
+                } finally {
+                    frames.forEach(Bitmap::recycle)
+                }
+            }
+            throw AssertionError("None of $count video frames showed both the room and the object")
+        } finally {
+            reader.release()
         }
     }
 
-    private fun photo(name: String) = firstThatShows(name, generateSequence {
-        SystemClock.sleep(200)
-        runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
-    })
-
-    private fun firstThatShows(name: String, images: Sequence<Bitmap>) {
-        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        var failure = AssertionError("No $name")
-        for (image in images) {
-            try {
-                return assertShowsTheRoomAndTheObject(name, image)
-            } catch (notYet: AssertionError) {
-                failure = notYet
-            }
-            if (SystemClock.uptimeMillis() > deadline) break
+    private fun MediaMetadataRetriever.readFrames(start: Int, count: Int): List<Bitmap> {
+        // The bench decoder occasionally reports WOULD_BLOCK. Retry the same frame once.
+        val batch = try {
+            getFramesAtIndex(start, minOf(4, count - start))
+        } catch (failure: IllegalStateException) {
+            Log.w(TAG, "Retrying video frame ${start + 1} of $count", failure)
+            emptyList()
         }
-        throw failure
+        return batch.ifEmpty { getFramesAtIndex(start, 1) }.also {
+            check(it.isNotEmpty()) { "Could not decode video frame ${start + 1} of $count" }
+        }
     }
 
     /** The box is the only thing this red in the recording, whose room is neither black nor plain. */
-    private fun assertShowsTheRoomAndTheObject(name: String, image: Bitmap) {
-        // In the app's own files: the shell may not read Android/data, and `run-as` may read these.
-        val saved = File(context.filesDir, "$name.png")
-        saved.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun showsTheRoomAndTheObject(name: String, image: Bitmap, last: Boolean): Boolean {
         val pixels = IntArray(image.width * image.height)
         image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-        val (box, room) = pixels.map { Color(it) }.partition { it.red > 0.25f && it.red > 3 * maxOf(it.green, it.blue) }
-        val light = room.map { (it.red + it.green + it.blue) / 3 }
-        val mean = light.average()
-        val contrast = sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size)
-        Log.i(TAG, "$name: ${image.width} x ${image.height}, box ${box.size} px, room $mean +- $contrast")
+        // Avoid allocating several lists of boxed values for every frame on the software renderer.
+        var box = 0
+        var sum = 0.0
+        var sumSquares = 0.0
+        for (pixel in pixels) {
+            val color = Color(pixel)
+            if (color.red > 0.25f && color.red > 3 * maxOf(color.green, color.blue)) {
+                box++
+            } else {
+                val light = ((color.red + color.green + color.blue) / 3).toDouble()
+                sum += light
+                sumSquares += light * light
+            }
+        }
+        val room = pixels.size - box
+        val mean = if (room == 0) 0.0 else sum / room
+        val contrast = if (room == 0) 0.0 else sqrt((sumSquares / room - mean * mean).coerceAtLeast(0.0))
+        Log.i(TAG, "$name: ${image.width} x ${image.height}, box $box px, room $mean +- $contrast")
         val minimum = if (boxSize == TOY) 40 else pixels.size / 500
-        assertTrue("The object is in the $name", box.size > minimum)
-        assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
+        val match = box > minimum && mean > 0.05 && contrast > 0.03
+        if (match || last) {
+            File(context.filesDir, "$name.png").outputStream().use {
+                image.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        return match
     }
 
     // ── In a page ───────────────────────────────────────────────────────────

@@ -31,7 +31,12 @@ for test in $(grep -A1 '^    @Test$' "$kotlin" | grep -oE 'fun \w+' | cut -c5-);
   result=passed
   if ! grep -q '^OK (1 test)' "$AR_OUT/$test.txt"; then
     result=failed verdict=fail
-    why="$(sed -n 's/^INSTRUMENTATION_\(STATUS: stack\|RESULT: shortMsg\)=//p' "$AR_OUT/$test.txt" | head -1)"
+    # Keep the rendered replay for frame-by-frame inspection if the visual check failed.
+    if [ "$test" = photoAndVideo_holdTheRoomAndTheObject ] &&
+        adb shell run-as "$app" ls files/video.mp4 >/dev/null 2>&1; then
+      adb exec-out run-as "$app" cat files/video.mp4 > "$AR_OUT/video.mp4" || true
+    fi
+    why="$(sed -nE 's/^INSTRUMENTATION_(STATUS: stack|RESULT: shortMsg)=//p' "$AR_OUT/$test.txt" | head -1)"
     why="${why:-no answer in seven minutes}"
   fi
   why="${why//|//}"
