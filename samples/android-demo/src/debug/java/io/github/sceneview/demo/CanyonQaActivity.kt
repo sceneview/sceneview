@@ -377,7 +377,8 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
     private fun ReportScreen(report: String) {
         LaunchedEffect(report) {
             androidx.compose.runtime.withFrameNanos { }
-            kotlinx.coroutines.delay(250)
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(800)
             Log.i(TAG, "CANYON-FIN ok=$pendingOk")
         }
         Column(

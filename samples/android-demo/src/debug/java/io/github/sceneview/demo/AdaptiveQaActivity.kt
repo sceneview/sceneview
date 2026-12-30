@@ -349,7 +349,7 @@ class AdaptiveQaActivity : ComponentActivity() {
                 modelLoader = modelLoader,
                 view = view,
                 surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                isOpaque = subject.splat == null,
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
                 cameraManipulator = rememberCameraManipulator(
@@ -563,12 +563,22 @@ class AdaptiveQaActivity : ComponentActivity() {
             val cellH = side + labelH
             val out = Bitmap.createBitmap(side * cols, cellH * rows, Bitmap.Config.ARGB_8888)
             val ink = Paint().apply { color = 0xFF111111.toInt(); textSize = 22f; isAntiAlias = true }
+            val tilePaint = if (subject.splat == null) Paint().apply {
+                colorFilter = android.graphics.ColorMatrixColorFilter(
+                    floatArrayOf(
+                        1f, 0f, 0f, 0f, 0f,
+                        0f, 1f, 0f, 0f, 0f,
+                        0f, 0f, 1f, 0f, 0f,
+                        0f, 0f, 0f, 0f, 255f,
+                    ),
+                )
+            } else null
             Canvas(out).apply {
                 drawColor(0xFFE9E9EC.toInt())
                 ordered.forEachIndexed { idx, (name, tile) ->
                     val cx = (idx % cols) * side.toFloat()
                     val cy = (idx / cols) * cellH.toFloat()
-                    drawBitmap(tile, cx, cy + labelH, null)
+                    drawBitmap(tile, cx, cy + labelH, tilePaint)
                     drawText(name, cx + 6f, cy + 22f, ink)
                 }
             }
