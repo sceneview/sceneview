@@ -214,15 +214,14 @@ internal data class CanyonHeadlightPoolSample(
 internal fun canyonHeadlightPoolSample(flight: CanyonFlight, seconds: Float): CanyonHeadlightPoolSample {
     val altitude = flight.positionAt(seconds).y
     val alpha = canyonSmoothstep(4.2f, 1.4f, altitude)
-    val aheadPos = flight.positionAt(seconds + 0.16f)
-    val dir = flight.directionAt(seconds + 0.12f)
+    val aheadPos = flight.positionAt(seconds + 0.28f)
+    val dir = flight.directionAt(seconds + 0.22f)
     val yaw = atan2(-dir.x, -dir.z)
-    val lateral = (0.90f + 0.25f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
-    val reach = (0.95f + 0.20f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
+    val spread = (0.85f + 0.25f * canyonSmoothstep(0.8f, 3.4f, altitude)) * alpha
     return CanyonHeadlightPoolSample(
         position = Position(aheadPos.x, 0.018f, aheadPos.z),
         yawRadians = yaw,
-        scale = Scale(lateral, 1f, reach),
+        scale = Scale(spread, 1f, spread),
         alpha = alpha,
     )
 }

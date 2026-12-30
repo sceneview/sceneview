@@ -684,10 +684,10 @@ private fun buildHeadlightBeamMesh(): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
     val sides = 14
-    val length = 1.45f
+    val length = 1.55f
     val nearRadius = 0.012f
-    val farRadius = 0.23f
-    val drop = -length * 0.08f
+    val farRadius = 0.22f
+    val drop = -length * 0.11f
     for (ring in 0..1) {
         val z = if (ring == 0) 0f else -length
         val cy = if (ring == 0) 0f else drop
@@ -728,47 +728,50 @@ private fun paintHeadlightBeam(): CanyonPixels {
     for (col in 0 until width) {
         val u = col / (width - 1f)
         val axial = canyonSmoothstep(0.02f, 0.14f, u) * (1f - u) * (1f - u)
-        val alpha = (0.125f * axial).coerceIn(0f, 1f)
+        val alpha = (0.135f * axial).coerceIn(0f, 1f)
         val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        val pixel = (a shl 24) or (255 shl 16) or (232 shl 8) or 190
+        val pixel = (a shl 24) or (255 shl 16) or (226 shl 8) or 170
         for (row in 0 until height) pixels[row * width + col] = pixel
     }
     return CanyonPixels(width, height, pixels)
 }
 
-/** Flat feathered quad hovered just above the river (`y = 0.018f`) for the dusk headlight pool. */
+/** Tapered searchlight wedge hovered just above the river (`y = 0.018f`) for Dusk flight. */
 private fun buildHeadlightPoolMesh(): CanyonMesh {
-    val halfWidth = 0.92f
-    val nearZ = 0.55f
-    val farZ = -2.25f
+    val nearHalfWidth = 0.28f
+    val farHalfWidth = 0.86f
+    val nearZ = 0.85f
+    val farZ = -1.95f
     val normal = Position(0f, 1f, 0f)
     val vertices = listOf(
-        Geometry.Vertex(Position(-halfWidth, 0f, nearZ), normal, UvCoordinate(0f, 1f)),
-        Geometry.Vertex(Position(halfWidth, 0f, nearZ), normal, UvCoordinate(1f, 1f)),
-        Geometry.Vertex(Position(halfWidth, 0f, farZ), normal, UvCoordinate(1f, 0f)),
-        Geometry.Vertex(Position(-halfWidth, 0f, farZ), normal, UvCoordinate(0f, 0f)),
+        Geometry.Vertex(Position(-nearHalfWidth, 0f, nearZ), normal, UvCoordinate(0f, 1f)),
+        Geometry.Vertex(Position(nearHalfWidth, 0f, nearZ), normal, UvCoordinate(1f, 1f)),
+        Geometry.Vertex(Position(farHalfWidth, 0f, farZ), normal, UvCoordinate(1f, 0f)),
+        Geometry.Vertex(Position(-farHalfWidth, 0f, farZ), normal, UvCoordinate(0f, 0f)),
     )
     return CanyonMesh(vertices, listOf(0, 1, 2, 0, 2, 3))
 }
 
-/** Soft warm radial Gaussian beam footprint peaking near the nose and feathering cleanly to zero. */
+/**
+ * Translucent warm river glint textured with subtle ripple shimmer so the water texture remains
+ * clearly visible underneath the headlight beam instead of turning milky opaque.
+ */
 private fun paintHeadlightPool(): CanyonPixels {
     val size = 96
     val pixels = IntArray(size * size)
     for (row in 0 until size) {
         val v = row / (size - 1f)
-        // v = 0 is the leading edge (-Z); v = 1 is closest to the drone nose (+Z).
-        val longitudinal = canyonSmoothstep(0f, 0.42f, v) * (1f - canyonSmoothstep(0.68f, 1f, v))
-        val dz = (v - 0.58f) * 1.9f
+        // v = 1 is closest to drone (+Z); v = 0 is the far leading edge down-channel (-Z).
+        val edgeLong = canyonSmoothstep(0f, 0.48f, v) * (1f - canyonSmoothstep(0.74f, 1f, v))
+        val axialCore = kotlin.math.exp(-2.6f * ((v - 0.62f) / 0.46f).let { it * it })
         for (col in 0 until size) {
             val u = col / (size - 1f)
-            val dx = (u - 0.5f) * 2.15f
-            val r2 = dx * dx + dz * dz
-            val edgeFade = (1f - canyonSmoothstep(0.55f, 1.0f, sqrt(r2))).coerceIn(0f, 1f)
-            val core = kotlin.math.exp(-3.4f * r2)
-            val alpha = (0.44f * core * (0.45f + 0.55f * longitudinal) * edgeFade).coerceIn(0f, 1f)
+            val dx = (u - 0.5f) * 2.2f
+            val lateral = kotlin.math.exp(-3.8f * dx * dx) * (1f - canyonSmoothstep(0.65f, 1.0f, abs(dx)))
+            val shimmer = 0.72f + 0.28f * fastTileNoise(v * 11f, u * 18f, 31, 0)
+            val alpha = (0.17f * edgeLong * (0.40f + 0.60f * axialCore) * lateral * shimmer).coerceIn(0f, 1f)
             val a = (alpha * 255f).toInt().coerceIn(0, 255)
-            pixels[row * size + col] = (a shl 24) or (255 shl 16) or (234 shl 8) or 194
+            pixels[row * size + col] = (a shl 24) or (255 shl 16) or (228 shl 8) or 172
         }
     }
     return CanyonPixels(size, size, pixels)
