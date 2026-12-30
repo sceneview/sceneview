@@ -145,25 +145,26 @@ def bake_strata() -> None:
     bed_v = np.clip(v + 0.009 * warp_macro + 0.0022 * warp_fine, 0.0, 1.0)
 
     stops = np.array([
-        [0.000, 104, 74, 58, 0.35],   # dark wet/mineral river base
-        [0.045, 166, 118, 82, 0.55],  # warm damp shore sand
-        [0.075, 196, 146, 104, 0.65], # pale buff lower bench
-        [0.105, 152, 78, 52, 0.42],   # recessed red shale
-        [0.145, 184, 102, 66, 0.74],  # salmon cliff band
-        [0.178, 224, 190, 152, 0.92], # crisp buff marker bed
-        [0.205, 148, 72, 48, 0.40],   # deep ironstone undercut
-        [0.255, 194, 114, 72, 0.78],  # warm Navajo cliff
-        [0.295, 228, 198, 162, 0.90], # cream cross-bedded ledge
-        [0.335, 164, 80, 52, 0.48],   # terracotta bed
-        [0.395, 204, 134, 88, 0.80],  # sunlit sandstone apron
-        [0.455, 152, 76, 52, 0.44],   # iron-rich middle band
-        [0.520, 212, 154, 108, 0.84], # golden ochre formation
-        [0.600, 174, 94, 62, 0.56],   # upper red canyon bed
-        [0.680, 214, 168, 124, 0.84], # upper buff sandstone
-        [0.770, 226, 192, 150, 0.92], # high mesa cream caprock
-        [0.860, 200, 140, 96, 0.76],  # weathered apricot cap
-        [0.940, 218, 174, 132, 0.88], # plateau rim
-        [1.000, 224, 188, 148, 0.90], # plateau top
+        [0.000, 74, 48, 36, 0.30],    # dark wet ironstone water edge
+        [0.028, 134, 72, 46, 0.54],   # damp canyon red sandstone
+        [0.055, 198, 118, 68, 0.78],  # warm Navajo orange ledge
+        [0.082, 230, 192, 144, 0.94], # crisp pale cream band visible near river
+        [0.108, 124, 48, 34, 0.36],   # deep crimson shale undercut
+        [0.142, 188, 78, 44, 0.80],   # rich red-orange Navajo cliff
+        [0.175, 232, 198, 154, 0.93], # bright bleached sandstone ledge
+        [0.205, 142, 58, 38, 0.42],   # dark iron-oxide seam
+        [0.242, 202, 108, 58, 0.84],  # sunlit vermilion wall
+        [0.278, 162, 68, 42, 0.52],   # terracotta cliff
+        [0.320, 224, 178, 128, 0.90], # cross-bedded buff cornice
+        [0.365, 148, 64, 40, 0.46],   # deep red shale
+        [0.415, 208, 128, 74, 0.84],  # golden Wingate sandstone
+        [0.475, 232, 198, 152, 0.93], # cream marker bench
+        [0.545, 154, 70, 44, 0.54],   # upper red canyon bed
+        [0.625, 216, 156, 104, 0.85], # upper ochre ledge
+        [0.720, 230, 192, 144, 0.93], # high mesa ivory caprock
+        [0.825, 186, 106, 66, 0.76],  # weathered terracotta cap
+        [0.920, 216, 166, 118, 0.88], # plateau rim
+        [1.000, 224, 184, 140, 0.90], # plateau top
     ], dtype=np.float64)
 
     t_stops = stops[:, 0]
@@ -199,58 +200,52 @@ def bake_strata() -> None:
 def bake_rock_detail() -> None:
     """512x512 seamless fractured Navajo sandstone normal XY + cavity AO + roughness.
 
-    Avoids hexagonal mud-crack webs: uses anisotropic stepped sedimentary bedding planes,
-    near-vertical dihedral joint fissures, cross-bedding ridges, and granular sandstone erosion.
+    Multifractal rock cleavage, broad chipped sandstone blocks, wind-eroded pitting, and
+    fine quartz grain — natural rock photography feel with zero polygonal mud-crack web
+    and zero directional bark striping.
     """
     w = h = 512
-    v = np.linspace(0.0, 2.0 * math.pi, h, endpoint=False)[:, None]
 
-    # Broad geological warp (vertical displacement is subtle, horizontal joints sway organically).
-    warp_bed = periodic_fbm_grid(w, h, 4.0, 4.0, 4, Vector((2.1, 7.3, 4.9)), tile_v=True)
-    warp_joint = periodic_fbm_grid(w, h, 3.0, 2.0, 3, Vector((8.4, 1.7, 6.2)), tile_v=True)
+    # Broad domain warp keeps every ridge and fracture completely organic.
+    warp_a = periodic_fbm_grid(w, h, 4.0, 4.0, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.25
+    warp_b = periodic_fbm_grid(w, h, 7.0, 7.0, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.14
 
-    # 1. Stepped horizontal sedimentary ledges and crisp bedding-plane grooves.
-    phase1 = v * 6.0 + warp_bed * 1.4
-    phase2 = v * 15.0 + warp_bed * 2.2
-    bed1 = np.abs(np.sin(phase1)) ** 0.45
-    bed2 = np.sin(phase2) * 0.5 + 0.5
-    # Undercut grooves at specific shale seams.
-    bed_seam = smoothstep(0.0, 0.18, np.abs(np.sin(phase1 * 0.5 + 0.4)))
-    sediment_height = 0.42 * bed1 + 0.20 * bed2 + 0.18 * bed_seam
+    # Broad chiseled sandstone plates (F1 crystal/stone planes, NOT crack web outlines).
+    f1_rock, edge_rock, val_rock = periodic_voronoi(
+        w, h, cells_u=6, cells_v=6, seed=711, jitter=0.92,
+        warp_x=warp_a * 2.2, warp_y=warp_b * 2.2,
+    )
+    slab_planes = np.clip(0.24 * val_rock * smoothstep(0.0, 0.08, edge_rock) + 0.56 * (1.0 - f1_rock * 1.1), 0.0, 1.0)
 
-    # 2. Vertical / sub-vertical dihedral joint fissures (ridged fbm compressed in U, stretched in V).
-    joint_field_a = periodic_fbm_grid(w, h, 7.0, 1.5, 3, Vector((11.1, 4.4, 2.8)), tile_v=True)
-    joint_field_b = periodic_fbm_grid(w, h, 15.0, 3.0, 3, Vector((19.7, 6.1, 13.3)), tile_v=True)
-    fissure_a = smoothstep(0.0, 0.14, np.abs(joint_field_a + 0.16 * warp_joint))
-    fissure_b = smoothstep(0.0, 0.12, np.abs(joint_field_b + 0.10 * warp_bed))
+    # Multifractal crags and broken angular ridges across 4 octaves (isotropic in UV).
+    crag_macro = 1.0 - np.abs(periodic_fbm_grid(w, h, 5.0, 5.0, 4, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a)
+    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 11.0, 11.0, 4, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b)
+    rock_chips = periodic_fbm_grid(w, h, 19.0, 19.0, 3, Vector((15.2, 11.4, 5.5)), tile_v=True)
+    # Natural wind-carved tafoni pits & quartz sand grain.
+    pitting = smoothstep(-0.32, 0.18, periodic_fbm_grid(w, h, 27.0, 27.0, 3, Vector((7.8, 19.4, 3.2)), tile_v=True))
+    fine_grain = periodic_fbm_grid(w, h, 56.0, 56.0, 3, Vector((21.7, 3.8, 19.1)), tile_v=True)
+    micro_grit = periodic_fbm_grid(w, h, 112.0, 112.0, 2, Vector((31.2, 14.7, 6.9)), tile_v=True)
 
-    # 3. Angular block facets via broad anisotropic noise (breaks flat panels into chiseled stone).
-    chisel = periodic_fbm_grid(w, h, 6.0, 10.0, 4, Vector((3.9, 12.2, 7.7)), tile_v=True)
-    chisel_ridged = 1.0 - np.abs(chisel)
-
-    # 4. Tafoni wind-pitting & coarse quartz sand grain.
-    pitting = periodic_fbm_grid(w, h, 22.0, 22.0, 4, Vector((15.2, 11.4, 5.5)), tile_v=True)
-    pit_holes = smoothstep(-0.28, 0.15, pitting)
-    micro_grain = periodic_fbm_grid(w, h, 64.0, 64.0, 2, Vector((21.7, 3.8, 19.1)), tile_v=True)
-
+    # Combine broad chiseled faces with sharp crags and stone grain.
     height = (
-        0.40 * sediment_height
-        + 0.24 * fissure_a
-        + 0.12 * fissure_b
-        + 0.16 * chisel_ridged
-        + 0.10 * pit_holes
-        + 0.06 * micro_grain
+        0.26 * slab_planes
+        + 0.28 * (crag_macro ** 1.35)
+        + 0.20 * (crag_mid ** 1.25)
+        + 0.12 * rock_chips
+        + 0.07 * pitting
+        + 0.05 * fine_grain
+        + 0.02 * micro_grit
     )
 
-    nx, ny = height_to_normal(height, strength=13.5)
+    nx, ny = height_to_normal(height, strength=7.4)
     cavity = np.clip(
-        0.24 + 0.76 * (fissure_a ** 0.7) * (0.65 + 0.35 * fissure_b) * (0.55 + 0.45 * bed_seam) * (0.80 + 0.20 * pit_holes),
+        0.38 + 0.62 * smoothstep(0.18, 0.78, 0.45 * slab_planes + 0.35 * crag_macro + 0.20 * crag_mid) * (0.82 + 0.18 * pitting),
         0.0,
         1.0,
     )
     roughness = np.clip(
-        0.84 + 0.10 * (1.0 - fissure_a) - 0.10 * bed1 + 0.07 * micro_grain - 0.05 * chisel,
-        0.55,
+        0.86 - 0.08 * crag_macro + 0.07 * micro_grit + 0.05 * (1.0 - pitting),
+        0.62,
         0.99,
     )
 

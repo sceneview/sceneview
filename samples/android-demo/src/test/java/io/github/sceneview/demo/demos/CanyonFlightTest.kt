@@ -11,6 +11,7 @@ import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.demo.DemoQuality
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
+import io.github.sceneview.demo.demos.internal.CANYON_ROCK_STATIONS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
@@ -180,7 +181,7 @@ class CanyonFlightTest {
             set.rock.vertices.all { it.position.y >= -1e-4f },
         )
         // First and last station of the river surface match cleanly.
-        val station = set.water.vertices.size / 385
+        val station = set.water.vertices.size / (CANYON_ROCK_STATIONS + 1)
         for (column in 0 until station) {
             assertEquals(
                 set.water.vertices[column].position,
@@ -233,7 +234,7 @@ class CanyonFlightTest {
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
         // Two shoreline bank grids use 2 * 385 * CANYON_ROCK_GRID_COLUMNS; boulders follow directly.
-        val gridVerts = 2 * 385 * CANYON_ROCK_GRID_COLUMNS
+        val gridVerts = 2 * (CANYON_ROCK_STATIONS + 1) * CANYON_ROCK_GRID_COLUMNS
         val boulderVerts = set.rock.vertices.drop(gridVerts)
         val boulderVertCount = 42
         val boulderCount = boulderVerts.size / boulderVertCount

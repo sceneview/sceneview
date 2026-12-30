@@ -71,19 +71,20 @@ internal fun buildCanyonSet(
     )
 }
 
-private const val STATIONS = 384
-private const val BANK_COLUMNS = 24
+private const val STATIONS = 420
+private const val BANK_COLUMNS = 26
 private const val RIVERBED_COLUMNS = 10
 private const val WATER_COLUMNS = 12
 private const val STRATA_REPEATS = 18f
-internal const val CANYON_STRATA_METRES = 44f
+internal const val CANYON_STRATA_METRES = 24f
+internal const val CANYON_ROCK_STATIONS = STATIONS
 private const val WATER_REPEATS = 26f
 
-// Radial span past each shoreline contour (0.0m at waterline up to distant monument rims at 56m).
+// Radial span past each shoreline contour (0.0m at waterline up to distant monument rims at 48m).
 private val bankDepthSteps = listOf(
-    0.00f, 0.16f, 0.34f, 0.56f, 0.80f, 1.08f, 1.40f, 1.76f, 2.16f, 2.60f,
-    3.12f, 3.72f, 4.44f, 5.30f, 6.40f, 7.80f, 9.50f, 11.5f, 14.0f, 17.5f,
-    22.0f, 28.0f, 36.0f, 48.0f,
+    0.00f, 0.14f, 0.30f, 0.48f, 0.68f, 0.90f, 1.15f, 1.44f, 1.76f, 2.12f,
+    2.52f, 2.98f, 3.50f, 4.10f, 4.82f, 5.70f, 6.80f, 8.20f, 9.90f, 12.0f,
+    14.6f, 17.8f, 22.0f, 28.0f, 36.0f, 48.0f,
 )
 
 internal val CANYON_ROCK_GRID_COLUMNS: Int get() = BANK_COLUMNS
@@ -268,19 +269,19 @@ private fun addWaterlineBoulders(
     val random = Random(29)
     val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
     val gateCenters = canyonGatePoses(flight).map { it.center }
-    repeat(54) { idx ->
+    repeat(104) { idx ->
         checkCancelled()
-        val angle = (idx + 0.2f + 0.6f * random.nextFloat()) * 2f * PI.toFloat() / 54f
+        val angle = (idx + 0.15f + 0.7f * random.nextFloat()) * 2f * PI.toFloat() / 104f
         val side = if (idx % 2 == 0) 1f else -1f
         val shore = findShoreOffset(terrain, angle, side)
         val barBias = terrain.pointBarFactor(angle, side)
-        // Cluster smaller river cobbles at inner bars and larger fallen talus blocks near cliff bases.
+        // Mix heavy fallen talus blocks near cliff bases with emerging cobble clusters along banks.
         val isTalusBlock = idx % 3 == 0
-        val offsetDist = if (isTalusBlock) shore + 0.35f + 0.75f * random.nextFloat() else shore - 0.10f + 0.45f * random.nextFloat()
+        val offsetDist = if (isTalusBlock) shore + 0.28f + 0.90f * random.nextFloat() else shore - 0.14f + 0.55f * random.nextFloat()
         val offset = side * offsetDist
         val groundY = terrain.heightAt(angle, offset)
-        if (groundY in -0.05f..0.75f) {
-            val scaleBoost = if (isTalusBlock) 1.35f else (0.75f + 0.45f * (1f - barBias))
+        if (groundY in -0.06f..0.85f) {
+            val scaleBoost = if (isTalusBlock) 1.52f else (0.85f + 0.50f * (1f - barBias))
             val rx = (0.20f + 0.18f * random.nextFloat()) * scaleBoost
             val ry = (0.14f + 0.14f * random.nextFloat()) * scaleBoost
             val rz = (0.24f + 0.22f * random.nextFloat()) * scaleBoost
@@ -440,15 +441,15 @@ private fun buildFoliage(
     val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
     val gateCenters = canyonGatePoses(flight).map { it.center }
 
-    repeat(240) { idx ->
+    repeat(340) { idx ->
         if (idx and 15 == 0) checkCancelled()
-        val angle = (idx + random.nextFloat()) * 2f * PI.toFloat() / 240f
+        val angle = (idx + random.nextFloat()) * 2f * PI.toFloat() / 340f
         val side = if (idx % 2 == 0) 1f else -1f
         val shore = findShoreOffset(terrain, angle, side)
         // Alternate between low riparian grass/sage near water banks and hardy juniper/scrub on upper ledges.
         val riparian = idx % 3 != 0
         val radial = if (riparian) {
-            shore + 0.20f + 1.25f * random.nextFloat()
+            shore + 0.18f + 1.15f * random.nextFloat()
         } else {
             shore + 2.8f + 9.5f * random.nextFloat()
         }
@@ -458,18 +459,18 @@ private fun buildFoliage(
         val minClearY = if (riparian) 0.14f else 1.2f
         if (y < minClearY) return@repeat
 
-        // Measure local ground slope via finite differences so scrub never sprouts sideways on cliffs.
-        val eps = 0.22f
+        // Measure local ground slope via finite differences so scrub never perches on steep rock faces.
+        val eps = 0.24f
         val hx = (terrain.height(p.x + eps, p.z) - terrain.height(p.x - eps, p.z)) / (2f * eps)
         val hz = (terrain.height(p.x, p.z + eps) - terrain.height(p.x, p.z - eps)) / (2f * eps)
         val slopeNy = 1f / sqrt(1f + hx * hx + hz * hz)
-        if (slopeNy < 0.72f) return@repeat
+        if (slopeNy < 0.85f) return@repeat
 
-        val root = Position(p.x, y - 0.03f, p.z)
+        val root = Position(p.x, y - 0.04f, p.z)
         if (flightSamples.any { length(it - root) < 1.95f }) return@repeat
         if (gateCenters.any { length(it - root) < 1.65f }) return@repeat
 
-        if (riparian && idx % 2 == 0) {
+        if (riparian && idx % 3 != 2) {
             addGrassTuft(root, random, vertices, indices)
         } else {
             addDesertShrub(root, riparian, random, vertices, indices)
@@ -484,12 +485,12 @@ private fun addGrassTuft(
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
 ) {
-    val bladeCount = 6
-    val heightScale = 0.24f + 0.22f * random.nextFloat()
+    val bladeCount = 7
+    val heightScale = 0.26f + 0.24f * random.nextFloat()
     val leanColor = Color(
         0.24f + 0.10f * random.nextFloat(),
-        0.22f + 0.06f * random.nextFloat(),
-        0.10f + 0.03f * random.nextFloat(),
+        0.21f + 0.06f * random.nextFloat(),
+        0.09f + 0.03f * random.nextFloat(),
         1f,
     )
     for (b in 0 until bladeCount) {
@@ -498,8 +499,8 @@ private fun addGrassTuft(
         val side = Position(-dir.z, 0f, dir.x)
         val reach = 0.12f + 0.14f * random.nextFloat()
         val h = heightScale * (0.75f + 0.45f * random.nextFloat())
-        val wBase = 0.024f
-        val wMid = 0.016f
+        val wBase = 0.022f
+        val wMid = 0.014f
         val n = normalize(Position(-dir.x * 0.3f, 0.95f, -dir.z * 0.3f))
         val p0 = root + side * wBase
         val p1 = root - side * wBase
@@ -507,11 +508,12 @@ private fun addGrassTuft(
         val p3 = root + dir * (reach * 0.48f) + Position(0f, h * 0.56f, 0f) - side * wMid
         val tip = root + dir * reach + Position(0f, h, 0f)
         val base = vertices.size
-        vertices.add(Geometry.Vertex(p0, n, color = leanColor.copy(w = 0f)))
-        vertices.add(Geometry.Vertex(p1, n, color = leanColor.copy(w = 0f)))
-        vertices.add(Geometry.Vertex(p2, n, color = leanColor.copy(w = 0.55f)))
-        vertices.add(Geometry.Vertex(p3, n, color = leanColor.copy(w = 0.55f)))
-        vertices.add(Geometry.Vertex(tip, n, color = leanColor.copy(w = 1f)))
+        val grassUv = UvCoordinate(-1f, -1f)
+        vertices.add(Geometry.Vertex(p0, n, grassUv, leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p1, n, grassUv, leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p2, n, grassUv, leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(p3, n, grassUv, leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(tip, n, grassUv, leanColor.copy(w = 1f)))
         indices.add(base); indices.add(base + 1); indices.add(base + 2)
         indices.add(base + 1); indices.add(base + 3); indices.add(base + 2)
         indices.add(base + 2); indices.add(base + 3); indices.add(base + 4)
@@ -525,34 +527,34 @@ private fun addDesertShrub(
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
 ) {
-    val scale = if (riparian) 0.28f + 0.20f * random.nextFloat() else 0.36f + 0.30f * random.nextFloat()
+    val scale = if (riparian) 0.24f + 0.16f * random.nextFloat() else 0.30f + 0.22f * random.nextFloat()
     val palette = if (riparian) {
         // Silvery sage / olive rabbitbrush (linear RGB).
-        Color(0.14f + 0.05f * random.nextFloat(), 0.18f + 0.06f * random.nextFloat(), 0.10f, 1f)
+        Color(0.14f + 0.05f * random.nextFloat(), 0.17f + 0.06f * random.nextFloat(), 0.10f, 1f)
     } else {
         // Hardy dry pinyon / juniper scrub.
-        Color(0.10f + 0.04f * random.nextFloat(), 0.14f + 0.05f * random.nextFloat(), 0.07f, 1f)
+        Color(0.10f + 0.04f * random.nextFloat(), 0.13f + 0.04f * random.nextFloat(), 0.07f, 1f)
     }
-    // Three crossed irregular foliage crowns per bush give soft volumetric silhouette from every angle.
-    val lobes = 4
+    // Crossed alpha-masked twig/leaf cards with procedural feathery cutout (zero square look).
+    val lobes = 3
     repeat(lobes) { lobe ->
-        val yaw = lobe * (PI.toFloat() / lobes) + random.nextFloat() * 0.4f
-        val offsetR = if (lobe == 0) 0f else scale * (0.28f + 0.18f * random.nextFloat())
+        val yaw = lobe * (PI.toFloat() / lobes) + random.nextFloat() * 0.45f
+        val offsetR = if (lobe == 0) 0f else scale * (0.24f + 0.16f * random.nextFloat())
         val cx = root.x + cos(yaw) * offsetR
         val cz = root.z + sin(yaw) * offsetR
-        val h = scale * (0.68f + 0.34f * random.nextFloat())
-        val w = scale * (0.56f + 0.24f * random.nextFloat())
-        val cardCenter = Position(cx, root.y + h * 0.46f, cz)
+        val h = scale * (0.72f + 0.32f * random.nextFloat())
+        val w = scale * (0.60f + 0.24f * random.nextFloat())
+        val cardCenter = Position(cx, root.y + h * 0.44f, cz)
         for (crossTurn in 0 until 2) {
             val a = yaw + crossTurn * (PI.toFloat() * 0.5f)
             val right = Position(cos(a) * w, 0f, sin(a) * w)
             val up = Position(0f, h * 0.52f, 0f)
             val normal = normalize(Position(-sin(a), 0.55f, cos(a)))
             val base = vertices.size
-            vertices.add(Geometry.Vertex(cardCenter - right - up, normal, color = palette.copy(w = 0f)))
-            vertices.add(Geometry.Vertex(cardCenter + right - up, normal, color = palette.copy(w = 0f)))
-            vertices.add(Geometry.Vertex(cardCenter + right * 0.72f + up, normal, color = palette.copy(w = 1f)))
-            vertices.add(Geometry.Vertex(cardCenter - right * 0.72f + up, normal, color = palette.copy(w = 1f)))
+            vertices.add(Geometry.Vertex(cardCenter - right - up, normal, UvCoordinate(0f, 0f), palette.copy(w = 0f)))
+            vertices.add(Geometry.Vertex(cardCenter + right - up, normal, UvCoordinate(1f, 0f), palette.copy(w = 0f)))
+            vertices.add(Geometry.Vertex(cardCenter + right * 0.85f + up, normal, UvCoordinate(1f, 1f), palette.copy(w = 1f)))
+            vertices.add(Geometry.Vertex(cardCenter - right * 0.85f + up, normal, UvCoordinate(0f, 1f), palette.copy(w = 1f)))
             indices.add(base); indices.add(base + 1); indices.add(base + 2)
             indices.add(base); indices.add(base + 2); indices.add(base + 3)
         }
@@ -756,23 +758,27 @@ private fun buildGateMesh(): CanyonMesh {
         )
     }
 
-    // Recessed continuous LED diffuser ring inside the titanium channel.
+    // Recessed glowing LED diffuser ring + crisp front/back edge glow strips so distant arches pop.
     appendSweptRing(
-        vertices, indices, radius = 0.954f, tubeRadius = 0.011f, segments = 64,
+        vertices, indices, radius = 0.950f, tubeRadius = 0.017f, segments = 64,
+        startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true, color = ledColor,
+    )
+    appendSweptRing(
+        vertices, indices, radius = 0.996f, tubeRadius = 0.008f, segments = 64,
         startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true, color = ledColor,
     )
 
     // Four directional reticle arcs and precision inward sight ticks.
     for (quadrant in 0 until 4) {
         val centerAngle = quadrant * (PI.toFloat() * 0.5f)
-        val arcHalf = 0.22f
+        val arcHalf = 0.24f
         appendSweptRing(
-            vertices, indices, radius = 0.892f, tubeRadius = 0.010f, segments = 6,
+            vertices, indices, radius = 0.885f, tubeRadius = 0.013f, segments = 6,
             startAngle = centerAngle - arcHalf, sweep = arcHalf * 2f, closed = false, color = ledColor,
         )
         val radial = Position(cos(centerAngle), sin(centerAngle), 0f)
-        appendSweptSegment(vertices, indices, radial * 0.952f, radial * 0.892f, tubeRadius = 0.010f, color = frameAccent)
-        appendSweptSegment(vertices, indices, radial * 0.892f, radial * 0.795f, tubeRadius = 0.009f, color = ledColor)
+        appendSweptSegment(vertices, indices, radial * 0.948f, radial * 0.885f, tubeRadius = 0.011f, color = frameAccent)
+        appendSweptSegment(vertices, indices, radial * 0.885f, radial * 0.785f, tubeRadius = 0.011f, color = ledColor)
     }
     return CanyonMesh(vertices, indices)
 }

@@ -100,15 +100,15 @@ Assets bundled: **85**.
   Compiled from `samples/android-demo/src/main/materials/ar_mesh_tint.mat` (AR overlays that tint the camera image, #4623)
 - `materials/canyon_beam.filamat` — **[canyon_beam.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (83 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_beam.mat` (Canyon Flight)
-- `materials/canyon_foliage.filamat` — **[canyon_foliage.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (310 KB)  
+- `materials/canyon_foliage.filamat` — **[canyon_foliage.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (340 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_foliage.mat` (Canyon Flight)
 - `materials/canyon_gate.filamat` — **[canyon_gate.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (287 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_gate.mat` (Canyon Flight)
 - `materials/canyon_mote.filamat` — **[canyon_mote.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (64 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_mote.mat` (Canyon Flight)
-- `materials/canyon_rock.filamat` — **[canyon_rock.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (348 KB)  
+- `materials/canyon_rock.filamat` — **[canyon_rock.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (362 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_rock.mat` (Canyon Flight)
-- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (358 KB)  
+- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (359 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_water.mat` (Canyon Flight)
 - `materials/cosmos_dust.filamat` — **[cosmos_dust.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (59 KB)  
   Compiled from `samples/android-demo/src/main/materials/cosmos_dust.mat` (Cosmos demo, #4152)
@@ -174,9 +174,9 @@ Assets bundled: **85**.
   Replay of a room recorded on a Pixel 9, camera path and points reconstructed with COLMAP — `ARRerunDemo`
 - `splats/raccoon_family.spz` — **[Raccoon family (SPZ sample capture)](https://github.com/nianticlabs/spz/blob/main/samples/racoonfamily.spz)** by Niantic Labs — [MIT](https://github.com/nianticlabs/spz/blob/main/LICENSE) (3.3 MB)  
   Real phone capture shipped with the SPZ format; cropped to the subject (932 560 → 233 808 splats) by `tools/crop-spz.py` for `SplatPreviewDemo`
-- `textures/canyon_rock_detail.png` — **[canyon_rock_detail.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (658 KB)  
+- `textures/canyon_rock_detail.png` — **[canyon_rock_detail.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (576 KB)  
   Procedural fractured sandstone normal, cavity AO, and roughness map baked with Blender for `CameraPathDemo`
-- `textures/canyon_rock_strata.png` — **[canyon_rock_strata.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (480 KB)  
+- `textures/canyon_rock_strata.png` — **[canyon_rock_strata.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (479 KB)  
   Procedural Navajo sandstone stratigraphy baked with Blender for `CameraPathDemo`
 - `textures/canyon_shore_pebbles.png` — **[canyon_shore_pebbles.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (668 KB)  
   Procedural river cobble, gravel, and sand normal/AO map baked with Blender for `CameraPathDemo`

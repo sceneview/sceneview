@@ -226,7 +226,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     val opening = remember(flight) { flight.sample(0f) }
     val cameraNode = rememberCameraNode(engine) {
         near = 0.08f
-        far = 140f
+        far = 180f
         focalLength = opening.focalLength
     }
 
@@ -543,33 +543,33 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.68f, -0.46f, 0.57f),
-    sunColor = colorOf(1f, 0.90f, 0.75f),
-    sunLux = 96_000f,
-    skyLux = 17_500f,
-    haze = colorOf(0.82f, 0.86f, 0.92f),
-    hazeDensity = 0.0056f,
-    hazeHeightFalloff = 0.032f,
-    inScatteringSize = 0.14f,
-    inScatteringStart = 6f,
-    bounceTint = colorOf(0.84f, 0.44f, 0.24f),
-    skyZenith = colorOf(0.32f, 0.49f, 0.72f),
-    cliffBounce = colorOf(0.56f, 0.30f, 0.18f),
+    sunDirection = Direction(-0.62f, -0.44f, 0.65f),
+    sunColor = colorOf(1f, 0.90f, 0.74f),
+    sunLux = 108_000f,
+    skyLux = 15_500f,
+    haze = colorOf(0.84f, 0.82f, 0.86f),
+    hazeDensity = 0.0044f,
+    hazeHeightFalloff = 0.026f,
+    inScatteringSize = 0.16f,
+    inScatteringStart = 14f,
+    bounceTint = colorOf(0.90f, 0.46f, 0.24f),
+    skyZenith = colorOf(0.30f, 0.48f, 0.74f),
+    cliffBounce = colorOf(0.60f, 0.30f, 0.16f),
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(0.55f, -0.24f, 0.80f),
-    sunColor = colorOf(1.0f, 0.56f, 0.34f),
-    sunLux = 22_000f,
-    skyLux = 13_500f,
-    haze = colorOf(0.24f, 0.15f, 0.22f),
-    hazeDensity = 0.0070f,
-    hazeHeightFalloff = 0.022f,
-    inScatteringSize = 0.18f,
-    inScatteringStart = 5f,
-    bounceTint = colorOf(0.34f, 0.18f, 0.24f),
-    skyZenith = colorOf(0.18f, 0.16f, 0.28f),
-    cliffBounce = colorOf(0.22f, 0.12f, 0.14f),
+    sunDirection = Direction(0.55f, -0.22f, 0.80f),
+    sunColor = colorOf(1.0f, 0.54f, 0.30f),
+    sunLux = 28_000f,
+    skyLux = 11_500f,
+    haze = colorOf(0.24f, 0.14f, 0.22f),
+    hazeDensity = 0.0058f,
+    hazeHeightFalloff = 0.020f,
+    inScatteringSize = 0.20f,
+    inScatteringStart = 12f,
+    bounceTint = colorOf(0.38f, 0.18f, 0.24f),
+    skyZenith = colorOf(0.18f, 0.16f, 0.30f),
+    cliffBounce = colorOf(0.24f, 0.12f, 0.14f),
 )
 
 private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
@@ -578,11 +578,11 @@ private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
         fog.color[0] = look.haze.r
         fog.color[1] = look.haze.g
         fog.color[2] = look.haze.b
-        fog.distance = 6f
+        fog.distance = 15f
         fog.density = look.hazeDensity
         fog.heightFalloff = look.hazeHeightFalloff
-        fog.maximumOpacity = if (dark) 0.52f else 0.56f
-        fog.cutOffDistance = 200f
+        fog.maximumOpacity = if (dark) 0.48f else 0.52f
+        fog.cutOffDistance = 220f
         fog.fogColorFromIbl = false
         fog.inScatteringStart = look.inScatteringStart
         fog.inScatteringSize = look.inScatteringSize
@@ -705,7 +705,7 @@ private class CanyonMaterials(
 
     val beam: MaterialInstance = materialLoader.createInstance(shaders.beam).apply {
         setParameter("beamColor", 1.0f, 0.88f, 0.68f)
-        setParameter("strength", 0.14f)
+        setParameter("strength", 0.055f)
     }
 
     private var lastDark: Boolean? = null
@@ -737,7 +737,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 2.35f else 0f
+        val headlightStrength = if (dark) 2.65f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
@@ -1014,14 +1014,14 @@ private class CanyonRoute(
             val baseR = canyonMix(near.r, far.r, distance)
             val baseG = canyonMix(near.g, far.g, distance)
             val baseB = canyonMix(near.b, far.b, distance)
-            val flareMix = flare * (if (dark) 0.55f else 0.78f)
+            val flareMix = flare * (if (dark) 0.34f else 0.42f)
             val r = canyonMix(baseR, ICE_CYAN.r, flareMix)
             val g = canyonMix(baseG, ICE_CYAN.g, flareMix)
             val b = canyonMix(baseB, ICE_CYAN.b, flareMix)
             val radiance = if (dark) {
-                3.20f + 3.40f * flare
+                5.40f + 4.20f * flare
             } else {
-                2.40f + 3.10f * flare
+                4.80f + 4.00f * flare
             }
             material.setParameter("opacity", alpha)
             material.setParameter("ledColor", r, g, b)
@@ -1030,12 +1030,12 @@ private class CanyonRoute(
     }
 
     private companion object {
-        val FRAME_ALBEDO = colorOf(0xFF1A1E24.toInt()).toLinearSpace()
-        val DAY_COBALT = colorOf(0xFF1B74FF.toInt()).toLinearSpace()
-        val DAY_AZURE = colorOf(0xFF2B6EF2.toInt()).toLinearSpace()
-        val DUSK_SAPPHIRE = colorOf(0xFF2563EB.toInt()).toLinearSpace()
-        val DUSK_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
-        val ICE_CYAN = colorOf(0xFFEAF7FF.toInt()).toLinearSpace()
+        val FRAME_ALBEDO = colorOf(0xFF4C5766.toInt()).toLinearSpace()
+        val DAY_COBALT = colorOf(0xFF007BFF.toInt()).toLinearSpace()
+        val DAY_AZURE = colorOf(0xFF00C2FF.toInt()).toLinearSpace()
+        val DUSK_SAPPHIRE = colorOf(0xFF0EA5E9.toInt()).toLinearSpace()
+        val DUSK_CYAN = colorOf(0xFF22D3EE.toInt()).toLinearSpace()
+        val ICE_CYAN = colorOf(0xFFB5ECFF.toInt()).toLinearSpace()
     }
 }
 
