@@ -1117,6 +1117,7 @@ fun SceneView(
     // Wire resize and surface callbacks.
     SideEffect {
         sceneRenderer.viewportCamera = cameraNode
+        sceneRenderer.collisionSystem = collisionSystem
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.disallowParentIntercept = disallowParentIntercept
         sceneRenderer.onSurfaceResized = { _, _ ->

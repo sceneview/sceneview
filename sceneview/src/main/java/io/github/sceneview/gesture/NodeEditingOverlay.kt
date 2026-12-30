@@ -56,10 +56,10 @@ import com.google.android.filament.Box
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
-import io.github.sceneview.ClippedViewports
 import io.github.sceneview.R
 import io.github.sceneview.ViewportCoordinates
 import io.github.sceneview.components.RenderableComponent
+import io.github.sceneview.frameViewport
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
@@ -518,9 +518,7 @@ internal class NodeScreenAnchors {
             top = null
             return
         }
-        val viewport = ClippedViewports.get(view) ?: view.viewport.let {
-            ViewportCoordinates(it.width, it.height, 0, 0, it.width, it.height)
-        }
+        val viewport = view.frameViewport
         val (center, halfExtent) = node.localBounds(boundsScratch)
         val clip = camera.renderedCullingProjectionTransform * camera.viewTransform * node.worldTransform
         val middle = clip * Float4(center, 1f)
