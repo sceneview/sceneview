@@ -45,6 +45,11 @@ If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive
 `RenderQuality.Default` for the initial look. Mark code that names the new entry with
 `@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
 
+A component compiled against 4.88 that loops over `RenderQuality.entries` and uses an exhaustive
+`when` expression can throw `NoWhenBranchMatchedException` on `Adaptive`, even without opting in.
+Upgrade to a compatible version of the component or rebuild it against 4.89 with an `Adaptive` branch
+or an `else` fallback.
+
 ### `splatCount` keeps the scan whole ([#6265](https://github.com/sceneview/sceneview/pull/6265))
 
 Lowering `splatCount` used to remove the splats closest to the camera. It now merges neighboring
