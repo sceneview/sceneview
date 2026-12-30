@@ -1,0 +1,58 @@
+// canyon_mote.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Soft camera-facing sunlit desert dust motes and faint low-river mist wisps.
+//             No hard triangle splinters: radial smoothstep falloff with seamless 12 s shimmer.
+// Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
+// Vertex layout (via Geometry.Vertex):
+//   position     — float3 sprite centre
+//   uv0          — float2 corner (-1..+1)
+//   color        — float4 (radiusNorm = r/0.5, phase, mistKind [0=dust, 1=mist], opacity)
+// matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
+material {
+    "name" : "Canyon Mote",
+    "parameters" : [
+        { "type" : "float",  "name" : "time" },
+        { "type" : "float3", "name" : "dustColor" },
+        { "type" : "float3", "name" : "mistColor" },
+        { "type" : "float",  "name" : "opacityScale" }
+    ],
+    "requires" : [ "position", "uv0", "color" ],
+    "variables" : [ "mote" ],
+    "shadingModel" : "unlit",
+    "blending" : "transparent",
+    "depthWrite" : false,
+    "depthCulling" : true,
+    "doubleSided" : true,
+    "culling" : "none"
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        float2 corner = material.uv0;
+        float4 c = material.color;
+        highp float radius = c.r * 0.5;
+        float phase = c.g * 6.2831853;
+        highp float driftOmega = 6.2831853 * 2.0 / 12.0;
+        highp float3 center = material.worldPosition.xyz;
+        center.y += 0.035 * sin(materialParams.time * driftOmega + phase);
+
+        highp mat4 viewFromWorld = getViewFromWorldMatrix();
+        highp float3 camRight = float3(viewFromWorld[0][0], viewFromWorld[1][0], viewFromWorld[2][0]);
+        highp float3 camUp    = float3(viewFromWorld[0][1], viewFromWorld[1][1], viewFromWorld[2][1]);
+        material.worldPosition.xyz = center + (corner.x * camRight + corner.y * camUp) * radius;
+
+        float shimmer = 0.70 + 0.30 * sin(materialParams.time * (6.2831853 / 12.0) + phase);
+        material.mote = float4(corner.x, corner.y, c.b, c.a * shimmer * materialParams.opacityScale);
+    }
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float2 p = variable_mote.xy;
+        float r2 = dot(p, p);
+        float radial = 1.0 - smoothstep(0.05, 1.0, r2);
+        radial *= radial;
+        float3 col = mix(materialParams.dustColor, materialParams.mistColor, variable_mote.z);
+        float alpha = clamp(radial * variable_mote.w, 0.0, 1.0);
+        material.baseColor = float4(col * alpha, alpha);
+    }
+}

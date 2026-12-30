@@ -1,0 +1,55 @@
+// canyon_foliage.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Desert sagebrush, dry riparian grass tufts, and juniper scrub along riverbanks
+//             and sandstone shelves: gives human-scale reference across the gorge in one batched
+//             draw call with seamless 12-second loop wind sway and backlit warm scatter.
+// Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
+// Vertex color channels:
+//   rgb — linear foliage albedo
+//   a   — height above root (0 = pinned at ground, 1 = tip with wind sway and crown highlight)
+// matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
+material {
+    "name" : "Canyon Foliage",
+    "parameters" : [
+        { "type" : "float",  "name" : "time" },
+        { "type" : "float3", "name" : "sunDir" },
+        { "type" : "float",  "name" : "daylight" }
+    ],
+    "requires" : [ "position", "tangents", "color" ],
+    "variables" : [ "objectPosition" ],
+    "shadingModel" : "lit",
+    "blending" : "opaque",
+    "doubleSided" : true,
+    "culling" : "none"
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        highp float3 p = getPosition().xyz;
+        float tip = material.color.a;
+        highp float omega = 6.2831853 * 3.0 / 12.0;
+        highp float phase = materialParams.time * omega + p.x * 0.85 + p.z * 0.65;
+        float sway = (0.028 * sin(phase) + 0.012 * cos(phase * 2.0 + p.y)) * (tip * tip);
+        material.worldPosition.xz += float2(sway, sway * 0.55);
+        material.objectPosition = float4(p, 0.0);
+    }
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float4 vc = getColor();
+        float tip = vc.a;
+        float3 albedo = vc.rgb * mix(0.68, 1.08, tip);
+
+        material.baseColor = float4(albedo, 1.0);
+        material.metallic = 0.0;
+        material.roughness = 0.82;
+        material.reflectance = 0.25;
+        material.ambientOcclusion = mix(0.42, 1.0, tip);
+
+        // Soft warm backlit subsurface glow when looking toward the sun.
+        highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
+        highp float3 V = normalize(camPos - variable_objectPosition.xyz);
+        float back = pow(clamp(dot(-V, normalize(materialParams.sunDir)), 0.0, 1.0), 3.0);
+        material.emissive = float4(albedo * (back * 0.35 * materialParams.daylight * tip), 0.0);
+    }
+}

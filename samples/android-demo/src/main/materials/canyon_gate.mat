@@ -1,0 +1,44 @@
+// canyon_gate.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Physical aerospace drone-racing gates for Canyon Flight: brushed anodized titanium
+//             chassis with a recessed luminous LED inner ring and reticle markers, fading smoothly
+//             before reaching the chase lens so no gate pops or clips the camera.
+// Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
+// Vertex color channels:
+//   a — zone selector: < 0.5 = dark metallic frame, >= 0.5 = recessed LED diffuser
+// matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
+material {
+    "name" : "Canyon Gate",
+    "parameters" : [
+        { "type" : "float",  "name" : "opacity" },
+        { "type" : "float3", "name" : "frameAlbedo" },
+        { "type" : "float3", "name" : "ledColor" },
+        { "type" : "float",  "name" : "ledRadiance" }
+    ],
+    "requires" : [ "position", "tangents", "color" ],
+    "shadingModel" : "lit",
+    "blending" : "fade",
+    "depthWrite" : true,
+    "specularAntiAliasing" : true,
+    "doubleSided" : false
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float opacity = clamp(materialParams.opacity, 0.0, 1.0);
+        float4 vc = getColor();
+        float isLed = step(0.5, vc.a);
+
+        float3 frameBase = materialParams.frameAlbedo * mix(0.85, 1.08, vc.r);
+        float3 ledBase = materialParams.ledColor * 0.16;
+        float3 base = mix(frameBase, ledBase, isLed);
+
+        material.baseColor = float4(base * opacity, opacity);
+        material.metallic = mix(0.86, 0.0, isLed);
+        material.roughness = mix(0.28, 0.16, isLed);
+        material.reflectance = mix(0.55, 0.45, isLed);
+        material.specularFactor = opacity;
+        material.specularColorFactor = float3(1.0);
+        material.emissive = float4(materialParams.ledColor * (materialParams.ledRadiance * isLed * opacity), 0.0);
+    }
+}

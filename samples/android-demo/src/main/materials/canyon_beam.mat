@@ -1,0 +1,29 @@
+// canyon_beam.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Soft volumetric dusk searchlight cone ahead of the drone nose. Uses axial decay
+//             and grazing Fresnel edge fade so no hard cone edge is ever visible.
+// Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
+// matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
+material {
+    "name" : "Canyon Beam",
+    "parameters" : [
+        { "type" : "float3", "name" : "beamColor" },
+        { "type" : "float",  "name" : "strength" }
+    ],
+    "requires" : [ "position", "tangents", "uv0" ],
+    "shadingModel" : "unlit",
+    "blending" : "transparent",
+    "depthWrite" : false,
+    "doubleSided" : false
+}
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float u = getUV0().x;
+        float axial = smoothstep(0.02, 0.16, u) * (1.0 - u) * (1.0 - u);
+        float NoV = abs(dot(normalize(getWorldNormalVector()), normalize(getWorldViewVector())));
+        float edge = pow(clamp(NoV, 0.0, 1.0), 2.6);
+        float alpha = clamp(axial * edge * materialParams.strength, 0.0, 1.0);
+        material.baseColor = float4(materialParams.beamColor * alpha, alpha);
+    }
+}

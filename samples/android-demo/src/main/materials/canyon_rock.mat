@@ -1,0 +1,159 @@
+// canyon_rock.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
+//
+// Purpose:    Navajo sandstone cliffs, talus slopes, shoreline boulders, and gravel bars for the
+//             Canyon Flight demo. Combines baked sedimentary stratigraphy with world-space
+//             fracture/bedding normals, shore cobble/sand transition, wet shoreline darkening and
+//             specular sheen, canyon-wall bounce light, and the drone's dusk searchlight.
+// Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
+// Vertex color channels:
+//   r — cavity / terrain concavity AO (0..1)
+//   g — cliff steepness mask (0 = flat talus/sand, 1 = vertical fractured cliff)
+//   b — geological formation patina variation (0..1)
+//   a — shoreline gravel/cobble bar mask (0..1)
+// matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
+material {
+    "name" : "Canyon Rock",
+    "parameters" : [
+        { "type" : "sampler2d", "name" : "strataTex" },
+        { "type" : "sampler2d", "name" : "detailTex" },
+        { "type" : "sampler2d", "name" : "shoreTex" },
+        { "type" : "float",     "name" : "strataMetres" },
+        { "type" : "float",     "name" : "daylight" },
+        { "type" : "float3",    "name" : "bounceTint" },
+        { "type" : "float3",    "name" : "headlightPos" },
+        { "type" : "float3",    "name" : "headlightDir" },
+        { "type" : "float",     "name" : "headlightStrength" },
+        { "type" : "float3",    "name" : "headlightColor" }
+    ],
+    "requires" : [ "position", "tangents", "uv0", "color" ],
+    "variables" : [ { "name" : "objectPosition", "precision" : "high" } ],
+    "shadingModel" : "lit",
+    "blending" : "opaque",
+    "specularAntiAliasing" : true,
+    "doubleSided" : false
+}
+vertex {
+    void materialVertex(inout MaterialVertexInputs material) {
+        material.objectPosition = float4(getPosition().xyz, 0.0);
+    }
+}
+fragment {
+    float2 canyonRotate2D(float2 p, float a) {
+        float c = cos(a);
+        float s = sin(a);
+        return float2(c * p.x - s * p.y, s * p.x + c * p.y);
+    }
+
+    void material(inout MaterialInputs material) {
+        highp float3 p = variable_objectPosition.xyz;
+        highp float3 N_geom = normalize(getWorldNormalVector());
+        float4 vdata = getColor();
+        float vertexAO = vdata.r;
+        float cliffMask = vdata.g;
+        float patinaBias = vdata.b;
+        float shoreMask = vdata.a;
+
+        // World-space detail coordinates: cliffs use continuous wrap UV0.x + world Y so vertical
+        // walls show crisp horizontal sedimentary fissures with zero UV seam or stretching;
+        // flat benches and plateaus use world XZ.
+        highp float2 cliffBaseUv = float2(getUV0().x * 2.0, p.y * 0.28);
+        highp float2 flatBaseUv = p.xz * 0.24;
+        float slopeWeight = smoothstep(0.32, 0.78, 1.0 - abs(N_geom.y));
+        highp float2 detailUv = mix(flatBaseUv, cliffBaseUv, slopeWeight);
+
+        // Two-scale detail: macro rock joints/bedding + fine centimeter sandstone grain faded with distance.
+        float4 detailMeso = texture(materialParams_detailTex, detailUv);
+        highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
+        float camDist = length(camPos - p);
+        float nearFade = 1.0 - smoothstep(10.0, 28.0, camDist);
+
+        float4 detailFine = float4(0.5, 0.5, 1.0, 0.85);
+        if (nearFade > 0.01) {
+            highp float2 fineUv = canyonRotate2D(detailUv * 4.3, 0.42);
+            detailFine = texture(materialParams_detailTex, fineUv);
+        }
+
+        // Unpack tangent-space slope from meso + fine rock detail.
+        float2 slopeMeso = (detailMeso.rg * 2.0 - 1.0) * 0.82;
+        float2 slopeFine = (detailFine.rg * 2.0 - 1.0) * (0.48 * nearFade);
+        float2 totalSlope = slopeMeso + slopeFine;
+        float detailCavity = detailMeso.b * mix(1.0, 0.72 + 0.28 * detailFine.b, nearFade);
+        float rockRough = clamp(mix(detailMeso.a, detailFine.a, 0.35 * nearFade), 0.58, 0.98);
+
+        // Sample stratigraphy along elevation with gentle organic dip perturbed by rock fractures.
+        float strataV = clamp(getUV0().y + (detailMeso.b - 0.5) * 0.012, 0.002, 0.998);
+        float4 strataSample = texture(materialParams_strataTex, float2(getUV0().x, strataV));
+        float3 rockAlbedo = strataSample.rgb;
+        float hardness = strataSample.a;
+
+        // Geological hue shift along bends and dark desert varnish on vertical faces.
+        rockAlbedo *= mix(float3(0.90, 0.95, 1.03), float3(1.07, 0.97, 0.90), patinaBias);
+        rockAlbedo *= mix(0.84, 1.08, hardness);
+
+        // Windblown desert dust settles on flat shelves and mesa rims; darkens vertical rock cracks.
+        float ledgeDust = smoothstep(0.58, 0.90, N_geom.y) * smoothstep(0.45, 1.6, p.y);
+        float3 dustColor = float3(0.56, 0.40, 0.26);
+        rockAlbedo = mix(rockAlbedo, dustColor, 0.34 * ledgeDust);
+
+        // Shoreline river cobbles, gravel bars, and damp sand near y = 0..1.5 m on gentle slopes.
+        float shoreBlend = shoreMask * (1.0 - smoothstep(0.35, 0.85, slopeWeight)) *
+            (1.0 - smoothstep(0.45, 1.75, p.y));
+        if (shoreBlend > 0.01) {
+            float4 pebble = texture(materialParams_shoreTex, p.xz * 0.75);
+            float2 pSlope = (pebble.rg * 2.0 - 1.0) * 0.95;
+            totalSlope = mix(totalSlope, pSlope, shoreBlend * 0.85);
+            detailCavity = mix(detailCavity, pebble.b, shoreBlend);
+            float3 pebbleTone = mix(float3(0.18, 0.14, 0.12), float3(0.46, 0.36, 0.25), pebble.a);
+            rockAlbedo = mix(rockAlbedo, pebbleTone, shoreBlend * 0.78);
+            rockRough = mix(rockRough, 0.80, shoreBlend);
+        }
+
+        // Wet shoreline zone: darkens sandstone/cobbles and drops roughness to a wet specular glaze.
+        float wetEdge = 0.42 - 0.16 * (1.0 - detailCavity);
+        float wetness = 1.0 - smoothstep(-0.04, wetEdge, p.y);
+        rockAlbedo *= mix(1.0, 0.42, wetness);
+        rockRough = mix(rockRough, 0.13, wetness);
+        float reflectance = mix(0.30, 0.58, wetness);
+
+        // Perturb world normal independently of mesh UV seam direction, then convert to Filament tangent space.
+        highp float3 refUp = abs(N_geom.y) < 0.92 ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0);
+        highp float3 T_w = normalize(cross(refUp, N_geom));
+        highp float3 B_w = cross(N_geom, T_w);
+        highp float3 N_world = normalize(N_geom + T_w * totalSlope.x + B_w * totalSlope.y);
+        material.normal = normalize(transpose(getWorldTangentFrame()) * N_world);
+
+        prepareMaterial(material);
+
+        // Crevice darkening in albedo + full AO for crisp relief in deep shadows.
+        float cavityDark = mix(0.54, 1.0, detailCavity);
+        material.baseColor = float4(rockAlbedo * cavityDark, 1.0);
+        material.metallic = 0.0;
+        material.roughness = rockRough;
+        material.reflectance = reflectance;
+        material.ambientOcclusion = clamp(vertexAO * mix(0.38, 1.0, detailCavity), 0.08, 1.0);
+
+        // Warm canyon indirect bounce inside the narrow sunlit gorge (prevents dead grey shadow walls).
+        float inGorge = 1.0 - smoothstep(2.0, 11.5, p.y);
+        float bounceDir = 0.45 + 0.55 * clamp(-N_world.y * 0.5 + 0.5, 0.0, 1.0);
+        float3 bounce = materialParams.bounceTint * (inGorge * bounceDir * materialParams.daylight * vertexAO * 0.085);
+
+        // Dusk drone searchlight illuminating canyon ledges and shoreline rocks in 3D.
+        float3 searchlight = float3(0.0);
+        if (materialParams.headlightStrength > 0.001) {
+            highp float3 toFrag = p - materialParams.headlightPos;
+            highp float dist = length(toFrag);
+            highp float3 L = toFrag / max(dist, 0.001);
+            float cosAng = dot(L, normalize(materialParams.headlightDir));
+            float cone = smoothstep(0.76, 0.96, cosAng);
+            float atten = cone / (1.0 + 0.032 * dist * dist);
+            float NoL = max(dot(N_world, -L), 0.0);
+            highp float3 V = normalize(camPos - p);
+            highp float3 H = normalize(V - L);
+            float spec = pow(max(dot(N_world, H), 0.0), mix(18.0, 96.0, wetness)) * mix(0.08, 0.65, wetness);
+            searchlight = materialParams.headlightColor * materialParams.headlightStrength * atten *
+                (rockAlbedo * NoL + float3(spec));
+        }
+
+        material.emissive = float4(bounce + searchlight, 0.0);
+    }
+}
