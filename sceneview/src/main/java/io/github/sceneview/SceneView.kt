@@ -1624,8 +1624,9 @@ fun rememberModelInstance(
 /**
  * Open a model at its real size. [unit] overrides unitless STL/OBJ/PLY only.
  * All overloads use the same composition slot, including when a location changes schemes.
- * [ModelLoader.loadModelInstance] logs unsupported glTF extensions and returns before textures
- * finish decoding. For a strict load with texture progress, use [rememberModelLoadState].
+ * Like [ModelLoader.loadModelInstance], this logs unsupported glTF extensions. When a scene
+ * using this loader is already on screen, it waits for texture uploads before switching models.
+ * For a strict load with texture progress, use [rememberModelLoadState].
  */
 @Composable
 fun rememberModelInstance(

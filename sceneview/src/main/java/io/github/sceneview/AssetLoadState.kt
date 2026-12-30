@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.destroyOnFailure
 import io.github.sceneview.loaders.loadOrNull
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
@@ -26,7 +27,7 @@ abstract class AssetLoadState private constructor() {
     /** The first file or a replacement was requested. */
     data object Loading : AssetLoadState()
 
-    /** The node can use the asset. Unlike [ModelLoadState.Ready], this does not wait for
+    /** The node can use the asset. A scene opening for the first time can still be loading
      * textures. AR may still be scanning. */
     data object Available : AssetLoadState()
 
@@ -87,6 +88,17 @@ fun rememberModelForNode(
     onState = onState,
 ) { onFailure ->
     loadOrNull("rememberModelInstance", fileLocation, onFailure = onFailure) {
-        modelLoader.loadModelInstanceForNode(fileLocation, unit, resourceResolver, onFailure)
+        val instance = modelLoader.loadModelInstanceForNode(fileLocation, unit, resourceResolver, onFailure)
+            ?: return@loadOrNull null
+        // Keep the previous model until this one can replace it. A canceled wait still owns
+        // the new model here, before rememberRetainedResource has received anything to release.
+        if (modelLoader.needsTexturesForDisplay(instance.model)) {
+            destroyOnFailure(instance.model, modelLoader::destroyModel) {
+                check(modelLoader.awaitTextures(instance.model, fileLocation)) {
+                    "The model was destroyed while its textures loaded"
+                }
+            }
+        }
+        instance
     }
 }

@@ -137,9 +137,9 @@ fun ModelViewerScreen() {
 
 From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
 report `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `Failed` on Main.
-`Available` means the node can use the file. Textures may still be decoding and AR placement
-may still be pending. Use `is AssetLoadState.Failed` and read `error` for the cause. Include
-`else` in a `when` expression for future states. A canceled request has no final event.
+`Available` means the node can use the file. A scene opening for the first time may still be
+decoding textures. AR placement may still be pending. Use `is AssetLoadState.Failed` and read
+`error` for the cause. Include `else` in a `when` expression for future states. A canceled request has no final event.
 Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
 and automatic placement offers a retry if the first model fails.
 
@@ -5631,7 +5631,7 @@ fun rememberModelInstance(
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 ```
-All three overloads return `null` until the first success and log failures. The instance can arrive before its textures finish decoding.
+All three overloads return `null` until the first success and log failures. When a scene using this loader is already on screen, `rememberModelInstance` waits for the model's textures before returning it. The same applies to a `ModelNode` added by path or instance in 3D or AR. After 10 seconds without upload progress, the model appears with the textures it has. A scene opening for the first time can still show textures as they load.
 
 **Changing the model.** Pass the selected path to one `rememberModelInstance(modelLoader, selectedPath)` call. Keep the scene, camera and loader in composition. A `key(selectedPath)` around the call would dispose the model at the tap. The last successful instance stays visible during a load and after a failure, even across asset and URL changes. Frame the returned instance using its own bounds. For per-pick progress, errors and retry, see the Android demo's [ModelSwitch.kt](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt). It keeps the requested path separate from the model being drawn and waits for textures.
 
