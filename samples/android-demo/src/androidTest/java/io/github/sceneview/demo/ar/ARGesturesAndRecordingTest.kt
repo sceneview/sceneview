@@ -626,7 +626,8 @@ class ARGesturesAndRecordingTest {
         val file = start(size = null)
         film()
         val taskId = onMain { activity.taskId }
-        assertTrue("Home key delivered", device.pressHome())
+        // It returns false when the launcher takes over a second to draw. The pause below is the proof.
+        device.pressHome()
         assertTrue("Home must pause the AR session", paused.await(IMAGES_MILLIS, TimeUnit.MILLISECONDS))
         assertEquals("Pause must end the native take", RecordingStatus.NONE, onMain { live.session!!.recordingStatus })
         // Bring this task back from the shell. Android throttles app-initiated switches after Home.
