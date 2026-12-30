@@ -459,30 +459,44 @@ model or direct access. Calling `createModel*` or `createInstancedModel` inside
 `rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel`
 to let the scene draw while the model loads.
 
+`rememberMaterialLoader(engine)` has a separate
+[ubershader provider](https://google.github.io/filament/dup/gltfio.html).
+Only `getUbershaderMaterial`, `createUbershaderInstance` or reading
+`materialLoader.ubershaderProvider` creates it. First access must be on the main
+thread. Models and shapes using bundled `.filamat` files never need this provider.
+
 #### Trace a slow first screen on Android
 
 Record a [system trace](https://developer.android.com/topic/performance/tracing/custom-events)
 of a profileable release build. Start recording before navigation and include your
 app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-started/atrace#recording-the-trace).
-Open `SceneView { }` in a fresh process, then reopen it in the same process. Repeat
-with a local model. Keep the device, build settings and warm-up policy the same.
 
-Find the longest gap between UI frames and search for `SceneView.` on the main
-thread. Each parent includes its nested sections. Count that time only once.
+1. Open a screen with only `SceneView { }` in a fresh process. Leave and reopen it
+   in the same process with the shared engine and libraries already loaded.
+2. Repeat in another fresh process with a local `ModelNode("models/chair.glb")`.
+   Keep the same device, build settings and warm-up policy across runs.
+3. Find the longest gap between UI frames during navigation. Search for `SceneView.`
+   on the main thread. Each parent includes its nested sections. Count that time only once.
 
 | Section after `SceneView.` | What it measures |
 |---|---|
-| `acquireEngine` | On first use, look for `loadLibraries`, `takeEglContext`, `createEglContext` and `createEngine`. A retained engine skips creation. |
+| `acquireEngine` | Look for `loadLibraries`, the warm-up handoff (`takeEglContext`), its fallback (`createEglContext`) and `createEngine`. A retained engine skips creation. |
 | `modelLoader` | Inside `resourceLoader`, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
-| `materialLoader`, `materialProvider`, `bundledMaterial` | Creating the loader, its gltfio provider and individual bundled materials. |
-| `view`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
+| `materialLoader`, `bundledMaterial`, `materialProvider` | Creating the loader, a bundled material on demand or the optional ubershader provider. |
+| `view`, `environmentLoader`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
+| `renderer`, `scene`, `camera`, `mainLight`, `fillLight` | Creating the other default scene objects. |
 | `createSwapChain`, `resizeFence` | Connecting the surface and waiting for pending backend work. The initial size also triggers a resize. |
 | `createAsset`, `asyncBeginLoad` | Creating a model and starting its resource load. The first `createAsset` can include `modelProvider`. |
 
-`SceneView.firstSubmit` covers rendering through `endFrame` for the first frame
-Filament accepts per renderer. The display and the model's textures can follow later.
-Check the surrounding frame and scheduling tracks too. Class loading, Compose work
-and time spent waiting to run can all contribute to the gap.
+For each `SceneRenderer`, `SceneView.firstSubmit` starts after the first successful
+`beginFrame` and ends when `endFrame` returns. The first visible image and the
+fully textured model can both arrive later. Measure them separately.
+
+With `EngineWarmUp`, check `loadLibraries`, `warmEglContext` and `warmTextureTables`
+on the warm-up thread for overlap with main-thread waits. Check the scheduling
+track to distinguish CPU work from time waiting to run. For gaps outside these
+sections, use [composition tracing](https://developer.android.com/develop/ui/compose/tooling/tracing)
+and sampled call stacks to investigate Compose work and class loading.
 
 ### Lazy loading
 

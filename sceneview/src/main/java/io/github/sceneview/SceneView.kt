@@ -1804,10 +1804,9 @@ fun rememberRenderer(
  *
  * Use [rememberModelInstance] to load a specific model file.
  *
- * Cheap to create: gltfio's material provider, whose archive takes tens of milliseconds to
- * decompress, is built by the first model the loader creates, not here. The Basis Universal
- * tables its texture loader needs are built here once per process, unless [EngineWarmUp] already
- * built them off the main thread.
+ * The loader creates gltfio's resource loader here. This builds the Basis Universal texture
+ * tables once per process unless [EngineWarmUp] already built them. The material provider and
+ * asset loader wait for the first model or direct access.
  *
  * @param engine  The Filament [Engine] that owns the loaded assets.
  * @param context Android context used to open asset files. Defaults to [LocalContext].
@@ -1832,6 +1831,8 @@ fun rememberModelLoader(
  * `createColorInstance(color, metallic, roughness)` for a quick PBR material.
  *
  * For a colored shape, write `SphereNode(color = Color.Red)`. The scene supplies its own loader.
+ * Only explicit ubershader requests create [MaterialLoader.ubershaderProvider]. Models use
+ * [ModelLoader.materialProvider] separately.
  *
  * @param engine  The Filament [Engine] that owns the material instances.
  * @param context Android context used to open bundled material assets. Defaults to [LocalContext].

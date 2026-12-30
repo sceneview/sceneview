@@ -166,6 +166,7 @@ class SceneRenderLoopTest {
         for (name in expected) {
             assertEquals(name, 1, sections.count { it == "SceneView.$name" })
         }
+        assertFalse("SceneView.materialProvider" in sections)
         assertTrue(ShadowTrace.getCurrentSections().none { it.startsWith("SceneView.") })
     }
 

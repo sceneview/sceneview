@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.os.Looper
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -59,7 +60,26 @@ class MaterialLoader(
 
     val assets get() = context.assets
 
-    val ubershaderProvider = traceScene("SceneView.materialProvider") { UbershaderProvider(engine) }
+    // Models use ModelLoader's own provider. Bundled .filamat materials need neither one.
+    // Keep the delegate so destroy() can skip an unused provider without creating it.
+    private val ubershaderProviderDelegate = lazy {
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "MaterialLoader must create its ubershader provider on the main thread"
+        }
+        traceScene("SceneView.materialProvider") { UbershaderProvider(engine) }
+    }
+
+    /**
+     * Created on first access, including through [getUbershaderMaterial] or
+     * [createUbershaderInstance]. This loader owns the provider and releases it in [destroy].
+     *
+     * @throws IllegalStateException on first access off the main thread or any access after [destroy].
+     */
+    val ubershaderProvider: UbershaderProvider
+        get() {
+            check(!isDestroyed) { "This MaterialLoader was destroyed" }
+            return ubershaderProviderDelegate.value
+        }
 
     private val opaqueColoredMaterial by bundledMaterial("opaque_colored")
     private val transparentColoredMaterial by bundledMaterial("transparent_colored")
@@ -122,7 +142,6 @@ class MaterialLoader(
         ),
         label: String? = null
     ): Material? {
-        check(!isDestroyed) { "This MaterialLoader was destroyed" }
         return ubershaderProvider.getMaterial(
             config,
             uvMap.flatMap { listOf(it.x, it.y) }.toIntArray(),
@@ -148,13 +167,13 @@ class MaterialLoader(
         label: String? = null,
         extras: String? = null
     ): MaterialInstance? {
-        check(!isDestroyed) { "This MaterialLoader was destroyed" }
+        val provider = ubershaderProvider
         val uvs = uvMap.flatMap { listOf(it.x, it.y) }.toIntArray()
-        return ubershaderProvider.createMaterialInstance(config, uvs, label, extras)?.also {
+        return provider.createMaterialInstance(config, uvs, label, extras)?.also {
             materialInstances += it
             // Filament 1.77 wraps the instance without its Material: record it for
             // `materialOrNull`. The key and UV map now hold the values the ubershader picked.
-            ubershaderProvider.getMaterial(config, uvs.copyOf(), label)
+            provider.getMaterial(config, uvs.copyOf(), label)
                 ?.let { material -> materialRegistry.register(it, material) }
         }
     }
@@ -645,8 +664,11 @@ class MaterialLoader(
         materialInstances.toList().forEach { destroyMaterialInstance(it) }
         materials.toList().forEach { destroyMaterial(it) }
 
-        ubershaderProvider.destroyMaterials()
-        ubershaderProvider.destroy()
+        if (ubershaderProviderDelegate.isInitialized()) {
+            val provider = ubershaderProviderDelegate.value
+            provider.destroyMaterials()
+            provider.destroy()
+        }
     }
 }
 
