@@ -8,6 +8,7 @@ import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
+import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
@@ -248,8 +249,8 @@ class CanyonFlightTest {
     @Test
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
-        // Grid rock uses 320 stations * 70 columns; arches use 4 * 23 * 31; boulders follow after.
-        val gridAndArchVerts = 321 * 70 + 4 * 23 * 31
+        // Grid rock uses 321 station rings * CANYON_ROCK_GRID_COLUMNS; arches use 4 * 23 * 31; boulders follow.
+        val gridAndArchVerts = 321 * CANYON_ROCK_GRID_COLUMNS + 4 * 23 * 31
         val boulderVerts = set.rock.vertices.drop(gridAndArchVerts)
         val boulderCount = boulderVerts.size / 12
         assertTrue("only $boulderCount waterline boulders survived", boulderCount >= 16)

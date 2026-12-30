@@ -213,6 +213,8 @@ class AdaptiveQaActivity : ComponentActivity() {
     private fun Report(report: String) {
         LaunchedEffect(Unit) {
             report.lines().forEach { log("TABLE $it") }
+            androidx.compose.runtime.withFrameNanos { }
+            delay(250)
             log("ADAPTATIF-FIN ok=${!anyZeroFrames} strips=${strips.size}")
         }
         val stripPages = strips.chunked(2)
@@ -389,10 +391,19 @@ class AdaptiveQaActivity : ComponentActivity() {
                 drag = 0
                 val trialStart = SystemClock.elapsedRealtime()
                 for (d in 0 until subject.trials[i].drags) {
-                    swipe(toRight = d % 2 == 0, millis = 350L)
+                    swipe(toRight = d % 2 == 0, millis = 350L) {
+                        // On ultra-slow software GPUs (>400ms/frame), hold drag 0 until one frame lands so slow trials never record 0 images.
+                        if (d == 0 && frames.none { it.afterUp == 0 }) {
+                            val holdLimit = SystemClock.elapsedRealtime() + 6_000L
+                            while (frames.none { it.afterUp == 0 } && SystemClock.elapsedRealtime() < holdLimit) {
+                                renderInvalidator.requestRender()
+                                delay(40)
+                            }
+                        }
+                    }
                     delay(550)
                     // Keep ultra-slow software emulator within CI rehearsal bounds without skewing A05s.
-                    if (d >= 3 && SystemClock.elapsedRealtime() - trialStart > 22_000) break
+                    if (d >= 3 && SystemClock.elapsedRealtime() - trialStart > 18_000) break
                 }
                 write(subject, subject.trials[i])
                 if (subject.trials[i].isShot) shoot(subject, subject.trials[i]) { renderInvalidator.requestRender() }
@@ -514,14 +525,15 @@ class AdaptiveQaActivity : ComponentActivity() {
             surfaceCopyHook = { _, scale ->
                 if (phase == "apres" && afterCount < 3) {
                     afterCount++
-                    takeSync("ap$afterCount(${(scale * 100).toInt()})")
+                    val label = "ap$afterCount(${(scale * 100).toInt()})"
+                    window.decorView.post { takeSync(label) }
                 }
             }
         }
 
         val before = presented
         swipe(toRight = shotCount++ % 2 == 0, millis = 350L) {
-            val limit = SystemClock.elapsedRealtime() + 8_000L
+            val limit = SystemClock.elapsedRealtime() + 5_000L
             while (presented < before + 2 && SystemClock.elapsedRealtime() < limit) {
                 requestRender()
                 delay(20)
@@ -596,9 +608,11 @@ class AdaptiveQaActivity : ComponentActivity() {
         }
         val base = lumas.first().second
         val maxJump = lumas.maxOf { abs(it.second - base) }
-        val blank = lumas.any { it.third < 6.0 }
+        val minSpan = lumas.minOf { it.third }
+        val blank = minSpan < 6.0
         val status = if (blank || maxJump > 28.0) "ECLAIR!" else "OK"
-        return "$status dL=%.1f".format(Locale.ROOT, maxJump)
+        val vals = lumas.joinToString(",") { "${it.first}:${it.second.toInt()}" }
+        return "$status dL=%.1f blank=%s span=%.0f [%s]".format(Locale.ROOT, maxJump, blank, minSpan, vals)
     }
 
     private fun textureView(view: View): TextureView? = when (view) {

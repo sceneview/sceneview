@@ -24,6 +24,15 @@ import kotlinx.coroutines.flow.first
 internal class Presented<T : Any>(val file: String, val resource: T)
 
 /**
+ * Resident asset state observed by screens with recoverable swaps: the currently [presented]
+ * resource and whether the currently wanted file has failed to load.
+ */
+internal data class ResidentAssetState<T : Any>(
+    val presented: Presented<T>?,
+    val isWantedFailed: Boolean,
+)
+
+/**
  * Main-thread-confined bookkeeping for resources a screen keeps loaded by asset file: the one
  * it wants on screen, plus a set it keeps *warm* behind it so a later swap is instant.
  *
@@ -44,6 +53,9 @@ internal class ResidentResources<T : Any>(private val release: (T) -> Unit) {
     /** The wanted file once it is loaded, the previous one until then. */
     var presented: Presented<T>? by mutableStateOf(null)
         private set
+
+    /** Whether the currently requested file has already failed to load. */
+    val isWantedFailed: Boolean get() = wanted != null && wanted in failed
 
     /** Asks for [file] on screen, and for [warm] to be loaded and kept behind it. */
     fun request(file: String, warm: List<String> = emptyList()) {
@@ -120,7 +132,7 @@ internal fun rememberResidentEnvironment(
     release = environmentLoader::destroyEnvironment,
     load = { next -> environmentLoader.loadHDREnvironment(url = next) },
     onLoadFailed = onLoadFailed,
-)
+).presented
 
 /** Generic resident asset loader backing [rememberResidentEnvironment] and atomic stage swaps. */
 @Composable
@@ -131,7 +143,7 @@ internal fun <T : Any> rememberResidentAsset(
     release: (T) -> Unit,
     load: suspend (file: String) -> T?,
     onLoadFailed: (file: String) -> Unit = {},
-): Presented<T>? {
+): ResidentAssetState<T> {
     val reportLoadFailed by rememberUpdatedState(onLoadFailed)
     val loadAsset by rememberUpdatedState(load)
     val resident = remember(owner) {
@@ -169,7 +181,7 @@ internal fun <T : Any> rememberResidentAsset(
     DisposableEffect(resident) {
         onDispose(resident::clear)
     }
-    return presented
+    return ResidentAssetState(presented = presented, isWantedFailed = resident.isWantedFailed)
 }
 
 private const val TAG = "ResidentEnvironments"

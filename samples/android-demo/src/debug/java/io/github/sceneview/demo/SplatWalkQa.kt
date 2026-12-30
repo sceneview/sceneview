@@ -117,6 +117,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
     private val stats = ArrayList<StepStats>()
     private val shots = ArrayList<Shot>()
     private var reportText by mutableStateOf<String?>(null)
+    private var pendingOk = false
     private var walkError: String? = null
     private var started = false
 
@@ -280,6 +281,11 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
         }
         val text = reportText
         if (text != null) {
+            LaunchedEffect(text) {
+                androidx.compose.runtime.withFrameNanos { }
+                delay(250)
+                Log.i(TAG, "SPLAT-WALK-FIN ok=$pendingOk")
+            }
             Column(
                 Modifier
                     .fillMaxSize()
@@ -434,7 +440,7 @@ private class SplatWalkQaRunner(private val activity: ComponentActivity) : Splat
             append(if (anyZero) "VERDICT: ECHEC (etape sans image)\n" else "VERDICT: TOUTES ETAPES DESSINEES\n")
         }
         table.lines().forEach { Log.i(TAG, "TABLE $it") }
-        Log.i(TAG, "SPLAT-WALK-FIN ok=${!anyZero}")
+        pendingOk = !anyZero
         reportText = table
     }
 

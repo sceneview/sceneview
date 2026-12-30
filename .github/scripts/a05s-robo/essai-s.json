@@ -37,7 +37,7 @@
 {
 "description": "laisser peindre",
 "eventType": "WAIT",
-"delayTime": 1000
+"delayTime": 1200
 },
 {
 "description": "capture 02_planche_bilan",

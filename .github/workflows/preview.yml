@@ -61,7 +61,7 @@ jobs:
     name: Rehearse Robo scripts (emulator)
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:

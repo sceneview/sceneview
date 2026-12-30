@@ -115,6 +115,7 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
     private val seenGpu = HashSet<Int>()
 
     private var reportText by mutableStateOf<String?>(null)
+    private var pendingOk = false
     private var dayShot by mutableStateOf<Bitmap?>(null)
     private var nightShot by mutableStateOf<Bitmap?>(null)
     private val copyThread = HandlerThread("CanyonCopy").apply { start() }
@@ -271,7 +272,7 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
             append(if (ok) "\nVERDICT: JOUR ET NUIT DESSINES\n" else "\nVERDICT: ECHEC (aucune image sur un look)\n")
         }
         table.lines().forEach { Log.i(TAG, "TABLE $it") }
-        Log.i(TAG, "CANYON-FIN ok=$ok")
+        pendingOk = ok
         reportText = table
     }
 
@@ -374,6 +375,11 @@ class CanyonQaActivity : ComponentActivity(), CanyonQaObserver {
 
     @Composable
     private fun ReportScreen(report: String) {
+        LaunchedEffect(report) {
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(250)
+            Log.i(TAG, "CANYON-FIN ok=$pendingOk")
+        }
         Column(
             Modifier
                 .fillMaxSize()

@@ -148,20 +148,22 @@ fun CameraPathDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     val modelState = rememberModelLoadState(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
     val instance = (modelState as? ModelLoadState.Ready)?.instance
+    val droneFailed = modelState is ModelLoadState.Failed
     val skyStage = rememberCanyonSkyStage<Environment>(
         owner = environmentLoader,
         wantedDark = dark,
         lightFile = DemoSubjects.cameraPath.environmentPath(isDark = false),
         darkFile = DemoSubjects.cameraPath.environmentPath(isDark = true),
         firstFrame = firstFrame,
+        droneFailed = droneFailed,
         release = environmentLoader::destroyEnvironment,
         load = { file -> environmentLoader.loadHDREnvironment(url = file) },
     )
     val sky = skyStage.sky
     val skyDark = skyStage.isDark
     val look = if (skyDark) DuskLook else DayLook
-    LaunchedEffect(modelState, firstFrame) {
-        if (modelState is ModelLoadState.Failed) firstFrame.reportContentFailed()
+    LaunchedEffect(droneFailed, firstFrame) {
+        if (droneFailed) firstFrame.reportContentFailed()
     }
     val fallback = rememberEnvironment(engine)
     val sun = rememberMainLightNode(engine) {
@@ -173,9 +175,11 @@ fun CameraPathDemo(onBack: () -> Unit) {
     LaunchedEffect(sun) {
         sun.updateShadowOptions {
             mapSize = 1024
-            shadowCascades = 1
-            shadowFar = 28f
-            shadowBulbRadius = 0.11f
+            shadowCascades = 2
+            setCascadeSplitPositions(0.24f, 0.5f, 0.75f)
+            shadowFar = 34f
+            constantBias = 0.002f
+            normalBias = 1.5f
         }
     }
 
@@ -211,7 +215,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
     firstFrame.holdUntil(landed = canyon != null, what = "canyon")
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
     val sceneReady by firstFrame.sceneReady
-    val contentIssue by firstFrame.contentIssue
+    val contentIssue by skyStage.contentIssue
     LaunchedEffect(canyon != null, sky != null, instance != null, skyDark, firstFrame.rendered.value, sceneReady, canyonQa) {
         canyonQa?.onMilestones(
             hasCanyon = canyon != null,
@@ -254,7 +258,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
-        contentIssue = firstFrame.contentIssue,
+        contentIssue = skyStage.contentIssue,
         onReset = { if (sceneReady) player.restart() },
         actionsMenu = true,
         themedStage = true,
@@ -408,6 +412,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
             it.enabled = false
         }
+        view.shadowType = View.ShadowType.PCF
         view.bloomOptions = view.bloomOptions.also {
             it.enabled = true
             it.threshold = true
@@ -432,7 +437,7 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.66f, -0.52f, 0.54f),
+    sunDirection = Direction(-0.61f, -0.60f, 0.51f),
     sunColor = colorOf(1f, 0.91f, 0.78f),
     sunLux = 88_000f,
     skyLux = 24_000f,
@@ -442,7 +447,7 @@ private val DayLook = CanyonLook(
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(0.56f, -0.52f, -0.64f),
+    sunDirection = Direction(0.54f, -0.57f, -0.62f),
     sunColor = colorOf(0.98f, 0.62f, 0.50f),
     sunLux = 11_500f,
     skyLux = 17_500f,

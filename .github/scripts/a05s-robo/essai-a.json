@@ -45,6 +45,26 @@
 "command": "sh -c echo${IFS}ETAPE${IFS}A5;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
 },
 {
+"description": "A6 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A6;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A7 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A7;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A8 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A8;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
+"description": "A9 attendre",
+"eventType": "ADB_SHELL_COMMAND",
+"command": "sh -c echo${IFS}ETAPE${IFS}A9;sh${IFS}/data/local/tmp/p.sh${IFS}attend${IFS}Adaptatif${IFS}ADAPTATIF-FIN${IFS}55"
+},
+{
 "description": "laisser peindre",
 "eventType": "WAIT",
 "delayTime": 1000

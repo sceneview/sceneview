@@ -72,10 +72,14 @@ internal fun buildCanyonSet(
 }
 
 private const val STATIONS = 320
-/** Radial samples on one bank: dense on the cliff ledges and mesa steps, lighter underwater. */
-private val bankOffsets = listOf(1.25f, 1.85f) + List(21) { 2.15f + it * 0.23f } +
-    listOf(7.4f, 8.3f, 9.6f, 11.2f, 12.6f, 14.2f, 15.8f, 17.6f, 19.8f)
-private val outerOffsets = listOf(21.4f, 23.0f, 25.5f, 30.0f, 38.0f)
+/** Radial samples on one bank: 0.20 m on the cliff faces so shadows stay smooth, lighter outside. */
+private val bankOffsets = listOf(1.20f, 1.80f) + List(25) { 2.05f + it * 0.20f } +
+    listOf(7.4f, 8.3f, 9.5f, 10.9f, 12.6f, 14.5f, 16.6f, 19.0f)
+private val outerOffsets = listOf(21.6f, 24.5f, 28.5f, 36.0f)
+// The inner bank stops short of the loop's center, whatever the river's radius there.
+private val rockOffsets = bankOffsets.reversed().map { -it } + 0f + bankOffsets + outerOffsets
+
+internal val CANYON_ROCK_GRID_COLUMNS: Int get() = rockOffsets.size
 
 /** The gorge, stone arches, and waterline river boulders as one draw call. */
 private fun buildRock(
@@ -85,11 +89,9 @@ private fun buildRock(
 ): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    // The inner bank stops short of the loop's center, whatever the river's radius there.
-    val offsets = bankOffsets.reversed().map { -it } + 0f + bankOffsets + outerOffsets
-    addGrid(vertices, indices, STATIONS, offsets.size, checkCancelled) { station, column ->
+    addGrid(vertices, indices, STATIONS, rockOffsets.size, checkCancelled) { station, column ->
         val angle = angleOf(station)
-        val offset = offsets[column].coerceAtLeast(-CanyonTerrain.riverRadius(angle) * 0.98f)
+        val offset = rockOffsets[column].coerceAtLeast(-CanyonTerrain.riverRadius(angle) * 0.98f)
         val point = CanyonTerrain.riverPoint(angle, offset, terrain.heightAt(angle, offset))
         point to strataUv(station.toFloat() / STATIONS, offset, point)
     }
