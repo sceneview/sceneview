@@ -105,12 +105,12 @@ class CanyonCameraPathStageTest {
         composeRule.waitForIdle()
 
         assertNull(stage.sky)
-        assertEquals(DemoContentIssue.Failed, firstFrame.contentIssue.value)
+        assertEquals(DemoContentIssue.Failed, stage.contentIssue.value)
         assertTrue("sceneReady must release Continuous rendering on HDR decode failure", firstFrame.sceneReady.value)
         assertTrue(
             resolveCanyonFilmAction(
                 sceneReady = firstFrame.sceneReady.value,
-                contentIssue = firstFrame.contentIssue.value,
+                contentIssue = stage.contentIssue.value,
                 hasSky = stage.sky != null,
                 hasCanyon = true,
                 hasDrone = true,
@@ -125,7 +125,7 @@ class CanyonCameraPathStageTest {
         val duskDeferred = CompletableDeferred<FakeSky?>()
         var wantedDark by mutableStateOf(false)
         val firstFrame = FirstFrameState(mutableStateOf(false))
-        var stage = CanyonSkyStage<FakeSky>(null, isDark = false)
+        lateinit var stage: CanyonSkyStage<FakeSky>
 
         composeRule.setContent {
             stage = rememberCanyonSkyStage(
@@ -147,7 +147,7 @@ class CanyonCameraPathStageTest {
 
         assertSame(daySky, stage.sky)
         assertFalse(stage.isDark)
-        assertNull(firstFrame.contentIssue.value)
+        assertNull(stage.contentIssue.value)
 
         // Flip to dark while dusk HDR is still decoding: sky AND lighting stay coherent Day.
         wantedDark = true
@@ -167,7 +167,7 @@ class CanyonCameraPathStageTest {
         val daySky = FakeSky("day.hdr")
         var wantedDark by mutableStateOf(false)
         val firstFrame = FirstFrameState(mutableStateOf(false))
-        var stage = CanyonSkyStage<FakeSky>(null, isDark = false)
+        lateinit var stage: CanyonSkyStage<FakeSky>
 
         composeRule.setContent {
             stage = rememberCanyonSkyStage(
@@ -192,7 +192,7 @@ class CanyonCameraPathStageTest {
 
         assertSame(daySky, stage.sky)
         assertFalse("failed dusk HDR must leave Day lighting matched to Day sky", stage.isDark)
-        assertEquals(DemoContentIssue.Failed, firstFrame.contentIssue.value)
+        assertEquals(DemoContentIssue.Failed, stage.contentIssue.value)
     }
 
     @Test
@@ -228,5 +228,88 @@ class CanyonCameraPathStageTest {
         assertEquals(0, records)
         assertEquals(1, failures.size)
         assertTrue(failures.single().message!!.contains("drone model"))
+    }
+
+    @Test
+    fun `round-trip while initial HDR fails still reports Failed and releases sceneReady`() {
+        val dayDeferred = CompletableDeferred<FakeSky?>()
+        val duskDeferred = CompletableDeferred<FakeSky?>()
+        val duskSky = FakeSky("dusk.hdr")
+        var wantedDark by mutableStateOf(false)
+        val firstFrame = FirstFrameState(mutableStateOf(false))
+        lateinit var stage: CanyonSkyStage<FakeSky>
+
+        composeRule.setContent {
+            stage = rememberCanyonSkyStage(
+                owner = "engine",
+                wantedDark = wantedDark,
+                lightFile = "day.hdr",
+                darkFile = "dusk.hdr",
+                firstFrame = firstFrame,
+                release = {},
+                load = { file -> if (file == "day.hdr") dayDeferred.await() else duskDeferred.await() },
+            )
+        }
+        composeRule.waitForIdle()
+        firstFrame.onFrame(16_000_000L)
+        firstFrame.onFrame(32_000_000L)
+
+        // Flip to dark while day is still loading, fail day, then flip back to day before dusk lands.
+        wantedDark = true
+        composeRule.waitForIdle()
+        dayDeferred.complete(null)
+        composeRule.waitForIdle()
+        wantedDark = false
+        composeRule.waitForIdle()
+        duskDeferred.complete(duskSky)
+        composeRule.waitForIdle()
+        firstFrame.onFrame(48_000_000L)
+        composeRule.waitForIdle()
+
+        assertNull(stage.sky)
+        assertTrue("returning to failed day HDR must not hang sceneReady", firstFrame.sceneReady.value)
+        assertEquals(DemoContentIssue.Failed, stage.contentIssue.value)
+
+        // Switching to valid dusk HDR recovers both sky and error card cleanly.
+        wantedDark = true
+        composeRule.waitForIdle()
+        assertSame(duskSky, stage.sky)
+        assertTrue(stage.isDark)
+        assertNull(stage.contentIssue.value)
+    }
+
+    @Test
+    fun `error card clears when switching back to a valid theme after a failed swap`() {
+        val daySky = FakeSky("day.hdr")
+        var wantedDark by mutableStateOf(false)
+        val firstFrame = FirstFrameState(mutableStateOf(false))
+        lateinit var stage: CanyonSkyStage<FakeSky>
+
+        composeRule.setContent {
+            stage = rememberCanyonSkyStage(
+                owner = "engine",
+                wantedDark = wantedDark,
+                lightFile = "day.hdr",
+                darkFile = "dusk.hdr",
+                firstFrame = firstFrame,
+                release = {},
+                load = { file -> if (file == "day.hdr") daySky else null },
+            )
+        }
+        composeRule.waitForIdle()
+        firstFrame.onFrame(16_000_000L)
+        firstFrame.onFrame(32_000_000L)
+        composeRule.waitForIdle()
+        assertSame(daySky, stage.sky)
+
+        wantedDark = true
+        composeRule.waitForIdle()
+        assertEquals(DemoContentIssue.Failed, stage.contentIssue.value)
+
+        wantedDark = false
+        composeRule.waitForIdle()
+        assertSame(daySky, stage.sky)
+        assertFalse(stage.isDark)
+        assertNull("returning to working day HDR must clear temporary dusk error", stage.contentIssue.value)
     }
 }

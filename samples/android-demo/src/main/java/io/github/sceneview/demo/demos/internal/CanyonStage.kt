@@ -2,15 +2,19 @@ package io.github.sceneview.demo.demos.internal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import io.github.sceneview.demo.DemoContentIssue
 import io.github.sceneview.demo.FirstFrameState
 
-/** The currently presented sky resource paired with the theme hour it belongs to. */
+/** Presented sky, its synchronized theme hour, and recoverable HDR/model issue state. */
 internal data class CanyonSkyStage<T : Any>(
     val sky: T?,
     val isDark: Boolean,
+    val contentIssue: State<DemoContentIssue?>,
 )
 
 /** What the offline film runner should do once QA composition updates. */
@@ -33,7 +37,8 @@ internal fun resolveCanyonSkyDark(
 
 /**
  * Loads the day or dusk canyon sky while keeping [CanyonSkyStage.isDark] tied to the HDR
- * actually displayed, and reports a real decode/open failure via [FirstFrameState.reportContentFailed].
+ * actually displayed. Recoverable sky failures follow the currently requested theme instead of
+ * permanently pinning [FirstFrameState.contentIssue] when the user switches back to a valid sky.
  */
 @Composable
 internal fun <T : Any> rememberCanyonSkyStage(
@@ -42,24 +47,29 @@ internal fun <T : Any> rememberCanyonSkyStage(
     lightFile: String,
     darkFile: String,
     firstFrame: FirstFrameState,
+    droneFailed: Boolean = false,
     release: (T) -> Unit,
     load: suspend (file: String) -> T?,
 ): CanyonSkyStage<T> {
     val wantedFile = if (wantedDark) darkFile else lightFile
-    val currentWantedFile by rememberUpdatedState(wantedFile)
-    val presented = rememberResidentAsset(
+    val asset = rememberResidentAsset(
         owner = owner,
         file = wantedFile,
         release = release,
         load = load,
-        onLoadFailed = { failedFile ->
-            if (failedFile == currentWantedFile) firstFrame.reportContentFailed()
-        },
     )
-    val sky = presented?.resource
-    val skyDark = resolveCanyonSkyDark(presented?.file, darkFile, wantedDark)
-    firstFrame.holdUntil(landed = sky != null)
-    return CanyonSkyStage(sky = sky, isDark = skyDark)
+    val sky = asset.presented?.resource
+    val skyDark = resolveCanyonSkyDark(asset.presented?.file, darkFile, wantedDark)
+    // Release the sky hold once either a sky lands or the wanted sky already failed (including
+    // after a fast A -> B -> A toggle) so Continuous rendering stops and films fail cleanly.
+    firstFrame.holdUntil(landed = sky != null || asset.isWantedFailed)
+    val hasFailure by rememberUpdatedState(droneFailed || asset.isWantedFailed)
+    val contentIssue = remember(firstFrame) {
+        derivedStateOf {
+            if (hasFailure) DemoContentIssue.Failed else firstFrame.contentIssue.value
+        }
+    }
+    return CanyonSkyStage(sky = sky, isDark = skyDark, contentIssue = contentIssue)
 }
 
 internal fun resolveCanyonFilmAction(

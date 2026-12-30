@@ -43,16 +43,16 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
         val half = halfWidth(angle)
         // The bed: under water in the middle, dry sand against the walls.
         val bed = -0.55f + 0.85f * canyonSmoothstep(half * 0.45f, half, distance) + 0.07f * flutes
-        // The walls: four crisp sandstone cliffs and the shelf ledges between them.
+        // The walls: four sandstone cliffs and the shelf ledges between them.
         val climb = ((distance - half) / WALL_RUN).coerceIn(0f, 1f) * LEDGES
         val ledge = floor(climb)
-        val terrace = (ledge + canyonSmoothstep(0f, 0.42f, climb - ledge)) / LEDGES
-        val wallCrags = 0.22f * noise(point.x * 2.1f, point.z * 2.1f) *
+        val terrace = (ledge + canyonSmoothstep(0f, 0.50f, climb - ledge)) / LEDGES
+        val wallSculpt = 0.14f * noise(point.x * 0.65f, point.z * 0.65f) *
             canyonSmoothstep(half + 0.2f, half + 1.4f, distance)
         val rim = RIM + (if (offset > 0f) 1.5f else 0f) + 1.7f * noise(point.x * 0.11f, point.z * 0.11f)
         val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3f, distance) *
             (0.5f + 0.55f * erosion)
-        return bed + terrace * rim + wallCrags + plateau + buttes(offset, point)
+        return bed + terrace * rim + wallSculpt + plateau + buttes(offset, point)
     }
 
     /** Stepped sandstone mesas inside and outside the loop: they frame the horizon. */
