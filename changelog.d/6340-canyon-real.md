@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Photorealistic sandstone cliffs, reflective river, and aerospace racing arches in Canyon Flight ([#6340](https://github.com/sceneview/sceneview/pull/6340)).** Upgraded the Canyon Flight demo with tiled Navajo sandstone PBR shaders, planar river reflections with depth-absorbed cobbles, desert vegetation and atmospheric dust, faceted titanium racing gates, AgX color grading, and automatic GPU quality tiers.
