@@ -12,7 +12,8 @@ const ROOT = path.resolve(__dirname, '..');
 const SITE = path.resolve(ROOT, process.env.SITE_ROOT || 'website-static');
 const TOOLS = require(path.join(SITE, 'assets/model-tools.js'));
 const readSite = (rel) => fs.readFileSync(path.join(SITE, rel), 'utf8');
-const TOOL_PAGES = ['view.html', 'stl-viewer/index.html', '3mf-viewer/index.html', 'convert/index.html'];
+const BUILDS_PAGE = 'claude-3d-builds/index.html';
+const TOOL_PAGES = ['view.html', 'stl-viewer/index.html', '3mf-viewer/index.html', 'convert/index.html', BUILDS_PAGE];
 
 function makeZip(entries) {
   const locals = [];
@@ -376,6 +377,7 @@ test('tool pages maintain privacy copy, wheel gate, honest ARMV claims, and disc
   assert.ok(openHtml.includes('model-tools.js'), 'open/index.html loads model-tools.js');
   const demosHtml = readSite('demos/index.html');
   assert.ok(demosHtml.includes('/stl-viewer/'), 'demos/index.html links /stl-viewer/');
+  assert.ok(demosHtml.includes('/claude-3d-builds/'), 'demos/index.html links /claude-3d-builds/');
   assert.ok(demosHtml.includes('/convert/'), 'demos/index.html links /convert/');
   assert.ok(demosHtml.includes('/16kb/'), 'demos/index.html links /16kb/');
   const prodHtml = readSite('production.html');
@@ -663,7 +665,7 @@ test('printer volumes are those of the makers, and a rounding error is not a ver
 
 test('the printer lists in the pages are the volumes the check uses', () => {
   const expected = TOOLS.PRINTER_PRESETS.map(p => `${p.id}|${p.name} (${p.x} × ${p.y} × ${p.z} mm)`);
-  for (const rel of ['view.html', 'stl-viewer/index.html', 'convert/index.html']) {
+  for (const rel of TOOL_PAGES) {
     const select = /<select id="vt-plate"[^>]*>([\s\S]*?)<\/select>/.exec(readSite(rel))[1];
     assert.deepEqual([...select.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)].map(m => `${m[1]}|${m[2]}`), expected, rel);
   }
@@ -1317,7 +1319,8 @@ test('the tool pages offer the parts of a project, and no phone greys a 3MF out 
   for (const rel of TOOL_PAGES) {
     const html = readSite(rel);
     assert.match(html, /id="vt-part-bar" hidden>[\s\S]{0,160}for="vt-part-select"[\s\S]{0,120}id="vt-part-select"/, rel);
-    assert.match(/<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(html)[1], /Bambu Studio, OrcaSlicer (?:and|or) PrusaSlicer project/, rel);
+    const lead = /<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(html)[1];
+    assert.match(lead, rel === BUILDS_PAGE ? /true size.*3D AR Viewer/ : /Bambu Studio, OrcaSlicer (?:and|or) PrusaSlicer project/, rel);
     assert.doesNotMatch(html, /preview only|3D only/i, rel);
     // Android and iOS filter by type: a 3MF is known there by one of these, or by none at all.
     for (const type of ['.3mf', 'model/3mf', 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml', 'application/octet-stream']) {
@@ -1404,6 +1407,51 @@ test('the step to the phone names the file each version on sale opens, and one s
   assert.match(page.el('vt-armv-lead').textContent, /^Download the \.glb above/);
   assert.doesNotMatch(page.el('vt-armv-lead').textContent, /your version/);
   assert.match(page.el('vt-armv-play').href, /utm_campaign%3D3mf_viewer$/);
+});
+
+test('the Claude 3D Builds viewer opens the tray at its stated size and keeps the campaign through the phone handoff', async () => {
+  const tray = fs.readFileSync(path.join(SITE, 'claude-3d-builds/desk-tray.3mf'));
+  const page = openToolPage(BUILDS_PAGE, { userAgent: 'Android', fetch: () => answer(tray) });
+  assert.equal(page.el('vt-start-ios').hidden, true);
+  assert.equal(page.el('vt-start-play').hidden, false);
+  page.press('data-vt-sample', 'desk-tray-3mf');
+  await page.settle(() => page.log.loaded.length);
+  assert.deepEqual(page.log.fetches, ['https://sceneview.dev/claude-3d-builds/desk-tray.3mf']);
+  assert.deepEqual(['w', 'd', 'h'].map(axis => page.el('vt-dim-' + axis).textContent), ['120.0 mm', '60.0 mm', '24.0 mm']);
+  assert.equal(page.el('vt-topo-pill').textContent, 'Closed mesh');
+  assert.match(page.el('vt-armv-lead').textContent, /Download the \.glb/);
+
+  await page.tools.openLocalFiles([file('local.3mf', tray)]);
+  assert.match(page.el('vt-armv-lead').textContent, /opens this same \.3mf/);
+  assert.equal(page.el('vt-armv-ios').hidden, true);
+  assert.equal(new URL(page.el('vt-armv-play').href).searchParams.get('referrer'),
+    'utm_source=sceneview&utm_medium=web_tools&utm_campaign=claude_3d_builds');
+  assert.equal(page.el('vt-start-play').href, page.el('vt-armv-play').href);
+  page.press('data-vt-armv-track', 'play_store');
+  const [type, event, params] = page.log.events.at(-1);
+  assert.deepEqual([type, event, { ...params }], ['event', 'armv_bridge_click', { target: 'play_store', page: 'claude-3d-builds' }]);
+  const iphone = openToolPage(BUILDS_PAGE, { userAgent: 'iPhone' });
+  assert.equal(iphone.el('vt-start-play').hidden, true);
+  assert.equal(iphone.el('vt-start-ios').hidden, false);
+  await iphone.tools.openLocalFiles([file('local.3mf', tray)]);
+  assert.match(iphone.el('vt-armv-lead').textContent, /Download the \.glb.*Library/);
+  assert.equal(iphone.el('vt-armv-play').hidden, true);
+  assert.equal(iphone.el('vt-armv-ios').href, 'https://apps.apple.com/app/id6790808866');
+});
+
+test('the phone needs a new download when the size of the original STL changed', async () => {
+  const page = openToolPage(BUILDS_PAGE, { userAgent: 'iPhone' });
+  await page.tools.openLocalFiles([file('part.stl', bracket())]);
+  const lead = () => page.el('vt-armv-lead').textContent;
+  page.press('data-vt-unit', 'in');
+  assert.match(lead(), /opens this same \.stl/);
+  page.press('data-vt-source-unit', 'in');
+  assert.match(lead(), /Download the \.glb/);
+  page.press('data-vt-source-unit', 'mm');
+  page.type('vt-scale-pct', '80');
+  assert.match(lead(), /Download the \.glb/);
+  page.type('vt-scale-pct', '100');
+  assert.match(lead(), /opens this same \.stl/);
 });
 
 test('a model this page cannot vouch for shows no number, no verdict and no download', async () => {
