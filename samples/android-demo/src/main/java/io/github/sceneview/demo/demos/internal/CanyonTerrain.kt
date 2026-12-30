@@ -11,10 +11,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A narrow sandstone gorge that winds round a mesa, with a river at `y = 0`. World units are metres.
+ * A narrow Navajo sandstone gorge winding round sculpted monument mesas, with a river at `y = 0`.
+ * World units are metres.
  *
  * Everything is a function of the [angle] round the loop and the signed radial `offset` from the
- * middle of the river, so the ground, the water, and the flight share one frame.
+ * middle of the river, so the riverbed, the fractured walls, the talus slopes, and the flight
+ * share one frame.
  */
 internal class CanyonTerrain(private val seed: Int = 1729) {
 
@@ -27,37 +29,62 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     /** Ground height [offset] metres from the middle of the river, positive on the outer bank. */
     fun heightAt(angle: Float, offset: Float): Float {
         val point = riverPoint(angle, offset)
-        val erosion = noise(point.x * 0.31f, point.z * 0.31f)
-        val flutes = noise(point.x * 1.05f, point.z * 1.05f)
-        val distance = abs(offset) + erosion * 0.6f + flutes * 0.24f
+        val erosion = noise(point.x * 0.27f, point.z * 0.27f)
+        val flutes = noise(point.x * 0.92f, point.z * 0.92f)
+        // Ridged vertical rock fins and dihedral joints break smooth contours into chiseled cliffs.
+        val ridgeA = 1f - abs(noise(point.x * 0.56f + 4.1f, point.z * 0.56f - 2.3f))
+        val ridgeB = 1f - abs(noise(point.x * 1.28f - 1.7f, point.z * 1.28f + 5.9f))
+        val fins = (ridgeA * 0.65f + ridgeB * 0.35f) - 0.5f
+
         val half = halfWidth(angle)
-        // The bed: under water in the middle, dry sand against the walls.
-        val bed = -0.55f + 0.85f * canyonSmoothstep(half * 0.45f, half, distance) + 0.07f * flutes
-        // The walls: four sandstone cliffs and the shelf ledges between them.
+        // Meandering river asymmetry: inner bends form gentle gravel/sand bars; outer bends undercut steeper walls.
+        val curveBias = sin(2f * angle + 0.3f) * 0.45f + sin(3f * angle - 0.4f) * 0.35f + sin(5f * angle + 0.9f) * 0.20f
+        val innerBar = canyonSmoothstep(0.05f, 0.85f, if (offset < 0f) curveBias else -curveBias)
+
+        val distance = abs(offset) + erosion * 0.64f + flutes * 0.26f + fins * 0.34f *
+            canyonSmoothstep(half + 0.2f, half + 2.2f, abs(offset))
+        // The bed: deep submerged channel in the middle, sloping cobble/sand bars toward the bank.
+        val bed = -0.58f + 0.86f * canyonSmoothstep(half * (0.40f + 0.12f * innerBar), half + 0.12f * innerBar, distance) +
+            0.06f * flutes
+        // Five stepped sandstone cliff bands with sharp risers and angled talus debris aprons.
         val climb = ((distance - half) / WALL_RUN).coerceIn(0f, 1f) * LEDGES
         val ledge = floor(climb)
-        val terrace = (ledge + canyonSmoothstep(0f, 0.50f, climb - ledge)) / LEDGES
-        val wallSculpt = 0.14f * noise(point.x * 0.65f, point.z * 0.65f) *
-            canyonSmoothstep(half + 0.2f, half + 1.4f, distance)
-        val rim = RIM + (if (offset > 0f) 1.5f else 0f) + 1.7f * noise(point.x * 0.11f, point.z * 0.11f)
-        val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3f, distance) *
-            (0.5f + 0.55f * erosion)
+        val frac = climb - ledge
+        val cliffRiser = 0.62f * canyonSmoothstep(0.04f, 0.28f, frac) + 0.38f * frac
+        val terrace = (ledge + cliffRiser) / LEDGES
+
+        val wallSculpt = (0.16f * noise(point.x * 0.72f, point.z * 0.72f) + 0.24f * fins) *
+            canyonSmoothstep(half + 0.15f, half + 1.35f, distance)
+        val rim = RIM + (if (offset > 0f) 1.6f else 0.1f) + 1.9f * noise(point.x * 0.10f, point.z * 0.10f)
+        val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3.2f, distance) *
+            (0.45f + 0.60f * erosion + 0.25f * ridgeA)
         return bed + terrace * rim + wallSculpt + plateau + buttes(offset, point)
     }
 
-    /** Stepped sandstone mesas inside and outside the loop: they frame the horizon. */
+    /** Inner gravel-bar factor (`0..1`) at [angle] on the given bank [side] (`-1` or `+1`). */
+    fun pointBarFactor(angle: Float, side: Float): Float {
+        val curveBias = sin(2f * angle + 0.3f) * 0.45f + sin(3f * angle - 0.4f) * 0.35f + sin(5f * angle + 0.9f) * 0.20f
+        return canyonSmoothstep(-0.15f, 0.75f, if (side < 0f) curveBias else -curveBias)
+    }
+
+    /** Layered monument mesas and distant canyon rims framing the horizon over the rim. */
     private fun buttes(offset: Float, point: Position): Float {
         if (offset < 0f) {
-            val crown = canyonSmoothstep(-0.15f, 0.45f, noise(point.x * 0.08f + 3f, point.z * 0.08f - 2f))
-            return 7.0f * canyonSmoothstep(10.5f, 12.6f, -offset) +
-                5.5f * canyonSmoothstep(14.0f, 16.5f, -offset) +
-                4.2f * crown * canyonSmoothstep(16.0f, 18.8f, -offset)
+            val crown = canyonSmoothstep(-0.18f, 0.48f, noise(point.x * 0.075f + 3f, point.z * 0.075f - 2f))
+            val spire = 1f - abs(noise(point.x * 0.14f - 5f, point.z * 0.14f + 4f))
+            return 7.4f * canyonSmoothstep(10.2f, 12.1f, -offset) +
+                5.8f * canyonSmoothstep(13.6f, 15.8f, -offset) +
+                4.6f * (0.65f * crown + 0.35f * spire) * canyonSmoothstep(15.6f, 18.2f, -offset)
         }
-        val mass = noise(point.x * 0.055f + 7f, point.z * 0.055f - 3f)
-        val firstButte = canyonSmoothstep(-0.15f, 0.25f, mass) * canyonSmoothstep(12.2f, 14.8f, offset)
-        val outerMesa = canyonSmoothstep(20.0f, 23.0f, offset)
-        return 7.8f * firstButte +
-            (9.5f + 4.8f * canyonSmoothstep(-0.25f, 0.40f, mass)) * outerMesa
+        val mass = noise(point.x * 0.052f + 7f, point.z * 0.052f - 3f)
+        val distantMass = noise(point.x * 0.032f - 11f, point.z * 0.032f + 9f)
+        val firstButte = canyonSmoothstep(-0.15f, 0.24f, mass) * canyonSmoothstep(11.8f, 14.2f, offset)
+        val outerMesa = canyonSmoothstep(19.5f, 22.5f, offset)
+        val farEscarpment = canyonSmoothstep(33.0f, 41.0f, offset) *
+            canyonSmoothstep(-0.20f, 0.35f, distantMass)
+        return 8.0f * firstButte +
+            (9.8f + 5.2f * canyonSmoothstep(-0.25f, 0.42f, mass)) * outerMesa +
+            (11.5f + 7.5f * (1f - abs(distantMass))) * farEscarpment
     }
 
     fun halfWidth(angle: Float) = 2.75f + 0.45f * sin(4f * angle + 1.1f)
@@ -65,9 +92,9 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     private fun noise(x: Float, z: Float) = canyonNoise(x, z, seed)
 
     companion object {
-        const val WALL_RUN = 2.7f
-        private const val LEDGES = 4f
-        private const val RIM = 8.6f
+        const val WALL_RUN = 2.8f
+        private const val LEDGES = 5f
+        private const val RIM = 9.0f
         private const val Z_STRETCH = 0.82f
 
         /** The angle of a point [keyframe] twelfths of the way round the loop. */

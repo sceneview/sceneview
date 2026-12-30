@@ -6,12 +6,15 @@ import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.RenderQuality
 import io.github.sceneview.camera.CameraPathPlayer
+import io.github.sceneview.demo.DemoQuality
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_HUBS
 import io.github.sceneview.demo.demos.internal.CANYON_ROTOR_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
+import io.github.sceneview.demo.demos.internal.CanyonQualityTier
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
 import io.github.sceneview.demo.demos.internal.canyonGateAlpha
@@ -20,8 +23,7 @@ import io.github.sceneview.demo.demos.internal.canyonGateHalfSpin
 import io.github.sceneview.demo.demos.internal.canyonGatePoses
 import io.github.sceneview.demo.demos.internal.canyonGateTransform
 import io.github.sceneview.demo.demos.internal.canyonHeadlightPoolSample
-import io.github.sceneview.demo.demos.internal.paintStrata
-import io.github.sceneview.demo.demos.internal.paintWater
+import io.github.sceneview.demo.demos.internal.resolveCanyonQualityTier
 import io.github.sceneview.math.Position
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
@@ -69,7 +71,6 @@ class CanyonFlightTest {
             val frame = flight.sample(t)
             for ((name, point) in listOf("camera" to frame.camera.position, "drone" to frame.drone.position)) {
                 assertTrue("$name over the water at ${t}s", point.y > 0.5f)
-                // A cliff is a height function's worst case: look round the point, not only under it.
                 for (step in 0 until 8) {
                     val angle = step * PI.toFloat() / 4f
                     val ground = terrain.height(point.x + 0.35f * cos(angle), point.z + 0.35f * sin(angle))
@@ -88,7 +89,6 @@ class CanyonFlightTest {
             val camUp = cross(camRight, frame.camera.forward)
             val toDrone = frame.drone.position - frame.camera.position
             val depth = dot(toDrone, frame.camera.forward)
-            // A 24 mm sensor height, as Filament's lens projection has it.
             val halfHeight = depth * 12f / frame.focalLength.toFloat()
             val x = dot(toDrone, camRight) / (halfHeight * 9f / 20f)
             val y = dot(toDrone, camUp) / halfHeight
@@ -165,17 +165,22 @@ class CanyonFlightTest {
 
     @Test
     fun `the procedural canyon fits its triangle budget, is indexed, and closes without a gap`() {
-        // Measures only the procedural rock, water, and dust draw calls; the bundled Mavic 3 GLB
-        // hero adds its own geometry and node hierarchy on top.
         val set = buildCanyonSet(terrain, flight)
-        val triangles = listOf(set.rock, set.water, set.dust).sumOf { it.indices.size / 3 }
-        assertTrue("$triangles triangles", triangles in 40_000..70_000)
-        for (mesh in listOf(set.rock, set.water, set.dust)) {
+        val triangles = listOf(set.rock, set.riverbed, set.water, set.foliage, set.dust)
+            .sumOf { it.indices.size / 3 }
+        assertTrue("$triangles triangles", triangles in 45_000..85_000)
+        for (mesh in listOf(set.rock, set.riverbed, set.water, set.foliage)) {
             assertTrue(mesh.indices.all { it in mesh.vertices.indices })
             assertTrue(mesh.vertices.all { abs(length(it.normal!!) - 1f) < 1e-3f })
         }
-        // The first and last station of the ground are the same ring of points.
-        val station = set.water.vertices.size / 321
+        assertTrue(set.dust.indices.all { it in set.dust.vertices.indices })
+        // Above-water mirror cliffs & boulders never dip below y = 0.
+        assertTrue(
+            "rock mirror mesh must stay at y >= 0",
+            set.rock.vertices.all { it.position.y >= -1e-4f },
+        )
+        // First and last station of the river surface match cleanly.
+        val station = set.water.vertices.size / 385
         for (column in 0 until station) {
             assertEquals(
                 set.water.vertices[column].position,
@@ -196,18 +201,6 @@ class CanyonFlightTest {
             assertTrue("no wall at $index degrees", terrain.heightAt(angle, 7.5f) > 4f)
             assertTrue("no wall at $index degrees", terrain.heightAt(angle, -7.5f) > 4f)
         }
-    }
-
-    @Test
-    fun `the painted rock and water tile sideways and are opaque`() {
-        for (pixels in listOf(paintStrata(), paintWater())) {
-            assertEquals(pixels.width * pixels.height, pixels.argb.size)
-            assertTrue(pixels.argb.all { it ushr 24 == 0xFF })
-        }
-        val strata = paintStrata()
-        fun red(row: Int, column: Int) = strata.argb[row * strata.width + column] shr 16 and 0xFF
-        val seam = (0 until strata.height).sumOf { abs(red(it, 0) - red(it, strata.width - 1)) } / strata.height
-        assertTrue("a seam of $seam levels", seam < 12)
     }
 
     @Test
@@ -239,16 +232,17 @@ class CanyonFlightTest {
     @Test
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
-        // Grid rock uses 321 station rings * CANYON_ROCK_GRID_COLUMNS; waterline boulders follow directly.
-        val gridVerts = 321 * CANYON_ROCK_GRID_COLUMNS
+        // Two shoreline bank grids use 2 * 385 * CANYON_ROCK_GRID_COLUMNS; boulders follow directly.
+        val gridVerts = 2 * 385 * CANYON_ROCK_GRID_COLUMNS
         val boulderVerts = set.rock.vertices.drop(gridVerts)
-        val boulderCount = boulderVerts.size / 12
-        assertTrue("only $boulderCount waterline boulders survived", boulderCount >= 16)
-        for (boulder in boulderVerts.chunked(12)) {
+        val boulderVertCount = 42
+        val boulderCount = boulderVerts.size / boulderVertCount
+        assertTrue("only $boulderCount fractured boulders survived", boulderCount >= 20)
+        for (boulder in boulderVerts.chunked(boulderVertCount)) {
             val peak = boulder.maxBy { it.position.y }.position
-            assertTrue("boulder poking too high above water: ${peak.y}", peak.y < 0.7f)
+            assertTrue("boulder poking too high above water: ${peak.y}", peak.y < 1.25f)
             val shoreGround = terrain.height(peak.x, peak.z)
-            assertTrue("boulder buried ($peak vs ground $shoreGround)", peak.y > maxOf(0.05f, shoreGround + 0.03f))
+            assertTrue("boulder buried ($peak vs ground $shoreGround)", peak.y > maxOf(0.05f, shoreGround + 0.02f))
             for (vertex in boulder) {
                 for (index in 0..240) {
                     val t = flight.durationSeconds * index / 240f
@@ -263,8 +257,28 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `every visible gate vertex stays above the river while low circles skim close to it`() {
+    fun `desert scrub sits grounded above water and clears the drone corridor`() {
+        val set = buildCanyonSet(terrain, flight)
+        assertTrue("expected substantial desert foliage", set.foliage.indices.size / 3 >= 800)
+        for (vertex in set.foliage.vertices) {
+            assertTrue("foliage underwater: ${vertex.position.y}", vertex.position.y > 0.04f)
+            for (index in 0..120) {
+                val t = flight.durationSeconds * index / 120f
+                val frame = flight.sample(t)
+                assertTrue(
+                    "foliage too close to drone at ${t}s",
+                    length(vertex.position - frame.drone.position) > 1.2f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `aerospace gate contains metallic hull and LED zones and clears the river`() {
         val gateVertices = buildCanyonSet(terrain, flight).gate.vertices
+        assertTrue(gateVertices.any { it.color!!.a < 0.5f })
+        assertTrue(gateVertices.any { it.color!!.a >= 0.5f })
+
         val poses = canyonGatePoses(flight)
         var lowestVisibleY = Float.MAX_VALUE
         var lowestMoment = ""
@@ -313,24 +327,34 @@ class CanyonFlightTest {
     }
 
     @Test
-    fun `rock strata stay warm without harsh repeating dark column stripes`() {
-        val strata = paintStrata()
-        val rowStart = (strata.height * 0.12f).toInt()
-        val rowEnd = (strata.height * 0.85f).toInt()
-        val columnRedMeans = (0 until strata.width).map { col ->
-            var sum = 0
-            for (row in rowStart until rowEnd) {
-                sum += strata.argb[row * strata.width + col] shr 16 and 0xFF
-            }
-            sum.toFloat() / (rowEnd - rowStart)
-        }
-        val minCol = columnRedMeans.min()
-        val maxCol = columnRedMeans.max()
-        val avgRed = columnRedMeans.average()
-        assertTrue("warm cliff sandstone red channel mean too dark: $avgRed", avgRed > 205.0)
-        assertTrue(
-            "horizontal column stripe contrast too harsh ($minCol..$maxCol)",
-            (maxCol - minCol) / maxCol < 0.12f,
+    fun `quality tiers scale smoothly across budget, mid-range, flagship, and film capture`() {
+        assertEquals(
+            CanyonQualityTier.ESSENTIAL,
+            resolveCanyonQualityTier("Adreno (TM) 610", isLowRamDevice = false, isFilmCapture = false),
+        )
+        assertEquals(
+            CanyonQualityTier.BALANCED,
+            resolveCanyonQualityTier("Adreno (TM) 618", isLowRamDevice = false, isFilmCapture = false),
+        )
+        assertEquals(
+            CanyonQualityTier.HIGH,
+            resolveCanyonQualityTier("Adreno (TM) 740", isLowRamDevice = false, isFilmCapture = false),
+        )
+        assertEquals(
+            CanyonQualityTier.HIGH,
+            resolveCanyonQualityTier("Immortalis-G720", isLowRamDevice = false, isFilmCapture = false),
+        )
+        assertEquals(
+            CanyonQualityTier.ESSENTIAL,
+            resolveCanyonQualityTier("Adreno (TM) 740", isLowRamDevice = true, isFilmCapture = false),
+        )
+        assertEquals(
+            CanyonQualityTier.HIGH,
+            resolveCanyonQualityTier("ANGLE (Google, SwiftShader)", isLowRamDevice = false, isFilmCapture = true),
+        )
+        assertEquals(
+            CanyonQualityTier.ESSENTIAL,
+            resolveCanyonQualityTier("Adreno (TM) 740", isLowRamDevice = false, isFilmCapture = true, qaQuality = DemoQuality(RenderQuality.Performance)),
         )
     }
 

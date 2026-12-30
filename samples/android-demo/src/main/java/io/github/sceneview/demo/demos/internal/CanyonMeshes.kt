@@ -1,16 +1,19 @@
 package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.cross
+import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.UvCoordinate
+import io.github.sceneview.math.Color
 import io.github.sceneview.math.Position
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -24,17 +27,14 @@ internal class CanyonPixels(val width: Int, val height: Int, val argb: IntArray)
 /** Everything the canyon draws: built off the main thread, uploaded on it. */
 internal class CanyonSet(
     val rock: CanyonMesh,
+    val riverbed: CanyonMesh,
     val water: CanyonMesh,
+    val foliage: CanyonMesh,
     val dust: CanyonMesh,
     val gate: CanyonMesh,
     val rotorDisc: CanyonMesh,
     val headlightBeam: CanyonMesh,
-    val headlightPool: CanyonMesh,
-    val rockPixels: CanyonPixels,
-    val waterPixels: CanyonPixels,
     val rotorPixels: CanyonPixels,
-    val headlightBeamPixels: CanyonPixels,
-    val headlightPoolPixels: CanyonPixels,
 )
 
 internal fun buildCanyonSet(
@@ -45,49 +45,65 @@ internal fun buildCanyonSet(
     checkCancelled()
     val rock = buildRock(terrain, flight, checkCancelled)
     checkCancelled()
+    val riverbed = buildRiverbed(terrain, checkCancelled)
+    checkCancelled()
     val water = buildWater(terrain, checkCancelled)
+    checkCancelled()
+    val foliage = buildFoliage(terrain, flight, checkCancelled)
     checkCancelled()
     val dust = buildDust(flight, checkCancelled)
     checkCancelled()
     val gate = buildGateMesh()
     val rotorDisc = buildRotorDiscMesh()
     val headlightBeam = buildHeadlightBeamMesh()
-    val headlightPool = buildHeadlightPoolMesh()
-    checkCancelled()
-    val rockPixels = paintStrata(checkCancelled)
-    checkCancelled()
-    val waterPixels = paintWater(checkCancelled)
     checkCancelled()
     val rotorPixels = paintRotorBlur()
-    val headlightBeamPixels = paintHeadlightBeam()
-    val headlightPoolPixels = paintHeadlightPool()
     return CanyonSet(
         rock = rock,
+        riverbed = riverbed,
         water = water,
+        foliage = foliage,
         dust = dust,
         gate = gate,
         rotorDisc = rotorDisc,
         headlightBeam = headlightBeam,
-        headlightPool = headlightPool,
-        rockPixels = rockPixels,
-        waterPixels = waterPixels,
         rotorPixels = rotorPixels,
-        headlightBeamPixels = headlightBeamPixels,
-        headlightPoolPixels = headlightPoolPixels,
     )
 }
 
-private const val STATIONS = 320
-/** Radial samples on one bank: 0.24 m steps on cliff faces keep shadows smooth with lighter mesh cost. */
-private val bankOffsets = listOf(1.20f, 1.80f) + List(21) { 2.05f + it * 0.24f } +
-    listOf(7.4f, 8.3f, 9.5f, 10.9f, 12.6f, 14.5f, 16.6f, 19.0f)
-private val outerOffsets = listOf(21.6f, 24.5f, 28.5f, 36.0f)
-// The inner bank stops short of the loop's center, whatever the river's radius there.
-private val rockOffsets = bankOffsets.reversed().map { -it } + 0f + bankOffsets + outerOffsets
+private const val STATIONS = 384
+private const val BANK_COLUMNS = 24
+private const val RIVERBED_COLUMNS = 10
+private const val WATER_COLUMNS = 12
+private const val STRATA_REPEATS = 18f
+internal const val CANYON_STRATA_METRES = 44f
+private const val WATER_REPEATS = 26f
 
-internal val CANYON_ROCK_GRID_COLUMNS: Int get() = rockOffsets.size
+// Radial span past each shoreline contour (0.0m at waterline up to distant monument rims at 56m).
+private val bankDepthSteps = listOf(
+    0.00f, 0.16f, 0.34f, 0.56f, 0.80f, 1.08f, 1.40f, 1.76f, 2.16f, 2.60f,
+    3.12f, 3.72f, 4.44f, 5.30f, 6.40f, 7.80f, 9.50f, 11.5f, 14.0f, 17.5f,
+    22.0f, 28.0f, 36.0f, 48.0f,
+)
 
-/** The gorge walls and waterline river boulders as one draw call. */
+internal val CANYON_ROCK_GRID_COLUMNS: Int get() = BANK_COLUMNS
+
+/** Finds the radial offset where `terrain.heightAt(angle, offset)` meets `y = 0` on [side] (-1 or +1). */
+private fun findShoreOffset(terrain: CanyonTerrain, angle: Float, side: Float): Float {
+    val half = terrain.halfWidth(angle)
+    var lo = half - 1.35f
+    var hi = half + 1.45f
+    repeat(8) {
+        val mid = (lo + hi) * 0.5f
+        if (terrain.heightAt(angle, side * mid) < 0f) lo = mid else hi = mid
+    }
+    return ((lo + hi) * 0.5f).coerceAtMost(CanyonTerrain.riverRadius(angle) * 0.90f)
+}
+
+/**
+ * The above-water gorge walls, stepped mesas, and angular shoreline boulders as one draw call.
+ * Every vertex stays at `y >= 0` so the planar river mirror never suffers underwater occlusion.
+ */
 private fun buildRock(
     terrain: CanyonTerrain,
     flight: CanyonFlight,
@@ -95,19 +111,152 @@ private fun buildRock(
 ): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    addGrid(vertices, indices, STATIONS, rockOffsets.size, checkCancelled) { station, column ->
-        val angle = angleOf(station)
-        val offset = rockOffsets[column].coerceAtLeast(-CanyonTerrain.riverRadius(angle) * 0.98f)
-        val point = CanyonTerrain.riverPoint(angle, offset, terrain.heightAt(angle, offset))
-        point to strataUv(station.toFloat() / STATIONS, offset, point)
+    for (side in listOf(-1f, 1f)) {
+        val invertWinding = side < 0f
+        val shoreOffsets = FloatArray(STATIONS + 1) { station ->
+            findShoreOffset(terrain, angleOf(station), side)
+        }
+        val heights = Array(STATIONS + 1) { FloatArray(BANK_COLUMNS) }
+        val positions = Array(STATIONS + 1) { Array(BANK_COLUMNS) { Position() } }
+        for (station in 0..STATIONS) {
+            checkCancelled()
+            val angle = angleOf(station)
+            val shore = shoreOffsets[station]
+            val maxInnerReach = CanyonTerrain.riverRadius(angle) * 0.96f
+            for (col in 0 until BANK_COLUMNS) {
+                val radial = (shore + bankDepthSteps[col]).coerceAtMost(maxInnerReach)
+                val offset = side * radial
+                val rawH = terrain.heightAt(angle, offset)
+                val y = if (col == 0) 0f else max(rawH, 0f)
+                heights[station][col] = y
+                positions[station][col] = CanyonTerrain.riverPoint(angle, offset, y)
+            }
+        }
+        addSideGrid(
+            terrain = terrain,
+            side = side,
+            invertWinding = invertWinding,
+            positions = positions,
+            heights = heights,
+            vertices = vertices,
+            indices = indices,
+            checkCancelled = checkCancelled,
+        )
     }
     addWaterlineBoulders(terrain, flight, vertices, indices, checkCancelled)
     return CanyonMesh(vertices, indices)
 }
 
+private fun addSideGrid(
+    terrain: CanyonTerrain,
+    side: Float,
+    invertWinding: Boolean,
+    positions: Array<Array<Position>>,
+    heights: Array<FloatArray>,
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+    checkCancelled: () -> Unit,
+) {
+    val base = vertices.size
+    for (station in 0..STATIONS) {
+        checkCancelled()
+        val rPrev = (station - 1).mod(STATIONS)
+        val rCurr = station.mod(STATIONS)
+        val rNext = (station + 1).mod(STATIONS)
+        val angle = angleOf(station)
+        val barFactor = terrain.pointBarFactor(angle, side)
+        val along = station.toFloat() / STATIONS
+        for (col in 0 until BANK_COLUMNS) {
+            val cPrev = (col - 1).coerceAtLeast(0)
+            val cNext = (col + 1).coerceAtMost(BANK_COLUMNS - 1)
+            val pL = positions[rCurr][cPrev]
+            val pR = positions[rCurr][cNext]
+            val pD = positions[rPrev][col]
+            val pU = positions[rNext][col]
+            val dAcross = pR - pL
+            val dAlong = pU - pD
+            val rawN = if (invertWinding) cross(dAcross, dAlong) else cross(dAlong, dAcross)
+            val nLen = length(rawN)
+            val normal = if (nLen > 1e-6f) rawN / nLen else Position(0f, 1f, 0f)
+
+            val p = positions[rCurr][col]
+            // Local concavity AO: recesses and terrace bases sit in deeper shadow than exposed ledges.
+            val avgNeighborY = 0.25f * (heights[rCurr][cPrev] + heights[rCurr][cNext] + heights[rPrev][col] + heights[rNext][col])
+            val concavity = (avgNeighborY - p.y).coerceIn(-0.4f, 1.2f)
+            val ledgeCrease = canyonSmoothstep(0.05f, 0.75f, concavity) * 0.42f
+            val baseShadow = 0.88f + 0.12f * canyonSmoothstep(0f, 1.2f, p.y)
+            val vertexAO = (baseShadow - ledgeCrease).coerceIn(0.30f, 1.0f)
+
+            val cliffMask = canyonSmoothstep(0.28f, 0.75f, 1f - abs(normal.y))
+            val patinaBias = 0.5f + 0.5f * canyonNoise(p.x * 0.065f + 3f, p.z * 0.065f - 2f, 91)
+            val shoreMask = canyonSmoothstep(2.0f, 0.05f, p.y) * (0.45f + 0.55f * barFactor)
+
+            vertices.add(
+                Geometry.Vertex(
+                    position = p,
+                    normal = normal,
+                    uvCoordinate = strataUv(along, side * bankDepthSteps[col], p),
+                    color = Color(vertexAO, cliffMask, patinaBias, shoreMask),
+                ),
+            )
+        }
+    }
+    for (row in 0 until STATIONS) {
+        checkCancelled()
+        val rowBase = base + row * BANK_COLUMNS
+        for (col in 0 until BANK_COLUMNS - 1) {
+            val a = rowBase + col
+            val b = a + BANK_COLUMNS
+            if (!invertWinding) {
+                if ((row + col) and 1 == 0) {
+                    indices.add(a); indices.add(b); indices.add(a + 1)
+                    indices.add(a + 1); indices.add(b); indices.add(b + 1)
+                } else {
+                    indices.add(a); indices.add(b); indices.add(b + 1)
+                    indices.add(a); indices.add(b + 1); indices.add(a + 1)
+                }
+            } else {
+                if ((row + col) and 1 == 0) {
+                    indices.add(a); indices.add(a + 1); indices.add(b)
+                    indices.add(a + 1); indices.add(b + 1); indices.add(b)
+                } else {
+                    indices.add(a); indices.add(b + 1); indices.add(b)
+                    indices.add(a); indices.add(a + 1); indices.add(b + 1)
+                }
+            }
+        }
+    }
+}
+
+/** Submerged riverbed (`y <= 0.12m`), kept off the planar mirror layer. */
+private fun buildRiverbed(
+    terrain: CanyonTerrain,
+    checkCancelled: () -> Unit = {},
+): CanyonMesh {
+    val vertices = ArrayList<Geometry.Vertex>()
+    val indices = ArrayList<Int>()
+    addGrid(vertices, indices, STATIONS, RIVERBED_COLUMNS + 1, checkCancelled) { station, column ->
+        val angle = angleOf(station)
+        val negShore = findShoreOffset(terrain, angle, -1f)
+        val posShore = findShoreOffset(terrain, angle, 1f)
+        val t = column.toFloat() / RIVERBED_COLUMNS
+        val offset = canyonMix(-negShore - 0.18f, posShore + 0.18f, t)
+        val y = terrain.heightAt(angle, offset)
+        val p = CanyonTerrain.riverPoint(angle, offset, y)
+        val along = station.toFloat() / STATIONS
+        Geometry.Vertex(
+            position = p,
+            normal = Position(0f, 1f, 0f),
+            uvCoordinate = strataUv(along, offset, p),
+            color = Color(0.85f, 0.05f, 0.5f, 1.0f),
+        )
+    }
+    return CanyonMesh(vertices, indices)
+}
+
 /**
- * Low sandstone boulders nestled right at the shoreline along the riverbanks (`y ≈ 0`), grounded
- * in the wet bank while emerging cleanly above both water and nearby shore triangles.
+ * Angular fractured sandstone boulders and fallen talus slabs along inner gravel bars and cliff
+ * bases (`y >= 0`). Every boulder is checked for terrain grounding and generous flight clearance.
  */
 private fun addWaterlineBoulders(
     terrain: CanyonTerrain,
@@ -116,47 +265,44 @@ private fun addWaterlineBoulders(
     indices: MutableList<Int>,
     checkCancelled: () -> Unit = {},
 ) {
-    val random = Random(19)
-    val flightSamples = List(120) { flight.positionAt(flight.durationSeconds * it / 120f) }
-    repeat(32) { idx ->
+    val random = Random(29)
+    val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
+    val gateCenters = canyonGatePoses(flight).map { it.center }
+    repeat(54) { idx ->
         checkCancelled()
-        val angle = (idx + 0.25f + 0.5f * random.nextFloat()) * 2f * PI.toFloat() / 32f
+        val angle = (idx + 0.2f + 0.6f * random.nextFloat()) * 2f * PI.toFloat() / 54f
         val side = if (idx % 2 == 0) 1f else -1f
-        val half = terrain.halfWidth(angle)
-        // Walk across the shallow margin to find the actual local waterline rather than a fixed offset.
-        var bestOffset = side * half
-        var bestDelta = Float.MAX_VALUE
-        for (step in 0..16) {
-            val candidateOffset = side * (half - 0.90f + step * (1.15f / 16f))
-            val delta = abs(terrain.heightAt(angle, candidateOffset) + 0.01f)
-            if (delta < bestDelta) {
-                bestDelta = delta
-                bestOffset = candidateOffset
-            }
-        }
-        val groundY = terrain.heightAt(angle, bestOffset)
-        val rx = 0.24f + 0.18f * random.nextFloat()
-        val ry = 0.15f + 0.11f * random.nextFloat()
-        val rz = 0.28f + 0.20f * random.nextFloat()
-        if (groundY in -0.09f..0.06f) {
-            val center = CanyonTerrain.riverPoint(angle, bestOffset, groundY + ry * 0.26f)
+        val shore = findShoreOffset(terrain, angle, side)
+        val barBias = terrain.pointBarFactor(angle, side)
+        // Cluster smaller river cobbles at inner bars and larger fallen talus blocks near cliff bases.
+        val isTalusBlock = idx % 3 == 0
+        val offsetDist = if (isTalusBlock) shore + 0.35f + 0.75f * random.nextFloat() else shore - 0.10f + 0.45f * random.nextFloat()
+        val offset = side * offsetDist
+        val groundY = terrain.heightAt(angle, offset)
+        if (groundY in -0.05f..0.75f) {
+            val scaleBoost = if (isTalusBlock) 1.35f else (0.75f + 0.45f * (1f - barBias))
+            val rx = (0.20f + 0.18f * random.nextFloat()) * scaleBoost
+            val ry = (0.14f + 0.14f * random.nextFloat()) * scaleBoost
+            val rz = (0.24f + 0.22f * random.nextFloat()) * scaleBoost
+            val center = CanyonTerrain.riverPoint(angle, offset, max(groundY + ry * 0.22f, ry * 0.25f))
             val startIdx = vertices.size
-            addRockBoulder(center, rx, ry, rz, angle, seed = idx + 101, vertices, indices)
+            val startTriIdx = indices.size
+            addFracturedBoulder(center, rx, ry, rz, angle, seed = idx + 211, vertices, indices)
             val addedVerts = vertices.subList(startIdx, vertices.size)
             val peak = addedVerts.maxBy { it.position.y }.position
-            val peakClearance = peak.y - maxOf(0.06f, terrain.height(peak.x, peak.z) + 0.04f)
-            val flightSafe = peakClearance > 0f && addedVerts.all { v ->
-                flightSamples.all { length(it - v.position) > 1.75f }
-            }
+            val peakClearance = peak.y - max(0.05f, terrain.height(peak.x, peak.z) + 0.03f)
+            val flightSafe = peakClearance > 0f &&
+                addedVerts.all { v -> flightSamples.all { length(it - v.position) > 1.75f } } &&
+                gateCenters.all { length(it - center) > 1.45f }
             if (!flightSafe) {
                 vertices.subList(startIdx, vertices.size).clear()
-                indices.subList(indices.size - 60, indices.size).clear()
+                indices.subList(startTriIdx, indices.size).clear()
             }
         }
     }
 }
 
-private fun addRockBoulder(
+private fun addFracturedBoulder(
     center: Position,
     rx: Float,
     ry: Float,
@@ -166,30 +312,92 @@ private fun addRockBoulder(
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
 ) {
+    // Build 1-subdivided icosphere (42 vertices, 80 triangles) and chisel planar sandstone faces.
     val t = 1.618034f
-    val raw = listOf(
-        Position(-1f, t, 0f), Position(1f, t, 0f), Position(-1f, -t, 0f), Position(1f, -t, 0f),
-        Position(0f, -1f, t), Position(0f, 1f, t), Position(0f, -1f, -t), Position(0f, 1f, -t),
-        Position(t, 0f, -1f), Position(t, 0f, 1f), Position(-t, 0f, -1f), Position(-t, 0f, 1f),
+    val baseDirs = mutableListOf(
+        normalize(Position(-1f, t, 0f)), normalize(Position(1f, t, 0f)),
+        normalize(Position(-1f, -t, 0f)), normalize(Position(1f, -t, 0f)),
+        normalize(Position(0f, -1f, t)), normalize(Position(0f, 1f, t)),
+        normalize(Position(0f, -1f, -t)), normalize(Position(0f, 1f, -t)),
+        normalize(Position(t, 0f, -1f)), normalize(Position(t, 0f, 1f)),
+        normalize(Position(-t, 0f, -1f)), normalize(Position(-t, 0f, 1f)),
     )
-    val base = vertices.size
-    val uBase = alongAngle / (2f * PI.toFloat())
-    for ((i, v) in raw.withIndex()) {
-        val dir = normalize(v)
-        val crag = 1f + 0.20f * canyonNoise(dir.x * 2.3f + i, dir.y * 2.7f + dir.z * 1.9f, seed)
-        val world = center + Position(dir.x * rx * crag, dir.y * ry * crag, dir.z * rz * crag)
-        vertices.add(Geometry.Vertex(world, dir, strataUv(uBase, world.x * 0.05f, world)))
-    }
-    val faces = intArrayOf(
+    val coarseFaces = intArrayOf(
         0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
         1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
         3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
         4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
     )
-    for (f in faces) indices.add(base + f)
-}
+    val midpointCache = HashMap<Long, Int>()
+    fun midpoint(a: Int, b: Int): Int {
+        val lo = minOf(a, b).toLong()
+        val hi = maxOf(a, b).toLong()
+        val key = (lo shl 16) or hi
+        return midpointCache.getOrPut(key) {
+            val idx = baseDirs.size
+            baseDirs.add(normalize(baseDirs[a] + baseDirs[b]))
+            idx
+        }
+    }
+    val subFaces = ArrayList<Int>(240)
+    for (f in coarseFaces.indices step 3) {
+        val v0 = coarseFaces[f]
+        val v1 = coarseFaces[f + 1]
+        val v2 = coarseFaces[f + 2]
+        val a = midpoint(v0, v1)
+        val b = midpoint(v1, v2)
+        val c = midpoint(v2, v0)
+        subFaces.add(v0); subFaces.add(a); subFaces.add(c)
+        subFaces.add(v1); subFaces.add(b); subFaces.add(a)
+        subFaces.add(v2); subFaces.add(c); subFaces.add(b)
+        subFaces.add(a); subFaces.add(b); subFaces.add(c)
+    }
 
-private const val WATER_COLUMNS = 12
+    // Two cleavage planes give boulders real angular sandstone slab faces instead of smooth lumps.
+    val cutA = normalize(Position(cos(alongAngle + seed * 0.7f), 0.75f, sin(alongAngle + seed * 0.7f)))
+    val cutB = normalize(Position(-sin(alongAngle), 0.35f, cos(alongAngle)))
+    val worldPositions = Array(baseDirs.size) { i ->
+        val dir = baseDirs[i]
+        val planeA = max(0f, abs(dot(dir, cutA)) - 0.55f) * 0.42f
+        val planeB = max(0f, abs(dot(dir, cutB)) - 0.60f) * 0.35f
+        val crag = (1f + 0.22f * canyonNoise(dir.x * 2.5f + i * 0.1f, dir.y * 3.1f + dir.z * 2.3f, seed)) *
+            (1f - planeA - planeB)
+        val raw = center + Position(dir.x * rx * crag, dir.y * ry * crag, dir.z * rz * crag)
+        // Never dip below y = 0 so planar mirror clipping stays 100% clean.
+        Position(raw.x, max(raw.y, 0f), raw.z)
+    }
+
+    val accumNormals = Array(baseDirs.size) { Position() }
+    for (f in subFaces.indices step 3) {
+        val i0 = subFaces[f]
+        val i1 = subFaces[f + 1]
+        val i2 = subFaces[f + 2]
+        val fn = cross(worldPositions[i1] - worldPositions[i0], worldPositions[i2] - worldPositions[i0])
+        accumNormals[i0] += fn
+        accumNormals[i1] += fn
+        accumNormals[i2] += fn
+    }
+
+    val base = vertices.size
+    val along = (alongAngle / (2f * PI.toFloat())).mod(1f)
+    val patina = 0.5f + 0.5f * canyonNoise(center.x * 0.1f, center.z * 0.1f, seed)
+    for (i in baseDirs.indices) {
+        val world = worldPositions[i]
+        val nLen = length(accumNormals[i])
+        val normal = if (nLen > 1e-6f) accumNormals[i] / nLen else baseDirs[i]
+        val baseAo = (0.45f + 0.55f * canyonSmoothstep(center.y - ry * 0.5f, center.y + ry * 0.4f, world.y))
+        val cliff = canyonSmoothstep(0.25f, 0.72f, 1f - abs(normal.y))
+        vertices.add(
+            Geometry.Vertex(
+                position = world,
+                normal = normal,
+                uvCoordinate = strataUv(along, world.x * 0.06f, world),
+                color = Color(baseAo, cliff, patina, 0.45f * (1f - cliff)),
+            ),
+        )
+    }
+    for (idx in subFaces) indices.add(base + idx)
+}
 
 private fun buildWater(
     terrain: CanyonTerrain,
@@ -199,30 +407,161 @@ private fun buildWater(
     val indices = ArrayList<Int>()
     addGrid(vertices, indices, STATIONS, WATER_COLUMNS + 1, checkCancelled) { station, column ->
         val angle = angleOf(station)
-        val offset = (column * 2f / WATER_COLUMNS - 1f) * (terrain.halfWidth(angle) + 0.95f)
-        CanyonTerrain.riverPoint(angle, offset) to
-            UvCoordinate(offset / 7f + 0.5f, station * WATER_REPEATS / STATIONS)
-    }
-    // Perturb water vertex normals with seamless multi-directional capillary wave slopes
-    // (ny >= 0.9939 > 0.99) so sunlight, sky IBL, and the dusk headlight glint across ripples.
-    for (station in 0..STATIONS) {
-        checkCancelled()
-        val angle = angleOf(station)
-        for (column in 0..WATER_COLUMNS) {
-            val idx = station * (WATER_COLUMNS + 1) + column
-            val v = vertices[idx]
-            val offset = (column * 2f / WATER_COLUMNS - 1f) * (terrain.halfWidth(angle) + 0.95f)
-            val nx = 0.048f * sin(angle * 24f + offset * 2.7f) + 0.030f * cos(angle * 53f - offset * 4.1f)
-            val nz = 0.048f * cos(angle * 19f - offset * 3.3f) + 0.030f * sin(angle * 41f + offset * 5.2f)
-            vertices[idx] = v.copy(normal = normalize(Position(nx, 1f, nz)))
-        }
+        val negShore = findShoreOffset(terrain, angle, -1f)
+        val posShore = findShoreOffset(terrain, angle, 1f)
+        val t = column.toFloat() / WATER_COLUMNS
+        val offset = canyonMix(-negShore - 0.35f, posShore + 0.35f, t)
+        val bedHeight = terrain.heightAt(angle, offset)
+        val depthNorm = (-bedHeight / 0.58f).coerceIn(0f, 1f)
+        val side = if (offset >= 0f) 1f else -1f
+        val foamBias = 1f - terrain.pointBarFactor(angle, side)
+        Geometry.Vertex(
+            position = CanyonTerrain.riverPoint(angle, offset),
+            normal = Position(0f, 1f, 0f),
+            uvCoordinate = UvCoordinate(t, station * WATER_REPEATS / STATIONS),
+            color = Color(depthNorm, foamBias, 1f, 1f),
+        )
     }
     return CanyonMesh(vertices, indices)
 }
 
 /**
- * A grid of [rows] that closes on itself and [columns] samples across, with smooth normals taken
- * from the surface itself. The last row repeats the first so its texture coordinates can wrap.
+ * Desert sagebrush, rabbitbrush, and dry riparian grass tufts merged into one batched draw call.
+ * Every plant is grounded on gentle terrain above water and kept clear of the drone and gates.
+ */
+private fun buildFoliage(
+    terrain: CanyonTerrain,
+    flight: CanyonFlight,
+    checkCancelled: () -> Unit = {},
+): CanyonMesh {
+    val vertices = ArrayList<Geometry.Vertex>()
+    val indices = ArrayList<Int>()
+    val random = Random(73)
+    val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
+    val gateCenters = canyonGatePoses(flight).map { it.center }
+
+    repeat(240) { idx ->
+        if (idx and 15 == 0) checkCancelled()
+        val angle = (idx + random.nextFloat()) * 2f * PI.toFloat() / 240f
+        val side = if (idx % 2 == 0) 1f else -1f
+        val shore = findShoreOffset(terrain, angle, side)
+        // Alternate between low riparian grass/sage near water banks and hardy juniper/scrub on upper ledges.
+        val riparian = idx % 3 != 0
+        val radial = if (riparian) {
+            shore + 0.20f + 1.25f * random.nextFloat()
+        } else {
+            shore + 2.8f + 9.5f * random.nextFloat()
+        }
+        val offset = side * radial.coerceAtMost(CanyonTerrain.riverRadius(angle) * 0.90f)
+        val p = CanyonTerrain.riverPoint(angle, offset)
+        val y = terrain.height(p.x, p.z)
+        val minClearY = if (riparian) 0.14f else 1.2f
+        if (y < minClearY) return@repeat
+
+        // Measure local ground slope via finite differences so scrub never sprouts sideways on cliffs.
+        val eps = 0.22f
+        val hx = (terrain.height(p.x + eps, p.z) - terrain.height(p.x - eps, p.z)) / (2f * eps)
+        val hz = (terrain.height(p.x, p.z + eps) - terrain.height(p.x, p.z - eps)) / (2f * eps)
+        val slopeNy = 1f / sqrt(1f + hx * hx + hz * hz)
+        if (slopeNy < 0.72f) return@repeat
+
+        val root = Position(p.x, y - 0.03f, p.z)
+        if (flightSamples.any { length(it - root) < 1.95f }) return@repeat
+        if (gateCenters.any { length(it - root) < 1.65f }) return@repeat
+
+        if (riparian && idx % 2 == 0) {
+            addGrassTuft(root, random, vertices, indices)
+        } else {
+            addDesertShrub(root, riparian, random, vertices, indices)
+        }
+    }
+    return CanyonMesh(vertices, indices)
+}
+
+private fun addGrassTuft(
+    root: Position,
+    random: Random,
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+) {
+    val bladeCount = 6
+    val heightScale = 0.24f + 0.22f * random.nextFloat()
+    val leanColor = Color(
+        0.24f + 0.10f * random.nextFloat(),
+        0.22f + 0.06f * random.nextFloat(),
+        0.10f + 0.03f * random.nextFloat(),
+        1f,
+    )
+    for (b in 0 until bladeCount) {
+        val yaw = (b + random.nextFloat() * 0.6f) * 2f * PI.toFloat() / bladeCount
+        val dir = Position(cos(yaw), 0f, sin(yaw))
+        val side = Position(-dir.z, 0f, dir.x)
+        val reach = 0.12f + 0.14f * random.nextFloat()
+        val h = heightScale * (0.75f + 0.45f * random.nextFloat())
+        val wBase = 0.024f
+        val wMid = 0.016f
+        val n = normalize(Position(-dir.x * 0.3f, 0.95f, -dir.z * 0.3f))
+        val p0 = root + side * wBase
+        val p1 = root - side * wBase
+        val p2 = root + dir * (reach * 0.48f) + Position(0f, h * 0.56f, 0f) + side * wMid
+        val p3 = root + dir * (reach * 0.48f) + Position(0f, h * 0.56f, 0f) - side * wMid
+        val tip = root + dir * reach + Position(0f, h, 0f)
+        val base = vertices.size
+        vertices.add(Geometry.Vertex(p0, n, color = leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p1, n, color = leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p2, n, color = leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(p3, n, color = leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(tip, n, color = leanColor.copy(w = 1f)))
+        indices.add(base); indices.add(base + 1); indices.add(base + 2)
+        indices.add(base + 1); indices.add(base + 3); indices.add(base + 2)
+        indices.add(base + 2); indices.add(base + 3); indices.add(base + 4)
+    }
+}
+
+private fun addDesertShrub(
+    root: Position,
+    riparian: Boolean,
+    random: Random,
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+) {
+    val scale = if (riparian) 0.28f + 0.20f * random.nextFloat() else 0.36f + 0.30f * random.nextFloat()
+    val palette = if (riparian) {
+        // Silvery sage / olive rabbitbrush (linear RGB).
+        Color(0.14f + 0.05f * random.nextFloat(), 0.18f + 0.06f * random.nextFloat(), 0.10f, 1f)
+    } else {
+        // Hardy dry pinyon / juniper scrub.
+        Color(0.10f + 0.04f * random.nextFloat(), 0.14f + 0.05f * random.nextFloat(), 0.07f, 1f)
+    }
+    // Three crossed irregular foliage crowns per bush give soft volumetric silhouette from every angle.
+    val lobes = 4
+    repeat(lobes) { lobe ->
+        val yaw = lobe * (PI.toFloat() / lobes) + random.nextFloat() * 0.4f
+        val offsetR = if (lobe == 0) 0f else scale * (0.28f + 0.18f * random.nextFloat())
+        val cx = root.x + cos(yaw) * offsetR
+        val cz = root.z + sin(yaw) * offsetR
+        val h = scale * (0.68f + 0.34f * random.nextFloat())
+        val w = scale * (0.56f + 0.24f * random.nextFloat())
+        val cardCenter = Position(cx, root.y + h * 0.46f, cz)
+        for (crossTurn in 0 until 2) {
+            val a = yaw + crossTurn * (PI.toFloat() * 0.5f)
+            val right = Position(cos(a) * w, 0f, sin(a) * w)
+            val up = Position(0f, h * 0.52f, 0f)
+            val normal = normalize(Position(-sin(a), 0.55f, cos(a)))
+            val base = vertices.size
+            vertices.add(Geometry.Vertex(cardCenter - right - up, normal, color = palette.copy(w = 0f)))
+            vertices.add(Geometry.Vertex(cardCenter + right - up, normal, color = palette.copy(w = 0f)))
+            vertices.add(Geometry.Vertex(cardCenter + right * 0.72f + up, normal, color = palette.copy(w = 1f)))
+            vertices.add(Geometry.Vertex(cardCenter - right * 0.72f + up, normal, color = palette.copy(w = 1f)))
+            indices.add(base); indices.add(base + 1); indices.add(base + 2)
+            indices.add(base); indices.add(base + 2); indices.add(base + 3)
+        }
+    }
+}
+
+/**
+ * A grid of [rows] that closes on itself and [columns] samples across, using caller-supplied
+ * vertex attributes. The last row repeats the first so texture coordinates wrap seamlessly.
  */
 private fun addGrid(
     vertices: MutableList<Geometry.Vertex>,
@@ -230,26 +569,15 @@ private fun addGrid(
     rows: Int,
     columns: Int,
     checkCancelled: () -> Unit = {},
-    point: (row: Int, column: Int) -> Pair<Position, UvCoordinate>,
+    point: (row: Int, column: Int) -> Geometry.Vertex,
 ) {
     val base = vertices.size
     val count = (rows + 1) * columns
-    val px = FloatArray(count)
-    val py = FloatArray(count)
-    val pz = FloatArray(count)
-    val pu = FloatArray(count)
-    val pv = FloatArray(count)
+    val grid = ArrayList<Geometry.Vertex>(count)
     for (row in 0..rows) {
         checkCancelled()
-        val rowOffset = row * columns
         for (column in 0 until columns) {
-            val (pos, uv) = point(row, column)
-            val idx = rowOffset + column
-            px[idx] = pos.x
-            py[idx] = pos.y
-            pz[idx] = pos.z
-            pu[idx] = uv.x
-            pv[idx] = uv.y
+            grid.add(point(row, column))
         }
     }
     for (row in 0..rows) {
@@ -261,30 +589,28 @@ private fun addGrid(
         for (column in 0 until columns) {
             val cPrev = (column - 1).coerceAtLeast(0)
             val cNext = (column + 1).coerceAtMost(columns - 1)
-            val dx = px[rCurr + cNext] - px[rCurr + cPrev]
-            val dy = py[rCurr + cNext] - py[rCurr + cPrev]
-            val dz = pz[rCurr + cNext] - pz[rCurr + cPrev]
-            val ex = px[rNext + column] - px[rPrev + column]
-            val ey = py[rNext + column] - py[rPrev + column]
-            val ez = pz[rNext + column] - pz[rPrev + column]
-            // Negated cross(dAcross, dAlong) so the ground faces the sky cleanly without allocating Position.
+            val pL = grid[rCurr + cPrev].position
+            val pR = grid[rCurr + cNext].position
+            val pD = grid[rPrev + column].position
+            val pU = grid[rNext + column].position
+            val dx = pR.x - pL.x
+            val dy = pR.y - pL.y
+            val dz = pR.z - pL.z
+            val ex = pU.x - pD.x
+            val ey = pU.y - pD.y
+            val ez = pU.z - pD.z
             val nx = -(dy * ez - dz * ey)
             val ny = -(dz * ex - dx * ez)
             val nz = -(dx * ey - dy * ex)
-            val invLen = 1f / sqrt(nx * nx + ny * ny + nz * nz).let { if (it > 1e-6f) it else 1f }
-            val unit = if (nx * nx + ny * ny + nz * nz > 1e-12f) {
+            val len2 = nx * nx + ny * ny + nz * nz
+            val unit = if (len2 > 1e-12f) {
+                val invLen = 1f / sqrt(len2)
                 Position(nx * invLen, ny * invLen, nz * invLen)
             } else {
                 Position(0f, 1f, 0f)
             }
-            val idx = currRow + column
-            vertices.add(
-                Geometry.Vertex(
-                    Position(px[idx], py[idx], pz[idx]),
-                    unit,
-                    UvCoordinate(pu[idx], pv[idx]),
-                ),
-            )
+            val src = grid[currRow + column]
+            vertices.add(src.copy(normal = unit))
         }
     }
     for (row in 0 until rows) {
@@ -294,19 +620,11 @@ private fun addGrid(
             val a = rowBase + column
             val b = a + columns
             if ((row + column) and 1 == 0) {
-                indices.add(a)
-                indices.add(b)
-                indices.add(a + 1)
-                indices.add(a + 1)
-                indices.add(b)
-                indices.add(b + 1)
+                indices.add(a); indices.add(b); indices.add(a + 1)
+                indices.add(a + 1); indices.add(b); indices.add(b + 1)
             } else {
-                indices.add(a)
-                indices.add(b)
-                indices.add(b + 1)
-                indices.add(a)
-                indices.add(b + 1)
-                indices.add(a + 1)
+                indices.add(a); indices.add(b); indices.add(b + 1)
+                indices.add(a); indices.add(b + 1); indices.add(a + 1)
             }
         }
     }
@@ -315,152 +633,24 @@ private fun addGrid(
 private fun angleOf(station: Int) = 2f * PI.toFloat() * (station % STATIONS) / STATIONS
 
 /**
- * Strata follow elevation with gentle dip; higher mesa surfaces add organic rock variation so flat
- * plateaus read as weathered caprock instead of stretched stripes.
+ * Strata follow elevation with gentle organic dip; high mesa tops warp gently so plateaus read as
+ * weathered sandstone caprock. Clamped strictly inside `0..1` (matches `canyon_rock_strata.png`).
  */
 private fun strataUv(along: Float, offset: Float, point: Position): UvCoordinate {
-    val mesaWarp = canyonSmoothstep(8.5f, 12.5f, point.y) *
-        (0.55f * sin(point.x * 0.27f - point.z * 0.21f) + 0.25f * cos(point.x * 0.62f + point.z * 0.54f))
-    val v = 1f - (point.y + 0.35f * sin(point.x * 0.17f + point.z * 0.12f) + mesaWarp + 3f) / STRATA_METRES
-    return UvCoordinate(along * STRATA_REPEATS + offset * 0.014f, v)
+    val mesaWarp = canyonSmoothstep(8.5f, 13.0f, point.y) *
+        (0.50f * sin(point.x * 0.25f - point.z * 0.20f) + 0.24f * cos(point.x * 0.58f + point.z * 0.52f))
+    val v = ((point.y + 0.35f * sin(point.x * 0.16f + point.z * 0.12f) + mesaWarp + 3f) / CANYON_STRATA_METRES)
+        .coerceIn(0f, 1f)
+    return UvCoordinate(along * STRATA_REPEATS + offset * 0.012f, v)
 }
 
-private const val STRATA_REPEATS = 18f
-private const val STRATA_METRES = 44f
-private const val WATER_REPEATS = 26f
-
-private const val STRATA_WIDTH = 256
-private const val STRATA_HEIGHT = 512
-
-// Bottom to top: warm wet waterline, Navajo red beds, pale cream marker beds, orange cliff, apricot caprock.
-// Lower waterline stops warm cleanly at y = 0 (norm ≈ 0.068) while upper stops cover STRATA_METRES = 44 m
-// so mesa tops keep organic variation and never wrap v < 0 back onto the wet riverbed.
-private val strata = listOf(
-    0.000f to 0x7A422D, 0.048f to 0xB5744B, 0.072f to 0xC98B5E, 0.095f to 0xB14C2C,
-    0.140f to 0xCA6236, 0.168f to 0xECB888, 0.184f to 0xB54E2C, 0.232f to 0xDA7942,
-    0.268f to 0xF1C99B, 0.284f to 0xC2562F, 0.340f to 0xE28E53, 0.402f to 0xBC5230,
-    0.464f to 0xE7A16B, 0.560f to 0xCC6B3E, 0.660f to 0xDE8F5B, 0.775f to 0xECC18F,
-    0.855f to 0xDF9662, 0.930f to 0xECB884, 1.000f to 0xF1CA9B,
-)
-
-/** Fast zero-allocation tiled 2D value noise in `-1..1` for pixel loops. */
-private fun fastTileNoise(x: Float, y: Float, seed: Int, period: Int): Float {
-    val ix = floor(x).toInt()
-    val iy = floor(y).toInt()
-    val fx = x - ix
-    val fy = y - iy
-    val u = fx * fx * (3f - 2f * fx)
-    val v = fy * fy * (3f - 2f * fy)
-    val x0 = if (period > 0) ix.mod(period) else ix
-    val x1 = if (period > 0) (ix + 1).mod(period) else ix + 1
-    val y1 = iy + 1
-    val a = fastHash(x0, iy, seed)
-    val b = fastHash(x1, iy, seed)
-    val c = fastHash(x0, y1, seed)
-    val d = fastHash(x1, y1, seed)
-    val ab = a + (b - a) * u
-    val cd = c + (d - c) * u
-    return ab + (cd - ab) * v
-}
-
-private fun fastHash(col: Int, row: Int, seed: Int): Float {
-    var bits = seed xor (col * 0x1f123bb5) xor (row * 0x5f356495)
-    bits = (bits xor (bits ushr 16)) * 0x045d9f3b
-    bits = (bits xor (bits ushr 16)) * 0x045d9f3b
-    return ((bits xor (bits ushr 16)) ushr 8) * (1f / 8388608f) - 1f
-}
+private const val DUST_COUNT = 180
+private const val MIST_COUNT = 65
 
 /**
- * Luminous layered Navajo sandstone with organic sedimentary waves and subtle diagonal desert
- * patina — free of harsh vertical fracture bars or repeating dark fence-post stripes.
+ * Camera-facing soft circular sprite quads for sunlit desert dust motes and faint low river mist.
+ * `uv0` carries quad corner `(-1..+1)`; `color` encodes `(radius / 0.5, phase, mistKind, opacity)`.
  */
-internal fun paintStrata(checkCancelled: () -> Unit = {}): CanyonPixels {
-    val pixels = IntArray(STRATA_WIDTH * STRATA_HEIGHT)
-    val bedTableSize = 1024
-    val bedColors = IntArray(bedTableSize)
-    val bedLamination = FloatArray(bedTableSize)
-    for (k in 0 until bedTableSize) {
-        val norm = k / (bedTableSize - 1f)
-        val bed = norm * STRATA_METRES
-        bedColors[k] = gradient(strata, norm)
-        bedLamination[k] = 0.09f * fastTileNoise(3f, bed * 3.7f, 13, 0) +
-            0.09f * fastTileNoise(9f, bed * 11f, 14, 0)
-    }
-    for (row in 0 until STRATA_HEIGHT) {
-        checkCancelled()
-        val height = row * STRATA_METRES / STRATA_HEIGHT
-        val hWarp0 = height * 0.9f
-        val hWarp1 = height * 2.2f
-        val hPatina = height * 0.22f
-        val hGrain = height * 16f
-        val uShear = (height * 0.014f).mod(1f)
-        val rowOffset = row * STRATA_WIDTH
-        for (column in 0 until STRATA_WIDTH) {
-            val u = column / STRATA_WIDTH.toFloat()
-            val warp = 0.18f * fastTileNoise(u * 5f, hWarp0, 11, 5) +
-                0.05f * fastTileNoise(u * 14f, hWarp1, 12, 14)
-            val bedNorm = ((height + warp) / STRATA_METRES).coerceIn(0f, 1f)
-            val lutIdx = (bedNorm * (bedTableSize - 1)).toInt()
-            // Gentle sheared patina breaks up horizontal tiling across 18 wraps without vertical pinstripes.
-            val uPatina = (u + uShear + warp * 0.12f).mod(1f)
-            val patina = canyonSmoothstep(-0.10f, 0.85f, fastTileNoise(uPatina * 8f, hPatina, 16, 8))
-            val grain = 0.045f * fastTileNoise(u * 64f, hGrain, 15, 64)
-            val light = (1f + bedLamination[lutIdx] + grain) * (1f - 0.14f * patina)
-            pixels[rowOffset + column] = shade(bedColors[lutIdx], light)
-        }
-    }
-    return CanyonPixels(STRATA_WIDTH, STRATA_HEIGHT, pixels)
-}
-
-private const val WATER_SIZE = 256
-
-// Bank shallows to deep emerald-jade canyon river.
-private val water = listOf(0f to 0x6F7E54, 0.22f to 0x3D7E73, 0.55f to 0x106875, 1f to 0x074354)
-
-/** Clear pebbled shallows, deep turquoise channel, crisp braided current lines, and shoreline foam. */
-internal fun paintWater(checkCancelled: () -> Unit = {}): CanyonPixels {
-    val pixels = IntArray(WATER_SIZE * WATER_SIZE)
-    val baseRow = IntArray(WATER_SIZE)
-    val edgeArr = FloatArray(WATER_SIZE)
-    val bankMask = FloatArray(WATER_SIZE)
-    val shallowMask = FloatArray(WATER_SIZE)
-    for (column in 0 until WATER_SIZE) {
-        val u = column / WATER_SIZE.toFloat()
-        val edge = abs(u * 2f - 1f)
-        val depth = 1f - edge
-        edgeArr[column] = edge
-        baseRow[column] = gradient(water, depth)
-        bankMask[column] = canyonSmoothstep(0.76f, 0.97f, edge)
-        shallowMask[column] = 1f - canyonSmoothstep(0.15f, 0.55f, depth)
-    }
-    for (row in 0 until WATER_SIZE) {
-        checkCancelled()
-        val v = row / WATER_SIZE.toFloat()
-        val vA = v * 14f
-        val vB = v * 30f
-        val vFoam = v * 20f
-        val rowOffset = row * WATER_SIZE
-        for (column in 0 until WATER_SIZE) {
-            val u = column / WATER_SIZE.toFloat()
-            val streamA = 1f - abs(fastTileNoise(vA, u * 44f, 21, 14))
-            val streamB = 1f - abs(fastTileNoise(vB, u * 84f, 22, 30))
-            val filament = (streamA * streamA * streamA) * 0.65f + (streamB * streamB * streamB) * 0.35f
-            val bankFoam = bankMask[column] *
-                canyonSmoothstep(0.15f, 0.72f, fastTileNoise(vFoam, u * 52f, 24, 20))
-            val foam = (canyonSmoothstep(0.58f, 0.96f, filament) * 0.26f + bankFoam * 0.52f).coerceIn(0f, 0.68f)
-            val pebble = shallowMask[column] * fastTileNoise(v * 38f, u * 88f, 23, 38)
-            pixels[rowOffset + column] = shade(
-                blend(baseRow[column], 0xDDF4EE, foam),
-                1f + 0.14f * filament + 0.10f * pebble,
-            )
-        }
-    }
-    return CanyonPixels(WATER_SIZE, WATER_SIZE, pixels)
-}
-
-private const val DUST_COUNT = 380
-
-/** Fine sunlit speed motes streaming around the gorge corridor so velocity reads cleanly. */
 private fun buildDust(
     flight: CanyonFlight,
     checkCancelled: () -> Unit = {},
@@ -468,6 +658,23 @@ private fun buildDust(
     val random = Random(5)
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
+    val corners = listOf(
+        UvCoordinate(-1f, -1f),
+        UvCoordinate(1f, -1f),
+        UvCoordinate(1f, 1f),
+        UvCoordinate(-1f, 1f),
+    )
+
+    fun appendMote(center: Position, radius: Float, phase: Float, kind: Float, opacity: Float) {
+        val base = vertices.size
+        val encoded = Color((radius / 0.5f).coerceIn(0f, 1f), phase, kind, opacity)
+        for (uv in corners) {
+            vertices.add(Geometry.Vertex(position = center, uvCoordinate = uv, color = encoded))
+        }
+        indices.add(base); indices.add(base + 1); indices.add(base + 2)
+        indices.add(base); indices.add(base + 2); indices.add(base + 3)
+    }
+
     repeat(DUST_COUNT) {
         if (it and 31 == 0) checkCancelled()
         val time = random.nextFloat() * flight.durationSeconds
@@ -475,60 +682,160 @@ private fun buildDust(
         val right = normalize(cross(direction, Position(0f, 1f, 0f)))
         val up = cross(right, direction)
         val turn = random.nextFloat() * 2f * PI.toFloat()
-        val spread = 0.90f + 1.65f * random.nextFloat()
-        val center = flight.positionAt(time) + right * (spread * cos(turn)) + up * (0.35f + spread * 0.75f * sin(turn))
-        val half = direction * (0.044f + 0.062f * random.nextFloat())
-        val thickness = 0.0028f + 0.0020f * random.nextFloat()
-        val base = vertices.size
-        // A fine three-sided splinter: thin from every side, six triangles.
-        for (end in listOf(center - half, center + half)) {
-            for (side in 0 until 3) {
-                val a = 2f * PI.toFloat() * side / 3f
-                val normal = right * cos(a) + up * sin(a)
-                vertices.add(Geometry.Vertex(end + normal * thickness, normal))
-            }
+        val spread = 0.85f + 1.85f * random.nextFloat()
+        val center = flight.positionAt(time) + right * (spread * cos(turn)) + up * (0.35f + spread * 0.80f * sin(turn))
+        if (center.y > 0.25f) {
+            appendMote(
+                center = center,
+                radius = 0.016f + 0.018f * random.nextFloat(),
+                phase = random.nextFloat(),
+                kind = 0f,
+                opacity = 0.14f + 0.16f * random.nextFloat(),
+            )
         }
-        for (side in 0 until 3) {
-            val next = (side + 1) % 3
-            val a = base + side
-            val b = base + next
-            val c = a + 3
-            val d = b + 3
-            indices.add(a)
-            indices.add(b)
-            indices.add(c)
-            indices.add(b)
-            indices.add(d)
-            indices.add(c)
-        }
+    }
+
+    repeat(MIST_COUNT) {
+        if (it and 15 == 0) checkCancelled()
+        val angle = random.nextFloat() * 2f * PI.toFloat()
+        val offset = (random.nextFloat() * 2f - 1f) * 1.6f
+        val y = 0.18f + 0.34f * random.nextFloat()
+        appendMote(
+            center = CanyonTerrain.riverPoint(angle, offset, y),
+            radius = 0.18f + 0.18f * random.nextFloat(),
+            phase = random.nextFloat(),
+            kind = 1f,
+            opacity = 0.045f + 0.040f * random.nextFloat(),
+        )
     }
     return CanyonMesh(vertices, indices)
 }
 
+/**
+ * Aerospace drone-racing gate: beveled dark anodized titanium chassis (`color.a = 0`), four outer
+ * stabilizer pods, and a recessed glowing inner LED track + directional reticle (`color.a = 1`).
+ * Outer radial extent stays <= `1.0 + CANYON_GATE_TUBE_RADIUS` (`1.032`).
+ */
 private fun buildGateMesh(): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    appendSweptRing(
-        vertices,
-        indices,
-        radius = 1.0f,
-        tubeRadius = CANYON_GATE_TUBE_RADIUS,
-        segments = 64,
-        startAngle = 0f,
-        sweep = 2f * PI.toFloat(),
-        closed = true,
+    val frameColor = Color(0.75f, 0.78f, 0.82f, 0f)
+    val frameAccent = Color(0.95f, 0.98f, 1.00f, 0f)
+    val ledColor = Color(1f, 1f, 1f, 1f)
+
+    // Beveled hexagonal aerospace cross-section for the outer structural ring.
+    // Radial span: 0.962..1.024 (within 1.032), axial depth: ±0.052m.
+    val chassisProfile = listOf(
+        0.962f to -0.022f,
+        0.976f to -0.048f,
+        1.012f to -0.048f,
+        1.024f to -0.018f,
+        1.024f to 0.018f,
+        1.012f to 0.048f,
+        0.976f to 0.048f,
+        0.962f to 0.022f,
     )
+    appendProfileRing(vertices, indices, chassisProfile, segments = 64, color = frameColor)
+
+    // Four machined outer stabilizer pods at 45° corners (kept <= 1.030 outer radius).
+    for (pod in 0 until 4) {
+        val centerAngle = (pod + 0.5f) * (PI.toFloat() * 0.5f)
+        val podProfile = listOf(
+            0.958f to -0.032f,
+            0.980f to -0.068f,
+            1.020f to -0.068f,
+            1.030f to -0.024f,
+            1.030f to 0.024f,
+            1.020f to 0.068f,
+            0.980f to 0.068f,
+            0.958f to 0.032f,
+        )
+        appendProfileArc(
+            vertices, indices, podProfile, segments = 6,
+            startAngle = centerAngle - 0.14f, sweep = 0.28f, color = frameAccent,
+        )
+    }
+
+    // Recessed continuous LED diffuser ring inside the titanium channel.
+    appendSweptRing(
+        vertices, indices, radius = 0.954f, tubeRadius = 0.011f, segments = 64,
+        startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true, color = ledColor,
+    )
+
+    // Four directional reticle arcs and precision inward sight ticks.
     for (quadrant in 0 until 4) {
         val centerAngle = quadrant * (PI.toFloat() * 0.5f)
-        val arcHalf = 0.26f
+        val arcHalf = 0.22f
         appendSweptRing(
-            vertices, indices, radius = 0.89f, tubeRadius = 0.015f, segments = 6,
-            startAngle = centerAngle - arcHalf, sweep = arcHalf * 2f, closed = false,
+            vertices, indices, radius = 0.892f, tubeRadius = 0.010f, segments = 6,
+            startAngle = centerAngle - arcHalf, sweep = arcHalf * 2f, closed = false, color = ledColor,
         )
         val radial = Position(cos(centerAngle), sin(centerAngle), 0f)
-        appendSweptSegment(vertices, indices, radial * 0.89f, radial * 0.78f, tubeRadius = 0.012f)
+        appendSweptSegment(vertices, indices, radial * 0.952f, radial * 0.892f, tubeRadius = 0.010f, color = frameAccent)
+        appendSweptSegment(vertices, indices, radial * 0.892f, radial * 0.795f, tubeRadius = 0.009f, color = ledColor)
     }
     return CanyonMesh(vertices, indices)
+}
+
+private fun appendProfileRing(
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+    profile: List<Pair<Float, Float>>,
+    segments: Int,
+    color: Color,
+) = appendProfileArc(vertices, indices, profile, segments, startAngle = 0f, sweep = 2f * PI.toFloat(), color = color, closed = true)
+
+private fun appendProfileArc(
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+    profile: List<Pair<Float, Float>>,
+    segments: Int,
+    startAngle: Float,
+    sweep: Float,
+    color: Color,
+    closed: Boolean = false,
+) {
+    val m = profile.size
+    val pNormals = Array(m) { i ->
+        val prev = profile[(i - 1).mod(m)]
+        val next = profile[(i + 1) % m]
+        val dr = next.first - prev.first
+        val dz = next.second - prev.second
+        val nr = dz
+        val nz = -dr
+        val len = sqrt(nr * nr + nz * nz).coerceAtLeast(1e-6f)
+        (nr / len) to (nz / len)
+    }
+    val ringCount = segments + 1
+    val base = vertices.size
+    for (i in 0 until ringCount) {
+        val a = startAngle + sweep * (if (closed) (i % segments).toFloat() / segments else i.toFloat() / segments)
+        val ca = cos(a)
+        val sa = sin(a)
+        for (j in 0..m) {
+            val idx = j % m
+            val (r, z) = profile[idx]
+            val (nr, nz) = pNormals[idx]
+            vertices.add(
+                Geometry.Vertex(
+                    position = Position(r * ca, r * sa, z),
+                    normal = normalize(Position(nr * ca, nr * sa, nz)),
+                    color = color,
+                ),
+            )
+        }
+    }
+    val stride = m + 1
+    for (i in 0 until segments) {
+        for (j in 0 until m) {
+            val a = base + i * stride + j
+            val b = base + (i + 1) * stride + j
+            val c = a + 1
+            val d = b + 1
+            indices.add(a); indices.add(b); indices.add(c)
+            indices.add(b); indices.add(d); indices.add(c)
+        }
+    }
 }
 
 private fun appendSweptRing(
@@ -540,6 +847,7 @@ private fun appendSweptRing(
     startAngle: Float,
     sweep: Float,
     closed: Boolean,
+    color: Color,
 ) {
     val radialSides = 6
     val ringCount = segments + 1
@@ -551,7 +859,7 @@ private fun appendSweptRing(
         for (j in 0 until radialSides) {
             val phi = 2f * PI.toFloat() * j / radialSides
             val normal = dir * cos(phi) + Position(0f, 0f, sin(phi))
-            vertices.add(Geometry.Vertex(center + normal * tubeRadius, normalize(normal)))
+            vertices.add(Geometry.Vertex(center + normal * tubeRadius, normalize(normal), color = color))
         }
     }
     for (i in 0 until segments) {
@@ -561,12 +869,8 @@ private fun appendSweptRing(
             val b = base + (i + 1) * radialSides + j
             val c = base + i * radialSides + nextJ
             val d = base + (i + 1) * radialSides + nextJ
-            indices.add(a)
-            indices.add(b)
-            indices.add(c)
-            indices.add(c)
-            indices.add(b)
-            indices.add(d)
+            indices.add(a); indices.add(b); indices.add(c)
+            indices.add(c); indices.add(b); indices.add(d)
         }
     }
 }
@@ -577,6 +881,7 @@ private fun appendSweptSegment(
     from: Position,
     to: Position,
     tubeRadius: Float,
+    color: Color,
 ) {
     val radialSides = 6
     val axis = normalize(to - from)
@@ -587,7 +892,7 @@ private fun appendSweptSegment(
         for (j in 0 until radialSides) {
             val phi = 2f * PI.toFloat() * j / radialSides
             val normal = tangentA * cos(phi) + tangentB * sin(phi)
-            vertices.add(Geometry.Vertex(end + normal * tubeRadius, normalize(normal)))
+            vertices.add(Geometry.Vertex(end + normal * tubeRadius, normalize(normal), color = color))
         }
     }
     for (j in 0 until radialSides) {
@@ -596,12 +901,8 @@ private fun appendSweptSegment(
         val b = base + radialSides + j
         val c = base + nextJ
         val d = base + radialSides + nextJ
-        indices.add(a)
-        indices.add(b)
-        indices.add(c)
-        indices.add(c)
-        indices.add(b)
-        indices.add(d)
+        indices.add(a); indices.add(b); indices.add(c)
+        indices.add(c); indices.add(b); indices.add(d)
     }
 }
 
@@ -641,17 +942,17 @@ private fun paintRotorBlur(): CanyonPixels {
 }
 
 /**
- * Single slender circular cone shell ahead of the drone nose for subtle dusk lens haze without
- * nested multi-layer overdraw or a halo behind the drone belly.
+ * Single slender circular cone shell ahead of the drone nose for subtle dusk lens haze.
+ * Normals point cleanly outward so `canyon_beam.mat` fades silhouette edges to zero.
  */
 private fun buildHeadlightBeamMesh(): CanyonMesh {
     val vertices = ArrayList<Geometry.Vertex>()
     val indices = ArrayList<Int>()
-    val sides = 14
-    val length = 1.55f
-    val nearRadius = 0.012f
-    val farRadius = 0.22f
-    val drop = -length * 0.11f
+    val sides = 18
+    val length = 1.85f
+    val nearRadius = 0.014f
+    val farRadius = 0.26f
+    val drop = -length * 0.10f
     for (ring in 0..1) {
         val z = if (ring == 0) 0f else -length
         val cy = if (ring == 0) 0f else drop
@@ -664,7 +965,7 @@ private fun buildHeadlightBeamMesh(): CanyonMesh {
             vertices.add(
                 Geometry.Vertex(
                     Position(nx * r, cy + ny * r, z),
-                    normalize(Position(nx, ny, 0.25f)),
+                    normalize(Position(nx, ny, 0.20f)),
                     UvCoordinate(u, 0.5f),
                 ),
             )
@@ -674,89 +975,8 @@ private fun buildHeadlightBeamMesh(): CanyonMesh {
     for (s in 0 until sides) {
         val a = s
         val b = stride + s
-        indices.add(a)
-        indices.add(b)
-        indices.add(a + 1)
-        indices.add(a + 1)
-        indices.add(b)
-        indices.add(b + 1)
+        indices.add(a); indices.add(b); indices.add(a + 1)
+        indices.add(a + 1); indices.add(b); indices.add(b + 1)
     }
     return CanyonMesh(vertices, indices)
-}
-
-/** Smooth axial falloff for the dusk headlight cone shell. */
-private fun paintHeadlightBeam(): CanyonPixels {
-    val width = 128
-    val height = 16
-    val pixels = IntArray(width * height)
-    for (col in 0 until width) {
-        val u = col / (width - 1f)
-        val axial = canyonSmoothstep(0.02f, 0.14f, u) * (1f - u) * (1f - u)
-        val alpha = (0.135f * axial).coerceIn(0f, 1f)
-        val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        val pixel = (a shl 24) or (255 shl 16) or (226 shl 8) or 170
-        for (row in 0 until height) pixels[row * width + col] = pixel
-    }
-    return CanyonPixels(width, height, pixels)
-}
-
-/** Tapered searchlight wedge hovered just above the river (`y = 0.018f`) for Dusk flight. */
-private fun buildHeadlightPoolMesh(): CanyonMesh {
-    val nearHalfWidth = 0.28f
-    val farHalfWidth = 0.86f
-    val nearZ = 0.85f
-    val farZ = -1.95f
-    val normal = Position(0f, 1f, 0f)
-    val vertices = listOf(
-        Geometry.Vertex(Position(-nearHalfWidth, 0f, nearZ), normal, UvCoordinate(0f, 1f)),
-        Geometry.Vertex(Position(nearHalfWidth, 0f, nearZ), normal, UvCoordinate(1f, 1f)),
-        Geometry.Vertex(Position(farHalfWidth, 0f, farZ), normal, UvCoordinate(1f, 0f)),
-        Geometry.Vertex(Position(-farHalfWidth, 0f, farZ), normal, UvCoordinate(0f, 0f)),
-    )
-    return CanyonMesh(vertices, listOf(0, 1, 2, 0, 2, 3))
-}
-
-/**
- * Translucent warm river glint textured with subtle ripple shimmer so the water texture remains
- * clearly visible underneath the headlight beam instead of turning milky opaque.
- */
-private fun paintHeadlightPool(): CanyonPixels {
-    val size = 96
-    val pixels = IntArray(size * size)
-    for (row in 0 until size) {
-        val v = row / (size - 1f)
-        // v = 1 is closest to drone (+Z); v = 0 is the far leading edge down-channel (-Z).
-        val edgeLong = canyonSmoothstep(0f, 0.48f, v) * (1f - canyonSmoothstep(0.74f, 1f, v))
-        val axialCore = kotlin.math.exp(-2.6f * ((v - 0.62f) / 0.46f).let { it * it })
-        for (col in 0 until size) {
-            val u = col / (size - 1f)
-            val dx = (u - 0.5f) * 2.2f
-            val lateral = kotlin.math.exp(-3.8f * dx * dx) * (1f - canyonSmoothstep(0.65f, 1.0f, abs(dx)))
-            val shimmer = 0.72f + 0.28f * fastTileNoise(v * 11f, u * 18f, 31, 0)
-            val alpha = (0.17f * edgeLong * (0.40f + 0.60f * axialCore) * lateral * shimmer).coerceIn(0f, 1f)
-            val a = (alpha * 255f).toInt().coerceIn(0, 255)
-            pixels[row * size + col] = (a shl 24) or (255 shl 16) or (228 shl 8) or 172
-        }
-    }
-    return CanyonPixels(size, size, pixels)
-}
-
-private fun gradient(stops: List<Pair<Float, Int>>, at: Float): Int {
-    val upper = stops.indexOfFirst { it.first >= at }
-    if (upper <= 0) return if (upper == 0) stops.first().second else stops.last().second
-    val (from, a) = stops[upper - 1]
-    val (to, b) = stops[upper]
-    return blend(a, b, (at - from) / (to - from))
-}
-
-private fun blend(a: Int, b: Int, fraction: Float) = channels { shift ->
-    canyonMix((a shr shift and 0xFF).toFloat(), (b shr shift and 0xFF).toFloat(), fraction)
-}
-
-private fun shade(color: Int, light: Float) = channels { shift -> (color shr shift and 0xFF) * light }
-
-private inline fun channels(value: (shift: Int) -> Float): Int {
-    var argb = 0xFF shl 24
-    for (shift in 0..16 step 8) argb = argb or (value(shift).toInt().coerceIn(0, 255) shl shift)
-    return argb
 }
