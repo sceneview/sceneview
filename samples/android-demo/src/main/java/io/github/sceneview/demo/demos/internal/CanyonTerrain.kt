@@ -11,14 +11,24 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A narrow Navajo sandstone gorge winding round sculpted monument mesas, with a river at `y = 0`.
- * World units are metres.
+ * A narrow Navajo sandstone gorge winding round sculpted monument mesas, with natural stone
+ * arches and a river at `y = 0`. World units are metres.
  *
  * Everything is a function of the [angle] round the loop and the signed radial `offset` from the
- * middle of the river, so the riverbed, the fractured walls, the talus slopes, and the flight
+ * middle of the river, so the riverbed, the fractured walls, the arches, and the flight
  * share one frame.
  */
 internal class CanyonTerrain(private val seed: Int = 1729) {
+
+    /** A stone bridge anchored into both cliffs at [angle], its underside [clearance] metres over water. */
+    data class Arch(val angle: Float, val clearance: Float, val thickness: Float)
+
+    val arches = listOf(
+        Arch(angle = turn(1.42f), clearance = 3.9f, thickness = 1.05f),
+        Arch(angle = turn(4.50f), clearance = 3.6f, thickness = 1.25f),
+        Arch(angle = turn(5.48f), clearance = 4.9f, thickness = 0.90f),
+        Arch(angle = turn(10.45f), clearance = 3.8f, thickness = 1.15f),
+    )
 
     fun height(x: Float, z: Float): Float {
         val stretched = z / Z_STRETCH
@@ -111,6 +121,10 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
 }
 
 internal const val CANYON_KEYFRAMES = 12
+
+/** Height of an arch's spine, [across] going from -1 (inner wall) to 1 (outer wall). */
+internal fun CanyonTerrain.Arch.spineHeight(across: Float): Float =
+    clearance + thickness - 0.65f * across * across
 
 /** Bilinear value noise in `-1..1`; [period] cells wrap [x], for a texture that tiles. */
 internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float {

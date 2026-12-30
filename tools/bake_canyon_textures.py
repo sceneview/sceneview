@@ -144,27 +144,27 @@ def bake_strata() -> None:
     warp_fine = periodic_fbm_grid(w, h, 14.0, 44.0, 3, Vector((9.1, 2.7, 4.3)), tile_v=False)
     bed_v = np.clip(v + 0.009 * warp_macro + 0.0022 * warp_fine, 0.0, 1.0)
 
+    # Luminous golden-hour Navajo sandstone stops matching the iconic copper/crimson/cream palette.
     stops = np.array([
-        [0.000, 74, 48, 36, 0.30],    # dark wet ironstone water edge
-        [0.028, 134, 72, 46, 0.54],   # damp canyon red sandstone
-        [0.055, 198, 118, 68, 0.78],  # warm Navajo orange ledge
-        [0.082, 230, 192, 144, 0.94], # crisp pale cream band visible near river
-        [0.108, 124, 48, 34, 0.36],   # deep crimson shale undercut
-        [0.142, 188, 78, 44, 0.80],   # rich red-orange Navajo cliff
-        [0.175, 232, 198, 154, 0.93], # bright bleached sandstone ledge
-        [0.205, 142, 58, 38, 0.42],   # dark iron-oxide seam
-        [0.242, 202, 108, 58, 0.84],  # sunlit vermilion wall
-        [0.278, 162, 68, 42, 0.52],   # terracotta cliff
-        [0.320, 224, 178, 128, 0.90], # cross-bedded buff cornice
-        [0.365, 148, 64, 40, 0.46],   # deep red shale
-        [0.415, 208, 128, 74, 0.84],  # golden Wingate sandstone
-        [0.475, 232, 198, 152, 0.93], # cream marker bench
-        [0.545, 154, 70, 44, 0.54],   # upper red canyon bed
-        [0.625, 216, 156, 104, 0.85], # upper ochre ledge
-        [0.720, 230, 192, 144, 0.93], # high mesa ivory caprock
-        [0.825, 186, 106, 66, 0.76],  # weathered terracotta cap
-        [0.920, 216, 166, 118, 0.88], # plateau rim
-        [1.000, 224, 184, 140, 0.90], # plateau top
+        [0.000, 114, 62, 42, 0.32],    # warm wet shoreline ironstone
+        [0.030, 178, 108, 68, 0.56],   # damp sunlit shore sand
+        [0.060, 206, 134, 88, 0.74],   # warm ochre lower bank
+        [0.088, 172, 72, 42, 0.42],    # Navajo crimson shale undercut
+        [0.125, 206, 94, 52, 0.80],    # rich burnt sienna wall
+        [0.156, 238, 186, 132, 0.94],  # bright cream marker ledge
+        [0.184, 176, 74, 42, 0.40],    # deep terracotta recess
+        [0.222, 218, 116, 62, 0.84],   # vibrant copper Navajo cliff
+        [0.258, 241, 201, 155, 0.93],  # luminous ivory cornice
+        [0.288, 190, 82, 46, 0.48],    # crimson-rust seam
+        [0.335, 226, 136, 78, 0.84],   # golden-apricot sandstone
+        [0.388, 186, 78, 46, 0.50],    # warm red cliff band
+        [0.448, 232, 156, 100, 0.88],  # sunlit Wingate sandstone
+        [0.525, 206, 104, 58, 0.62],   # upper red canyon bed
+        [0.615, 226, 146, 92, 0.84],   # upper copper-ochre ledge
+        [0.720, 238, 192, 140, 0.93],  # high mesa ivory caprock
+        [0.830, 220, 142, 88, 0.78],   # weathered apricot cap
+        [0.920, 236, 184, 128, 0.88],  # plateau rim
+        [1.000, 241, 202, 152, 0.92],  # plateau top
     ], dtype=np.float64)
 
     t_stops = stops[:, 0]
@@ -173,24 +173,24 @@ def bake_strata() -> None:
     b = np.interp(bed_v, t_stops, stops[:, 3]) / 255.0
     hard = np.interp(bed_v, t_stops, stops[:, 4])
 
-    lam_fine = np.sin(bed_v * 280.0 + 2.4 * warp_macro + 1.1 * warp_fine)
-    lam_micro = np.sin(bed_v * 720.0 + 5.0 * warp_fine)
+    lam_fine = np.sin(bed_v * 260.0 + 2.4 * warp_macro + 1.1 * warp_fine)
+    lam_micro = np.sin(bed_v * 680.0 + 5.0 * warp_fine)
     u_coords = np.linspace(0.0, 1.0, w, endpoint=False)[None, :]
-    cross_phase = (u_coords * 12.0 + bed_v * 44.0 + 1.8 * warp_macro) * math.pi
+    cross_phase = (u_coords * 10.0 + bed_v * 38.0 + 1.8 * warp_macro) * math.pi
     cross_bed = np.sin(cross_phase * 2.0) * 0.5 + 0.5
-    lam_strength = 0.055 * lam_fine + 0.028 * lam_micro + 0.030 * (cross_bed - 0.5)
+    lam_strength = 0.048 * lam_fine + 0.024 * lam_micro + 0.024 * (cross_bed - 0.5)
 
-    # Vertical manganese desert varnish cascades down steeper cliff sections.
-    varnish_u = periodic_fbm_grid(w, h, 18.0, 1.8, 4, Vector((4.4, 8.2, 1.5)), tile_v=False)
-    varnish = smoothstep(0.08, 0.45, varnish_u) * smoothstep(0.12, 0.34, bed_v)
-    varnish *= (0.45 + 0.55 * smoothstep(-0.3, 0.6, np.sin(bed_v * 24.0 + 1.6 * warp_macro)))
+    # Subtle diagonal patina variation without graying out or painting heavy stripes.
+    varnish_u = periodic_fbm_grid(w, h, 12.0, 1.8, 4, Vector((4.4, 8.2, 1.5)), tile_v=False)
+    varnish = smoothstep(0.18, 0.58, varnish_u) * smoothstep(0.14, 0.36, bed_v)
+    varnish *= (0.45 + 0.55 * smoothstep(-0.3, 0.6, np.sin(bed_v * 20.0 + 1.6 * warp_macro)))
 
-    grain = periodic_fbm_grid(w, h, 80.0, 240.0, 2, Vector((12.3, 6.7, 3.1)), tile_v=False)
+    grain = periodic_fbm_grid(w, h, 72.0, 220.0, 2, Vector((12.3, 6.7, 3.1)), tile_v=False)
 
     rgb = np.stack([r, g, b], axis=-1)
-    rgb *= (1.0 + lam_strength[..., None] + 0.04 * grain[..., None])
-    varnish_tint = np.array([0.22, 0.17, 0.16], dtype=np.float64)
-    rgb = rgb * (1.0 - 0.40 * varnish[..., None]) + varnish_tint * (0.40 * varnish[..., None])
+    rgb *= (1.0 + lam_strength[..., None] + 0.035 * grain[..., None])
+    varnish_tint = np.array([0.44, 0.22, 0.14], dtype=np.float64)
+    rgb = rgb * (1.0 - 0.24 * varnish[..., None]) + varnish_tint * (0.24 * varnish[..., None])
 
     alpha = np.clip(hard + 0.16 * lam_fine + 0.08 * grain - 0.14 * varnish, 0.0, 1.0)
     rgba = np.concatenate([rgb, alpha[..., None]], axis=-1).astype(np.float32)

@@ -76,8 +76,11 @@ private const val BANK_COLUMNS = 26
 private const val RIVERBED_COLUMNS = 10
 private const val WATER_COLUMNS = 12
 private const val STRATA_REPEATS = 18f
-internal const val CANYON_STRATA_METRES = 24f
+internal const val CANYON_STRATA_METRES = 26f
 internal const val CANYON_ROCK_STATIONS = STATIONS
+internal const val CANYON_ARCH_SIDES = 22
+internal const val CANYON_ARCH_SPANS = 36
+internal const val CANYON_ARCH_VERTEX_COUNT = (CANYON_ARCH_SIDES + 1) * (CANYON_ARCH_SPANS + 1)
 private const val WATER_REPEATS = 26f
 
 // Radial span past each shoreline contour (0.0m at waterline up to distant monument rims at 48m).
@@ -144,8 +147,56 @@ private fun buildRock(
             checkCancelled = checkCancelled,
         )
     }
+    terrain.arches.forEachIndexed { index, arch ->
+        checkCancelled()
+        addArch(terrain, arch, index, vertices, indices, checkCancelled)
+    }
     addWaterlineBoulders(terrain, flight, vertices, indices, checkCancelled)
     return CanyonMesh(vertices, indices)
+}
+
+private const val ARCH_REACH_WALL_FACTOR = 2.15f
+
+/**
+ * Natural Navajo sandstone arch anchored deep into both canyon walls (`across = ±1`), with a
+ * weathered flat caprock spine on top, carved vaulted underside, and zero mid-air stumps.
+ */
+private fun addArch(
+    terrain: CanyonTerrain,
+    arch: CanyonTerrain.Arch,
+    index: Int,
+    vertices: MutableList<Geometry.Vertex>,
+    indices: MutableList<Int>,
+    checkCancelled: () -> Unit = {},
+) {
+    val reach = terrain.halfWidth(arch.angle) + CanyonTerrain.WALL_RUN * ARCH_REACH_WALL_FACTOR
+    addGrid(vertices, indices, CANYON_ARCH_SIDES, CANYON_ARCH_SPANS + 1, checkCancelled) { side, span ->
+        val across = span * 2f / CANYON_ARCH_SPANS - 1f
+        val turn = -2f * PI.toFloat() * (side % CANYON_ARCH_SIDES) / CANYON_ARCH_SIDES
+        val cosT = cos(turn)
+        val sinT = sin(turn)
+        val shoulder = canyonSmoothstep(0.35f, 0.90f, abs(across))
+        val chiseledNoise = 0.16f * canyonNoise(across * 3.6f + index * 9f, cosT * 1.5f + 5f, 77) +
+            0.09f * canyonNoise(across * 8.5f, sinT * 2.8f + index * 4f, 78)
+        val lump = 1f + (1f - 0.42f * shoulder) * chiseledNoise
+        // Tabular sandstone cap on top (flatter upper edge) + sculpted high arch underside + wide cliff abutments.
+        val flatCap = if (sinT > 0f) 0.56f else 1.04f
+        val verticalFlare = if (sinT < 0f) 1f + 1.55f * shoulder else 1f + 0.90f * shoulder
+        val horizFlare = 1f + 1.35f * shoulder
+        val vertical = arch.thickness * lump * sinT * flatCap * verticalFlare
+        val along = arch.thickness * lump * horizFlare * 1.38f * cosT / CanyonTerrain.riverRadius(arch.angle)
+        val y = max(arch.spineHeight(across) + vertical, 1.5f)
+        val point = CanyonTerrain.riverPoint(arch.angle + along, across * reach, y)
+        val ao = (0.72f + 0.28f * max(0f, sinT)).coerceIn(0.45f, 1.0f)
+        val cliff = 0.85f * (1f - shoulder * 0.25f)
+        val patina = 0.5f + 0.5f * canyonNoise(point.x * 0.08f, point.z * 0.08f, 93)
+        Geometry.Vertex(
+            position = point,
+            normal = Position(0f, 1f, 0f),
+            uvCoordinate = strataUv((arch.angle + along) / (2f * PI.toFloat()), across * reach, point),
+            color = Color(ao, cliff, patina, 0f),
+        )
+    }
 }
 
 private fun addSideGrid(
@@ -441,25 +492,24 @@ private fun buildFoliage(
     val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
     val gateCenters = canyonGatePoses(flight).map { it.center }
 
-    repeat(340) { idx ->
+    repeat(420) { idx ->
         if (idx and 15 == 0) checkCancelled()
-        val angle = (idx + random.nextFloat()) * 2f * PI.toFloat() / 340f
+        val angle = (idx + random.nextFloat()) * 2f * PI.toFloat() / 420f
         val side = if (idx % 2 == 0) 1f else -1f
         val shore = findShoreOffset(terrain, angle, side)
-        // Alternate between low riparian grass/sage near water banks and hardy juniper/scrub on upper ledges.
+        // Alternate between low riparian grass/reeds near water banks and hardy desert tufts on flat ledges.
         val riparian = idx % 3 != 0
         val radial = if (riparian) {
-            shore + 0.18f + 1.15f * random.nextFloat()
+            shore + 0.16f + 1.10f * random.nextFloat()
         } else {
-            shore + 2.8f + 9.5f * random.nextFloat()
+            shore + 2.6f + 8.5f * random.nextFloat()
         }
         val offset = side * radial.coerceAtMost(CanyonTerrain.riverRadius(angle) * 0.90f)
         val p = CanyonTerrain.riverPoint(angle, offset)
         val y = terrain.height(p.x, p.z)
-        val minClearY = if (riparian) 0.14f else 1.2f
+        val minClearY = if (riparian) 0.12f else 1.2f
         if (y < minClearY) return@repeat
 
-        // Measure local ground slope via finite differences so scrub never perches on steep rock faces.
         val eps = 0.24f
         val hx = (terrain.height(p.x + eps, p.z) - terrain.height(p.x - eps, p.z)) / (2f * eps)
         val hz = (terrain.height(p.x, p.z + eps) - terrain.height(p.x, p.z - eps)) / (2f * eps)
@@ -470,37 +520,45 @@ private fun buildFoliage(
         if (flightSamples.any { length(it - root) < 1.95f }) return@repeat
         if (gateCenters.any { length(it - root) < 1.65f }) return@repeat
 
-        if (riparian && idx % 3 != 2) {
-            addGrassTuft(root, random, vertices, indices)
-        } else {
-            addDesertShrub(root, riparian, random, vertices, indices)
-        }
+        addGrassTuft(root, riparian, random, vertices, indices)
     }
     return CanyonMesh(vertices, indices)
 }
 
 private fun addGrassTuft(
     root: Position,
+    riparian: Boolean,
     random: Random,
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
 ) {
-    val bladeCount = 7
-    val heightScale = 0.26f + 0.24f * random.nextFloat()
-    val leanColor = Color(
-        0.24f + 0.10f * random.nextFloat(),
-        0.21f + 0.06f * random.nextFloat(),
-        0.09f + 0.03f * random.nextFloat(),
-        1f,
-    )
+    val bladeCount = if (riparian) 9 else 11
+    val heightScale = if (riparian) 0.26f + 0.22f * random.nextFloat() else 0.28f + 0.24f * random.nextFloat()
+    val leanColor = if (riparian) {
+        Color(
+            0.22f + 0.10f * random.nextFloat(),
+            0.21f + 0.06f * random.nextFloat(),
+            0.09f + 0.03f * random.nextFloat(),
+            1f,
+        )
+    } else {
+        // Silvery dry desert sage/rabbitbrush sprays rendered purely with tapered 3D sprigs.
+        Color(
+            0.16f + 0.06f * random.nextFloat(),
+            0.18f + 0.06f * random.nextFloat(),
+            0.10f + 0.04f * random.nextFloat(),
+            1f,
+        )
+    }
+    val spreadScale = if (riparian) 1.0f else 1.45f
     for (b in 0 until bladeCount) {
-        val yaw = (b + random.nextFloat() * 0.6f) * 2f * PI.toFloat() / bladeCount
+        val yaw = (b + random.nextFloat() * 0.65f) * 2f * PI.toFloat() / bladeCount
         val dir = Position(cos(yaw), 0f, sin(yaw))
         val side = Position(-dir.z, 0f, dir.x)
-        val reach = 0.12f + 0.14f * random.nextFloat()
-        val h = heightScale * (0.75f + 0.45f * random.nextFloat())
-        val wBase = 0.022f
-        val wMid = 0.014f
+        val reach = (0.12f + 0.14f * random.nextFloat()) * spreadScale
+        val h = heightScale * (0.72f + 0.48f * random.nextFloat())
+        val wBase = 0.020f * spreadScale
+        val wMid = 0.012f * spreadScale
         val n = normalize(Position(-dir.x * 0.3f, 0.95f, -dir.z * 0.3f))
         val p0 = root + side * wBase
         val p1 = root - side * wBase
@@ -508,56 +566,14 @@ private fun addGrassTuft(
         val p3 = root + dir * (reach * 0.48f) + Position(0f, h * 0.56f, 0f) - side * wMid
         val tip = root + dir * reach + Position(0f, h, 0f)
         val base = vertices.size
-        val grassUv = UvCoordinate(-1f, -1f)
-        vertices.add(Geometry.Vertex(p0, n, grassUv, leanColor.copy(w = 0f)))
-        vertices.add(Geometry.Vertex(p1, n, grassUv, leanColor.copy(w = 0f)))
-        vertices.add(Geometry.Vertex(p2, n, grassUv, leanColor.copy(w = 0.55f)))
-        vertices.add(Geometry.Vertex(p3, n, grassUv, leanColor.copy(w = 0.55f)))
-        vertices.add(Geometry.Vertex(tip, n, grassUv, leanColor.copy(w = 1f)))
+        vertices.add(Geometry.Vertex(p0, n, color = leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p1, n, color = leanColor.copy(w = 0f)))
+        vertices.add(Geometry.Vertex(p2, n, color = leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(p3, n, color = leanColor.copy(w = 0.55f)))
+        vertices.add(Geometry.Vertex(tip, n, color = leanColor.copy(w = 1f)))
         indices.add(base); indices.add(base + 1); indices.add(base + 2)
         indices.add(base + 1); indices.add(base + 3); indices.add(base + 2)
         indices.add(base + 2); indices.add(base + 3); indices.add(base + 4)
-    }
-}
-
-private fun addDesertShrub(
-    root: Position,
-    riparian: Boolean,
-    random: Random,
-    vertices: MutableList<Geometry.Vertex>,
-    indices: MutableList<Int>,
-) {
-    val scale = if (riparian) 0.24f + 0.16f * random.nextFloat() else 0.30f + 0.22f * random.nextFloat()
-    val palette = if (riparian) {
-        // Silvery sage / olive rabbitbrush (linear RGB).
-        Color(0.14f + 0.05f * random.nextFloat(), 0.17f + 0.06f * random.nextFloat(), 0.10f, 1f)
-    } else {
-        // Hardy dry pinyon / juniper scrub.
-        Color(0.10f + 0.04f * random.nextFloat(), 0.13f + 0.04f * random.nextFloat(), 0.07f, 1f)
-    }
-    // Crossed alpha-masked twig/leaf cards with procedural feathery cutout (zero square look).
-    val lobes = 3
-    repeat(lobes) { lobe ->
-        val yaw = lobe * (PI.toFloat() / lobes) + random.nextFloat() * 0.45f
-        val offsetR = if (lobe == 0) 0f else scale * (0.24f + 0.16f * random.nextFloat())
-        val cx = root.x + cos(yaw) * offsetR
-        val cz = root.z + sin(yaw) * offsetR
-        val h = scale * (0.72f + 0.32f * random.nextFloat())
-        val w = scale * (0.60f + 0.24f * random.nextFloat())
-        val cardCenter = Position(cx, root.y + h * 0.44f, cz)
-        for (crossTurn in 0 until 2) {
-            val a = yaw + crossTurn * (PI.toFloat() * 0.5f)
-            val right = Position(cos(a) * w, 0f, sin(a) * w)
-            val up = Position(0f, h * 0.52f, 0f)
-            val normal = normalize(Position(-sin(a), 0.55f, cos(a)))
-            val base = vertices.size
-            vertices.add(Geometry.Vertex(cardCenter - right - up, normal, UvCoordinate(0f, 0f), palette.copy(w = 0f)))
-            vertices.add(Geometry.Vertex(cardCenter + right - up, normal, UvCoordinate(1f, 0f), palette.copy(w = 0f)))
-            vertices.add(Geometry.Vertex(cardCenter + right * 0.85f + up, normal, UvCoordinate(1f, 1f), palette.copy(w = 1f)))
-            vertices.add(Geometry.Vertex(cardCenter - right * 0.85f + up, normal, UvCoordinate(0f, 1f), palette.copy(w = 1f)))
-            indices.add(base); indices.add(base + 1); indices.add(base + 2)
-            indices.add(base); indices.add(base + 2); indices.add(base + 3)
-        }
     }
 }
 
@@ -726,45 +742,45 @@ private fun buildGateMesh(): CanyonMesh {
     val ledColor = Color(1f, 1f, 1f, 1f)
 
     // Beveled hexagonal aerospace cross-section for the outer structural ring.
-    // Radial span: 0.962..1.024 (within 1.032), axial depth: ±0.052m.
+    // Kept sleek (radial span: 0.974..1.016, depth: ±0.036m) so gates glow sharply without heavy tires.
     val chassisProfile = listOf(
-        0.962f to -0.022f,
-        0.976f to -0.048f,
-        1.012f to -0.048f,
-        1.024f to -0.018f,
-        1.024f to 0.018f,
-        1.012f to 0.048f,
-        0.976f to 0.048f,
-        0.962f to 0.022f,
+        0.974f to -0.016f,
+        0.984f to -0.036f,
+        1.008f to -0.036f,
+        1.016f to -0.012f,
+        1.016f to 0.012f,
+        1.008f to 0.036f,
+        0.984f to 0.036f,
+        0.974f to 0.016f,
     )
     appendProfileRing(vertices, indices, chassisProfile, segments = 64, color = frameColor)
 
-    // Four machined outer stabilizer pods at 45° corners (kept <= 1.030 outer radius).
+    // Four machined outer stabilizer pods at 45° corners (kept <= 1.028 outer radius).
     for (pod in 0 until 4) {
         val centerAngle = (pod + 0.5f) * (PI.toFloat() * 0.5f)
         val podProfile = listOf(
-            0.958f to -0.032f,
-            0.980f to -0.068f,
-            1.020f to -0.068f,
-            1.030f to -0.024f,
-            1.030f to 0.024f,
-            1.020f to 0.068f,
-            0.980f to 0.068f,
-            0.958f to 0.032f,
+            0.970f to -0.024f,
+            0.986f to -0.052f,
+            1.018f to -0.052f,
+            1.026f to -0.018f,
+            1.026f to 0.018f,
+            1.018f to 0.052f,
+            0.986f to 0.052f,
+            0.970f to 0.024f,
         )
         appendProfileArc(
             vertices, indices, podProfile, segments = 6,
-            startAngle = centerAngle - 0.14f, sweep = 0.28f, color = frameAccent,
+            startAngle = centerAngle - 0.13f, sweep = 0.26f, color = frameAccent,
         )
     }
 
-    // Recessed glowing LED diffuser ring + crisp front/back edge glow strips so distant arches pop.
+    // Recessed glowing LED diffuser ring + crisp rim glow so every arch shines vividly in electric blue/cyan.
     appendSweptRing(
-        vertices, indices, radius = 0.950f, tubeRadius = 0.017f, segments = 64,
+        vertices, indices, radius = 0.962f, tubeRadius = 0.015f, segments = 64,
         startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true, color = ledColor,
     )
     appendSweptRing(
-        vertices, indices, radius = 0.996f, tubeRadius = 0.008f, segments = 64,
+        vertices, indices, radius = 0.996f, tubeRadius = 0.006f, segments = 64,
         startAngle = 0f, sweep = 2f * PI.toFloat(), closed = true, color = ledColor,
     )
 

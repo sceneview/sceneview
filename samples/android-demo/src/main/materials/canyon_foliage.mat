@@ -1,16 +1,12 @@
 // canyon_foliage.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
 //
-// Purpose:    Desert sagebrush and dry riparian grass tufts along riverbanks and ledges: grass
-//             blades render as slender 3D triangles (uv0.x < 0), while desert shrubs use an
-//             alpha-tested procedural leafy twig silhouette mask so no rectangular cards ever
-//             appear. Loops wind sway seamlessly over 12 seconds.
+// Purpose:    3D tapered desert reeds and dry sage twigs along riverbanks and ledges. Pure
+//             tapered triangle geometry with opaque shading (no square quads, no atan NaNs),
+//             seamless 12-second loop wind sway, and warm sunlit subsurface glow.
 // Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
 // Vertex color channels:
 //   rgb — linear foliage albedo
 //   a   — height above root (0 = pinned at ground, 1 = tip with wind sway and crown highlight)
-// UV0:
-//   uv0.x < 0 -> opaque tapered 3D grass blade
-//   uv0 in [0,1] -> procedural alpha-masked desert scrub cluster
 // matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
 material {
     "name" : "Canyon Foliage",
@@ -19,11 +15,10 @@ material {
         { "type" : "float3", "name" : "sunDir" },
         { "type" : "float",  "name" : "daylight" }
     ],
-    "requires" : [ "position", "tangents", "uv0", "color" ],
+    "requires" : [ "position", "tangents", "color" ],
     "variables" : [ "objectPosition" ],
     "shadingModel" : "lit",
-    "blending" : "masked",
-    "maskThreshold" : 0.45,
+    "blending" : "opaque",
     "doubleSided" : true,
     "culling" : "none"
 }
@@ -39,51 +34,24 @@ vertex {
     }
 }
 fragment {
-    float foliageHash(float2 n) {
-        return fract(sin(dot(n, float2(127.1, 311.7))) * 43758.5453);
-    }
-
-    float foliageNoise(float2 p) {
-        float2 i = floor(p);
-        float2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        float a = foliageHash(i);
-        float b = foliageHash(i + float2(1.0, 0.0));
-        float c = foliageHash(i + float2(0.0, 1.0));
-        float d = foliageHash(i + float2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    }
-
     void material(inout MaterialInputs material) {
-        float2 uv = getUV0();
-        float alpha = 1.0;
-        float twigShade = 1.0;
-        if (uv.x >= 0.0) {
-            // Radial oval envelope plus feathery twig/leaf cutout (zero square silhouettes).
-            float2 c = (uv - float2(0.5, 0.45)) * float2(2.05, 1.85);
-            float radial = 1.0 - dot(c, c);
-            float angle = atan(c.y, c.x);
-            float spokes = 0.5 + 0.5 * cos(angle * 7.0 + uv.y * 9.0);
-            float leaves = foliageNoise(uv * 11.0 + float2(3.1, 1.7)) * 0.65 +
-                foliageNoise(uv * 23.0 - float2(5.2, 2.9)) * 0.35;
-            alpha = radial * (0.55 + 0.45 * spokes) + (leaves - 0.42) * 0.78;
-            twigShade = mix(0.60, 1.12, clamp(leaves, 0.0, 1.0));
-        }
-
         prepareMaterial(material);
         float4 vc = getColor();
         float tip = vc.a;
-        float3 albedo = vc.rgb * mix(0.65, 1.10, tip) * twigShade;
+        float3 albedo = vc.rgb * mix(0.66, 1.10, tip);
 
-        material.baseColor = float4(albedo, clamp(alpha, 0.0, 1.0));
+        material.baseColor = float4(albedo, 1.0);
         material.metallic = 0.0;
-        material.roughness = 0.85;
+        material.roughness = 0.84;
         material.reflectance = 0.22;
         material.ambientOcclusion = mix(0.45, 1.0, tip);
 
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
-        highp float3 V = normalize(camPos - variable_objectPosition.xyz);
-        float back = pow(clamp(dot(-V, normalize(materialParams.sunDir)), 0.0, 1.0), 3.0);
+        highp float3 dV = camPos - variable_objectPosition.xyz;
+        highp float3 V = dV * inversesqrt(max(dot(dV, dV), 1e-8));
+        highp float3 sD = materialParams.sunDir;
+        highp float3 L = sD * inversesqrt(max(dot(sD, sD), 1e-8));
+        float back = pow(max(dot(-V, L), 1e-4), 3.0);
         material.emissive = float4(albedo * (back * 0.32 * materialParams.daylight * tip), 0.0);
     }
 }

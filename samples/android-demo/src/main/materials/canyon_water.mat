@@ -1,13 +1,13 @@
 // canyon_water.mat — see CONTRIBUTING.md "Filament runtime ↔ .filamat ABI invariant"
 //
-// Purpose:    Photorealistic canyon river surface at y = 0: natural capillary waves synced to the
-//             12-second loop, Beer-Lambert depth absorption over a refracted cobble bed, clean
-//             rock/waterline contact (no blurry gray edge halo), crisp rippled planar reflection,
-//             and tight golden dusk headlight specular glints.
+// Purpose:    Lively turquoise-emerald canyon river at y = 0: capillary current ripples synced
+//             seamlessly to the 12-second loop, Beer-Lambert crystal depth over warm cobbles,
+//             fine braided whitewater streaks (no blurry lavender bank halo), Fresnel planar
+//             reflections of red arches/cliffs/sky/gates, and sparkling dusk searchlight glints.
 // Used by:    samples/android-demo CameraPathDemo — nothing in the SDK.
 // Vertex color channels:
 //   r — normalized channel depth (0 = wet shoreline, 1 = deep mid-channel)
-//   g — shoreline foam bias (higher on outer bends)
+//   g — shoreline/current foam bias
 // matc profile: mobile-only, OpenGL + Vulkan — demo APK asset, not an AAR asset.
 material {
     "name" : "Canyon Water",
@@ -40,6 +40,10 @@ vertex {
     }
 }
 fragment {
+    highp float3 safeNormalize(highp float3 v) {
+        return v * inversesqrt(max(dot(v, v), 1e-8));
+    }
+
     // Periodic over 12.0 s loop so time=0 and time=12 match identically without seams.
     highp float2 riverWave(highp float2 p, highp float2 dir, highp float wavelength,
             highp float steepness, highp float cyclesPerLoop, highp float time) {
@@ -50,11 +54,11 @@ fragment {
     }
 
     highp float2 riverSlope(highp float2 p, highp float time) {
-        highp float2 s = riverWave(p, float2(0.86, 0.51), 1.35, 0.030, 6.0, time);
-        s += riverWave(p, float2(-0.62, 0.78), 0.78, 0.025, 9.0, time);
-        s += riverWave(p, float2(0.35, -0.94), 0.44, 0.019, 14.0, time);
-        s += riverWave(p, float2(-0.91, -0.41), 0.25, 0.013, 19.0, time);
-        s += riverWave(p, float2(0.18, 0.98), 0.14, 0.009, 25.0, time);
+        highp float2 s = riverWave(p, float2(0.86, 0.51), 1.25, 0.036, 6.0, time);
+        s += riverWave(p, float2(-0.62, 0.78), 0.72, 0.030, 9.0, time);
+        s += riverWave(p, float2(0.35, -0.94), 0.42, 0.022, 14.0, time);
+        s += riverWave(p, float2(-0.91, -0.41), 0.24, 0.015, 19.0, time);
+        s += riverWave(p, float2(0.18, 0.98), 0.14, 0.010, 25.0, time);
         return s;
     }
 
@@ -63,7 +67,6 @@ fragment {
         highp float time = materialParams.time;
         float4 vdata = getColor();
         float depthNorm = vdata.r;
-        float foamBias = vdata.g;
 
         highp float2 slope = riverSlope(p.xz, time);
 
@@ -73,73 +76,74 @@ fragment {
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
         float camDist = length(camPos - p);
         float nearFade = 1.0 - smoothstep(8.0, 28.0, camDist);
-        slope += (micro.rg * 2.0 - 1.0) * (0.022 * nearFade);
+        slope += (micro.rg * 2.0 - 1.0) * (0.026 * nearFade);
 
-        highp float3 N_world = normalize(float3(-slope.x, 1.0, -slope.y));
-        material.normal = normalize(transpose(getWorldTangentFrame()) * N_world);
+        highp float3 N_world = safeNormalize(float3(-slope.x, 1.0, -slope.y));
+        material.normal = safeNormalize(transpose(getWorldTangentFrame()) * N_world);
 
         prepareMaterial(material);
 
-        // Submerged riverbed refraction + Beer-Lambert spectral absorption.
+        // Submerged riverbed refraction + luminous turquoise-emerald Beer-Lambert water absorption.
         highp float2 refractUv = p.xz * 0.92 + slope * 0.28;
         float4 bedTex = texture(materialParams_shoreTex, refractUv);
-        float3 bedSand = mix(float3(0.13, 0.10, 0.07), float3(0.36, 0.26, 0.17), bedTex.a) *
-            mix(0.50, 1.02, bedTex.b);
+        float3 bedSand = mix(float3(0.20, 0.14, 0.09), float3(0.50, 0.34, 0.20), bedTex.a) *
+            mix(0.55, 1.05, bedTex.b);
 
-        float waterDepthMetres = 0.03 + 1.55 * pow(clamp(depthNorm, 0.0, 1.0), 1.45);
-        float3 absorption = float3(2.05, 0.72, 0.66);
+        float waterDepthMetres = 0.03 + 1.55 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.35);
+        float3 absorption = float3(2.35, 0.44, 0.42);
         float3 transmitted = exp(-absorption * waterDepthMetres);
-        float3 scatterColor = float3(0.012, 0.052, 0.050);
+        float3 scatterColor = float3(0.012, 0.135, 0.160);
         float3 waterBody = mix(scatterColor, bedSand, transmitted);
 
-        // Delicate broken micro-foam flecks only right at shallow rocky edges (no flat milky border).
-        float shoreLine = 1.0 - smoothstep(0.0, 0.055, depthNorm);
-        float foamNoise = smoothstep(0.68, 0.92, bedTex.b + 0.18 * (micro.b - 0.5) + 0.10 * foamBias);
-        float foam = clamp(shoreLine * foamNoise * 0.24, 0.0, 0.24);
-        waterBody = mix(waterBody, float3(0.76, 0.74, 0.70), foam);
+        // Delicate braided current highlights inside the channel + tiny flecks on wet shore edge.
+        float crest = smoothstep(0.034, 0.068, length(slope));
+        float flowCrest = crest * smoothstep(0.18, 0.55, depthNorm) * 0.22;
+        float edgeFlecks = (1.0 - smoothstep(0.0, 0.04, depthNorm)) * smoothstep(0.74, 0.95, micro.b) * 0.14;
+        float foam = clamp(flowCrest + edgeFlecks, 0.0, 0.28);
+        waterBody = mix(waterBody, float3(0.72, 0.92, 0.95), foam);
 
         material.baseColor = float4(waterBody, 1.0);
         material.metallic = 0.0;
-        material.roughness = mix(0.04, 0.55, foam);
-        material.reflectance = mix(0.35, 0.15, foam);
+        material.roughness = mix(0.045, 0.42, foam);
+        material.reflectance = mix(0.38, 0.18, foam);
 
-        // Fresnel mirror from planar reflection texture (with analytical canyon fallback on low tier).
-        highp float3 V = normalize(camPos - p);
+        // Fresnel mirror from planar reflection texture (with vivid canyon+sky fallback on low tier).
+        highp float3 V = safeNormalize(camPos - p);
         float NoV = clamp(dot(N_world, V), 0.0, 1.0);
-        float fresnel = clamp(0.03 + 0.97 * pow(1.0 - NoV, 4.8), 0.0, 0.97) * (1.0 - foam * 0.85);
+        float fresnel = clamp(0.03 + 0.97 * pow(max(1.0 - NoV, 1e-4), 4.6), 0.0, 0.96) * (1.0 - foam * 0.70);
 
         float3 reflColor = mix(materialParams.cliffBounce, materialParams.skyZenith,
-            smoothstep(0.0, 0.45, NoV + abs(slope.x) * 1.4)) * materialParams.daylight;
+            smoothstep(0.0, 0.45, NoV + abs(slope.x) * 1.6)) * materialParams.daylight;
 
-        float reflWeight = fresnel * 0.62;
+        float reflWeight = fresnel * 0.58;
         if (materialParams.reflectionStrength > 0.01) {
             highp float4 clip = materialParams.reflectionMatrix * float4(p, 1.0);
             if (clip.w > 0.001) {
                 highp float2 baseUv = uvToRenderTargetUV(clip.xy / clip.w * 0.5 + 0.5);
-                highp float2 distort = float2(slope.x * 0.26, slope.y * 0.36);
+                highp float2 distort = float2(slope.x * 0.28, slope.y * 0.38);
                 highp float2 uv = clamp(baseUv + distort, float2(0.004), float2(0.996));
                 float2 tx = materialParams.reflectionTexel;
                 float3 mirror = textureLod(materialParams_reflection, uv, 0.0).rgb * 0.50;
                 mirror += textureLod(materialParams_reflection, clamp(uv + float2(tx.x, 0.0), float2(0.004), float2(0.996)), 0.0).rgb * 0.25;
                 mirror += textureLod(materialParams_reflection, clamp(uv - float2(tx.x, 0.0), float2(0.004), float2(0.996)), 0.0).rgb * 0.25;
                 reflColor = mix(reflColor, mirror, materialParams.reflectionStrength);
-                reflWeight = fresnel * mix(0.68, 0.97, materialParams.reflectionStrength);
+                reflWeight = fresnel * mix(0.60, 0.92, materialParams.reflectionStrength);
             }
         }
         material.postLightingColor = float4(reflColor * reflWeight, reflWeight);
 
-        // Tight sparkling dusk drone searchlight across river waves (avoids a flat painted disc).
+        // Tight sparkling golden searchlight reflections broken up by waves (zero flat painted oval).
         float3 glint = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
-            highp float3 L = toFrag / max(dist, 0.001);
-            float cosAng = dot(L, normalize(materialParams.headlightDir));
-            float cone = smoothstep(0.89, 0.988, cosAng) + smoothstep(0.80, 0.94, cosAng) * 0.14;
-            float atten = cone / (1.0 + 0.042 * dist * dist);
-            highp float3 H = normalize(V - L);
-            float spec = pow(max(dot(N_world, H), 0.0), 180.0) * 2.25;
-            float diff = max(dot(N_world, -L), 0.0) * 0.04;
+            highp float3 L = toFrag / max(dist, 1e-4);
+            float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
+            float cone = smoothstep(0.90, 0.990, cosAng) + smoothstep(0.82, 0.95, cosAng) * 0.12;
+            float atten = cone / (1.0 + 0.045 * dist * dist);
+            highp float3 H = safeNormalize(V - L);
+            float spec = pow(max(dot(N_world, H), 1e-4), 190.0) * 2.6;
+            float diff = max(dot(N_world, -L), 0.0) * 0.025;
             glint = materialParams.headlightColor * materialParams.headlightStrength * atten * (spec + diff);
         }
         material.emissive = float4(glint, 0.0);

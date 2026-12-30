@@ -9,6 +9,7 @@ import dev.romainguy.kotlin.math.length
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.demo.DemoQuality
+import io.github.sceneview.demo.demos.internal.CANYON_ARCH_VERTEX_COUNT
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_STATIONS
@@ -234,8 +235,37 @@ class CanyonFlightTest {
     fun `every boulder emerges visibly at the shoreline and clears the flight path`() {
         val set = buildCanyonSet(terrain, flight)
         // Two shoreline bank grids use 2 * 385 * CANYON_ROCK_GRID_COLUMNS; boulders follow directly.
+        // Four arches plus above-water banks and shoreline boulders.
+        val archVerts = terrain.arches.size * CANYON_ARCH_VERTEX_COUNT
         val gridVerts = 2 * (CANYON_ROCK_STATIONS + 1) * CANYON_ROCK_GRID_COLUMNS
-        val boulderVerts = set.rock.vertices.drop(gridVerts)
+        val archList = set.rock.vertices.subList(gridVerts, gridVerts + archVerts)
+        terrain.arches.forEachIndexed { idx, arch ->
+            val verts = archList.subList(idx * CANYON_ARCH_VERTEX_COUNT, (idx + 1) * CANYON_ARCH_VERTEX_COUNT)
+            for (v in verts) {
+                for (step in 0..240) {
+                    val t = flight.durationSeconds * step / 240f
+                    val frame = flight.sample(t)
+                    assertTrue(
+                        "arch $idx too close to drone at ${t}s",
+                        length(v.position - frame.drone.position) > 0.7f,
+                    )
+                    assertTrue(
+                        "arch $idx too close to camera at ${t}s",
+                        length(v.position - frame.camera.position) > 0.7f,
+                    )
+                }
+            }
+            // Both arch abutments must plunge into solid terrain cliffs (height below surrounding rock).
+            val ends = listOf(verts.first().position, verts[36].position)
+            ends.forEach { end ->
+                val cliffHeight = terrain.height(end.x, end.z)
+                assertTrue(
+                    "arch $idx end not anchored in cliff: archY=${end.y} vs cliffY=$cliffHeight at $arch",
+                    end.y < cliffHeight + 0.3f,
+                )
+            }
+        }
+        val boulderVerts = set.rock.vertices.drop(gridVerts + archVerts)
         val boulderVertCount = 42
         val boulderCount = boulderVerts.size / boulderVertCount
         assertTrue("only $boulderCount fractured boulders survived", boulderCount >= 20)
