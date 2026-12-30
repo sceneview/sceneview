@@ -36,8 +36,7 @@ import kotlin.math.min
  * cloud, or that draw fewer splats than the budget allows because the caller asked for fewer,
  * say nothing about what the budget costs.
  *
- * Samples only mean something while frames follow one another, so the node keeps its scene
- * rendering while [isJudging]. That lasts a few frames: once the picture holds, the scene is free
+ * The node keeps its scene rendering while it [needsFrames]. Once the picture holds, the scene is free
  * to park, and it is judged again — the camera may have come closer, or moved away —
  * every [WATCH_INTERVAL_NANOS] for as long as something else makes the scene render. A picture
  * held under the whole cloud by slow samples is the one case where the node asks for frames
@@ -100,10 +99,14 @@ internal class SplatDetailGovernor(
 
     /**
      * Whether the picture is being decided: an order is on its way, or the one on screen has not
-     * been judged yet. The scene must keep rendering meanwhile; `false` once it holds.
+     * been judged yet, including periodic checks.
      */
     val isJudging: Boolean
         get() = drawn != budget || !isJudged
+
+    /** A periodic check borrows frames. Two scans must never keep each other's checks running. */
+    val needsFrames: Boolean get() = isJudging && !watching
+    private var watching = false
 
     private var drawn = NOTHING_DRAWN
     private var samples = 0
@@ -152,7 +155,7 @@ internal class SplatDetailGovernor(
         if (isJudged) {
             val isCloser = isNews && isLimitedByPixels
             if (!isCloser && nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
-            judgeAgain()
+            judgeAgain(watching = !isCloser)
         } else if (isNews) {
             judgeAgain()
         }
@@ -247,7 +250,8 @@ internal class SplatDetailGovernor(
         return false
     }
 
-    private fun judgeAgain() {
+    private fun judgeAgain(watching: Boolean = false) {
+        this.watching = watching
         samples = 0
         isJudged = false
     }
@@ -453,6 +457,7 @@ internal class BackendLatencyProbe<F : Any>(
     private val createFence: () -> F?,
     private val isReached: (F) -> Boolean?,
     private val destroyFence: (F) -> Unit,
+    private val waitingForFrame: (F) -> Boolean = { false },
 ) {
     private var fence: F? = null
     private var armedAt = 0L
@@ -472,6 +477,12 @@ internal class BackendLatencyProbe<F : Any>(
         val held = fence
         if (held == null) {
             arm(nowNanos)
+            return NO_SAMPLE
+        }
+        // The frame loop ticks even under a presentation cap. Start timing at the first
+        // attempt, including a refusal, and keep timing until the GPU catches up.
+        if (waitingForFrame(held)) {
+            armedAt = nowNanos
             return NO_SAMPLE
         }
         return when (isReached(held)) {

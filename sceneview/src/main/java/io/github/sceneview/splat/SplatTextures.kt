@@ -16,7 +16,8 @@ import java.nio.IntBuffer
  * new level comes with textures of its own, and a new order goes to the texture out of the last
  * frames ([OrderSlots]). The cost is 8 bytes per splat, for the two orders that are not on screen.
  *
- * Main thread only.
+ * The exception is an order texture handed to the app through [retainOrder]. As in 4.88
+ * the driver handles synchronization for that texture. Main thread only.
  *
  * @param width Of the textures, in texels: the `texWidth` of `splat.mat`.
  * @param rows Their height: the rows that the splats of the level take, and no more.
@@ -27,9 +28,15 @@ internal class SplatTextures(private val engine: Engine, private val width: Int,
     val rotationScale = texture(Texture.InternalFormat.RGBA32UI)
     private val orders = List(OrderSlots.COUNT) { texture(Texture.InternalFormat.R32UI) }
     private val slots = OrderSlots()
+    private var orderRetained = false
 
     /** The order that the next frame draws. */
     val order: Texture get() = orders[slots.current]
+
+    fun retainOrder(): Texture {
+        orderRetained = true
+        return order
+    }
 
     fun bindTo(materials: List<MaterialInstance>) = materials.forEach {
         it.setSplatTextures(
@@ -60,7 +67,7 @@ internal class SplatTextures(private val engine: Engine, private val width: Int,
         texels: IntBuffer, submitted: Long, materials: List<MaterialInstance>, handler: Any, onReleased: () -> Unit,
     ) {
         val before = order
-        slots.advance(submitted)
+        if (!orderRetained) slots.advance(submitted)
         order.write(
             texels.capacity() / width, texels, Texture.Format.R_INTEGER, Texture.Type.UINT, handler, onReleased
         )

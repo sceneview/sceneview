@@ -4442,6 +4442,7 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public final fun setCameraPositionProvider (Lkotlin/jvm/functions/Function0;)V
 	public final fun setShownSplats ([Z)V
 	public final fun setSplatCount (I)V
+	protected fun updateVisibility ()V
 }
 
 public class io/github/sceneview/node/TextNode : io/github/sceneview/node/BillboardNode {
