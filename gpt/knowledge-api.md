@@ -5689,6 +5689,9 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     // GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH (io.github.sceneview.core.model.ModelFormat)
     val supportedFormats: Set<ModelFormat>
 
+    // Android 4.84. Default true: see "Swapping models without a freeze" below.
+    var compileShadersAhead: Boolean
+
     // Android 4.86. Reads the file off the main thread each time. Model-space bounds with all
     // clips applied at time zero in file order, including morphs and skinning. Null for no
     // animation, unreadable geometry (Draco, meshopt, data URI), or a model over budget.
@@ -5749,6 +5752,27 @@ data class ModelLoadProgress(val stage: Stage, val fraction: Float) {   // fract
 }
 class UnsupportedGltfExtensionException(val extensions: List<String>) : IllegalArgumentException()
 ```
+
+**Swapping models without a freeze (Android, from 4.84):** the first time a kind of material is drawn,
+the driver has to build its shaders. `modelLoader.compileShadersAhead` chooses who waits, for a model
+asked for while its scene is already on screen:
+
+| | `true` (default) | `false` |
+|---|---|---|
+| The picture | keeps drawing, with some dropped frames; longest freeze 0.08 to 0.18 s, 0.33 s at worst | freezes for 0.23 to 0.53 s, 0.88 s at worst |
+| The new model, complete with its textures | 0.84 to 2.07 s after the request | 0.64 to 1.22 s: 0.2 to 0.85 s sooner |
+
+Medians per phone on four Samsung phones (A51, A70, Note10 Lite, S20 Ultra), five models, 4.85, **debug build**: compare the
+two columns, do not expect these durations in a release app. Keep the default when something on screen
+must not stop: the previous model, an animation, the AR camera image. Set `false` when the new model
+matters more than a smooth picture, or for a GPU whose driver your crash reports name:
+
+```kotlin
+val modelLoader = rememberModelLoader(engine).apply { compileShadersAhead = false }
+```
+
+It changes nothing for a model that opens with its screen, nor for the synchronous `createModel*`
+methods: their shaders are built at the first draw. The default waits 3 s at most.
 
 **Large / AI-generated GLBs (5–60 MB, 4K textures):** in the `suspend`/`Async` loaders, file reading, WebP/3MF conversion and the `extensionsRequired` scan run off the main thread; the synchronous `createModel*` methods run that conversion and scan on the calling thread (the main one), so prefer the async loaders for such files. Either way, only Filament's `createAsset` (tens of ms for 500k triangles) runs on main, then gltfio decodes textures on its JobSystem and `updateLoad()` (called by `SceneView` every frame) finalizes them. A local file or asset is read into one array of its size (Java heap peak ≈ file size, not twice); an `http(s)` download, or a `content://` stream that does not report its length, still grows and copies its buffer, up to about twice the file size. `loadModelInstance` returns before the textures are final (`modelLoader.isLoading`, `modelLoader.progress`); `awaitModelInstance` returns after, reporting `Reading` → `Creating` → `Textures` progress on the main thread.
 
