@@ -569,8 +569,6 @@ class ARGesturesAndRecordingTest {
         val paused = CountDownLatch(1)
         showCamera(onSessionPaused = { paused.countDown() })
         val file = start(size = null)
-        // Six live images can span only 200 ms. Playback can finish before the
-        // renderer sees three of them. Record the same camera time as the other takes.
         film()
         val taskId = onMain { activity.taskId }
         assertTrue("Home key delivered", device.pressHome())
@@ -628,16 +626,20 @@ class ARGesturesAndRecordingTest {
     }
 
     private fun film() {
-        val start = live.images
-        awaitImages(1, "at the start of the take")
-        val until = live.timestamp + TimeUnit.MILLISECONDS.toNanos(TAKE_MILLIS)
+        val before = live.images
         val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
-        while (live.images - start < 6 || live.timestamp < until) {
+        awaitImages(1, "at the start of the take")
+        val firstImageAt = live.lastImageAt
+        val firstTimestamp = live.timestamp
+        fun progress() = "${live.images - before} images spanning ${live.lastImageAt - firstImageAt} ms " +
+            "during the take (Frame.timestamp delta ${live.timestamp - firstTimestamp})"
+        while (live.images - before < PLAYBACK_IMAGES || live.lastImageAt - firstImageAt < TAKE_MILLIS) {
             check(SystemClock.uptimeMillis() < deadline) {
-                "Camera stalled after ${live.images - start} images during the take: ${live.failure}"
+                "Timed out with ${progress()}" + (live.failure?.let { " ($it)" } ?: "")
             }
             SystemClock.sleep(10)
         }
+        Log.i(TAG, progress())
         assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
         assertEquals("ARCore is recording", RecordingStatus.OK, onMain { live.session!!.recordingStatus })
     }
@@ -686,7 +688,7 @@ class ARGesturesAndRecordingTest {
         }
         val camera = live.session
         onMain { playback.value = file }
-        awaitImages(3, "from the recording", replaced = camera)
+        awaitImages(PLAYBACK_IMAGES, "from the recording", replaced = camera)
         fun status() = onMain { live.session?.playbackStatus }
         val deadline = SystemClock.uptimeMillis() + PLAYBACK_MILLIS
         while (status() == PlaybackStatus.OK && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(200)
@@ -708,6 +710,8 @@ class ARGesturesAndRecordingTest {
         /** Distinct camera images of [session]: a frozen camera repeats the last one. */
         @Volatile var images = 0
             private set
+        @Volatile var lastImageAt = 0L
+            private set
         @Volatile var isTracking = false
             private set
         @Volatile var failure: String? = null
@@ -719,6 +723,7 @@ class ARGesturesAndRecordingTest {
             if (session !== this.session) {
                 images = 0
                 timestamp = 0L
+                lastImageAt = 0L
                 this.session = session
             }
             isTracking = frame.camera.trackingState == TrackingState.TRACKING
@@ -726,8 +731,12 @@ class ARGesturesAndRecordingTest {
             val view = FloatArray(16).also { frame.camera.getViewMatrix(it, 0) }
             val projection = FloatArray(16).also { frame.camera.getProjectionMatrix(it, 0, 0.1f, 100f) }
             Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
-            if (frame.timestamp != 0L && frame.timestamp != timestamp) {
-                timestamp = frame.timestamp
+            // Camera3 on the emulator logs repeated timestamps and about a million ticks
+            // per second. Use timestamps to identify images and uptime to time their arrival.
+            val current = frame.timestamp
+            if (current != 0L && current != timestamp) {
+                timestamp = current
+                lastImageAt = SystemClock.uptimeMillis()
                 images++
             }
         }
@@ -789,7 +798,11 @@ class ARGesturesAndRecordingTest {
         const val LEVEL_M = 0.15f
 
         const val HOLD_MILLIS = 5_000L
-        const val TAKE_MILLIS = 15_000L
+
+        // On the bench six live images arrived in 303 ms, but three at playback took 5.8 s at 720p.
+        const val PLAYBACK_IMAGES = 3
+        const val TAKE_MILLIS = 8_000L
+
         const val PLACEMENT_MILLIS = 120_000L
         const val PLAYBACK_MILLIS = 180_000L
         const val IMAGES_MILLIS = 45_000L
