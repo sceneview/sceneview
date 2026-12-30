@@ -118,13 +118,15 @@ class SplatOrderUploadsTest {
         assertEquals(2, Regex("""orderUploads\.submit\(""").findAll(source).count())
         assertEquals(1, Regex("""(?<!fun )uploadOrder\(""").findAll(source).count())
         val sort = source.substringAfter("private fun maybeResort()").substringBefore("private fun sortCameraWorldPosition()")
-        // The order travels with its count and with the detail budget it was sorted for (#6058).
-        assertTrue(sort.contains("orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))"))
+        // The order travels with its count, the splats it numbers and the detail budget it was sorted for (#6058).
+        assertTrue(sort.contains("packedOrder, sorted, detailBudget = budget, level = next, shown = drawable)"))
         assertFalse("A pending count must not change the still-displayed order", sort.contains("showDrawSlots("))
         val issue = source.substringAfter("private fun uploadOrder(").substringBefore("private fun floatBufferOf(")
-        assertTrue(issue.contains("setCallback(orderReleaseHandler, Runnable { onReleased() })"))
+        // The splats go up before the order that numbers them, in the same step.
+        assertTrue(issue.indexOf("value.level?.let(::uploadLevel)") in 0 until issue.indexOf("textures.writeOrder("))
+        assertTrue(issue.contains("orderReleaseHandler, onReleased)"))
         assertTrue(issue.contains("sortedCount = value.sortedCount"))
-        assertTrue(issue.contains("showDrawSlots(min(splatCount, sortedCount))"))
+        assertTrue(issue.contains("showDrawSlots(drawnSplatCount)"))
         // Only an issued order tells the governor which budget the frames now draw.
         assertEquals(1, Regex("""detail\.onDrawn\(""").findAll(source).count())
         assertTrue(issue.contains("if (detail.onDrawn(min(value.detailBudget, splatCloud.count))) backendLatency.restart()"))
@@ -162,5 +164,18 @@ class SplatOrderUploadsTest {
         val next = order(2)
         backend.orders.submit(next)
         assertSame(next, backend.uploaded.last())
+    }
+
+    @Test
+    fun `an order never goes to a texture that a frame on the GPU reads`() {
+        val random = kotlin.random.Random(3)
+        val slots = OrderSlots()
+        val drawn = mutableListOf<Int>() // the slot each frame read
+        repeat(10_000) {
+            // Any number of frames between two orders, and any number of orders between two frames.
+            repeat(random.nextInt(4)) { drawn += slots.current }
+            slots.advance(drawn.size.toLong())
+            assertFalse("after ${drawn.size} frames", slots.current in drawn.takeLast(2))
+        }
     }
 }

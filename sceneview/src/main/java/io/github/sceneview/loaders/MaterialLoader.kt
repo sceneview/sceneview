@@ -29,6 +29,7 @@ import io.github.sceneview.math.Color
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.safeDestroyMaterial
 import io.github.sceneview.safeDestroyMaterialInstance
+import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.texture.TextureSampler2D
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
@@ -516,7 +517,7 @@ class MaterialLoader(
      * @param colorOpacityTexture  `RGBA16F`, per splat: `rgb = colour, a = straight opacity`.
      * @param rotationScaleTexture `RGBA32UI`, per splat: rotation quaternion + per-axis scale as half floats.
      * @param orderTexture         `R32UI`, per draw slot: the splat index drawn there (back-to-front).
-     * @param textureSize          side of the four square textures (the shader's `texWidth`).
+     * @param textureSize          width of the four textures (the shader's `texWidth`).
      * @param instanceOffset       draw slot of this batch's instance 0 — batches above the 32767
      *                             instances/draw cap share the textures and shift their
      *                             indexing by this offset.
@@ -564,20 +565,16 @@ class MaterialLoader(
         "splatColorOpacity" to colorOpacityTexture,
     )
 
-    /** Texels are fetched by integer coordinate: no filter may blend a splat with its neighbours. */
     private fun splatInstance(
         textureSize: Int, instanceOffset: Int, vararg data: Pair<String, Texture>
     ): MaterialInstance = createInstance(splatMaterial).apply {
-        val dataSampler = TextureSampler(
-            TextureSampler.MinFilter.NEAREST,
-            TextureSampler.MagFilter.NEAREST,
-            TextureSampler.WrapMode.CLAMP_TO_EDGE
-        )
-        data.forEach { (name, texture) -> setTexture(name, texture, dataSampler) }
+        setSplatTextures(*data)
         setParameter("texWidth", textureSize)
         setParameter("instanceOffset", instanceOffset)
         // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
         setParameter("inverseFilmic", false)
+        // The whole gaussian; SplatNode shortens it for a GPU that cannot fill as much.
+        setParameter("reach", SplatBuffers.HALF_EXTENT_SIGMA)
     }
 
     fun destroyMaterial(material: Material) {
@@ -676,4 +673,14 @@ internal fun <T : Any> MutableList<T>.removeTracked(target: T, nativeHandle: (T)
         }
         return if (index < 0) null else removeAt(index)
     }
+}
+
+/** Fetch each texel by integer coordinates to avoid blending a splat with its neighbors. */
+internal fun MaterialInstance.setSplatTextures(vararg textures: Pair<String, Texture>) {
+    val sampler = TextureSampler(
+        TextureSampler.MinFilter.NEAREST,
+        TextureSampler.MagFilter.NEAREST,
+        TextureSampler.WrapMode.CLAMP_TO_EDGE
+    )
+    textures.forEach { (name, texture) -> setTexture(name, texture, sampler) }
 }

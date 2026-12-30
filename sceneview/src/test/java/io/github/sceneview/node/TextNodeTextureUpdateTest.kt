@@ -183,6 +183,9 @@ class TextNodeTextureUpdateTest {
 
             /** For each mip level, the bitmap it was last made from. */
             val levelSource = arrayOfNulls<Bitmap>(levels)
+
+            /** Rows of level 0 that were given texels, from the first. */
+            var rowsWritten = 0
         }
 
         /** [sampler] is Filament's packed sampler value, an `Int` since 1.77. */
@@ -279,6 +282,35 @@ class TextNodeTextureUpdateTest {
             @JvmStatic
             @Implementation
             fun nGetLevels(texture: Long): Int = Gpu.textures.getValue(texture).levels
+
+            /** Filament takes no texel outside of the texture: it ends the process. */
+            @JvmStatic
+            @Implementation
+            fun nSetImage(
+                texture: Long,
+                engine: Long,
+                level: Int,
+                xoffset: Int,
+                yoffset: Int,
+                width: Int,
+                height: Int,
+                storage: Buffer,
+                remaining: Int,
+                left: Int,
+                top: Int,
+                type: Int,
+                alignment: Int,
+                stride: Int,
+                format: Int,
+                handler: Any?,
+                callback: Runnable?
+            ) {
+                val state = Gpu.textures.getValue(texture)
+                require(xoffset + width <= state.width && yoffset + height <= state.height) {
+                    "$width x $height texels at $xoffset, $yoffset of ${state.width} x ${state.height}"
+                }
+                state.rowsWritten = maxOf(state.rowsWritten, yoffset + height)
+            }
 
             /** Every level above 0 is rebuilt from level 0. */
             @JvmStatic

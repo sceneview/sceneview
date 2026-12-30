@@ -2339,7 +2339,7 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
 @Composable fun SplatNode(
     splatCloud: SplatCloud,          // io.github.sceneview.core.splat.SplatCloud (must be non-empty)
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
-    splatCount: Int = splatCloud.count,  // render only the first N texels — LOD / reveal hook
+    splatCount: Int = splatCloud.count,  // cap the count. After 4.88, neighbors merge at lower counts. Zero hides the scan.
     shownSplats: BooleanArray? = null,   // false = splat hidden, without rebuilding the node; pass a new array, applied at the next sort
     scaleToUnits: Float? = null,         // from 4.85: size of the subject's longest side, in meters; scale is then ignored
     centerOrigin: Position? = null,      // from 4.85: point of the subject's box that becomes the origin of the node, -1..1 per axis; Position(0f, -1f, 0f) stands it there
@@ -2439,15 +2439,14 @@ decoding (default 1 GiB for SPLAT and SPZ). SPLAT needs 56 decoded bytes per poi
 addition to the 32 input bytes. Android budgets the file, cloud, sorting and texture
 uploads against the remaining app heap. A missing whole record cannot be detected.
 
-**Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
-and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
-which some drivers answer by ending the process. So the node never draws a large cloud at once:
-it starts with 8 192 splats, measures how far behind the GPU is, and adds splats while it stays
-responsive. A phone that keeps up draws the whole cloud a few frames later, exactly as before; a
-phone that does not settles on what it sustains — a lighter picture of the whole scan — and is
-checked again about once a second while the scene renders. `splatCount` and `shownSplats` still
-apply, among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
-on screen; because it ramps up across frames (starting at 0 before frame 1), read it in `SceneView(onFrame = { … })`, not inside `apply = { … }`.
+**Adaptive detail (on by default).** A large Android scan starts at 8,192 splats. The node adds
+detail while the GPU keeps up and checks again about once a second while the scene renders.
+After 4.88, the renderer can merge neighboring splats to keep the subject whole or shorten their
+reach to blend fewer pixels. `splatCount` caps the number of splats. Lowering it used to remove
+the nearest splats. It now merges them after a background sort. Zero still hides the scan immediately.
+Use `shownSplats` to hide specific points. Read `SplatNode.drawnSplatCount` inside
+`SceneView(onFrame = { … })` to follow the actual count, which starts at zero until the first sort
+finishes for a large scan.
 ```kotlin
 val cloud = rememberSplatCloud("splats/scan.spz")
 SceneView {
