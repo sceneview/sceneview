@@ -560,20 +560,6 @@ NON_CATALOG_BUNDLED = {
         "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py",
         "note": "Procedural Navajo sandstone stratigraphy baked with Blender for `CameraPathDemo`",
     },
-    "canyon_rock_detail.png": {
-        "name": "canyon_rock_detail.png",
-        "author": "SceneView project",
-        "license": "CC0-1.0",
-        "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py",
-        "note": "Procedural fractured sandstone normal, cavity AO, and roughness map baked with Blender for `CameraPathDemo`",
-    },
-    "canyon_shore_pebbles.png": {
-        "name": "canyon_shore_pebbles.png",
-        "author": "SceneView project",
-        "license": "CC0-1.0",
-        "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py",
-        "note": "Procedural river cobble, gravel, and sand normal/AO map baked with Blender for `CameraPathDemo`",
-    },
     # Hand-authored 1 kB 3MF fixtures for the web /open page (#3512).
     "printed-icosahedron.3mf": {
         "name": "printed-icosahedron.3mf",

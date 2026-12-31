@@ -14,7 +14,6 @@ material {
     "parameters" : [
         { "type" : "float",     "name" : "time" },
         { "type" : "float",     "name" : "daylight" },
-        { "type" : "sampler2d", "name" : "shoreTex" },
         { "type" : "sampler2d", "name" : "reflection", "format" : "float", "precision" : "medium" },
         { "type" : "mat4",      "name" : "reflectionMatrix", "precision" : "high" },
         { "type" : "float",     "name" : "reflectionStrength" },
@@ -44,6 +43,45 @@ fragment {
         return v * inversesqrt(max(dot(v, v), 1e-8));
     }
 
+    highp float2 canyonHash2(highp float2 p) {
+        highp float3 p3 = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
+    }
+
+    highp float canyonNoise2(highp float2 x) {
+        highp float2 i = floor(x);
+        highp float2 f = fract(x);
+        highp float2 u = f * f * (3.0 - 2.0 * f);
+        float a = canyonHash2(i).x;
+        float b = canyonHash2(i + float2(1.0, 0.0)).x;
+        float c = canyonHash2(i + float2(0.0, 1.0)).x;
+        float d = canyonHash2(i + float2(1.0, 1.0)).x;
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    }
+
+    float2 canyonCobbleBed(highp float2 uv) {
+        highp float2 n = floor(uv);
+        highp float2 f = fract(uv);
+        highp float md = 8.0;
+        highp float stoneId = 0.0;
+        for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+                highp float2 g = float2(float(i), float(j));
+                highp float2 o = 0.12 + 0.76 * canyonHash2(n + g);
+                highp float2 r = g + o - f;
+                highp float d = dot(r, r);
+                if (d < md) {
+                    md = d;
+                    stoneId = o.x;
+                }
+            }
+        }
+        float r2 = clamp(md / 0.28, 0.0, 1.0);
+        float dome = sqrt(max(1.0 - r2, 0.0));
+        return float2(clamp(0.28 + 0.72 * smoothstep(0.0, 0.44, dome), 0.26, 1.0), stoneId);
+    }
+
     // Periodic over 12.0 s loop so time=0 and time=12 match identically without seams.
     highp float2 riverWave(highp float2 p, highp float2 dir, highp float wavelength,
             highp float steepness, highp float cyclesPerLoop, highp float time) {
@@ -53,12 +91,16 @@ fragment {
         return dir * (steepness * cos(phase));
     }
 
-    highp float2 riverSlope(highp float2 p, highp float time) {
+    highp float2 riverSlope(highp float2 p, highp float time, float nearFade) {
         highp float2 s = riverWave(p, float2(0.86, 0.51), 1.25, 0.036, 6.0, time);
         s += riverWave(p, float2(-0.62, 0.78), 0.72, 0.030, 9.0, time);
         s += riverWave(p, float2(0.35, -0.94), 0.42, 0.022, 14.0, time);
         s += riverWave(p, float2(-0.91, -0.41), 0.24, 0.015, 19.0, time);
         s += riverWave(p, float2(0.18, 0.98), 0.14, 0.010, 25.0, time);
+        if (nearFade > 0.01) {
+            s += riverWave(p, float2(-0.48, 0.88), 0.095, 0.009 * nearFade, 31.0, time);
+            s += riverWave(p, float2(0.73, 0.68), 0.062, 0.007 * nearFade, 41.0, time);
+        }
         return s;
     }
 
@@ -68,37 +110,40 @@ fragment {
         float4 vdata = getColor();
         float depthNorm = vdata.r;
 
-        highp float2 slope = riverSlope(p.xz, time);
-
-        // Micro-capillary flow ripples from seamless shoreTex scrolling downstream (1 tile / 12s).
-        highp float2 flowUv = float2(getUV0().x * 2.4, getUV0().y * 1.0 - time / 12.0);
-        float4 micro = texture(materialParams_shoreTex, flowUv);
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
         float camDist = length(camPos - p);
         float nearFade = 1.0 - smoothstep(8.0, 28.0, camDist);
-        slope += (micro.rg * 2.0 - 1.0) * (0.026 * nearFade);
+
+        highp float2 slope = riverSlope(p.xz, time, nearFade);
 
         highp float3 N_world = safeNormalize(float3(-slope.x, 1.0, -slope.y));
         material.normal = safeNormalize(transpose(getWorldTangentFrame()) * N_world);
 
         prepareMaterial(material);
 
-        // Submerged riverbed refraction + rich deep turquoise-emerald river absorption.
-        highp float2 refractUv = p.xz * 1.15 + slope * 0.28;
-        float4 bedTex = texture(materialParams_shoreTex, refractUv);
-        float3 bedSand = mix(float3(0.16, 0.09, 0.06), float3(0.46, 0.28, 0.16), bedTex.b);
-
+        // Submerged cobblestone & warm river-sand refraction over Beer-Lambert turquoise-emerald water.
         float waterDepthMetres = 0.03 + 1.65 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.30);
         float3 absorption = float3(2.85, 0.50, 0.36);
         float3 transmitted = exp(-absorption * waterDepthMetres);
+
+        float3 bedSand = float3(0.32, 0.18, 0.10);
+        if (transmitted.g > 0.14 && nearFade > 0.01) {
+            highp float2 refractUv = p.xz * 2.6 + slope * 0.42;
+            float2 bedCobble = canyonCobbleBed(refractUv);
+            float3 pebbleHue = mix(float3(0.18, 0.10, 0.07), float3(0.56, 0.34, 0.18), bedCobble.y);
+            bedSand = mix(bedSand, pebbleHue * bedCobble.x, smoothstep(0.14, 0.55, transmitted.g) * nearFade);
+        }
+
         float3 scatterColor = float3(0.003, 0.125, 0.215);
         float3 waterBody = mix(scatterColor, bedSand, transmitted);
 
-        // Delicate braided whitewater streaks strictly on the sharpest wave crests (zero shore halo).
-        float crest = smoothstep(0.068, 0.105, length(slope)) * smoothstep(0.55, 0.90, micro.b);
-        float flowCrest = crest * smoothstep(0.20, 0.55, depthNorm) * 0.34;
-        float foam = clamp(flowCrest, 0.0, 0.34);
-        waterBody = mix(waterBody, float3(0.82, 0.97, 1.0), foam);
+        // Delicate braided whitewater streaks strictly on sharpest wave crests, synced periodically over 12 s.
+        highp float omega = 0.5235988 * time;
+        float foamPatch = canyonNoise2(p.xz * 1.45 + float2(cos(omega), sin(omega)) * 0.65);
+        float crest = smoothstep(0.064, 0.098, length(slope)) * smoothstep(0.38, 0.78, foamPatch);
+        float flowCrest = crest * smoothstep(0.20, 0.55, depthNorm) * 0.30;
+        float foam = clamp(flowCrest, 0.0, 0.30);
+        waterBody = mix(waterBody, float3(0.84, 0.98, 1.0), foam);
 
         material.baseColor = float4(waterBody, 1.0);
         material.metallic = 0.0;
@@ -143,7 +188,7 @@ fragment {
             float cone = smoothstep(0.76, 0.96, cosAng) + smoothstep(0.50, 0.88, cosAng) * 0.28;
             float atten = cone / (2.8 + 0.020 * dist * dist);
             highp float3 H = safeNormalize(V - L);
-            float spec = pow(max(dot(N_world, H), 1e-4), 150.0) * 2.40;
+            float spec = pow(max(dot(N_world, H), 1e-4), 160.0) * 2.80;
             float rippleMod = 0.35 + 0.65 * smoothstep(0.015, 0.065, length(slope));
             float diff = max(dot(N_world, -L), 0.0) * 0.075 * rippleMod;
             glint = materialParams.headlightColor * (materialParams.headlightStrength * atten * spec) +

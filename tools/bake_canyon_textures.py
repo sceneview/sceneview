@@ -6,8 +6,6 @@ Run via:
 
 Outputs under samples/android-demo/src/main/assets/textures/:
   - canyon_rock_strata.png   (256x1024 sRGB+A: Navajo sandstone strata RGB + erosion hardness A)
-  - canyon_rock_detail.png   (512x512 linear RGBA: sedimentary strata/fracture normal XY, cavity AO B, roughness A)
-  - canyon_shore_pebbles.png (512x512 linear RGBA: river cobble/gravel/sand normal XY, AO B, mineral tint A)
 """
 from __future__ import annotations
 
@@ -87,61 +85,6 @@ def periodic_fbm_grid(w: int, h: int, freq_u: float, freq_v: float, octaves: int
     return out / max(norm, 1e-8)
 
 
-def periodic_voronoi(w: int, h: int, cells_u: int, cells_v: int,
-                     seed: int, jitter: float = 0.85,
-                     warp_x: np.ndarray | None = None,
-                     warp_y: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Tileable 2D Voronoi returning (F1, F2-F1, cell_hash)."""
-    rng = np.random.default_rng(seed)
-    px_off = rng.uniform(0.5 - 0.5 * jitter, 0.5 + 0.5 * jitter, (cells_v, cells_u))
-    py_off = rng.uniform(0.5 - 0.5 * jitter, 0.5 + 0.5 * jitter, (cells_v, cells_u))
-    cell_val = rng.uniform(0.0, 1.0, (cells_v, cells_u))
-
-    gx = np.linspace(0.0, cells_u, w, endpoint=False)[None, :]
-    gy = np.linspace(0.0, cells_v, h, endpoint=False)[:, None]
-    if warp_x is not None:
-        gx = (gx + warp_x) % cells_u
-    if warp_y is not None:
-        gy = (gy + warp_y) % cells_v
-
-    ix = np.floor(gx).astype(np.int32)
-    iy = np.floor(gy).astype(np.int32)
-
-    f1 = np.full((h, w), 1e9, dtype=np.float64)
-    f2 = np.full((h, w), 1e9, dtype=np.float64)
-    best_val = np.zeros((h, w), dtype=np.float64)
-
-    for dj in (-2, -1, 0, 1, 2):
-        ny = (iy + dj) % cells_v
-        for di in (-2, -1, 0, 1, 2):
-            nx = (ix + di) % cells_u
-            sx = ix + di + px_off[ny, nx]
-            sy = iy + dj + py_off[ny, nx]
-            d = np.sqrt((sx - gx) ** 2 + (sy - gy) ** 2)
-            mask1 = d < f1
-            mask2 = (~mask1) & (d < f2)
-            f2 = np.where(mask1, f1, np.where(mask2, d, f2))
-            f1 = np.where(mask1, d, f1)
-            best_val = np.where(mask1, cell_val[ny, nx], best_val)
-
-    return f1, (f2 - f1), best_val
-
-
-def height_to_normal(height: np.ndarray, strength: float) -> tuple[np.ndarray, np.ndarray]:
-    """Compute seamless central-difference XY normal components in [-1, 1]."""
-    dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
-    dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
-    nz = np.ones_like(height)
-    inv_len = 1.0 / np.sqrt(dx * dx + dy * dy + nz * nz)
-    return -dx * inv_len, -dy * inv_len
-
-
-def linear_to_srgb(x: np.ndarray) -> np.ndarray:
-    """Exact IEC 61966-2-1 linear->sRGB transfer so GPU SRGB8_A8 decodes straight back to linear data."""
-    c = np.clip(x, 0.0, 1.0)
-    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.power(np.maximum(c, 1e-8), 1.0 / 2.4) - 0.055)
-
-
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -211,132 +154,9 @@ def bake_strata() -> None:
     save_rgba_png(OUT_DIR / "canyon_rock_strata.png", rgba, colorspace="sRGB")
 
 
-def bake_rock_detail() -> None:
-    """512x512 seamless fractured Navajo sandstone normal XY + cavity AO (opaque A = 1.0).
-
-    Domain-warped multifractal fault crevices, chipped sandstone block facets, and eroded pits
-    keep rock relief organic (no polygonal web) and crisp across GPU mip levels from 1.5m to 40m.
-    """
-    w = h = 512
-
-    # Multi-scale domain warp breaks symmetry and twists fractures organically like real wind-carved stone.
-    warp_a = periodic_fbm_grid(w, h, 2.5, 2.5, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.36
-    warp_b = periodic_fbm_grid(w, h, 5.5, 5.5, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.20
-
-    # Angular F1 sandstone facets (no edge spiderweb lines; domain-warped F1 + per-block elevation shifts).
-    f1_a, _, val_a = periodic_voronoi(
-        w, h, cells_u=5, cells_v=5, seed=711, jitter=0.92,
-        warp_x=warp_a * 2.4, warp_y=warp_b * 2.4,
-    )
-    f1_b, _, val_b = periodic_voronoi(
-        w, h, cells_u=9, cells_v=9, seed=823, jitter=0.94,
-        warp_x=warp_b * 3.0, warp_y=warp_a * 3.0,
-    )
-    slabs_macro = np.clip(1.0 - f1_a * 1.15, 0.0, 1.0)
-    slabs_mid = np.clip(1.0 - f1_b * 1.15, 0.0, 1.0)
-
-    # Natural meandering tectonic fault crevices & cliff ridges (`abs(fbm)` never forms Voronoi polygons).
-    fault_raw_a = periodic_fbm_grid(w, h, 3.5, 3.5, 3, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a * 0.9
-    fault_raw_b = periodic_fbm_grid(w, h, 8.5, 8.5, 3, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b * 0.8
-    ridge_broad = 1.0 - np.abs(fault_raw_a)
-    ridge_mid = 1.0 - np.abs(fault_raw_b)
-    crevice_a = smoothstep(0.015, 0.20, np.abs(fault_raw_a))
-    crevice_b = smoothstep(0.010, 0.16, np.abs(fault_raw_b))
-
-    rock_chips = periodic_fbm_grid(w, h, 15.0, 15.0, 2, Vector((15.2, 11.4, 5.5)), tile_v=True)
-    pitting = smoothstep(-0.34, 0.24, periodic_fbm_grid(w, h, 22.0, 22.0, 2, Vector((7.8, 19.4, 3.2)), tile_v=True))
-
-    # Mip-resilient heightfield mixing warped sandstone blocks, sharp ridges, and subtle pitted grain.
-    height = (
-        0.24 * slabs_macro
-        + 0.18 * slabs_mid
-        + 0.24 * (ridge_broad ** 1.35)
-        + 0.18 * (ridge_mid ** 1.25)
-        + 0.09 * rock_chips
-        + 0.07 * pitting
-    )
-
-    nx, ny = height_to_normal(height, strength=28.0)
-    cavity = np.clip(
-        (0.18 + 0.82 * smoothstep(0.16, 0.78, 0.32 * slabs_macro + 0.24 * slabs_mid + 0.26 * ridge_broad + 0.18 * ridge_mid))
-        * (0.55 + 0.45 * crevice_a)
-        * (0.72 + 0.28 * crevice_b)
-        * (0.78 + 0.22 * pitting),
-        0.08,
-        1.0,
-    )
-    # Keep alpha = 1.0 everywhere so Android BitmapFactory / GL RGBA8 uploads never premultiply or alter data.
-    alpha = np.ones_like(cavity)
-
-    # Encode RGB via IEC sRGB curve so loading via TextureType.COLOR (SRGB8_A8, 100% alpha)
-    # decodes on GPU directly to exact linear normal XY & cavity without premultiplied-alpha bugs.
-    rgb_srgb = linear_to_srgb(np.stack([
-        nx * 0.5 + 0.5,
-        ny * 0.5 + 0.5,
-        cavity,
-    ], axis=-1))
-    rgba = np.concatenate([rgb_srgb, alpha[..., None]], axis=-1).astype(np.float32)
-    save_rgba_png(OUT_DIR / "canyon_rock_detail.png", rgba, colorspace="sRGB")
-
-
-def bake_shore_pebbles() -> None:
-    """512x512 seamless river cobbles, gravel, and wind-rippled desert sand without cell-clipping."""
-    w = h = 512
-
-    wx = periodic_fbm_grid(w, h, 7.0, 7.0, 2, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.28
-    wy = periodic_fbm_grid(w, h, 7.0, 7.0, 2, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.28
-
-    f1_big, edge_big, val_big = periodic_voronoi(
-        w, h, cells_u=10, cells_v=10, seed=303, jitter=0.84, warp_x=wx, warp_y=wy,
-    )
-    dome_big = np.sqrt(np.clip(1.0 - (f1_big / 0.56) ** 2, 0.0, 1.0)) * smoothstep(0.0, 0.14, edge_big)
-
-    f1_med, edge_med, val_med = periodic_voronoi(
-        w, h, cells_u=22, cells_v=22, seed=404, jitter=0.88, warp_x=wx * 1.3, warp_y=wy * 1.3,
-    )
-    dome_med = np.sqrt(np.clip(1.0 - (f1_med / 0.55) ** 2, 0.0, 1.0)) * smoothstep(0.0, 0.12, edge_med)
-
-    f1_small, edge_small, val_small = periodic_voronoi(
-        w, h, cells_u=44, cells_v=44, seed=505, jitter=0.90, warp_x=wx * 1.6, warp_y=wy * 1.6,
-    )
-    dome_small = np.sqrt(np.clip(1.0 - (f1_small / 0.54) ** 2, 0.0, 1.0)) * smoothstep(0.0, 0.10, edge_small)
-
-    u = np.linspace(0.0, 2.0 * math.pi, w, endpoint=False)[None, :]
-    v = np.linspace(0.0, 2.0 * math.pi, h, endpoint=False)[:, None]
-    ripple_warp = periodic_fbm_grid(w, h, 4.0, 4.0, 3, Vector((1.7, 5.5, 9.1)), tile_v=True)
-    sand_ripple = 0.5 + 0.5 * np.sin(v * 16.0 + u * 2.0 + ripple_warp * 3.5)
-    sand_grit = periodic_fbm_grid(w, h, 68.0, 68.0, 2, Vector((13.1, 17.2, 4.4)), tile_v=True)
-
-    cobble_mix = np.maximum(dome_big * 0.95, np.maximum(dome_med * 0.65, dome_small * 0.40))
-    height = cobble_mix * 0.72 + sand_ripple * 0.14 + sand_grit * 0.06
-    nx, ny = height_to_normal(height, strength=12.0)
-
-    ao = np.clip(0.32 + 0.68 * np.maximum(smoothstep(0.0, 0.25, cobble_mix), 0.52), 0.0, 1.0)
-    stone_mask = smoothstep(0.08, 0.35, cobble_mix)
-    mineral_var = np.clip(
-        0.5 + stone_mask * (0.38 * (val_big - 0.5) + 0.22 * (val_med - 0.5) + 0.12 * (val_small - 0.5))
-        + 0.14 * sand_grit,
-        0.0,
-        1.0,
-    )
-    # Keep alpha = 1.0 everywhere so Android BitmapFactory / GL RGBA8 uploads stay identical to RGB bytes.
-    cobble_tone_ao = np.clip(ao * (0.78 + 0.44 * (mineral_var - 0.5)), 0.05, 1.0)
-    alpha = np.ones_like(ao)
-
-    rgb_srgb = linear_to_srgb(np.stack([
-        nx * 0.5 + 0.5,
-        ny * 0.5 + 0.5,
-        cobble_tone_ao,
-    ], axis=-1))
-    rgba = np.concatenate([rgb_srgb, alpha[..., None]], axis=-1).astype(np.float32)
-    save_rgba_png(OUT_DIR / "canyon_shore_pebbles.png", rgba, colorspace="sRGB")
-
-
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     bake_strata()
-    bake_rock_detail()
-    bake_shore_pebbles()
 
 
 if __name__ == "__main__":

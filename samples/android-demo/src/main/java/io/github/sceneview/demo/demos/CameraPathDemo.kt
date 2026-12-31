@@ -524,10 +524,10 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.42f, -0.80f, 0.42f),
+    sunDirection = Direction(-0.46f, -0.76f, 0.45f),
     sunColor = colorOf(1f, 0.84f, 0.60f),
-    sunLux = 158_000f,
-    skyLux = 28_000f,
+    sunLux = 115_000f,
+    skyLux = 24_000f,
     haze = colorOf(0.84f, 0.84f, 0.86f),
     hazeDensity = 0.0010f,
     hazeHeightFalloff = 0.024f,
@@ -578,8 +578,6 @@ private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
 
 private class CanyonBitmaps(
     val strata: Bitmap,
-    val detail: Bitmap,
-    val shore: Bitmap,
 )
 
 private class CanyonStageData(
@@ -589,8 +587,6 @@ private class CanyonStageData(
 
 private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitmaps(
     strata = ImageTexture.getBitmap(assets, "textures/canyon_rock_strata.png", TextureType.COLOR),
-    detail = ImageTexture.getBitmap(assets, "textures/canyon_rock_detail.png", TextureType.COLOR),
-    shore = ImageTexture.getBitmap(assets, "textures/canyon_shore_pebbles.png", TextureType.COLOR),
 )
 
 private class CanyonShaders(materialLoader: MaterialLoader) {
@@ -609,8 +605,6 @@ private class CanyonMaterials(
     bitmaps: CanyonBitmaps,
 ) : RememberObserver {
     private val strataTex = ImageTexture.Builder().bitmap(bitmaps.strata, TextureType.COLOR).build(engine)
-    private val detailTex = ImageTexture.Builder().bitmap(bitmaps.detail, TextureType.COLOR).build(engine)
-    private val shoreTex = ImageTexture.Builder().bitmap(bitmaps.shore, TextureType.COLOR).build(engine)
     private val mirrorFallbackTex = Texture.Builder()
         .width(1).height(1).levels(1)
         .format(Texture.InternalFormat.RGBA8)
@@ -628,14 +622,6 @@ private class CanyonMaterials(
         TextureSampler.WrapMode.CLAMP_TO_EDGE,
     )
 
-    private val repeatSampler = TextureSampler(
-        TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
-        TextureSampler.MagFilter.LINEAR,
-        TextureSampler.WrapMode.REPEAT,
-        TextureSampler.WrapMode.REPEAT,
-        TextureSampler.WrapMode.CLAMP_TO_EDGE,
-    )
-
     private val clampSampler = TextureSampler(
         TextureSampler.MinFilter.LINEAR,
         TextureSampler.MagFilter.LINEAR,
@@ -644,8 +630,6 @@ private class CanyonMaterials(
 
     val rock: MaterialInstance = materialLoader.createInstance(shaders.rock).apply {
         setParameter("strataTex", strataTex, strataSampler)
-        setParameter("detailTex", detailTex, repeatSampler)
-        setParameter("shoreTex", shoreTex, repeatSampler)
         setParameter("strataMetres", CANYON_STRATA_METRES)
         setParameter("daylight", 1f)
         setParameter("bounceTint", DayLook.bounceTint.r, DayLook.bounceTint.g, DayLook.bounceTint.b)
@@ -658,7 +642,6 @@ private class CanyonMaterials(
     val water: MaterialInstance = materialLoader.createInstance(shaders.water).apply {
         setParameter("time", 0f)
         setParameter("daylight", 1f)
-        setParameter("shoreTex", shoreTex, repeatSampler)
         setParameter("reflection", mirrorFallbackTex, clampSampler)
         setParameter("reflectionMatrix", MaterialInstance.FloatElement.MAT4, FloatArray(16), 0, 1)
         setParameter("reflectionStrength", 0f)
@@ -718,7 +701,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 14.0f else 0f
+        val headlightStrength = if (dark) 12.0f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
@@ -739,7 +722,7 @@ private class CanyonMaterials(
 
     private fun release() {
         listOf(rock, water, foliage, dust, beam).forEach(materialLoader::destroyMaterialInstance)
-        listOf(strataTex, detailTex, shoreTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
+        listOf(strataTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
     }
 }
 
