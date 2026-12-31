@@ -60,28 +60,6 @@ fragment {
         return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
     }
 
-    float2 canyonCobbleBed(highp float2 uv) {
-        highp float2 n = floor(uv);
-        highp float2 f = fract(uv);
-        highp float md = 8.0;
-        highp float stoneId = 0.0;
-        for (int j = -1; j <= 1; j++) {
-            for (int i = -1; i <= 1; i++) {
-                highp float2 g = float2(float(i), float(j));
-                highp float2 o = 0.12 + 0.76 * canyonHash2(n + g);
-                highp float2 r = g + o - f;
-                highp float d = dot(r, r);
-                if (d < md) {
-                    md = d;
-                    stoneId = o.x;
-                }
-            }
-        }
-        float r2 = clamp(md / 0.28, 0.0, 1.0);
-        float dome = sqrt(max(1.0 - r2, 0.0));
-        return float2(clamp(0.28 + 0.72 * smoothstep(0.0, 0.44, dome), 0.26, 1.0), stoneId);
-    }
-
     // Periodic over 12.0 s loop so time=0 and time=12 match identically without seams.
     highp float2 riverWave(highp float2 p, highp float2 dir, highp float wavelength,
             highp float steepness, highp float cyclesPerLoop, highp float time) {
@@ -92,14 +70,20 @@ fragment {
     }
 
     highp float2 riverSlope(highp float2 p, highp float time, float nearFade) {
-        highp float2 s = riverWave(p, float2(0.86, 0.51), 1.25, 0.036, 6.0, time);
-        s += riverWave(p, float2(-0.62, 0.78), 0.72, 0.030, 9.0, time);
-        s += riverWave(p, float2(0.35, -0.94), 0.42, 0.022, 14.0, time);
-        s += riverWave(p, float2(-0.91, -0.41), 0.24, 0.015, 19.0, time);
-        s += riverWave(p, float2(0.18, 0.98), 0.14, 0.010, 25.0, time);
+        highp float omega = 0.5235988 * time;
+        highp float2 loopVec = float2(cos(omega), sin(omega));
+        highp float2 pWarp = p + float2(
+            canyonNoise2(p * 0.65 + loopVec * 0.45),
+            canyonNoise2(p * 0.65 + float2(loopVec.y, -loopVec.x) * 0.45 + float2(7.3, 2.1))
+        ) * 0.78;
+        highp float2 s = riverWave(pWarp, float2(0.86, 0.51), 1.35, 0.022, 6.0, time);
+        s += riverWave(pWarp, float2(-0.62, 0.78), 0.78, 0.020, 9.0, time);
+        s += riverWave(pWarp, float2(0.35, -0.94), 0.44, 0.017, 14.0, time);
+        s += riverWave(pWarp, float2(-0.91, -0.41), 0.25, 0.013, 19.0, time);
+        s += riverWave(pWarp, float2(0.18, 0.98), 0.14, 0.009, 25.0, time);
         if (nearFade > 0.01) {
-            s += riverWave(p, float2(-0.48, 0.88), 0.095, 0.009 * nearFade, 31.0, time);
-            s += riverWave(p, float2(0.73, 0.68), 0.062, 0.007 * nearFade, 41.0, time);
+            s += riverWave(pWarp, float2(-0.48, 0.88), 0.095, 0.008 * nearFade, 31.0, time);
+            s += riverWave(pWarp, float2(0.73, 0.68), 0.062, 0.006 * nearFade, 41.0, time);
         }
         return s;
     }
@@ -121,29 +105,33 @@ fragment {
 
         prepareMaterial(material);
 
-        // Submerged cobblestone & warm river-sand refraction over Beer-Lambert turquoise-emerald water.
-        float waterDepthMetres = 0.03 + 1.65 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.30);
-        float3 absorption = float3(2.85, 0.50, 0.36);
+        // Crystal emerald-turquoise channel absorption; fine sandy gravel shines subtly only in shallow shore water.
+        float waterDepthMetres = 0.02 + 1.85 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.25);
+        float3 absorption = float3(3.45, 1.35, 0.85);
         float3 transmitted = exp(-absorption * waterDepthMetres);
 
-        float3 bedSand = float3(0.32, 0.18, 0.10);
-        if (transmitted.g > 0.14 && nearFade > 0.01) {
-            highp float2 refractUv = p.xz * 2.6 + slope * 0.42;
-            float2 bedCobble = canyonCobbleBed(refractUv);
-            float3 pebbleHue = mix(float3(0.18, 0.10, 0.07), float3(0.56, 0.34, 0.18), bedCobble.y);
-            bedSand = mix(bedSand, pebbleHue * bedCobble.x, smoothstep(0.14, 0.55, transmitted.g) * nearFade);
+        float3 bedSand = float3(0.42, 0.26, 0.15);
+        float shallowMask = smoothstep(0.08, 0.52, transmitted.r) * nearFade;
+        if (shallowMask > 0.01) {
+            highp float2 refractUv = p.xz * 7.5 + slope * 0.35;
+            float gravelGrain = 0.7 * canyonNoise2(refractUv) + 0.3 * canyonNoise2(refractUv * 2.4 + 3.1);
+            bedSand = mix(float3(0.28, 0.16, 0.09), float3(0.58, 0.38, 0.22), gravelGrain);
         }
 
-        float3 scatterColor = float3(0.003, 0.125, 0.215);
-        float3 waterBody = mix(scatterColor, bedSand, transmitted);
+        float3 scatterColor = float3(0.005, 0.175, 0.255);
+        float3 waterBody = mix(scatterColor, bedSand, transmitted * 0.85);
 
-        // Delicate braided whitewater streaks strictly on sharpest wave crests, synced periodically over 12 s.
+        // Delicate braided whitewater filigree along turbulent rapid crests (synced cleanly over 12 s).
         highp float omega = 0.5235988 * time;
-        float foamPatch = canyonNoise2(p.xz * 1.45 + float2(cos(omega), sin(omega)) * 0.65);
-        float crest = smoothstep(0.064, 0.098, length(slope)) * smoothstep(0.38, 0.78, foamPatch);
-        float flowCrest = crest * smoothstep(0.20, 0.55, depthNorm) * 0.30;
-        float foam = clamp(flowCrest, 0.0, 0.30);
-        waterBody = mix(waterBody, float3(0.84, 0.98, 1.0), foam);
+        highp float2 flowUv = p.xz + float2(cos(omega), sin(omega)) * 0.55;
+        float foamPatch = canyonNoise2(flowUv * 1.65);
+        float foamFiligree = smoothstep(0.48, 0.74, canyonNoise2(flowUv * 4.2)) *
+            (1.0 - smoothstep(0.80, 0.96, canyonNoise2(flowUv * 8.6 + 3.7)));
+        float crest = smoothstep(0.036, 0.068, length(slope)) * smoothstep(0.32, 0.68, foamPatch);
+        float flowCrest = max(crest * 0.55, foamFiligree * smoothstep(0.025, 0.055, length(slope))) *
+            smoothstep(0.14, 0.50, depthNorm) * 0.34;
+        float foam = clamp(flowCrest, 0.0, 0.34);
+        waterBody = mix(waterBody, float3(0.86, 0.98, 1.0), foam);
 
         material.baseColor = float4(waterBody, 1.0);
         material.metallic = 0.0;

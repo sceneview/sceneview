@@ -526,9 +526,9 @@ private class CanyonLook(
 private val DayLook = CanyonLook(
     sunDirection = Direction(-0.46f, -0.76f, 0.45f),
     sunColor = colorOf(1f, 0.84f, 0.60f),
-    sunLux = 115_000f,
-    skyLux = 24_000f,
-    haze = colorOf(0.84f, 0.84f, 0.86f),
+    sunLux = 105_000f,
+    skyLux = 22_000f,
+    haze = colorOf(0.82f, 0.80f, 0.84f),
     hazeDensity = 0.0010f,
     hazeHeightFalloff = 0.024f,
     inScatteringSize = -1f,
@@ -983,9 +983,9 @@ private class CanyonRoute(
             val g = canyonMix(baseG, ICE_CYAN.g, flareMix)
             val b = canyonMix(baseB, ICE_CYAN.b, flareMix)
             val radiance = if (dark) {
-                5.60f + 4.00f * flare
+                6.80f + 4.80f * flare
             } else {
-                5.00f + 3.60f * flare
+                7.50f + 5.00f * flare
             }
             material.setParameter("opacity", alpha)
             material.setParameter("ledColor", r, g, b)
@@ -994,9 +994,9 @@ private class CanyonRoute(
     }
 
     private companion object {
-        val FRAME_ALBEDO = colorOf(0xFF5C6776.toInt()).toLinearSpace()
+        val FRAME_ALBEDO = colorOf(0xFF8A95A5.toInt()).toLinearSpace()
         val DAY_COBALT = colorOf(0xFF007FFF.toInt()).toLinearSpace()
-        val DAY_AZURE = colorOf(0xFF00C8FF.toInt()).toLinearSpace()
+        val DAY_AZURE = colorOf(0xFF00D8FF.toInt()).toLinearSpace()
         val DUSK_SAPPHIRE = colorOf(0xFF0EA5E9.toInt()).toLinearSpace()
         val DUSK_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
         val ICE_CYAN = colorOf(0xFFAEEBFF.toInt()).toLinearSpace()
