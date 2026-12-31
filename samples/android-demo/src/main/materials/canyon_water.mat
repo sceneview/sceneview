@@ -134,19 +134,20 @@ fragment {
         }
         material.postLightingColor = float4(reflColor * reflWeight, reflWeight);
 
-        // Sparkling golden searchlight reflections broken up by waves (zero flat painted oval).
+        // Sparkling golden searchlight reflections & subsurface scatter across waves at dusk.
         float3 glint = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
             highp float3 L = toFrag / max(dist, 1e-4);
             float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
-            float cone = smoothstep(0.84, 0.97, cosAng) + smoothstep(0.72, 0.92, cosAng) * 0.16;
-            float atten = cone / (1.0 + 0.036 * dist * dist);
+            float cone = smoothstep(0.76, 0.96, cosAng) + smoothstep(0.52, 0.88, cosAng) * 0.24;
+            float atten = cone / (1.0 + 0.012 * dist * dist);
             highp float3 H = safeNormalize(V - L);
-            float spec = pow(max(dot(N_world, H), 1e-4), 150.0) * 3.2;
-            float diff = max(dot(N_world, -L), 0.0) * 0.015;
-            glint = materialParams.headlightColor * materialParams.headlightStrength * atten * (spec + diff);
+            float spec = pow(max(dot(N_world, H), 1e-4), 130.0) * 3.6;
+            float rippleMod = 0.35 + 0.65 * smoothstep(0.015, 0.065, length(slope));
+            float diff = max(dot(N_world, -L), 0.0) * 0.055 * rippleMod;
+            glint = materialParams.headlightColor * materialParams.headlightStrength * atten * (spec + diff * float3(0.45, 0.85, 0.82));
         }
         material.emissive = float4(glint, 0.0);
     }

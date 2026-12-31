@@ -10,6 +10,7 @@ import io.github.sceneview.RenderQuality
 import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.demo.DemoQuality
 import io.github.sceneview.demo.demos.internal.CANYON_ARCH_VERTEX_COUNT
+import io.github.sceneview.demo.demos.internal.CANYON_BOULDER_VERTEX_COUNT
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_GRID_COLUMNS
 import io.github.sceneview.demo.demos.internal.CANYON_ROCK_STATIONS
@@ -266,7 +267,7 @@ class CanyonFlightTest {
             }
         }
         val boulderVerts = set.rock.vertices.drop(gridVerts + archVerts)
-        val boulderVertCount = 42
+        val boulderVertCount = CANYON_BOULDER_VERTEX_COUNT
         val boulderCount = boulderVerts.size / boulderVertCount
         assertTrue("only $boulderCount fractured boulders survived", boulderCount >= 20)
         for (boulder in boulderVerts.chunked(boulderVertCount)) {

@@ -136,36 +136,37 @@ fragment {
 
         prepareMaterial(material);
 
-        // Micro-stone mineral albedo + cavity bite make every boulder and wall tactile, never smooth plastic.
-        float grainContrast = mix(0.84, 1.12, fineSample.a) * mix(0.68, 1.08, detailCavity);
+        // Micro-stone mineral albedo + cavity bite make every boulder and wall tactile even in shade.
+        float stoneTint = 1.0 + (macroSample.a - 0.5) * 0.26 + (fineSample.a - 0.5) * (0.24 * nearFade);
+        float grainContrast = stoneTint * mix(0.66, 1.10, detailCavity);
         material.baseColor = float4(rockAlbedo * grainContrast, 1.0);
         material.metallic = 0.0;
         material.roughness = rockRough;
         material.reflectance = reflectance;
-        material.ambientOcclusion = clamp(vertexAO * mix(0.45, 1.0, detailCavity), 0.12, 1.0);
+        material.ambientOcclusion = clamp(vertexAO * mix(0.42, 1.0, detailCavity), 0.12, 1.0);
 
         // Radiant warm copper canyon-wall indirect bounce inside the narrow gorge.
         float inGorge = 1.0 - smoothstep(2.0, 12.5, p.y);
         float bounceDir = 0.45 + 0.55 * clamp(-N_world.y * 0.5 + 0.5, 0.0, 1.0);
         float3 bounce = materialParams.bounceTint * (inGorge * bounceDir * materialParams.daylight * vertexAO * 0.14);
 
-        // Dusk searchlight illuminating both sunlit copper sandstone walls along the drone's path.
+        // Wide amber drone searchlight illuminating canyon walls, arches, and boulders in relief at dusk.
         float3 searchlight = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
             highp float3 L = toFrag / max(dist, 1e-4);
             float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
-            float tight = smoothstep(0.82, 0.97, cosAng);
-            float spill = smoothstep(0.58, 0.90, cosAng) * 0.45;
+            float tight = smoothstep(0.76, 0.96, cosAng);
+            float spill = smoothstep(0.42, 0.88, cosAng) * 0.52;
             float cone = max(tight, spill);
-            float atten = cone / (1.0 + 0.014 * dist * dist);
+            float atten = cone / (1.0 + 0.005 * dist * dist);
             float NoL = max(dot(N_world, -L), 0.0);
             highp float3 V = safeNormalize(camPos - p);
             highp float3 H = safeNormalize(V - L);
-            float spec = pow(max(dot(N_world, H), 1e-4), mix(20.0, 96.0, wetness)) * mix(0.06, 0.55, wetness);
+            float spec = pow(max(dot(N_world, H), 1e-4), mix(18.0, 90.0, wetness)) * mix(0.08, 0.58, wetness);
             searchlight = materialParams.headlightColor * materialParams.headlightStrength * atten *
-                (rockAlbedo * NoL * 1.55 + float3(spec));
+                (rockAlbedo * NoL * 1.65 + float3(spec));
         }
 
         material.emissive = float4(bounce + searchlight, 0.0);

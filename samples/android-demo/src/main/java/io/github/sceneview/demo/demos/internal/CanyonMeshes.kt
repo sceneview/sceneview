@@ -71,23 +71,24 @@ internal fun buildCanyonSet(
     )
 }
 
-private const val STATIONS = 420
-private const val BANK_COLUMNS = 26
+private const val STATIONS = 384
+private const val BANK_COLUMNS = 24
 private const val RIVERBED_COLUMNS = 10
 private const val WATER_COLUMNS = 12
 private const val STRATA_REPEATS = 18f
-internal const val CANYON_STRATA_METRES = 36f
+internal const val CANYON_STRATA_METRES = 40f
 internal const val CANYON_ROCK_STATIONS = STATIONS
 internal const val CANYON_ARCH_SIDES = 22
 internal const val CANYON_ARCH_SPANS = 36
 internal const val CANYON_ARCH_VERTEX_COUNT = (CANYON_ARCH_SIDES + 1) * (CANYON_ARCH_SPANS + 1)
+internal const val CANYON_BOULDER_VERTEX_COUNT = 162
 private const val WATER_REPEATS = 26f
 
 // Radial span past each shoreline contour (0.0m at waterline up to distant monument rims at 48m).
 private val bankDepthSteps = listOf(
-    0.00f, 0.14f, 0.30f, 0.48f, 0.68f, 0.90f, 1.15f, 1.44f, 1.76f, 2.12f,
-    2.52f, 2.98f, 3.50f, 4.10f, 4.82f, 5.70f, 6.80f, 8.20f, 9.90f, 12.0f,
-    14.6f, 17.8f, 22.0f, 28.0f, 36.0f, 48.0f,
+    0.00f, 0.16f, 0.34f, 0.56f, 0.80f, 1.08f, 1.40f, 1.76f, 2.16f, 2.60f,
+    3.12f, 3.72f, 4.44f, 5.30f, 6.40f, 7.80f, 9.50f, 11.5f, 14.0f, 17.5f,
+    22.0f, 28.0f, 36.0f, 48.0f,
 )
 
 internal val CANYON_ROCK_GRID_COLUMNS: Int get() = BANK_COLUMNS
@@ -321,9 +322,9 @@ private fun addWaterlineBoulders(
     val random = Random(29)
     val flightSamples = List(140) { flight.positionAt(flight.durationSeconds * it / 140f) }
     val gateCenters = canyonGatePoses(flight).map { it.center }
-    repeat(104) { idx ->
+    repeat(68) { idx ->
         checkCancelled()
-        val angle = (idx + 0.15f + 0.7f * random.nextFloat()) * 2f * PI.toFloat() / 104f
+        val angle = (idx + 0.15f + 0.7f * random.nextFloat()) * 2f * PI.toFloat() / 68f
         val side = if (idx % 2 == 0) 1f else -1f
         val shore = findShoreOffset(terrain, angle, side)
         val barBias = terrain.pointBarFactor(angle, side)
@@ -365,7 +366,8 @@ private fun addFracturedBoulder(
     vertices: MutableList<Geometry.Vertex>,
     indices: MutableList<Int>,
 ) {
-    // Build 1-subdivided icosphere (42 vertices, 80 triangles) and chisel planar sandstone faces.
+    // Build 2-subdivided icosphere (162 vertices, 320 triangles) so foreground boulders read
+    // as rugged, naturally fractured sandstone blocks rather than coarse octagonal polygons.
     val t = 1.618034f
     val baseDirs = mutableListOf(
         normalize(Position(-1f, t, 0f)), normalize(Position(1f, t, 0f)),
@@ -375,45 +377,50 @@ private fun addFracturedBoulder(
         normalize(Position(t, 0f, -1f)), normalize(Position(t, 0f, 1f)),
         normalize(Position(-t, 0f, -1f)), normalize(Position(-t, 0f, 1f)),
     )
-    val coarseFaces = intArrayOf(
+    var faces = mutableListOf(
         0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
         1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
         3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
         4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
     )
-    val midpointCache = HashMap<Long, Int>()
-    fun midpoint(a: Int, b: Int): Int {
-        val lo = minOf(a, b).toLong()
-        val hi = maxOf(a, b).toLong()
-        val key = (lo shl 16) or hi
-        return midpointCache.getOrPut(key) {
-            val idx = baseDirs.size
-            baseDirs.add(normalize(baseDirs[a] + baseDirs[b]))
-            idx
+    repeat(2) {
+        val midpointCache = HashMap<Long, Int>()
+        fun midpoint(a: Int, b: Int): Int {
+            val lo = minOf(a, b).toLong()
+            val hi = maxOf(a, b).toLong()
+            val key = (lo shl 16) or hi
+            return midpointCache.getOrPut(key) {
+                val idx = baseDirs.size
+                baseDirs.add(normalize(baseDirs[a] + baseDirs[b]))
+                idx
+            }
         }
+        val nextFaces = ArrayList<Int>(faces.size * 4)
+        for (f in faces.indices step 3) {
+            val v0 = faces[f]
+            val v1 = faces[f + 1]
+            val v2 = faces[f + 2]
+            val a = midpoint(v0, v1)
+            val b = midpoint(v1, v2)
+            val c = midpoint(v2, v0)
+            nextFaces.add(v0); nextFaces.add(a); nextFaces.add(c)
+            nextFaces.add(v1); nextFaces.add(b); nextFaces.add(a)
+            nextFaces.add(v2); nextFaces.add(c); nextFaces.add(b)
+            nextFaces.add(a); nextFaces.add(b); nextFaces.add(c)
+        }
+        faces = nextFaces
     }
-    val subFaces = ArrayList<Int>(240)
-    for (f in coarseFaces.indices step 3) {
-        val v0 = coarseFaces[f]
-        val v1 = coarseFaces[f + 1]
-        val v2 = coarseFaces[f + 2]
-        val a = midpoint(v0, v1)
-        val b = midpoint(v1, v2)
-        val c = midpoint(v2, v0)
-        subFaces.add(v0); subFaces.add(a); subFaces.add(c)
-        subFaces.add(v1); subFaces.add(b); subFaces.add(a)
-        subFaces.add(v2); subFaces.add(c); subFaces.add(b)
-        subFaces.add(a); subFaces.add(b); subFaces.add(c)
-    }
+    val subFaces = faces
 
-    // Two cleavage planes give boulders real angular sandstone slab faces instead of smooth lumps.
+    // Two cleavage planes plus ridged crags carve rugged sandstone blocks without smooth polygons.
     val cutA = normalize(Position(cos(alongAngle + seed * 0.7f), 0.75f, sin(alongAngle + seed * 0.7f)))
     val cutB = normalize(Position(-sin(alongAngle), 0.35f, cos(alongAngle)))
     val worldPositions = Array(baseDirs.size) { i ->
         val dir = baseDirs[i]
-        val planeA = max(0f, abs(dot(dir, cutA)) - 0.55f) * 0.42f
-        val planeB = max(0f, abs(dot(dir, cutB)) - 0.60f) * 0.35f
-        val crag = (1f + 0.22f * canyonNoise(dir.x * 2.5f + i * 0.1f, dir.y * 3.1f + dir.z * 2.3f, seed)) *
+        val planeA = max(0f, abs(dot(dir, cutA)) - 0.52f) * 0.44f
+        val planeB = max(0f, abs(dot(dir, cutB)) - 0.56f) * 0.36f
+        val ridge = 1f - abs(canyonNoise(dir.x * 3.4f + seed * 0.3f, dir.y * 4.2f - dir.z * 3.1f, seed + 17))
+        val crag = (0.86f + 0.28f * ridge + 0.16f * canyonNoise(dir.x * 6.5f, dir.z * 6.5f + dir.y * 5f, seed + 53)) *
             (1f - planeA - planeB)
         val raw = center + Position(dir.x * rx * crag, dir.y * ry * crag, dir.z * rz * crag)
         // Never dip below y = 0 so planar mirror clipping stays 100% clean.
