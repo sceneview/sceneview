@@ -165,6 +165,27 @@
 .vt-armv-qr{display:flex;flex-wrap:wrap;gap:var(--space-16);align-items:center;padding-top:var(--space-12);border-top:1px solid var(--hairline);}
 
 .vt-tools-nav{display:flex;flex-wrap:wrap;gap:var(--space-8);margin-top:var(--space-12);}
+.vt-android{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--space-32);}
+.vt-android-steps,.vt-android-code{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-16);}
+.vt-android :is(h2,h3,p,ol){margin:0;}
+.vt-android h2{font:var(--web-title);letter-spacing:var(--web-title-tracking);}
+.vt-android h3{font:var(--web-headline);}
+.vt-android ol{display:grid;gap:var(--space-16);padding-inline-start:var(--space-24);}
+.vt-android-kicker,.vt-android li::marker{font:var(--web-small);font-weight:600;color:var(--primary);}
+.vt-android li{padding-inline-start:var(--space-4);}
+.vt-android .note{color:var(--text-dim);}
+.vt-android-sample{display:flex;align-items:center;gap:var(--space-12);border-top:1px solid var(--hairline);padding-top:var(--space-16);}
+.vt-android-sample p+p{margin-top:var(--space-8);}
+.vt-android :is(.code-block,pre){min-width:0;}
+.vt-android pre{padding:var(--space-12) var(--space-16);}
+.vt-android .code-bar{flex-wrap:wrap;gap:var(--space-8);}
+.vt-android :is(p,li) code{overflow-wrap:anywhere;}
+@media (min-width: 860px) {
+  .vt-android{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);}
+}
+@media (max-width: 859px) {
+  #android-qr,#android-qr-label{display:none;}
+}
 .vt-faq-grid{display:grid;gap:var(--space-12);margin-top:var(--space-16);}
 .vt-faq-grid details{padding:var(--space-16) var(--space-24);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--surface);}
 .vt-faq-grid summary{font-weight:600;cursor:pointer;}

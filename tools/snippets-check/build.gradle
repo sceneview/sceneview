@@ -79,6 +79,7 @@ tasks.register('generateDocSnippets', Exec) {
         rootProject.fileTree('docs/docs') { include '**/*.md' },
         rootProject.fileTree('samples/recipes') { include '*.md' },
         "$rootDir/samples/README.md",
+        "$rootDir/website-static/claude-3d-builds/index.html",
         "$rootDir/agents/sceneview/SKILL.md",
         "$rootDir/agents/sceneview/references/cheatsheet.md",
         "$rootDir/agents/sceneview/references/migration.md",
