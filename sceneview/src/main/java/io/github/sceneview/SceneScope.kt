@@ -13,7 +13,6 @@ import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
@@ -253,8 +252,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A node that renders a 3D model loaded from a GLB, glTF, STL, OBJ, PLY or 3MF file.
      *
-     * If this scene is on screen and its [modelLoader] is still uploading the model's textures,
-     * the node and its children join the scene after the upload or 10 seconds without progress.
+     * An instance attaches immediately, even while textures load. To keep the previous model
+     * visible during a swap, use [rememberModelInstance] or the file path overload.
      *
      * Typically used in combination with [rememberModelInstance] to load a model asynchronously:
      * ```kotlin
@@ -480,7 +479,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop].
      * Change [animationSpeed] to pause or reverse it. Set `autoAnimate = false` to start with no clip.
      *
-     * In a scene already on screen, the model and its children wait for the model's textures.
+     * If a model is already visible when loading starts, the new model waits for textures.
      * After 10 seconds without upload progress, the model appears with the textures it has.
      *
      * [onState] reports each request (see [AssetLoadState]). A canceled load has no final
@@ -2846,14 +2845,15 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     // ── Internal lifecycle helper ─────────────────────────────────────────────────────────────────
 
-    /** Shared by ModelNode and automatic AR placement, including the model's children. */
+    /** A model has the same lifetime and attachment rules as any other node. */
     @Composable
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     fun ModelNodeLifecycle(
         node: ModelNodeImpl,
         content: (@Composable ModelScope.() -> Unit)?
     ) {
-        if (attachWhenReady(node) && content != null) ModelScope(node, this).content()
+        NodeLifecycle(node, null)
+        if (content != null) ModelScope(node, this).content()
     }
 
     /**
@@ -2878,33 +2878,24 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         node: NodeImpl,
         content: (@Composable NodeScope.() -> Unit)?
     ) {
-        if (attachWhenReady(node) && content != null) NodeScope(parentNode = node, scope = this).content()
-    }
-
-    @Composable
-    private fun attachWhenReady(node: NodeImpl): Boolean {
         // Effects dispose in reverse order. Detach from the current manager before destroying
-        // the node. Own it even if the composition leaves while its textures are pending.
+        // the node, and keep the node alive when only the manager changes. releaseOnExit also
+        // covers a composition abandoned before the attachment effect runs.
         node.releaseOnExit { it.destroy() }
-        // An instance can come straight from createModelInstance or loadModelInstance. Neither
-        // waits for texture uploads. Keep the whole subtree out of a running scene until ready.
-        if (node is ModelNodeImpl) {
-            val ready = remember(node, modelLoader) {
-                if (modelLoader.needsTexturesForDisplay(node.model)) mutableStateOf(false) else null
-            }
-            if (ready != null && !ready.value) {
-                LaunchedEffect(node, modelLoader) {
-                    ready.value = modelLoader.awaitTextures(node.model)
-                }
-                return false
-            }
-            if (node.isModelDestroyed) return false
-        }
         DisposableEffect(node, container, nodeRemover) {
             if (!node.isDestroyed) attach(node)
             onDispose { detach(node) }
         }
-        return true
+        if (node is ModelNodeImpl) {
+            val gate = LocalFrameRateGate.current
+            DisposableEffect(node, modelLoader, gate) {
+                modelLoader.attachedModels[node] = gate
+                onDispose { modelLoader.attachedModels.remove(node) }
+            }
+        }
+        if (content != null) {
+            NodeScope(parentNode = node, scope = this).content()
+        }
     }
 }
 

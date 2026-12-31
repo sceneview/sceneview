@@ -138,23 +138,108 @@ class PathNodeTest {
     }
 
     @Test
-    fun `a model added under an existing parent enters with its textures`() {
+    fun `a running empty scene shows the first path before textures finish`() {
         textures.progress = 0f
-        val instance = instance()
-        var place by mutableStateOf(false)
-        withRunningScene({ Node { if (place) ModelNode(instance) } }) { host ->
-            val parent = scene._nodes.single()
-            place = true
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            ModelNode("https://example.invalid/first.gltf", onState = { events += it })
+        }) { host ->
+            host.settleUntil { events.size == 2 || textures.updates > 0 }
             host.frame()
-            assertTrue("The model joined the scene before its first texture", parent.childNodes.isEmpty())
+            assertSame(AssetLoadState.Available, events.last())
+            assertSame(textures.latest, (scene._nodes.single() as ModelNode).model)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `a model in another view using the same loader cannot delay the first path`() {
+        val existing = instance()
+        val left = FrameRateGate()
+        val right = FrameRateGate()
+        repeat(2) {
+            left.didRender(1_000_000_000L + it)
+            right.didRender(1_000_000_000L + it)
+        }
+        var start by mutableStateOf(false)
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            CompositionLocalProvider(LocalFrameRateGate provides left) { ModelNode(existing) }
+            CompositionLocalProvider(LocalFrameRateGate provides right) {
+                if (start) ModelNode("https://example.invalid/right.gltf", onState = { events += it })
+            }
+        }) { host ->
+            assertTrue(scene.modelLoader.hasVisibleModel(left))
             textures.progress = 0.5f
-            testScheduler.advanceTimeBy(32)
+            start = true
             host.frame()
-            assertTrue("A partly textured model would be drawn", parent.childNodes.isEmpty())
-            textures.progress = 1f
-            testScheduler.advanceTimeBy(32)
+            host.settleUntil { events.size == 2 }
             host.frame()
-            assertSame(instance, (parent.childNodes.single() as ModelNode).modelInstance)
+            assertSame(AssetLoadState.Available, events.last())
+            assertEquals(2, scene._nodes.size)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `another model appearing during the read cannot delay the first request`() {
+        val other = instance()
+        val response = CompletableDeferred<ByteArray>()
+        val events = mutableListOf<AssetLoadState>()
+        var start by mutableStateOf(false)
+        var showOther by mutableStateOf(false)
+        withRunningScene({
+            if (start) ModelNode("https://example.invalid/slow.gltf", onState = { events += it })
+            if (showOther) ModelNode(other)
+        }) { host ->
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> response.await() }
+            start = true
+            host.frame()
+            assertEquals(listOf(AssetLoadState.Loading), events)
+            showOther = true
+            host.frame()
+            assertTrue(scene.modelLoader.hasVisibleModel(null))
+            textures.progress = 0.5f
+            response.complete(gltf)
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertEquals(2, scene._nodes.size)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `a direct instance swap attaches the replacement in the same frame`() {
+        var selected by mutableStateOf(instance())
+        withRunningScene({ ModelNode(selected) }) { host ->
+            val first = scene._nodes.single()
+            textures.progress = 0.5f
+            selected = instance()
+            host.frame()
+            assertTrue(first.isDestroyed)
+            assertSame(selected, (scene._nodes.single() as ModelNode).modelInstance)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `automatic placement attaches the model alongside its footprint during upload`() {
+        textures.progress = 0f
+        val model = ModelNode(instance())
+        // Same sibling layout as PlacedModelContent. Stand in for the shadow and ring
+        // with plain nodes so this exercises attachment without ARCore or a GPU.
+        withRunningScene({
+            Node {
+                ModelNodeLifecycle(model, null)
+                Node()
+                Node()
+            }
+        }) {
+            val children = scene._nodes.single().childNodes
+            assertEquals(3, children.size)
+            assertTrue(model in children)
+            assertTrue(scene.modelLoader.isLoading)
         }
     }
 
@@ -218,17 +303,19 @@ class PathNodeTest {
     }
 
     @Test
-    fun `removing a pending instance releases its node and never attaches it or its children`() {
+    fun `removing an uploading instance releases its node and children but keeps the asset`() {
         textures.progress = 0f
         val instance = instance()
         lateinit var pending: ModelNode
         withRunningScene({
             if (visible) ModelNode(instance, apply = { pending = this }) {
-                error("Children must wait for the model")
+                Node()
             }
         }) { host ->
+            val child = pending.childNodes.single()
             visible = false
             host.frame()
+            assertTrue(child.isDestroyed)
             assertTrue(pending.isDestroyed)
             assertTrue(scene.modelLoader.holds(instance.asset))
             textures.progress = 1f
@@ -240,12 +327,18 @@ class PathNodeTest {
 
     @Test
     fun `a canceled path releases the upload without announcing it`() {
-        textures.progress = 0.5f
+        val existing = instance()
+        var start by mutableStateOf(false)
         val events = mutableListOf<AssetLoadState>()
         withRunningScene({
-            if (visible) ModelNode("https://example.invalid/cancel.gltf", onState = { events += it })
+            ModelNode(existing)
+            if (start && visible) ModelNode("https://example.invalid/cancel.gltf", onState = { events += it })
         }) { host ->
-            host.settleUntil { textures.updates > 0 || events.size > 1 }
+            textures.updates = 0
+            textures.progress = 0.5f
+            start = true
+            host.frame()
+            host.settleUntil { textures.latest !== existing.asset && textures.updates > 0 || events.size > 1 }
             val model = checkNotNull(textures.latest)
             assertTrue(scene.modelLoader.holds(model))
             visible = false
@@ -258,18 +351,24 @@ class PathNodeTest {
 
     @Test
     fun `a texture stall ends the wait only once across path loading and attachment`() {
-        textures.progress = 0.5f
+        val existing = instance()
+        var start by mutableStateOf(false)
         val events = mutableListOf<AssetLoadState>()
         withRunningScene({
-            ModelNode("https://example.invalid/stall.gltf", onState = { events += it })
+            ModelNode(existing)
+            if (start) ModelNode("https://example.invalid/stall.gltf", onState = { events += it })
         }) { host ->
-            host.settleUntil { textures.updates > 0 || events.size > 1 }
+            textures.updates = 0
+            textures.progress = 0.5f
+            start = true
+            host.frame()
+            host.settleUntil { textures.latest !== existing.asset && textures.updates > 0 || events.size > 1 }
             assertEquals(listOf(AssetLoadState.Loading), events)
             ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
             testScheduler.advanceTimeBy(32)
             host.frame()
             assertSame(AssetLoadState.Available, events.last())
-            assertSame(textures.latest, (scene._nodes.single() as ModelNode).model)
+            assertSame(textures.latest, (scene._nodes.last() as ModelNode).model)
         }
     }
 

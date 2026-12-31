@@ -113,15 +113,14 @@ class ModelLoadStateComposeTest {
                     camera.destroy()
                 }
             }
-            if (place) {
-                val instance = remember(loader) { loader.createModelInstance("webp_quad.glb") }
-                scope.ModelNode(instance)
-            }
+            val existing = remember(loader) { loader.createModelInstance("unit_cube_1m.glb") }
+            scope.ModelNode(existing)
+            if (place) scope.ModelNode("webp_quad.glb")
         }
         compose.runOnIdle { place = true }
-        compose.waitUntil(30_000) { nodes.isNotEmpty() }
+        compose.waitUntil(30_000) { nodes.size == 2 }
         compose.runOnIdle {
-            val entities = (nodes.single() as ModelNodeImpl).modelInstance.entities
+            val entities = (nodes.last() as ModelNodeImpl).modelInstance.entities
             harness.scene.addEntities(entities)
             try {
                 // capturePixels submits the first draw. No warm-up draw or extra updateLoad:

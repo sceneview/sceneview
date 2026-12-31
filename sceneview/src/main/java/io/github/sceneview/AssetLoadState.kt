@@ -27,7 +27,7 @@ abstract class AssetLoadState private constructor() {
     /** The first file or a replacement was requested. */
     data object Loading : AssetLoadState()
 
-    /** The node can use the asset. A scene opening for the first time can still be loading
+    /** The node can use the asset. The first model can still be loading
      * textures. AR may still be scanning. */
     data object Available : AssetLoadState()
 
@@ -80,25 +80,29 @@ fun rememberModelForNode(
     onState: ((AssetLoadState) -> Unit)?,
     unit: ModelUnit? = null,
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) },
-): ModelInstance? = rememberRetainedResource(
-    owner = modelLoader,
-    fileLocation,
-    unit,
-    release = { modelLoader.destroyModel(it.model) },
-    onState = onState,
-) { onFailure ->
-    loadOrNull("rememberModelInstance", fileLocation, onFailure = onFailure) {
-        val instance = modelLoader.loadModelInstanceForNode(fileLocation, unit, resourceResolver, onFailure)
-            ?: return@loadOrNull null
-        // Keep the previous model until this one can replace it. A canceled wait still owns
-        // the new model here, before rememberRetainedResource has received anything to release.
-        if (modelLoader.needsTexturesForDisplay(instance.model)) {
-            destroyOnFailure(instance.model, modelLoader::destroyModel) {
-                check(modelLoader.awaitTextures(instance.model, fileLocation)) {
-                    "The model was destroyed while its textures loaded"
+): ModelInstance? {
+    val gate = LocalFrameRateGate.current
+    return rememberRetainedResource(
+        owner = modelLoader,
+        fileLocation,
+        unit,
+        release = { modelLoader.destroyModel(it.model) },
+        onState = onState,
+    ) { onFailure ->
+        loadOrNull("rememberModelInstance", fileLocation, onFailure = onFailure) {
+            val waitForTextures = modelLoader.hasVisibleModel(gate)
+            val instance = modelLoader.loadModelInstanceForNode(fileLocation, unit, resourceResolver, onFailure)
+                ?: return@loadOrNull null
+            // Keep the previous model until this one can replace it. A canceled wait still owns
+            // the new model here, before rememberRetainedResource has received anything to release.
+            if (waitForTextures) {
+                destroyOnFailure(instance.model, modelLoader::destroyModel) {
+                    check(modelLoader.awaitTextures(instance.model, fileLocation)) {
+                        "The model was destroyed while its textures loaded"
+                    }
                 }
             }
+            instance
         }
-        instance
     }
 }

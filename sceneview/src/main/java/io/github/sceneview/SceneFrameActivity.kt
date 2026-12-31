@@ -33,7 +33,7 @@ class SceneFrameActivity {
     fun clear() = tracker.setRoots(emptyList())
 }
 
-internal val LocalFrameRateGate = staticCompositionLocalOf<FrameRateGate> { error("No scene") }
+internal val LocalFrameRateGate = staticCompositionLocalOf<FrameRateGate?> { null }
 internal val LocalSceneFrameActivity = staticCompositionLocalOf<SceneFrameActivity> { error("No scene") }
 
 /** The same presentation and node sources for 3D, AR and nested node scopes. */

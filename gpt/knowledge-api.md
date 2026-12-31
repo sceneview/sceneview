@@ -137,7 +137,7 @@ fun ModelViewerScreen() {
 
 From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
 report `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `Failed` on Main.
-`Available` means the node can use the file. A scene opening for the first time may still be
+`Available` means the node can use the file. The first model may still be
 decoding textures. AR placement may still be pending. Use `is AssetLoadState.Failed` and read
 `error` for the cause. Include `else` in a `when` expression for future states. A canceled request has no final event.
 Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
@@ -5632,7 +5632,9 @@ fun rememberModelInstance(
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 ```
-All three overloads return `null` until the first success and log failures. When a scene using this loader is already on screen, `rememberModelInstance` waits for the model's textures before returning it. The same applies to a `ModelNode` added by path or instance in 3D or AR. After 10 seconds without upload progress, the model appears with the textures it has. A scene opening for the first time can still show textures as they load.
+All three overloads return `null` until the first success and log failures. The first model can appear while its textures load, even if the scene has already drawn empty frames. If a running 3D or AR scene already shows a model when loading starts, `ModelNode(path)` and `rememberModelInstance` wait for textures. Outside a scene, `rememberModelInstance` checks the views that share its loader. Changing the path keeps the previous model visible. Android `SceneViewer` also keeps the previous model when you change `ModelSource`. After 10 seconds without upload progress, the new model appears with the textures it has.
+
+`ModelNode(instance)` attaches immediately. If you supply the instance yourself, its textures may still be loading. Use `ModelLoader.awaitModelInstance` before swapping instances to wait for textures.
 
 **Changing the model.** Pass the selected path to one `rememberModelInstance(modelLoader, selectedPath)` call. Keep the scene, camera and loader in composition. A `key(selectedPath)` around the call would dispose the model at the tap. The last successful instance stays visible during a load and after a failure, even across asset and URL changes. Frame the returned instance using its own bounds. For per-pick progress, errors and retry, see the Android demo's [ModelSwitch.kt](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt). It keeps the requested path separate from the model being drawn and waits for textures.
 

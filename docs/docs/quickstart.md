@@ -302,10 +302,12 @@ From 4.88, a node draws nothing until its first model loads. Change the path at 
 For a loading indicator or a retry button, pass `onState` by name to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`.
 
 - `Loading` starts each request.
-- `Available` means the node can use the file. A scene opening for the first time may still be decoding textures. AR may still be looking for a surface.
+- `Available` means the node can use the file. The first model may still be decoding textures. AR may still be looking for a surface.
 - `is AssetLoadState.Failed` gives you the cause in `error`. Use it to choose a message. The raw exception can contain a private URL. The loader also logs a summary.
 
-In a 3D or AR scene already on screen, a new `ModelNode` waits for its textures. When you change the path, the previous model stays visible during the upload. After 10 seconds without progress, the new model appears with the textures it has.
+The first model can appear while its textures load, even if the scene has already drawn empty frames. If a running 3D or AR scene already shows a model when loading starts, `ModelNode(path)` and `rememberModelInstance` wait for textures. Outside a scene, `rememberModelInstance` checks the views that share its loader. Changing the path keeps the previous model visible. Android `SceneViewer` also keeps the previous model when you change `ModelSource`. After 10 seconds without upload progress, the new model appears with the textures it has.
+
+`ModelNode(instance)` attaches immediately. If you supply the instance yourself, its textures may still be loading. Use `ModelLoader.awaitModelInstance` before swapping instances to wait for textures.
 
 A canceled request sends no final event. Clear an indicator held by your screen when removing the node. Include `else` in a `when` expression for future states. See the [viewer with retry](recipes/model-viewer.md).
 

@@ -1,11 +1,13 @@
 package io.github.sceneview.compose
 
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -35,6 +37,7 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -128,7 +131,7 @@ public actual fun SceneViewer(
  * producer in the composition's context — which on Android is the main thread — so any
  * blocking read left in this block blocks the frame that started it.
  *
- * The instance is destroyed when the source changes or the composable leaves —
+ * The instance is destroyed when its replacement is published or the composable leaves —
  * `produceState` alone would cancel the producer but never free the GPU-side model,
  * which is the leak described in #2459.
  */
@@ -148,25 +151,7 @@ private fun rememberModelInstance(
         key1 = modelLoader,
         key2 = model,
     ) {
-        value = when (model) {
-            is ModelSource.Asset -> modelLoader.loadViewerAsset(model) { currentOnError?.invoke(it) }
-
-            is ModelSource.Bytes -> runCatching {
-                modelLoader.createModelInstance(ByteBuffer.wrap(model.bytes))
-            }.orReport(model.loadDescription(), currentOnError)
-
-            is ModelSource.Url -> {
-                // `runCatching` outside the IO block, so `onError` runs on the main thread.
-                val bytes = runCatching {
-                    withContext(Dispatchers.IO) { fetchModelBytes(model.url) }
-                }.orReport(model.loadDescription(), currentOnError)
-                bytes?.let {
-                    runCatching {
-                        modelLoader.createModelInstance(ByteBuffer.wrap(it))
-                    }.orReport("parsing the model downloaded from ${model.url}", currentOnError)
-                }
-            }
-        }
+        loadViewerSource(modelLoader, model) { currentOnError?.invoke(it) }
     }.value
 
     // Frees the previous instance on a source swap and on leave-composition. Registered
@@ -177,6 +162,58 @@ private fun rememberModelInstance(
     }
 
     return instance
+}
+
+/** Publish only after a replacement can take over from the displayed instance. */
+internal suspend fun MutableState<ModelInstance?>.loadViewerSource(
+    modelLoader: ModelLoader,
+    model: ModelSource,
+    onError: (SceneViewerError) -> Unit,
+) {
+    val replacing = value != null
+    val next = when (model) {
+        is ModelSource.Asset -> modelLoader.loadViewerAsset(model, onError)
+
+        is ModelSource.Bytes -> runCatching {
+            modelLoader.createModelInstance(ByteBuffer.wrap(model.bytes))
+        }.orReport(model.loadDescription(), onError)
+
+        is ModelSource.Url -> {
+            // `runCatching` outside the IO block, so `onError` runs on the main thread.
+            val bytes = runCatching {
+                withContext(Dispatchers.IO) { fetchModelBytes(model.url) }
+            }.orReport(model.loadDescription(), onError)
+            bytes?.let {
+                runCatching {
+                    modelLoader.createModelInstance(ByteBuffer.wrap(it))
+                }.orReport("parsing the model downloaded from ${model.url}", onError)
+            }
+        }
+    } ?: return
+    runCatching {
+        if (replacing) modelLoader.waitForViewerTextures()
+        check(!next.isDestroyed)
+        value = next
+    }.onFailure {
+        // The disposal effect owns only published instances.
+        modelLoader.destroyModel(next.model)
+    }.orReport(model.loadDescription(), onError)
+}
+
+/** The viewer owns its loader, so all outstanding textures belong to this swap. */
+private suspend fun ModelLoader.waitForViewerTextures() {
+    var last = progress
+    var since = SystemClock.uptimeMillis()
+    while (isLoading) {
+        updateLoad()
+        val current = progress
+        if (current >= 1f) break
+        if (current != last) {
+            last = current
+            since = SystemClock.uptimeMillis()
+        } else if (SystemClock.uptimeMillis() - since >= 10_000L) break
+        delay(16L)
+    }
 }
 
 /** Keep the usual first frame. Retry only a failed load to get [SceneViewerError.cause]. */

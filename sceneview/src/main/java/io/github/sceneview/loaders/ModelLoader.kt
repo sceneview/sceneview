@@ -20,6 +20,7 @@ import com.google.android.filament.gltfio.releaseSourceDataIfAlive
 import io.github.sceneview.Aabb
 import io.github.sceneview.BuildConfig
 import io.github.sceneview.EngineRenderInvalidators
+import io.github.sceneview.FrameRateGate
 import io.github.sceneview.FramingShape
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
@@ -43,6 +44,7 @@ import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.onScreenFor
 import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.traceScene
@@ -228,9 +230,6 @@ class ModelLoader(
     @Volatile
     private var asyncLoadStarted = false
 
-    // A model handed out after a texture stall must not wait another ten seconds at attachment.
-    private var texturesStalled = false
-
     // The model gltfio's ResourceLoader last began an async load for, i.e. the only one whose
     // textures can still be decoding (#3868). Every destroy path goes through `destroyModel`, which
     // cancels that load before freeing the model. Main thread only, like both callbacks.
@@ -241,10 +240,8 @@ class ModelLoader(
             // compressed buffers fail to decode (ResourceLoader.cpp, `loadResources`). Both return
             // before any texture is queued. A missing buffer still returns `true`, see
             // GltfBufferUris: that is why every load checks the buffers itself before beginning.
-            traceScene("SceneView.asyncBeginLoad") { resourceLoader.asyncBeginLoad(model) }.also { accepted ->
-                if (accepted) texturesStalled = false
-                readProgress()
-            }
+            traceScene("SceneView.asyncBeginLoad") { resourceLoader.asyncBeginLoad(model) }
+                .also { readProgress() }
         },
         restoreLoad = { previous ->
             // A refused begin left the native load pointing at the refused asset, while
@@ -1256,21 +1253,25 @@ class ModelLoader(
         }
     }
 
-    /**
-     * A new model can sample empty textures even when its shader programs are ready (#4363).
-     * Only wait if a view using this loader is on screen. Check once at handoff or attachment
-     * so a model that started drawing progressively never disappears during a recomposition.
-     */
+    // Main thread only. A view can submit many empty frames before its first file arrives.
+    internal val attachedModels = mutableMapOf<ModelNode, FrameRateGate?>()
+
     @MainThread
-    internal fun needsTexturesForDisplay(model: Model): Boolean =
-        asyncLoadStarted && asyncLoad.inFlight === model && lastProgress < 1f && !texturesStalled &&
-            EngineRenderInvalidators.views(engine).onScreenFor(this).isNotEmpty()
+    internal fun hasVisibleModel(gate: FrameRateGate?): Boolean {
+        // rememberModelInstance can also run outside the scene, with only the loader in scope.
+        if (gate != null && !gate.hasPresented) return false
+        if (gate == null && EngineRenderInvalidators.views(engine).onScreenFor(this).isEmpty()) return false
+        return attachedModels.any { (node, owner) ->
+            (gate == null || owner === gate) && owner?.hasPresented != false &&
+                !node.isDestroyed && !node.isModelDestroyed && node.isVisible
+        }
+    }
 
     /** Pump uploads even in a parked scene. Return false if the model went away while waiting. */
     @MainThread
     internal suspend fun awaitTextures(
         model: Model,
-        fileLocation: String? = null,
+        fileLocation: String,
         report: (Float) -> Unit = {},
     ): Boolean {
         val stall = ProgressStall(LOAD_SETTLE_STALL_MS, SystemClock::uptimeMillis)
@@ -1280,8 +1281,7 @@ class ModelLoader(
             report(textures)
             if (textures >= 1f) return true
             if (stall.stalled(textures)) {
-                if (asyncLoad.inFlight === model) texturesStalled = true
-                val path = fileLocation?.withoutQueryOrFragment() ?: "the model"
+                val path = fileLocation.withoutQueryOrFragment()
                 Log.w(TAG, "Textures stalled for $LOAD_SETTLE_STALL_MS ms. Returning $path as loaded")
                 return true
             }
