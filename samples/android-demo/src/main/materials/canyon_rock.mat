@@ -64,15 +64,15 @@ fragment {
         float camDist = length(camPos - p);
         float nearFade = 1.0 - smoothstep(10.0, 30.0, camDist);
 
-        // Two incommensurate metric scales give crisp rock grain and fracture depth from up close and afar.
-        highp float3 pMacro = p * 0.36;
+        // Two incommensurate metric scales keep large sandstone blocks & crisp fissures sharp across mip levels.
+        highp float3 pMacro = p * 0.22;
         float4 mX = texture(materialParams_detailTex, pMacro.zy);
         float4 mY = texture(materialParams_detailTex, pMacro.xz);
         float4 mZ = texture(materialParams_detailTex, pMacro.xy);
 
         highp float c = 0.7880; // cos(38 deg)
         highp float s = 0.6157; // sin(38 deg)
-        highp float3 pFine = p * 1.95;
+        highp float3 pFine = p * 0.78;
         float4 fx = texture(materialParams_detailTex, canyonRotate2D(pFine.zy + float2(0.37, 0.61), c, s));
         float4 fy = texture(materialParams_detailTex, canyonRotate2D(pFine.xz + float2(0.71, 0.29), c, s));
         float4 fz = texture(materialParams_detailTex, canyonRotate2D(pFine.xy + float2(0.19, 0.83), c, s));
@@ -80,20 +80,20 @@ fragment {
         float4 macroSample = mX * triW.x + mY * triW.y + mZ * triW.z;
         float4 fineSample = fx * triW.x + fy * triW.y + fz * triW.z;
 
-        float2 slopeX = (mX.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
-        float2 slopeY = (mY.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
-        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
+        float2 slopeX = (mX.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
+        float2 slopeY = (mY.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
+        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
 
         highp float3 worldPerturb =
             float3(0.0, slopeX.y, slopeX.x) * triW.x +
             float3(slopeY.x, 0.0, slopeY.y) * triW.y +
             float3(slopeZ.x, slopeZ.y, 0.0) * triW.z;
 
-        float detailCavity = macroSample.b * mix(1.0, 0.62 + 0.38 * fineSample.b, nearFade);
+        float detailCavity = clamp(mix(macroSample.b, macroSample.b * (0.45 + 0.55 * fineSample.b), nearFade), 0.04, 1.0);
         float rockRough = clamp(mix(macroSample.a, fineSample.a, 0.45 * nearFade), 0.58, 0.96);
 
         // Luminous stratified sandstone beds along elevation.
-        float strataV = clamp(getUV0().y + (macroSample.b - 0.5) * 0.018, 0.002, 0.998);
+        float strataV = clamp(getUV0().y + (macroSample.b - 0.5) * 0.020, 0.002, 0.998);
         float4 strataSample = texture(materialParams_strataTex, float2(getUV0().x, strataV));
         float3 rockAlbedo = strataSample.rgb;
 
@@ -102,7 +102,7 @@ fragment {
         float streakSignal = 0.5 + 0.5 * sin(p.x * 1.35 + p.z * 1.05 + macroSample.b * 3.8);
         float cliffVarnish = smoothstep(0.58, 0.94, 1.0 - abs(N_geom.y)) *
             smoothstep(0.58, 0.90, streakSignal) * smoothstep(1.0, 3.6, p.y);
-        rockAlbedo = mix(rockAlbedo, float3(0.20, 0.08, 0.05), cliffVarnish * 0.24);
+        rockAlbedo = mix(rockAlbedo, float3(0.24, 0.10, 0.06), cliffVarnish * 0.18);
 
         // Warm golden sand resting lightly on flat ledges without dulling cliff color.
         float ledgeDust = smoothstep(0.76, 0.96, N_geom.y) * smoothstep(0.65, 2.0, p.y);
@@ -134,39 +134,39 @@ fragment {
 
         prepareMaterial(material);
 
-        // Zero-centered mineral grain + crisp cavity etching keep sunlit and shaded rock sculptural.
-        float stoneTint = clamp(1.0 + (macroSample.a - 0.78) * 0.75 + (fineSample.a - 0.78) * (0.65 * nearFade), 0.72, 1.32);
-        float grainContrast = clamp(stoneTint * mix(0.56, 1.24, detailCavity), 0.42, 1.35);
+        // Etched dark rock cracks & fissures against bright sunlit Navajo stone (mean ~1.0).
+        float stoneTint = clamp(1.0 + (macroSample.a - 0.78) * 0.85 + (fineSample.a - 0.78) * (0.72 * nearFade), 0.70, 1.35);
+        float grainContrast = clamp(stoneTint * mix(0.46, 1.26, detailCavity), 0.36, 1.42);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
         material.roughness = rockRough;
         material.reflectance = reflectance;
-        material.ambientOcclusion = clamp(vertexAO * mix(0.55, 1.0, detailCavity), 0.22, 1.0);
+        material.ambientOcclusion = clamp(vertexAO * mix(0.52, 1.0, detailCavity), 0.20, 1.0);
 
-        // Albedo- & relief-modulated warm gorge bounce (keeps shadow rocks textured, never mud-black).
+        // Albedo- & relief-modulated warm gorge bounce (keeps shadow rocks textured & warm, never murky).
         float inGorge = 1.0 - smoothstep(2.0, 14.0, p.y);
-        float reliefShade = clamp(0.48 + 0.32 * N_world.y + 0.28 * length(worldPerturb), 0.22, 1.12);
+        float reliefShade = clamp(0.46 + 0.34 * N_world.y + 0.30 * length(worldPerturb), 0.20, 1.12);
         float bounceLum = mix(0.26, 1.0, materialParams.daylight);
         float3 bounce = texturedAlbedo * materialParams.bounceTint *
-            (inGorge * reliefShade * bounceLum * vertexAO * 0.34);
+            (inGorge * reliefShade * bounceLum * vertexAO * 0.38);
 
-        // Focused amber drone searchlight revealing canyon cliffs, arches, and boulders in relief at dusk.
+        // Balanced amber drone searchlight carving crisp rock fractures without near-field clipping.
         float3 searchlight = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
             highp float3 L = toFrag / max(dist, 1e-4);
             float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
-            float tight = smoothstep(0.84, 0.96, cosAng);
-            float spill = smoothstep(0.45, 0.90, cosAng) * 0.42;
+            float tight = smoothstep(0.80, 0.96, cosAng);
+            float spill = smoothstep(0.32, 0.88, cosAng) * 0.38;
             float cone = max(tight, spill);
-            float nearMask = smoothstep(1.0, 3.8, dist);
-            float atten = cone * mix(0.42, 1.0, nearMask) / (1.45 + 0.009 * dist * dist);
-            float NoL = clamp(dot(N_world, -L) * 0.88 + 0.12, 0.0, 1.0) * smoothstep(-0.45, 0.15, dot(N_geom, -L));
+            float nearMask = smoothstep(1.2, 4.5, dist);
+            float atten = cone * mix(0.28, 1.0, nearMask) / (2.8 + 0.015 * dist * dist);
+            float NoL = max(dot(N_world, -L), 0.0) * 0.90 + 0.10 * smoothstep(-0.20, 0.30, dot(N_geom, -L));
             highp float3 V = safeNormalize(camPos - p);
             highp float3 H = safeNormalize(V - L);
-            float spec = pow(max(dot(N_world, H), 1e-4), mix(24.0, 96.0, wetness)) * mix(0.09, 0.55, wetness);
+            float spec = pow(max(dot(N_world, H), 1e-4), mix(24.0, 96.0, wetness)) * mix(0.08, 0.48, wetness);
             searchlight = materialParams.headlightColor * materialParams.headlightStrength * atten *
                 (texturedAlbedo * NoL * 1.45 + float3(spec));
         }

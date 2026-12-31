@@ -155,20 +155,21 @@ def bake_strata() -> None:
     warp_fine = periodic_fbm_grid(w, h, 14.0, 44.0, 3, Vector((9.1, 2.7, 4.3)), tile_v=False)
     bed_v = np.clip(v + 0.009 * warp_macro + 0.0022 * warp_fine, 0.0, 1.0)
 
-    # Grand Navajo cliff formations: broad luminous terracotta & fiery copper cliffs with
-    # subtle warm ochre/crimson geological shifts (v = 1 -> 0 aligns uv.y = 0 with waterline).
+    # Grand Navajo cliff formations: luminous golden-hour Utah sandstone (rich amber-copper,
+    # sunlit apricot ledges, crimson ironstone clefts, ivory-gold rim cornices).
     # Keep alpha = 1.0 in bake_strata because TextureType.COLOR decodes with premultiplied alpha.
     stops = np.array([
-        [0.000, 128, 52, 28, 1.0],     # rich wet waterline ironstone
-        [0.065, 198, 84, 34, 1.0],     # warm copper shore bench
-        [0.180, 224, 98, 38, 1.0],     # broad fiery Navajo terracotta wall
-        [0.310, 236, 126, 56, 1.0],    # luminous burnt-apricot cliff face
-        [0.410, 192, 74, 32, 1.0],     # deeper sienna sedimentary bed
-        [0.520, 240, 166, 94, 1.0],    # warm sandstone marker ledge (high up rim)
-        [0.620, 212, 88, 36, 1.0],     # Wingate fiery orange bluff
-        [0.740, 232, 118, 52, 1.0],    # sunlit golden-ochre upper cliff
-        [0.860, 222, 110, 50, 1.0],    # weathered canyon rimrock
-        [1.000, 242, 174, 108, 1.0],   # bright mesa plateau caprock
+        [0.000, 146, 74, 42, 1.0],     # wet shoreline warm ironstone
+        [0.055, 206, 114, 64, 1.0],    # sunlit copper shore bench
+        [0.145, 226, 126, 62, 1.0],    # Navajo copper-terracotta cliff
+        [0.240, 240, 174, 108, 1.0],   # luminous golden-apricot ledge
+        [0.320, 202, 92, 46, 1.0],     # burnt sienna cleft bed
+        [0.425, 232, 134, 66, 1.0],    # broad Wingate fiery orange wall
+        [0.530, 246, 198, 138, 1.0],   # warm sun-bleached cornice
+        [0.625, 210, 98, 48, 1.0],     # rich sandstone crimson bench
+        [0.745, 236, 144, 78, 1.0],    # warm golden-ochre upper bluff
+        [0.865, 226, 136, 76, 1.0],    # weathered desert rimrock
+        [1.000, 246, 194, 134, 1.0],   # bright plateau caprock
     ], dtype=np.float64)
 
     t_stops = stops[:, 0]
@@ -207,53 +208,59 @@ def bake_strata() -> None:
 def bake_rock_detail() -> None:
     """512x512 seamless fractured Navajo sandstone normal XY + cavity AO + roughness.
 
-    Multifractal rock cleavage, broad chipped sandstone blocks, wind-eroded pitting, and
-    fine quartz grain — natural rock photography feel with zero polygonal mud-crack web
-    and zero directional bark striping.
+    Macro/mid-scale fractured sandstone blocks and deep geological fissures dominate height
+    gradients so hardware mipmapping keeps crisp faceted rock relief from 1.5 m to 40 m.
     """
     w = h = 512
 
-    # Broad domain warp keeps every ridge and fracture completely organic.
-    warp_a = periodic_fbm_grid(w, h, 4.0, 4.0, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.25
-    warp_b = periodic_fbm_grid(w, h, 7.0, 7.0, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.14
+    # Broad domain warp breaks up geometric regularity across cliff faces.
+    warp_a = periodic_fbm_grid(w, h, 2.5, 2.5, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.34
+    warp_b = periodic_fbm_grid(w, h, 4.5, 4.5, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.22
 
-    # Broad chiseled sandstone plates with hairline natural fissure seams etched into cavity.
-    f1_rock, edge_rock, val_rock = periodic_voronoi(
-        w, h, cells_u=8, cells_v=8, seed=711, jitter=0.92,
-        warp_x=warp_a * 2.4, warp_y=warp_b * 2.4,
+    # Bold angular sandstone blocks & deep joint cracks (survived cleanly across mip levels).
+    f1_macro, edge_macro, val_macro = periodic_voronoi(
+        w, h, cells_u=4, cells_v=4, seed=711, jitter=0.90,
+        warp_x=warp_a * 1.4, warp_y=warp_b * 1.4,
     )
-    fissure = smoothstep(0.0, 0.055, edge_rock)
-    slab_planes = np.clip((0.26 * val_rock + 0.58 * (1.0 - f1_rock * 1.1)) * (0.65 + 0.35 * fissure), 0.0, 1.0)
+    f1_mid, edge_mid, val_mid = periodic_voronoi(
+        w, h, cells_u=8, cells_v=8, seed=823, jitter=0.92,
+        warp_x=warp_a * 1.8, warp_y=warp_b * 1.8,
+    )
+    crack_macro = smoothstep(0.0, 0.085, edge_macro)
+    crack_mid = smoothstep(0.0, 0.075, edge_mid)
+    facet_macro = (0.38 * val_macro + 0.62 * (1.0 - f1_macro * 0.95)) * crack_macro
+    facet_mid = (0.35 * val_mid + 0.65 * (1.0 - f1_mid * 0.95)) * crack_mid
 
-    # Multifractal crags and broken angular ridges across 4 octaves (isotropic in UV).
-    crag_macro = 1.0 - np.abs(periodic_fbm_grid(w, h, 5.0, 5.0, 4, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a)
-    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 13.0, 13.0, 4, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b)
-    rock_chips = periodic_fbm_grid(w, h, 24.0, 24.0, 3, Vector((15.2, 11.4, 5.5)), tile_v=True)
-    # Natural wind-carved tafoni pits & quartz sand grain.
-    pitting = smoothstep(-0.34, 0.16, periodic_fbm_grid(w, h, 34.0, 34.0, 3, Vector((7.8, 19.4, 3.2)), tile_v=True))
-    fine_grain = periodic_fbm_grid(w, h, 64.0, 64.0, 3, Vector((21.7, 3.8, 19.1)), tile_v=True)
-    micro_grit = periodic_fbm_grid(w, h, 120.0, 120.0, 2, Vector((31.2, 14.7, 6.9)), tile_v=True)
+    # Multi-scale ridged crags and carved ledges (keep frequencies 3..28 so mipmaps stay crisp).
+    crag_broad = 1.0 - np.abs(periodic_fbm_grid(w, h, 3.0, 3.0, 3, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a * 0.8)
+    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 7.0, 7.0, 3, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b * 0.7)
+    rock_chips = periodic_fbm_grid(w, h, 14.0, 14.0, 2, Vector((15.2, 11.4, 5.5)), tile_v=True)
+    pitting = smoothstep(-0.35, 0.25, periodic_fbm_grid(w, h, 18.0, 18.0, 2, Vector((7.8, 19.4, 3.2)), tile_v=True))
+    sand_grain = periodic_fbm_grid(w, h, 32.0, 32.0, 2, Vector((21.7, 3.8, 19.1)), tile_v=True)
 
-    # Combine broad chiseled faces with sharp crags and crisp mineral grain.
+    # Strong macro/mid facets + restrained fine grit prevent slope normalization from attenuating rock relief.
     height = (
-        0.20 * slab_planes
-        + 0.21 * (crag_macro ** 1.35)
-        + 0.20 * (crag_mid ** 1.25)
-        + 0.15 * rock_chips
-        + 0.09 * pitting
-        + 0.10 * fine_grain
-        + 0.05 * micro_grit
+        0.34 * facet_macro
+        + 0.26 * facet_mid
+        + 0.20 * (crag_broad ** 1.3)
+        + 0.12 * (crag_mid ** 1.2)
+        + 0.04 * rock_chips
+        + 0.025 * pitting
+        + 0.015 * sand_grain
     )
 
-    nx, ny = height_to_normal(height, strength=20.0)
+    nx, ny = height_to_normal(height, strength=34.0)
+    base_relief = 0.36 * facet_macro + 0.30 * facet_mid + 0.22 * crag_broad + 0.12 * crag_mid
     cavity = np.clip(
-        (0.16 + 0.84 * smoothstep(0.16, 0.78, 0.34 * slab_planes + 0.36 * crag_macro + 0.30 * crag_mid))
-        * (0.64 + 0.36 * pitting) * (0.62 + 0.38 * fissure),
-        0.0,
+        (0.08 + 0.92 * smoothstep(0.18, 0.74, base_relief))
+        * (0.52 + 0.48 * crack_macro)
+        * (0.68 + 0.32 * crack_mid)
+        * (0.76 + 0.24 * pitting),
+        0.04,
         1.0,
     )
     roughness = np.clip(
-        0.82 - 0.10 * crag_macro + 0.08 * micro_grit + 0.06 * (1.0 - pitting),
+        0.82 - 0.14 * crag_broad + 0.10 * (1.0 - crack_macro) + 0.08 * sand_grain,
         0.58,
         0.96,
     )
