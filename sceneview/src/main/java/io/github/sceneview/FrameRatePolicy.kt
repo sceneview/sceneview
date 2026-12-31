@@ -74,7 +74,7 @@ sealed interface FrameRatePolicy {
      *
      * What it never treats as a change is a **recomposition**: an invalidation comes from the thing
      * that changed, not from the fact that the composable ran again. Write your own screen the same
-     * way — a counter that writes Compose state from `onFrame` recomposes once per presented frame
+     * way — a counter that writes Compose state from `onFrame` recomposes once per submitted frame
      * for no reason, and is measuring itself rather than the scene.
      *
      * Mutating Filament objects directly — a material parameter through Filament's own
@@ -83,8 +83,8 @@ sealed interface FrameRatePolicy {
      * `Scene`, morph weights or bone transforms through `RenderableManager`, an external `Stream`,
      * runtime `View` options — happens below the library's bookkeeping and is the one case it cannot see. Call
      * [io.github.sceneview.node.Node.requestRender] or [RenderInvalidator.requestRender] after such
-     * an edit; before a `PixelCopy` / screenshot of the surface, request the frame and then wait for
-     * your next `onFrame`, because the request is fire-and-forget.
+     * an edit. The request returns immediately. The next `onFrame` reports a submission, so a
+     * `PixelCopy` or screenshot taken then may still show the previous image.
      *
      * @param maxFps optional ceiling — see [FrameRatePolicy.maxFps]. With a cap, a change still
      * wakes the scene immediately; the cap only spaces out the frames drawn while it is awake.

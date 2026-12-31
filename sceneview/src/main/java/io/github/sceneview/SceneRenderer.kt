@@ -443,8 +443,12 @@ class SceneRenderer(
         if (surface is TextureView && renderer.shouldRenderFrame()) renderer.setPresentationTime(frameTimeNanos)
         var presented = false
         if (renderer.beginFrame(sc, frameTimeNanos)) {
-            renderer.renderUnscaled(view)
-            renderer.endFrame()
+            // Only the first accepted frame. endFrame submits work and the display can lag behind.
+            if (frames.submitted == 0L) {
+                traceScene("SceneView.firstSubmit") { submitFrame() }
+            } else {
+                submitFrame()
+            }
             frames.submitted++
             partFrames.submit(picking?.partFrame(frameTimeNanos), surface is TextureView)
             // Also while no button follows it: one that returns with its model waits for it again.
@@ -471,6 +475,11 @@ class SceneRenderer(
         EngineDestroyQueue.of(engine).drainFrame(frameSource)
 
         return presented
+    }
+
+    private fun submitFrame() {
+        renderer.renderUnscaled(view)
+        renderer.endFrame()
     }
 
     // ── Frame rate vote ─────────────────────────────────────────────────────────────────────────
@@ -639,7 +648,9 @@ class SceneRenderer(
             // connects. Clearing the reference first means renderFrame — which runs on this same
             // main thread — can never pick up the destroyed swap chain.
             swapChainRef.getAndSet(null)?.let { engine.destroySwapChain(it) }
-            swapChainRef.set(engine.createSwapChain(surface, uiHelper.swapChainFlags))
+            swapChainRef.set(traceScene("SceneView.createSwapChain") {
+                engine.createSwapChain(surface, uiHelper.swapChainFlags)
+            })
             countAtAttach = presentedFrameCount
             attached.value = true
         }
@@ -723,7 +734,10 @@ class SceneRenderer(
             applyResize(width, height)
             // The drain only keeps an in-flight frame from landing at the old size — a one-frame
             // cosmetic glitch at worst — so it gets a short bound, not WAIT_FOR_EVER (#3799).
-            if (!engine.drainFramePipeline(SURFACE_RESIZE_WAIT_NANOS)) {
+            val drained = traceScene("SceneView.resizeFence") {
+                engine.drainFramePipeline(SURFACE_RESIZE_WAIT_NANOS)
+            }
+            if (!drained) {
                 android.util.Log.w(
                     "SceneRenderer",
                     "Surface resized, backend still busy after " +
