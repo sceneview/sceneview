@@ -2038,3 +2038,136 @@ test('True Size keeps a continuous zoom and a 1.70 m figure while crossing the r
     }
   }
 });
+
+test('/production.html loads YouTube only on click via youtube-nocookie, keeps a tight CSP and stays in sync with apps.json', () => {
+  const html = read('production.html');
+  const apps = JSON.parse(read('assets/data/apps.json')).filter(app => !app.homeOnly);
+
+  // Tight CSP: only youtube-nocookie.com for frames and same-origin media for self-hosted screen recordings.
+  const policy = html.match(/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i)[1];
+  const directives = Object.fromEntries(policy.split(';').map(part => part.trim()).filter(Boolean).map(part => {
+    const [name, ...values] = part.split(/\s+/);
+    return [name, values];
+  }));
+  assert.deepEqual(directives['frame-src'], ['https://www.youtube-nocookie.com']);
+  assert.deepEqual(directives['media-src'], ["'self'"]);
+
+  // Zero iframes and zero third-party YouTube image/embed requests in initial markup.
+  assert.doesNotMatch(html, /<iframe\b/i);
+  assert.doesNotMatch(html, /i\.ytimg\.com|youtube-nocookie\.com\/embed/);
+
+  // Only proven apps carry videos; unproven apps stay text-only until verified on device.
+  for (const name of ['IKEA', 'Philips Hue', 'Bitkey']) {
+    assert.equal(apps.find(app => app.name === name).video, undefined, `${name} must not have an unproven video`);
+  }
+  const videos = apps.filter(app => app.video);
+  assert.ok(videos.length >= 1, 'at least one verified app video is showcased');
+  for (const app of videos) {
+    const v = app.video;
+    assert.match(html, new RegExp(`id="clip-${v.slug}"`), app.name);
+    assert.match(html, new RegExp(`href="#clip-${v.slug}"`), `${app.name} catalog card links to its clip`);
+    assert.ok(v.poster.startsWith('/assets/apps/') && v.poster.endsWith('.webp'), `${app.name} poster is self-hosted WebP`);
+    assert.ok(existsSync(resolve(root, v.poster.slice(1))), `${app.name} poster file exists`);
+    if (v.type === 'youtube') {
+      assert.match(v.id, /^[A-Za-z0-9_-]{11}$/, app.name);
+      assert.match(html, new RegExp(`data-yt-id="${v.id}"`), app.name);
+    } else if (v.type === 'video') {
+      assert.ok(v.src.startsWith('/assets/apps/'), `${app.name} self-hosted video is local`);
+      assert.ok(existsSync(resolve(root, v.src.slice(1))), `${app.name} video file exists`);
+    }
+  }
+
+  // Exercise assets/production-videos.js click-to-load, Escape close, and reduced-motion gating.
+  const handlers = {};
+  let focused = null;
+  let embed = null;
+  const playBtn = {
+    hidden: false,
+    dataset: { ytId: 'F2HbihZP8z0', ytTitle: 'Wikiloc AR Peak Identifier official video' },
+    focus() { focused = 'play'; },
+    closest: (sel) => sel === '.prod-clip' ? clip : sel === '.prod-stage' ? stage : null,
+  };
+  const unloadBtn = {
+    hidden: true,
+    closest: (sel) => sel === '.prod-clip' ? clip : null,
+  };
+  const stage = {
+    querySelector: (sel) => sel === 'iframe.prod-embed' ? embed : null,
+    append(el) { embed = el; },
+  };
+  const clip = {
+    id: 'clip-wikiloc',
+    dataset: {},
+    querySelector: (sel) => sel === 'iframe.prod-embed' ? embed : sel === '.prod-play' ? playBtn : sel === '.prod-unload' ? unloadBtn : null,
+    closest: (sel) => sel === '.prod-clip' ? clip : null,
+  };
+  const videoState = { paused: true, plays: 0, pauses: 0 };
+  const selfVideo = {
+    get paused() { return videoState.paused; },
+    play() { videoState.paused = false; videoState.plays++; return Promise.resolve(); },
+    pause() { videoState.paused = true; videoState.pauses++; },
+  };
+  const loopToggle = {
+    attrs: {},
+    textContent: 'Play',
+    setAttribute(k, v) { this.attrs[k] = v; },
+    closest: (sel) => sel === '.prod-clip' ? selfClip : null,
+  };
+  const selfClip = {
+    dataset: {},
+    querySelector: (sel) => sel === 'video.prod-video' ? selfVideo : sel === '.prod-loop-toggle' ? loopToggle : null,
+  };
+  let ioCallback = null;
+  const gtagCalls = [];
+  const doc = {
+    activeElement: null,
+    addEventListener(type, fn) { handlers[type] = fn; },
+    querySelector: (sel) => sel === '[data-app-videos]' ? { querySelectorAll: () => [selfClip] } : null,
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        focus() { focused = tag; },
+        remove() { embed = null; },
+      };
+    },
+  };
+  const win = {
+    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    gtag: (...args) => gtagCalls.push(args),
+  };
+  runInNewContext(read('assets/production-videos.js'), {
+    document: doc,
+    window: win,
+    IntersectionObserver: function(cb) { ioCallback = cb; return { observe() {} }; },
+  });
+
+  // Under prefers-reduced-motion: reduce, a self-hosted clip entering view stays paused.
+  ioCallback([{ target: selfClip, isIntersecting: true }]);
+  assert.equal(videoState.plays, 0);
+  assert.equal(loopToggle.attrs['aria-pressed'], 'false');
+
+  // Manual toggle plays and pauses the self-hosted clip.
+  handlers.click({ target: { closest: (sel) => sel === '.prod-loop-toggle' ? loopToggle : null } });
+  assert.equal(videoState.plays, 1);
+  assert.equal(loopToggle.attrs['aria-pressed'], 'true');
+  handlers.click({ target: { closest: (sel) => sel === '.prod-loop-toggle' ? loopToggle : null } });
+  assert.equal(videoState.pauses, 2);
+  assert.equal(selfClip.dataset.userPaused, 'true');
+
+  // Clicking the YouTube facade mounts youtube-nocookie.com only on demand.
+  handlers.click({ target: { closest: (sel) => sel === '.prod-play[data-yt-id]' ? playBtn : null } });
+  assert.ok(embed);
+  assert.equal(embed.src, 'https://www.youtube-nocookie.com/embed/F2HbihZP8z0?autoplay=1&rel=0');
+  assert.equal(playBtn.hidden, true);
+  assert.equal(unloadBtn.hidden, false);
+  assert.equal(focused, 'iframe');
+  assert.equal(gtagCalls[0][1], 'production_video_play');
+
+  // Escape while focused inside the clip removes the iframe and restores focus to Play.
+  doc.activeElement = clip;
+  handlers.keydown({ key: 'Escape', defaultPrevented: false });
+  assert.equal(embed, null);
+  assert.equal(playBtn.hidden, false);
+  assert.equal(unloadBtn.hidden, true);
+  assert.equal(focused, 'play');
+});
