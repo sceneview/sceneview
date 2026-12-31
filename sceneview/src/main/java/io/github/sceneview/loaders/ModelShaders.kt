@@ -129,6 +129,7 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
                             }
                         }
                         engine.flush()
+                        modelLoader.onShadersSubmittedForTest?.invoke()
                     }
                     earlier.forEach { it.await() }
                     frames.cancel()

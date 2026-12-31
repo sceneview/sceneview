@@ -87,6 +87,28 @@ class StoredPngTest {
     }
 
     @Test
+    fun `early reset lets a third load reuse the bytes and final cleanup cannot refund them twice`() {
+        val available = AtomicInteger(66 * 1024 * 1024)
+        val size = StoredPng.size(2048, 2048)
+        var unmapped = 0
+        val first = StoredPng.Budget(available = available) { unmapped++ }
+        val second = StoredPng.Budget(available = available) {}
+        val third = StoredPng.Budget(available = available) {}
+        fun reserve(budget: StoredPng.Budget) = budget.encode(size, { ByteBuffer.allocate(1) }, { null })
+
+        repeat(2) {
+            assertTrue(reserve(first) != null)
+            assertTrue(reserve(second) != null)
+        }
+        assertNull(reserve(third))
+        first.reset()
+        repeat(2) { assertTrue(reserve(third) != null) }
+        first.reset()
+        assertEquals(2, unmapped)
+        assertEquals(66 * 1024 * 1024 - 4 * size, available.get())
+    }
+
+    @Test
     fun `retry after OOM restores both allowances on the same budget`() {
         val available = AtomicInteger(10)
         val released = mutableListOf<ByteBuffer>()

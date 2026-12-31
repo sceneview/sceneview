@@ -283,6 +283,10 @@ class ModelLoader(
     // Builds a model's shader programs before a suspending load hands it out.
     private val shaders = ModelShaders(engine, this)
 
+    // Device tests cancel at these boundaries without racing the decoder or GPU callbacks.
+    internal var onWebPStoredForTest: ((StoredPng.Budget) -> Unit)? = null
+    internal var onShadersSubmittedForTest: (() -> Unit)? = null
+
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
     private val lifecycle = LoaderLifecycle(isEngineAlive = { engine.isValid })
@@ -674,7 +678,7 @@ class ModelLoader(
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
-        PlatformTranscoder().use { transcoder ->
+        PlatformTranscoder(onWebPStoredForTest).use { transcoder ->
             loadModelThenTracked(
                 fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
                 onUnsupported, onFailure, onRefused, onUnreadable, onReadFailed, unit, transcoder, onLoadBegun,
@@ -877,6 +881,9 @@ class ModelLoader(
                                 "(its meshopt-compressed data could not be decoded)",
                         )
                     }
+                    // StbProvider copied the images and beginWithImages cleared their cache entries.
+                    // Return the shared budget before shader preparation can suspend.
+                    transcoder.reset()
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData, shapes)

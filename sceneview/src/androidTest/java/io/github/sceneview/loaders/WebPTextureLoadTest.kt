@@ -9,8 +9,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Camera
+import io.github.sceneview.EngineRenderInvalidators
+import io.github.sceneview.FrameRateGate
+import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.render.RenderTestCapabilities
 import io.github.sceneview.render.RenderTestHarness
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.AfterClass
 import org.junit.Assert.assertArrayEquals
@@ -140,6 +149,86 @@ class WebPTextureLoadTest {
             harness.runOnMain { modelLoader.destroy() }
         }
     }
+
+    @Test
+    fun suspending_load_resolves_the_embedded_webp_without_the_app_resolver() = runBlocking(Dispatchers.Main) {
+        val loader = ModelLoader(harness.engine, context)
+        try {
+            withTimeout(10_000) { loadQuad(loader) }
+        } finally {
+            loader.destroy()
+        }
+    }
+
+    private suspend fun loadQuad(loader: ModelLoader) {
+        val model = requireNotNull(loader.loadModel("webp_quad.glb") { error("Unexpected URI: $it") })
+        assertTrue(model.renderableEntities.isNotEmpty())
+        assertTrue("No texture queued", loader.isLoading)
+        while (loader.isLoading) {
+            loader.updateLoad()
+            delay(10)
+        }
+        assertEquals(1f, loader.progress, 0.0001f)
+        loader.destroyModel(model)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 27)
+    fun cancelling_during_conversion_and_shader_preparation_returns_the_budget_and_allows_reload() =
+        runBlocking(Dispatchers.Main) {
+            val loader = ModelLoader(harness.engine, context)
+            val camera = harness.engine.entityManager.create()
+            val gate = FrameRateGate()
+            val invalidator = RenderInvalidator()
+            try {
+                for (duringConversion in listOf(true, false)) {
+                    if (!duringConversion) {
+                        // ModelShaders only compiles for a view that has presented two frames.
+                        invalidator.attach(gate, harness.view, loader)
+                        harness.view.camera = harness.engine.createCamera(camera)
+                        harness.renderFrames(2)
+                        repeat(2) { gate.didRender(System.nanoTime()) }
+                        EngineRenderInvalidators.register(harness.engine, invalidator)
+                    }
+                    withTimeout(15_000) {
+                        var budget: StoredPng.Budget? = null
+                        var bytesAtCancel = -1
+                        val load = launch {
+                            val job = coroutineContext.job
+                            loader.onWebPStoredForTest = {
+                                budget = it
+                                if (duringConversion) {
+                                    bytesAtCancel = it.used
+                                    job.cancel()
+                                }
+                            }
+                            loader.onShadersSubmittedForTest = {
+                                bytesAtCancel = requireNotNull(budget).used
+                                job.cancel()
+                            }
+                            loader.loadModel("webp_quad.glb")
+                            error("Load returned despite cancellation")
+                        }
+                        load.join()
+                        assertTrue(load.isCancelled)
+                        if (duringConversion) assertTrue(bytesAtCancel > 0)
+                        else assertEquals("Mappings held through shader submission", 0, bytesAtCancel)
+                        assertEquals(0, requireNotNull(budget).used)
+                        loader.onWebPStoredForTest = null
+                        loader.onShadersSubmittedForTest = null
+                        EngineRenderInvalidators.unregister(harness.engine, invalidator)
+                        loadQuad(loader)
+                    }
+                }
+            } finally {
+                EngineRenderInvalidators.unregister(harness.engine, invalidator)
+                invalidator.detach(gate)
+                harness.view.camera = null
+                harness.engine.destroyCameraComponent(camera)
+                harness.engine.entityManager.destroy(camera)
+                loader.destroy()
+            }
+        }
 
     @Test
     @SdkSuppress(minSdkVersion = 30)

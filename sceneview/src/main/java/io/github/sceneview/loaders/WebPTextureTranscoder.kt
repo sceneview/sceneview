@@ -39,6 +39,8 @@ import java.util.concurrent.atomic.AtomicLong
  * External WebP images keep their names and are converted by [transcodeResource] when resolved.
  * Both paths share a [PlatformTranscoder] per load and the [MAX_TRANSCODED_IMAGES] limit.
  * Stored PNG mappings are capped at 33 MiB per load and 66 MiB across concurrent loads.
+ * The per-load budget fits two 2048×2048 RGBA textures. The third and subsequent textures
+ * of that size use compressed PNGs. Smaller images can still use the remaining bytes.
  * Serial decoding keeps only one bitmap alive per load at a time.
  * Non-WebP models pass through by identity, without parsing JSON or copying the BIN.
  */
@@ -95,7 +97,9 @@ internal object WebPTextureTranscoder {
      * allocateDirect can still charge the Java heap. SharedMemory gives us an anonymous mapping
      * instead, closed explicitly even on a refused or cancelled load.
      */
-    class PlatformTranscoder : ImageTranscoder, Closeable {
+    class PlatformTranscoder(
+        private val onStoredForTest: ((StoredPng.Budget) -> Unit)? = null,
+    ) : ImageTranscoder, Closeable {
         private val budget = StoredPng.Budget { buffer ->
             if (Build.VERSION.SDK_INT >= 27) SharedMemory.unmap(buffer)
         }
@@ -132,7 +136,10 @@ internal object WebPTextureTranscoder {
             ) return compressed(bitmap)
 
             val size = StoredPng.size(bitmap.width, bitmap.height)
-            return budget.encode(size, { stored(bitmap, size) }, { compressed(bitmap) })
+            val before = budget.used
+            return budget.encode(size, { stored(bitmap, size) }, { compressed(bitmap) }).also {
+                if (budget.used > before) onStoredForTest?.invoke(budget)
+            }
         }
 
         @RequiresApi(27)

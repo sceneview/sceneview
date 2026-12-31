@@ -100,7 +100,8 @@ internal object StoredPng {
         private val unmap: (ByteBuffer) -> Unit,
     ) {
         private val mappings = mutableListOf<ByteBuffer>()
-        private var used = 0
+        var used = 0
+            private set
 
         private fun reserve(size: Int): Boolean {
             if (size !in 1..(limit - used)) return false
