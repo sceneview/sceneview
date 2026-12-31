@@ -524,13 +524,13 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.46f, -0.76f, 0.45f),
-    sunColor = colorOf(1f, 0.84f, 0.60f),
-    sunLux = 105_000f,
-    skyLux = 22_000f,
-    haze = colorOf(0.82f, 0.80f, 0.84f),
-    hazeDensity = 0.0010f,
-    hazeHeightFalloff = 0.024f,
+    sunDirection = Direction(-0.56f, -0.64f, 0.52f),
+    sunColor = colorOf(1f, 0.87f, 0.68f),
+    sunLux = 96_000f,
+    skyLux = 24_000f,
+    haze = colorOf(0.81f, 0.85f, 0.92f),
+    hazeDensity = 0.0022f,
+    hazeHeightFalloff = 0.042f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
     bounceTint = colorOf(0.95f, 0.48f, 0.22f),
@@ -559,10 +559,10 @@ private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
         fog.color[0] = look.haze.r
         fog.color[1] = look.haze.g
         fog.color[2] = look.haze.b
-        fog.distance = if (dark) 28f else 36f
+        fog.distance = if (dark) 20f else 18f
         fog.density = look.hazeDensity
         fog.heightFalloff = look.hazeHeightFalloff
-        fog.maximumOpacity = if (dark) 0.32f else 0.22f
+        fog.maximumOpacity = if (dark) 0.36f else 0.34f
         fog.cutOffDistance = 240f
         fog.fogColorFromIbl = false
         fog.inScatteringStart = look.inScatteringStart
@@ -577,7 +577,7 @@ private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
 private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
 
 private class CanyonBitmaps(
-    val strata: Bitmap,
+    val detail: Bitmap,
 )
 
 private class CanyonStageData(
@@ -586,7 +586,7 @@ private class CanyonStageData(
 )
 
 private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitmaps(
-    strata = ImageTexture.getBitmap(assets, "textures/canyon_rock_strata.png", TextureType.COLOR),
+    detail = ImageTexture.getBitmap(assets, "textures/canyon_sandstone_detail.png", TextureType.COLOR),
 )
 
 private class CanyonShaders(materialLoader: MaterialLoader) {
@@ -604,7 +604,7 @@ private class CanyonMaterials(
     shaders: CanyonShaders,
     bitmaps: CanyonBitmaps,
 ) : RememberObserver {
-    private val strataTex = ImageTexture.Builder().bitmap(bitmaps.strata, TextureType.COLOR).build(engine)
+    private val detailTex = ImageTexture.Builder().bitmap(bitmaps.detail, TextureType.COLOR).build(engine)
     private val mirrorFallbackTex = Texture.Builder()
         .width(1).height(1).levels(1)
         .format(Texture.InternalFormat.RGBA8)
@@ -614,12 +614,10 @@ private class CanyonMaterials(
             setImage(engine, 0, Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE))
         }
 
-    private val strataSampler = TextureSampler(
+    private val detailSampler = TextureSampler(
         TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
         TextureSampler.MagFilter.LINEAR,
         TextureSampler.WrapMode.REPEAT,
-        TextureSampler.WrapMode.CLAMP_TO_EDGE,
-        TextureSampler.WrapMode.CLAMP_TO_EDGE,
     )
 
     private val clampSampler = TextureSampler(
@@ -629,7 +627,7 @@ private class CanyonMaterials(
     )
 
     val rock: MaterialInstance = materialLoader.createInstance(shaders.rock).apply {
-        setParameter("strataTex", strataTex, strataSampler)
+        setParameter("detailTex", detailTex, detailSampler)
         setParameter("strataMetres", CANYON_STRATA_METRES)
         setParameter("daylight", 1f)
         setParameter("bounceTint", DayLook.bounceTint.r, DayLook.bounceTint.g, DayLook.bounceTint.b)
@@ -701,7 +699,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 12.0f else 0f
+        val headlightStrength = if (dark) 10.5f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
@@ -722,7 +720,7 @@ private class CanyonMaterials(
 
     private fun release() {
         listOf(rock, water, foliage, dust, beam).forEach(materialLoader::destroyMaterialInstance)
-        listOf(strataTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
+        listOf(detailTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
     }
 }
 
@@ -983,9 +981,9 @@ private class CanyonRoute(
             val g = canyonMix(baseG, ICE_CYAN.g, flareMix)
             val b = canyonMix(baseB, ICE_CYAN.b, flareMix)
             val radiance = if (dark) {
-                6.80f + 4.80f * flare
+                9.20f + 5.20f * flare
             } else {
-                7.50f + 5.00f * flare
+                10.50f + 5.50f * flare
             }
             material.setParameter("opacity", alpha)
             material.setParameter("ledColor", r, g, b)
@@ -994,12 +992,12 @@ private class CanyonRoute(
     }
 
     private companion object {
-        val FRAME_ALBEDO = colorOf(0xFF8A95A5.toInt()).toLinearSpace()
-        val DAY_COBALT = colorOf(0xFF007FFF.toInt()).toLinearSpace()
-        val DAY_AZURE = colorOf(0xFF00D8FF.toInt()).toLinearSpace()
-        val DUSK_SAPPHIRE = colorOf(0xFF0EA5E9.toInt()).toLinearSpace()
-        val DUSK_CYAN = colorOf(0xFF38BDF8.toInt()).toLinearSpace()
-        val ICE_CYAN = colorOf(0xFFAEEBFF.toInt()).toLinearSpace()
+        val FRAME_ALBEDO = colorOf(0xFF9BB8CE.toInt()).toLinearSpace()
+        val DAY_COBALT = colorOf(0xFF1898FF.toInt()).toLinearSpace()
+        val DAY_AZURE = colorOf(0xFF38E2FF.toInt()).toLinearSpace()
+        val DUSK_SAPPHIRE = colorOf(0xFF28B8FF.toInt()).toLinearSpace()
+        val DUSK_CYAN = colorOf(0xFF6CD6FF.toInt()).toLinearSpace()
+        val ICE_CYAN = colorOf(0xFFE6FBFF.toInt()).toLinearSpace()
     }
 }
 

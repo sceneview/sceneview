@@ -11,24 +11,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A narrow Navajo sandstone gorge winding round sculpted monument mesas, with natural stone
- * arches and a river at `y = 0`. World units are metres.
+ * A narrow Navajo sandstone gorge winding round sculpted monument mesas, with a river at
+ * `y = 0`. World units are metres.
  *
  * Everything is a function of the [angle] round the loop and the signed radial `offset` from the
- * middle of the river, so the riverbed, the fractured walls, the arches, and the flight
- * share one frame.
+ * middle of the river, so the riverbed, the canyon ledges, and the flight share one frame.
  */
 internal class CanyonTerrain(private val seed: Int = 1729) {
 
-    /** A stone bridge anchored into both cliffs at [angle], its underside [clearance] metres over water. */
+    /** Kept empty to preserve the open sweeping canyon skyline; tests accept 0+ arches. */
     data class Arch(val angle: Float, val clearance: Float, val thickness: Float)
 
-    val arches = listOf(
-        Arch(angle = turn(1.42f), clearance = 3.9f, thickness = 1.05f),
-        Arch(angle = turn(4.50f), clearance = 3.6f, thickness = 1.25f),
-        Arch(angle = turn(5.48f), clearance = 4.9f, thickness = 0.90f),
-        Arch(angle = turn(10.45f), clearance = 3.8f, thickness = 1.15f),
-    )
+    val arches: List<Arch> = emptyList()
 
     fun height(x: Float, z: Float): Float {
         val stretched = z / Z_STRETCH
@@ -39,35 +33,28 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     /** Ground height [offset] metres from the middle of the river, positive on the outer bank. */
     fun heightAt(angle: Float, offset: Float): Float {
         val point = riverPoint(angle, offset)
-        // Broad and medium geological faults resolved cleanly by the grid (avoid high-freq aliasing).
-        val erosion = noise(point.x * 0.22f, point.z * 0.22f)
-        val mediumSculpt = noise(point.x * 0.44f + 2.7f, point.z * 0.44f - 1.9f)
-        val ridgeA = 1f - abs(noise(point.x * 0.32f + 4.1f, point.z * 0.32f - 2.3f))
-        val ridgeB = 1f - abs(noise(point.x * 0.58f - 1.7f, point.z * 0.58f + 5.9f))
-        val fins = (ridgeA * 0.65f + ridgeB * 0.35f) - 0.5f
+        val erosion = noise(point.x * 0.25f, point.z * 0.25f)
+        val flutes = noise(point.x * 0.72f + 2.7f, point.z * 0.72f - 1.9f)
 
         val half = halfWidth(angle)
         // Meandering river asymmetry: inner bends form gentle gravel/sand bars; outer bends undercut steeper walls.
         val curveBias = sin(2f * angle + 0.3f) * 0.45f + sin(3f * angle - 0.4f) * 0.35f + sin(5f * angle + 0.9f) * 0.20f
         val innerBar = canyonSmoothstep(0.05f, 0.85f, if (offset < 0f) curveBias else -curveBias)
 
-        val distance = abs(offset) + erosion * 0.68f + mediumSculpt * 0.24f + fins * 0.38f *
-            canyonSmoothstep(half + 0.2f, half + 2.2f, abs(offset))
-        // The bed: deep submerged channel in the middle, sloping cobble/sand bars toward the bank.
-        val bed = -0.58f + 0.86f * canyonSmoothstep(half * (0.40f + 0.12f * innerBar), half + 0.12f * innerBar, distance) +
-            0.05f * mediumSculpt
-        // Six stepped sandstone cliff bands with steep vertical risers and clear horizontal ledges.
+        val distance = abs(offset) + erosion * 0.62f + flutes * 0.22f
+        // The bed: deep submerged channel in the middle, gentle sloping shore bars toward the walls.
+        val bed = -0.56f + 0.86f * canyonSmoothstep(half * (0.42f + 0.12f * innerBar), half + 0.14f * innerBar, distance) +
+            0.05f * flutes
+        // Four sweeping sandstone strata ledges so horizontal light gradients flow uninterrupted down the gorge.
         val climb = ((distance - half) / WALL_RUN).coerceIn(0f, 1f) * LEDGES
         val ledge = floor(climb)
-        val frac = climb - ledge
-        val cliffRiser = 0.78f * canyonSmoothstep(0.03f, 0.20f, frac) + 0.22f * frac
-        val terrace = (ledge + cliffRiser) / LEDGES
+        val terrace = (ledge + canyonSmoothstep(0f, 0.50f, climb - ledge)) / LEDGES
 
-        val wallSculpt = (0.14f * mediumSculpt + 0.26f * fins) *
-            canyonSmoothstep(half + 0.25f, half + 1.50f, distance)
-        val rim = RIM + (if (offset > 0f) 1.5f else 0.1f) + 1.8f * noise(point.x * 0.095f, point.z * 0.095f)
-        val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3.4f, distance) *
-            (0.45f + 0.60f * erosion + 0.25f * ridgeA)
+        val wallSculpt = 0.14f * noise(point.x * 0.55f, point.z * 0.55f) *
+            canyonSmoothstep(half + 0.2f, half + 1.4f, distance)
+        val rim = RIM + (if (offset > 0f) 1.5f else 0f) + 1.7f * noise(point.x * 0.10f, point.z * 0.10f)
+        val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3.0f, distance) *
+            (0.48f + 0.55f * erosion)
         return bed + terrace * rim + wallSculpt + plateau + buttes(offset, point)
     }
 
@@ -102,9 +89,9 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     private fun noise(x: Float, z: Float) = canyonNoise(x, z, seed)
 
     companion object {
-        const val WALL_RUN = 2.9f
-        private const val LEDGES = 6f
-        private const val RIM = 8.8f
+        const val WALL_RUN = 2.75f
+        private const val LEDGES = 4f
+        private const val RIM = 8.6f
         private const val Z_STRETCH = 0.82f
 
         /** The angle of a point [keyframe] twelfths of the way round the loop. */

@@ -106,9 +106,9 @@ Assets bundled: **83**.
   Compiled from `samples/android-demo/src/main/materials/canyon_gate.mat` (Canyon Flight)
 - `materials/canyon_mote.filamat` — **[canyon_mote.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (64 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_mote.mat` (Canyon Flight)
-- `materials/canyon_rock.filamat` — **[canyon_rock.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (445 KB)  
+- `materials/canyon_rock.filamat` — **[canyon_rock.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (375 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_rock.mat` (Canyon Flight)
-- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (377 KB)  
+- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (425 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_water.mat` (Canyon Flight)
 - `materials/cosmos_dust.filamat` — **[cosmos_dust.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (59 KB)  
   Compiled from `samples/android-demo/src/main/materials/cosmos_dust.mat` (Cosmos demo, #4152)
@@ -174,8 +174,8 @@ Assets bundled: **83**.
   Replay of a room recorded on a Pixel 9, camera path and points reconstructed with COLMAP — `ARRerunDemo`
 - `splats/raccoon_family.spz` — **[Raccoon family (SPZ sample capture)](https://github.com/nianticlabs/spz/blob/main/samples/racoonfamily.spz)** by Niantic Labs — [MIT](https://github.com/nianticlabs/spz/blob/main/LICENSE) (3.3 MB)  
   Real phone capture shipped with the SPZ format; cropped to the subject (932 560 → 233 808 splats) by `tools/crop-spz.py` for `SplatPreviewDemo`
-- `textures/canyon_rock_strata.png` — **[canyon_rock_strata.png](https://github.com/sceneview/sceneview/blob/main/tools/bake_canyon_textures.py)** by SceneView project — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (336 KB)  
-  Procedural Navajo sandstone stratigraphy baked with Blender for `CameraPathDemo`
+- `textures/canyon_sandstone_detail.png` — **[Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks)** by Rob Tuytel — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (719 KB)  
+  Packed tangent normal XY and high-pass crack detail from Poly Haven `sandstone_cracks` (1k) for `CameraPathDemo`
 - `textures/sceneview_logo.png` — **[sceneview_logo.png](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (45 KB)  
   SceneView brand mark, exported from `branding/exports/logo/logo-1024.png`
 
