@@ -136,6 +136,12 @@ def height_to_normal(height: np.ndarray, strength: float) -> tuple[np.ndarray, n
     return -dx * inv_len, -dy * inv_len
 
 
+def linear_to_srgb(x: np.ndarray) -> np.ndarray:
+    """Exact IEC 61966-2-1 linear->sRGB transfer so GPU SRGB8_A8 decodes straight back to linear data."""
+    c = np.clip(x, 0.0, 1.0)
+    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.power(np.maximum(c, 1e-8), 1.0 / 2.4) - 0.055)
+
+
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -226,8 +232,8 @@ def bake_rock_detail() -> None:
         w, h, cells_u=9, cells_v=9, seed=823, jitter=0.94,
         warp_x=warp_b * 3.0, warp_y=warp_a * 3.0,
     )
-    slabs_macro = np.clip(0.45 * val_a + 0.55 * (1.0 - f1_a * 1.05), 0.0, 1.0)
-    slabs_mid = np.clip(0.40 * val_b + 0.60 * (1.0 - f1_b * 1.05), 0.0, 1.0)
+    slabs_macro = np.clip(1.0 - f1_a * 1.15, 0.0, 1.0)
+    slabs_mid = np.clip(1.0 - f1_b * 1.15, 0.0, 1.0)
 
     # Natural meandering tectonic fault crevices & cliff ridges (`abs(fbm)` never forms Voronoi polygons).
     fault_raw_a = periodic_fbm_grid(w, h, 3.5, 3.5, 3, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a * 0.9
@@ -262,13 +268,15 @@ def bake_rock_detail() -> None:
     # Keep alpha = 1.0 everywhere so Android BitmapFactory / GL RGBA8 uploads never premultiply or alter data.
     alpha = np.ones_like(cavity)
 
-    rgba = np.stack([
+    # Encode RGB via IEC sRGB curve so loading via TextureType.COLOR (SRGB8_A8, 100% alpha)
+    # decodes on GPU directly to exact linear normal XY & cavity without premultiplied-alpha bugs.
+    rgb_srgb = linear_to_srgb(np.stack([
         nx * 0.5 + 0.5,
         ny * 0.5 + 0.5,
         cavity,
-        alpha,
-    ], axis=-1).astype(np.float32)
-    save_rgba_png(OUT_DIR / "canyon_rock_detail.png", rgba, colorspace="Non-Color")
+    ], axis=-1))
+    rgba = np.concatenate([rgb_srgb, alpha[..., None]], axis=-1).astype(np.float32)
+    save_rgba_png(OUT_DIR / "canyon_rock_detail.png", rgba, colorspace="sRGB")
 
 
 def bake_shore_pebbles() -> None:
@@ -315,13 +323,13 @@ def bake_shore_pebbles() -> None:
     cobble_tone_ao = np.clip(ao * (0.78 + 0.44 * (mineral_var - 0.5)), 0.05, 1.0)
     alpha = np.ones_like(ao)
 
-    rgba = np.stack([
+    rgb_srgb = linear_to_srgb(np.stack([
         nx * 0.5 + 0.5,
         ny * 0.5 + 0.5,
         cobble_tone_ao,
-        alpha,
-    ], axis=-1).astype(np.float32)
-    save_rgba_png(OUT_DIR / "canyon_shore_pebbles.png", rgba, colorspace="Non-Color")
+    ], axis=-1))
+    rgba = np.concatenate([rgb_srgb, alpha[..., None]], axis=-1).astype(np.float32)
+    save_rgba_png(OUT_DIR / "canyon_shore_pebbles.png", rgba, colorspace="sRGB")
 
 
 def main() -> None:

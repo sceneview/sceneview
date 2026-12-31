@@ -593,27 +593,6 @@ private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitma
     shore = ImageTexture.getBitmap(assets, "textures/canyon_shore_pebbles.png", TextureType.COLOR),
 )
 
-/** Uploads a Bitmap via raw direct ByteBuffer + PixelBufferDescriptor into single-level crisp linear RGBA8. */
-private fun uploadLinearRgba8(engine: Engine, bitmap: Bitmap): Texture {
-    val buffer = ByteBuffer.allocateDirect(bitmap.byteCount)
-    bitmap.copyPixelsToBuffer(buffer)
-    buffer.rewind()
-    return Texture.Builder()
-        .width(bitmap.width)
-        .height(bitmap.height)
-        .levels(1)
-        .sampler(Texture.Sampler.SAMPLER_2D)
-        .format(Texture.InternalFormat.RGBA8)
-        .usage(Texture.Usage.DEFAULT)
-        .build(engine).apply {
-            setImage(
-                engine,
-                0,
-                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE),
-            )
-        }
-}
-
 private class CanyonShaders(materialLoader: MaterialLoader) {
     val rock: Material = materialLoader.createMaterial("materials/canyon_rock.filamat")
     val water: Material = materialLoader.createMaterial("materials/canyon_water.filamat")
@@ -630,8 +609,8 @@ private class CanyonMaterials(
     bitmaps: CanyonBitmaps,
 ) : RememberObserver {
     private val strataTex = ImageTexture.Builder().bitmap(bitmaps.strata, TextureType.COLOR).build(engine)
-    private val detailTex = uploadLinearRgba8(engine, bitmaps.detail)
-    private val shoreTex = uploadLinearRgba8(engine, bitmaps.shore)
+    private val detailTex = ImageTexture.Builder().bitmap(bitmaps.detail, TextureType.COLOR).build(engine)
+    private val shoreTex = ImageTexture.Builder().bitmap(bitmaps.shore, TextureType.COLOR).build(engine)
     private val mirrorFallbackTex = Texture.Builder()
         .width(1).height(1).levels(1)
         .format(Texture.InternalFormat.RGBA8)
@@ -650,7 +629,7 @@ private class CanyonMaterials(
     )
 
     private val repeatSampler = TextureSampler(
-        TextureSampler.MinFilter.LINEAR,
+        TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
         TextureSampler.MagFilter.LINEAR,
         TextureSampler.WrapMode.REPEAT,
         TextureSampler.WrapMode.REPEAT,
