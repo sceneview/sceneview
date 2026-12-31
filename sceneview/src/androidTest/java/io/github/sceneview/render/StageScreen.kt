@@ -1,5 +1,6 @@
 package io.github.sceneview.render
 
+import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -40,7 +41,7 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     private var generation by mutableIntStateOf(0)
 
     init {
-        // Before the activity exists: a night-mode change would recreate it.
+        // Before the activity exists, so that it opens with these colours.
         shell("cmd uimode night ${if (dark) "yes" else "no"}")
         // The clock and the gesture bar are drawn over the scene: a minute that passes between two
         // captures would tell them apart, and their pixels would count as the model's.
@@ -70,6 +71,24 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
             generation++
             screen = content
         }
+    }
+
+    /** Turns the display and waits for the content to follow. */
+    fun rotate(wide: Boolean) {
+        // Asked of the open activity: a rotation asked before it opens can be lost on the way.
+        instrumentation.uiAutomation.setRotation(
+            if (wide) UiAutomation.ROTATION_FREEZE_90 else UiAutomation.ROTATION_FREEZE_0
+        )
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        var isWide: Boolean
+        do {
+            Thread.sleep(100)
+            isWide = !wide
+            instrumentation.runOnMainSync {
+                if (composeView.width > 0) isWide = composeView.width > composeView.height
+            }
+        } while (isWide != wide && SystemClock.elapsedRealtime() < deadline)
+        check(isWide == wide) { "the screen did not turn: ${shell("settings get system user_rotation").trim()}" }
     }
 
     /** The content area of the activity, as the display shows it. */
