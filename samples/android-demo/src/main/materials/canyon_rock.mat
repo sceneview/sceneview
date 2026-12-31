@@ -128,74 +128,69 @@ fragment {
 
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
         float camDist = length(camPos - p);
-        float macroFade = 1.0 - smoothstep(14.0, 44.0, camDist);
-        float midFade = 1.0 - smoothstep(10.0, 28.0, camDist);
-        float nearFade = 1.0 - smoothstep(6.0, 18.0, camDist);
-        float gritFade = 1.0 - smoothstep(2.5, 9.0, camDist);
+        float macroFade = 1.0 - smoothstep(12.0, 38.0, camDist);
+        float midFade = 1.0 - smoothstep(8.0, 24.0, camDist);
+        float nearFade = 1.0 - smoothstep(5.0, 16.0, camDist);
+        float gritFade = 1.0 - smoothstep(2.0, 8.0, camDist);
 
-        // Organic tectonic warp keeps bedding shelves & vertical fractures irregular without waffle blobs.
+        // Organic tectonic domain warp prevents regular grids or striped bands.
         highp float4 nWarp = canyonNoiseGrad3(p * 0.22);
 
-        // Only steep cliffs & arches get horizontal strata ledges and vertical columnar rain chutes;
-        // flat mesa tops stay clean architectural sandstone caps without contour-ring blisters.
+        // Anisotropic horizontal sandstone bedding courses (non-periodic, stretched 8x horizontally)
+        // plus vertical columnar canyon flutes — steep walls only, keeping flat mesas clean.
         float cliffFactor = clamp(1.0 - abs(N_geom.y), 0.0, 1.0);
         float cliffSteep = smoothstep(0.18, 0.62, cliffFactor) * mix(0.28, 1.0, cliffMask);
 
-        highp float bedY = p.y + nWarp.x * 0.32 + nWarp.y * 0.14;
-        highp float phaseA = bedY * 4.4;
-        highp float phaseB = bedY * 11.2 + nWarp.z * 1.4;
-        float sinA = sin(phaseA);
-        float sinB = sin(phaseB);
-        float jA = sqrt(sinA * sinA + 0.018);
-        float jB = sqrt(sinB * sinB + 0.025);
-        float bedCrevice = smoothstep(0.13, 0.32, jA) * mix(0.68, 1.0, smoothstep(0.15, 0.34, jB));
+        highp float3 pBed = float3(p.x * 0.14 + nWarp.z * 0.18, p.y * 1.15 + nWarp.x * 0.28, p.z * 0.14 + nWarp.y * 0.18);
+        highp float4 nBed = canyonNoiseGrad3(pBed);
+        highp float4 nBedFine = canyonNoiseGrad3(pBed * float3(1.4, 2.3, 1.4) + float3(3.1, -1.7, 5.4));
+        float hBedA = sqrt(nBed.x * nBed.x + 0.025);
+        float hBedB = sqrt(nBedFine.x * nBedFine.x + 0.030);
+        float bedCrevice = mix(0.68, 1.0, smoothstep(0.15, 0.34, hBedA)) *
+            mix(0.80, 1.0, smoothstep(0.17, 0.36, hBedB));
 
-        highp float3 bedGradA = ((sinA / jA) * 4.4 * cos(phaseA)) *
-            (float3(0.0, 1.0, 0.0) + nWarp.yzw * 0.07);
-        highp float3 bedGradB = ((sinB / jB) * 11.2 * cos(phaseB)) * float3(0.0, 1.0, 0.0);
-        highp float3 gradH = (bedGradA * 0.042 + bedGradB * 0.014) * (cliffSteep * macroFade);
+        highp float3 gradH =
+            ((nBed.x / hBedA) * nBed.yzw * float3(0.14, 1.15, 0.14) * 0.075 +
+             (nBedFine.x / hBedB) * nBedFine.yzw * float3(0.20, 2.65, 0.20) * 0.022) *
+            (cliffSteep * macroFade);
 
         // Vertical columnar canyon chutes & fractured ribs along tall sandstone walls.
         highp float4 nFlute = canyonNoiseGrad3(
-            float3(p.x * 0.92 + nWarp.z * 0.25, p.y * 0.22, p.z * 0.92 + nWarp.x * 0.25)
+            float3(p.x * 0.85 + nWarp.z * 0.28, p.y * 0.20, p.z * 0.85 + nWarp.x * 0.28)
         );
-        float hFlute = sqrt(nFlute.x * nFlute.x + 0.020);
-        float fluteCrevice = smoothstep(0.14, 0.34, hFlute);
-        gradH += ((nFlute.x / hFlute) * nFlute.yzw * float3(0.92, 0.22, 0.92)) *
-            (0.12 * cliffSteep * macroFade);
+        float hFlute = sqrt(nFlute.x * nFlute.x + 0.024);
+        float fluteCrevice = mix(0.68, 1.0, smoothstep(0.15, 0.34, hFlute));
+        gradH += ((nFlute.x / hFlute) * nFlute.yzw * float3(0.85, 0.20, 0.85)) *
+            (0.095 * cliffSteep * macroFade);
 
-        // Tactile dry sandstone micro-tooth: medium crags, sandstone grain, and close quartz grit.
+        // Tactile dry sandstone micro-tooth: medium chipped ledges, sandstone grain, and close quartz grit.
         float cragVal = 0.0;
         if (midFade > 0.01) {
-            highp float4 nCrag = canyonNoiseGrad3(p * 5.2 + float3(7.3, -4.1, 2.9));
-            gradH += nCrag.yzw * (0.036 * 5.2 * midFade);
+            highp float4 nCrag = canyonNoiseGrad3(p * 4.8 + float3(7.3, -4.1, 2.9));
+            gradH += nCrag.yzw * (0.026 * 4.8 * midFade);
             cragVal = nCrag.x * midFade;
         }
         float fineVal = 0.0;
         if (nearFade > 0.01) {
-            highp float4 nFine = canyonNoiseGrad3(p * 15.0 + float3(-2.7, 5.1, 8.3));
-            gradH += nFine.yzw * (0.015 * 15.0 * nearFade);
+            highp float4 nFine = canyonNoiseGrad3(p * 14.5 + float3(-2.7, 5.1, 8.3));
+            gradH += nFine.yzw * (0.014 * 14.5 * nearFade);
             fineVal = nFine.x * nearFade;
         }
         float gritVal = 0.0;
         if (gritFade > 0.01) {
-            highp float4 nGrit = canyonNoiseGrad3(p * 36.0 + float3(4.9, -8.3, 1.7));
-            gradH += nGrit.yzw * (0.005 * 36.0 * gritFade);
+            highp float4 nGrit = canyonNoiseGrad3(p * 34.0 + float3(4.9, -8.3, 1.7));
+            gradH += nGrit.yzw * (0.005 * 34.0 * gritFade);
             gritVal = nGrit.x * gritFade;
         }
 
-        // Crisp dark sandstone stratification cracks against luminous fiery orange cliff faces.
-        float rawCavity = clamp(
-            mix(0.54, 1.03, bedCrevice) * mix(0.58, 1.03, fluteCrevice),
-            0.44,
-            1.06
-        );
-        float detailCavity = mix(0.97, rawCavity, macroFade);
+        // Crisp dark sandstone stratification seams against luminous fiery orange cliff faces.
+        float rawCavity = clamp(bedCrevice * fluteCrevice, 0.50, 1.03);
+        float detailCavity = mix(0.98, rawCavity, macroFade);
         // Chalky matte dry sandstone prevents sky glare & oily highlights; only waterline gleams wet.
-        float rockRough = clamp(0.97 - 0.08 * detailCavity, 0.89, 0.98);
+        float rockRough = clamp(0.97 - 0.07 * detailCavity, 0.90, 0.98);
 
         // Luminous stratified sandstone beds with subtle tectonic jitter across fluted blocks.
-        float strataV = clamp(getUV0().y + nFlute.x * 0.010 + (jA - 0.5) * 0.006, 0.002, 0.998);
+        float strataV = clamp(getUV0().y + nFlute.x * 0.010 + nBed.x * 0.006, 0.002, 0.998);
         float3 rockAlbedo = texture(materialParams_strataTex, float2(getUV0().x, strataV)).rgb;
 
         // Warm copper/ochre sandstone patina shift and desert manganese varnish streaks.
@@ -203,7 +198,7 @@ fragment {
         float streakSignal = 0.5 + 0.5 * sin(p.x * 1.4 + p.z * 1.1 + nWarp.x * 3.2 + nFlute.x * 1.5);
         float cliffVarnish = smoothstep(0.56, 0.92, cliffFactor) *
             smoothstep(0.56, 0.90, streakSignal) * smoothstep(1.1, 3.8, p.y);
-        rockAlbedo = mix(rockAlbedo, float3(0.24, 0.09, 0.05), cliffVarnish * 0.22);
+        rockAlbedo = mix(rockAlbedo, float3(0.24, 0.09, 0.05), cliffVarnish * 0.20);
 
         // Warm windblown sand resting gently on flat sandstone shelves.
         float ledgeDust = smoothstep(0.76, 0.96, N_geom.y) * smoothstep(0.65, 2.2, p.y);
@@ -242,16 +237,16 @@ fragment {
         // Surface-projected displacement gradient guarantees forward-facing normals across curves.
         highp float3 surfGrad = gradH - N_geom * dot(gradH, N_geom);
         highp float gradLen = length(surfGrad);
-        if (gradLen > 0.68) {
-            surfGrad *= 0.68 / gradLen;
+        if (gradLen > 0.56) {
+            surfGrad *= 0.56 / gradLen;
         }
         highp float3 N_world = safeNormalize(N_geom - surfGrad);
         material.normal = safeNormalize(transpose(getWorldTangentFrame()) * N_world);
 
         prepareMaterial(material);
 
-        float microTone = clamp(1.0 + (cragVal * 0.07 + fineVal * 0.08 + gritVal * 0.07), 0.84, 1.16);
-        float grainContrast = clamp(detailCavity * microTone, 0.46, 1.12);
+        float microTone = clamp(1.0 + (cragVal * 0.05 + fineVal * 0.06 + gritVal * 0.06), 0.88, 1.12);
+        float grainContrast = clamp(detailCavity * microTone, 0.50, 1.10);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
