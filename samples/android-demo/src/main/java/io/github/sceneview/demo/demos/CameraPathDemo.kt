@@ -524,16 +524,16 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.24f, -0.85f, 0.47f),
-    sunColor = colorOf(1f, 0.88f, 0.70f),
-    sunLux = 112_000f,
-    skyLux = 24_000f,
+    sunDirection = Direction(-0.42f, -0.80f, 0.42f),
+    sunColor = colorOf(1f, 0.84f, 0.60f),
+    sunLux = 158_000f,
+    skyLux = 28_000f,
     haze = colorOf(0.84f, 0.84f, 0.86f),
-    hazeDensity = 0.0011f,
+    hazeDensity = 0.0010f,
     hazeHeightFalloff = 0.024f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(0.85f, 0.46f, 0.24f),
+    bounceTint = colorOf(0.95f, 0.48f, 0.22f),
     skyZenith = colorOf(0.22f, 0.56f, 0.90f),
     cliffBounce = colorOf(0.88f, 0.36f, 0.16f),
 )
@@ -593,7 +593,7 @@ private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitma
     shore = ImageTexture.getBitmap(assets, "textures/canyon_shore_pebbles.png", TextureType.COLOR),
 )
 
-/** Uploads a Bitmap via raw direct ByteBuffer + PixelBufferDescriptor into linear RGBA8 (no sRGB, no TextureHelper). */
+/** Uploads a Bitmap via raw direct ByteBuffer + PixelBufferDescriptor into single-level crisp linear RGBA8. */
 private fun uploadLinearRgba8(engine: Engine, bitmap: Bitmap): Texture {
     val buffer = ByteBuffer.allocateDirect(bitmap.byteCount)
     bitmap.copyPixelsToBuffer(buffer)
@@ -601,17 +601,16 @@ private fun uploadLinearRgba8(engine: Engine, bitmap: Bitmap): Texture {
     return Texture.Builder()
         .width(bitmap.width)
         .height(bitmap.height)
-        .levels(0xff)
+        .levels(1)
         .sampler(Texture.Sampler.SAMPLER_2D)
         .format(Texture.InternalFormat.RGBA8)
-        .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+        .usage(Texture.Usage.DEFAULT)
         .build(engine).apply {
             setImage(
                 engine,
                 0,
-                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE, 1),
+                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE),
             )
-            generateMipmaps(engine)
         }
 }
 
@@ -648,15 +647,15 @@ private class CanyonMaterials(
         TextureSampler.WrapMode.REPEAT,
         TextureSampler.WrapMode.CLAMP_TO_EDGE,
         TextureSampler.WrapMode.CLAMP_TO_EDGE,
-    ).apply { anisotropy = 4f }
+    )
 
     private val repeatSampler = TextureSampler(
-        TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+        TextureSampler.MinFilter.LINEAR,
         TextureSampler.MagFilter.LINEAR,
         TextureSampler.WrapMode.REPEAT,
         TextureSampler.WrapMode.REPEAT,
         TextureSampler.WrapMode.CLAMP_TO_EDGE,
-    ).apply { anisotropy = 4f }
+    )
 
     private val clampSampler = TextureSampler(
         TextureSampler.MinFilter.LINEAR,

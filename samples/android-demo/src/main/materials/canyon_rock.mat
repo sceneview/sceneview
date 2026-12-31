@@ -62,9 +62,10 @@ fragment {
 
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
         float camDist = length(camPos - p);
-        float nearFade = 1.0 - smoothstep(10.0, 30.0, camDist);
+        float nearFade = 1.0 - smoothstep(10.0, 28.0, camDist);
+        float macroFade = 1.0 - smoothstep(18.0, 56.0, camDist);
 
-        // Two incommensurate metric scales keep large sandstone blocks & crisp fissures sharp across mip levels.
+        // Two incommensurate metric scales keep large sandstone blocks & crisp fissures sharp at every range.
         highp float3 pMacro = p * 0.22;
         float4 mX = texture(materialParams_detailTex, pMacro.zy);
         float4 mY = texture(materialParams_detailTex, pMacro.xz);
@@ -80,16 +81,17 @@ fragment {
         float4 macroSample = mX * triW.x + mY * triW.y + mZ * triW.z;
         float4 fineSample = fx * triW.x + fy * triW.y + fz * triW.z;
 
-        float2 slopeX = (mX.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
-        float2 slopeY = (mY.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
-        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * 1.15 + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.95 * nearFade), c, -s);
+        float2 slopeX = (mX.rg * 2.0 - 1.0) * (0.74 * macroFade) + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.60 * nearFade), c, -s);
+        float2 slopeY = (mY.rg * 2.0 - 1.0) * (0.74 * macroFade) + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.60 * nearFade), c, -s);
+        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * (0.74 * macroFade) + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.60 * nearFade), c, -s);
 
         highp float3 worldPerturb =
             float3(0.0, slopeX.y, slopeX.x) * triW.x +
             float3(slopeY.x, 0.0, slopeY.y) * triW.y +
             float3(slopeZ.x, slopeZ.y, 0.0) * triW.z;
 
-        float detailCavity = clamp(mix(macroSample.b, macroSample.b * (0.45 + 0.55 * fineSample.b), nearFade), 0.06, 1.0);
+        float rawCavity = clamp(mix(macroSample.b, macroSample.b * (0.45 + 0.55 * fineSample.b), nearFade), 0.06, 1.0);
+        float detailCavity = mix(0.76, rawCavity, macroFade);
         float rockRough = clamp(0.92 - 0.28 * detailCavity, 0.58, 0.96);
 
         // Luminous stratified sandstone beds along elevation.
@@ -134,9 +136,9 @@ fragment {
 
         prepareMaterial(material);
 
-        // Etched dark rock cracks & fissures against bright sunlit Navajo stone (mean ~1.0).
-        float stoneTint = clamp(1.0 + (macroSample.b - 0.55) * 0.55 + (fineSample.b - 0.55) * (0.48 * nearFade), 0.72, 1.32);
-        float grainContrast = clamp(stoneTint * mix(0.45, 1.24, detailCavity), 0.36, 1.38);
+        // Etched dark rock cracks & fissures against bright sunlit Navajo stone (mean ~1.08).
+        float stoneTint = clamp(1.0 + ((macroSample.b - 0.55) * 0.50 + (fineSample.b - 0.55) * (0.45 * nearFade)) * macroFade, 0.76, 1.36);
+        float grainContrast = clamp(stoneTint * mix(0.42, 1.38, detailCavity), 0.36, 1.46);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
