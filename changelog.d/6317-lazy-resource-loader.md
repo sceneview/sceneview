@@ -1,0 +1,2 @@
+<!-- category: Performance -->
+- **Android creates the texture loader when the first model needs it or when you read `ModelLoader.resourceLoader` directly.** Empty scenes skip this work. A synchronous `createModelInstance` call during initial composition still pays the cost before the first frame. Read `resourceLoader` on the main thread each time. A background read throws `IllegalStateException` whenever it would create a loader, including when the previous loader was retired by destroying the last model.
