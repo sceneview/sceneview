@@ -29,6 +29,12 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.89.x → next release (Android)
+
+### Showing content while hosting a Cloud Anchor
+
+Previously, `CollaborativeSession.sharedAnchorNode` was available as soon as you called `host()`. It now stays `null` while a new anchor is being hosted. To show content immediately, use your own local anchor until `sharedAnchorNode` is available.
+
 ## SceneView 4.88.x → 4.89 (Android)
 
 ### Custom splat materials ([#6331](https://github.com/sceneview/sceneview/pull/6331))

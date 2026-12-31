@@ -98,8 +98,8 @@ import kotlinx.coroutines.launch
  * writes it received from that peer to the others that requested state.
  * This lets two phones that joined together fill gaps in each other's replies.
  * The session merges each write independently. Within the limits above,
- * the scene converges as each winning write arrives. There is no completion
- * event. A write that no remaining peer received cannot be recovered.
+ * peers agree on objects once each has received every winning write.
+ * There is no completion event. A write that no remaining peer received cannot be recovered.
  *
  * History only fills a missing [sharedCloudAnchorId]. Call [resolve] on the
  * main thread. Show shared content only while [sharedAnchorNode] is
@@ -226,7 +226,21 @@ public constructor(
         var pendingPose: PendingPose? = null
         var incomingHandle: AutoCloseable? = null
         var hostNode: CloudAnchorNode? = null
+        var hosting: Any? = null
         var resolving: ResolveAttempt? = null
+
+        fun cancelHost() {
+            hosting = null
+            val previous = hostNode
+            hostNode = null
+            previous?.cancelHost()
+        }
+
+        fun beginHost(): Any {
+            cancelHost()
+            cancelResolve()
+            return Any().also { hosting = it }
+        }
 
         fun cancelResolve() {
             val previous = resolving ?: return
@@ -235,6 +249,7 @@ public constructor(
         }
 
         fun beginResolve(session: Session? = null): ResolveAttempt {
+            cancelHost()
             cancelResolve()
             val announcedId = synchronized(stateLock) { state.sharedAnchor?.cloudAnchorId }
             return ResolveAttempt(announcedId, session as? ARSession).also { resolving = it }
@@ -271,6 +286,8 @@ public constructor(
 
     // Keep ownership until main-thread replacement or stop, even if a new
     // anchor ID arrives on the I/O dispatcher in the meantime.
+    // A failed retry clears the node's latest result, but the previous ID still works.
+    private var managedAnchorId by mutableStateOf<String?>(null)
     private var managedAnchorNode by mutableStateOf<CloudAnchorNode?>(null)
 
     /**
@@ -281,10 +298,10 @@ public constructor(
      * and its children on the main thread.
      */
     public val sharedAnchorNode: CloudAnchorNode?
-        get() {
-            val id = sharedCloudAnchorId ?: return null
-            return managedAnchorNode?.takeIf { it.cloudAnchorId == id }
-        }
+        get() = managedAnchorNode?.takeIf { hasSharedFrame }
+
+    private val hasSharedFrame: Boolean
+        get() = managedAnchorId != null && managedAnchorId == sharedCloudAnchorId
 
     // ── Compose-observable state ──────────────────────────────────────────
 
@@ -411,9 +428,8 @@ public constructor(
             }
             run.incomingHandle = null
             try {
-                run.hostNode?.cancelHost()
+                run.cancelHost()
             } finally {
-                run.hostNode = null
                 try {
                     run.cancelResolve()
                 } finally {
@@ -433,7 +449,9 @@ public constructor(
 
     /**
      * Hosts [anchor] as the session's shared coordinate-frame Cloud Anchor and
-     * broadcasts the resulting id to every peer.
+     * broadcasts the resulting id to every peer. Only one phone should call
+     * [host]. Anchor announcements have no version. Concurrent hosts can keep
+     * different frames, and replay cannot reconcile them.
      *
      * **Main thread only** — creates a [CloudAnchorNode] and calls into ARCore.
      * The supplied [anchor] remains caller-owned: retrying with the same anchor
@@ -449,7 +467,8 @@ public constructor(
      * @param ttlDays   Cloud Anchor lifetime, `1..365`. Default `1`.
      * @param name      an app-meaningful name for the anchor (registry key).
      * @param onHosted  called on completion with the cloud anchor id (or `null`
-     *   on failure) and a success flag.
+     *   on failure) and a success flag. Calling [host] again, [resolve] or
+     *   [stop] cancels a pending attempt without calling its callback.
      */
     @JvmOverloads
     public fun host(
@@ -465,8 +484,7 @@ public constructor(
             onHosted?.invoke(null, false)
             return
         }
-        run.hostNode?.cancelHost()
-        run.cancelResolve()
+        val attempt = run.beginHost()
         val node = managedAnchorNode?.takeIf { isCurrentSharedAnchor(anchor) }
             ?: CloudAnchorNode(engine, anchor).also {
                 replaceSharedAnchorNode(it, ownsAnchor = false)
@@ -475,13 +493,8 @@ public constructor(
         run.hostNode = node
         node.host(session, ttlDays) completion@{ cloudAnchorId, hostState ->
             val hostedId = cloudAnchorId?.takeUnless { hostState.isError }
-            if (hostedId != null) {
-                if (!completeHostedAnchor(run, hostedId, name)) return@completion
-            } else {
-                if (runtime !== run) return@completion
-                logWarning("host failed: $hostState")
-            }
-            run.hostNode = null
+            if (!completeHostedAnchor(run, attempt, hostedId, name)) return@completion
+            if (hostedId == null) logWarning("host failed: $hostState")
             onHosted?.invoke(cloudAnchorId, hostedId != null)
         }
     }
@@ -510,8 +523,6 @@ public constructor(
         onResolved: ((node: CloudAnchorNode?) -> Unit)? = null,
     ) {
         val run = runtime ?: return
-        run.hostNode?.cancelHost()
-        run.hostNode = null
         val attempt = run.beginResolve(session)
         if (attempt.session?.isClosed == true) {
             run.resolving = null
@@ -571,8 +582,8 @@ public constructor(
      * Rate-limited to `poseRateHz`, so it can be called every frame. The
      * first pose is sent at once. Of the poses that follow within one
      * interval (`1 / poseRateHz` seconds) only the newest is kept, and it is
-     * sent when the interval ends — the pose a device stops on always reaches
-     * the peers. `poseRateHz = 0` sends every pose.
+     * sent when the interval ends. The final pose is always sent, but the
+     * transport can lose it. `poseRateHz = 0` sends every pose.
      */
     public fun broadcastLocalPose(relativePose: Pose) {
         broadcastLocalPose(
@@ -916,6 +927,7 @@ public constructor(
         destroyNode: () -> Unit,
     ) {
         clearSharedAnchorNode()
+        managedAnchorId = node?.cloudAnchorId
         managedAnchorNode = node
         sharedAnchorIdentity = anchorIdentity
         ownsSharedAnchor = ownsAnchor
@@ -933,6 +945,7 @@ public constructor(
         sharedAnchorReleaser = null
         sharedAnchorIdentity = null
         ownsSharedAnchor = false
+        managedAnchorId = null
         managedAnchorNode = null
         try {
             if (node != null) {
@@ -1006,9 +1019,13 @@ public constructor(
             true
         }
 
-    private fun completeHostedAnchor(run: Runtime, cloudAnchorId: String, name: String): Boolean =
+    private fun completeHostedAnchor(run: Runtime, attempt: Any, cloudAnchorId: String?, name: String): Boolean =
         synchronized(lifecycleLock) {
-            if (runtime !== run) return@synchronized false
+            if (runtime !== run || run.hosting !== attempt) return@synchronized false
+            run.hosting = null
+            run.hostNode = null
+            if (cloudAnchorId == null) return@synchronized true
+            managedAnchorId = cloudAnchorId
             synchronized(stateLock) {
                 state.applyLocal(
                     CollaborativeMessage.SharedAnchor(localPeerId, cloudAnchorId, name),
@@ -1069,10 +1086,13 @@ public constructor(
         onTransportMessage(run, peerId, line.toByteArray(Charsets.UTF_8))
     }
 
-    /** Captures the current generation like an ARCore host completion callback. */
-    internal fun testOnlyCaptureHostedCompletion(name: String = "test"): (String) -> Unit {
-        val run = runtime
-        return { cloudAnchorId -> if (run != null) completeHostedAnchor(run, cloudAnchorId, name) }
+    internal val testOnlyHasSharedFrame: Boolean get() = hasSharedFrame
+
+    /** Captures the current attempt like an ARCore host completion callback. */
+    internal fun testOnlyCaptureHostedCompletion(name: String = "test"): (String?) -> Boolean {
+        val run = runtime ?: return { false }
+        val attempt = run.beginHost()
+        return { cloudAnchorId -> completeHostedAnchor(run, attempt, cloudAnchorId, name) }
     }
 
     /** Captures the current attempt like an ARCore resolve completion callback. */
