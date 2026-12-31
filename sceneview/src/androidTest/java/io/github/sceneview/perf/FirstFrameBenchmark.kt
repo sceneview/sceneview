@@ -3,6 +3,7 @@ package io.github.sceneview.perf
 import android.opengl.EGL14
 import android.opengl.GLES20
 import android.os.Bundle
+import android.os.Trace
 import android.util.Log
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
@@ -59,6 +60,9 @@ import kotlin.math.roundToLong
  * - `shaders`: `ahead` (the loader builds the programs before handing the model out), `atDraw`
  *   (the first draw builds them, as before 4.84.0), or both, the default: `atDraw+ahead`.
  *
+ * With `-e traceScreen true`, [firstScreen] uses root APK assets and marks the request and
+ * callbacks so a system trace can attribute the longest gap to nested SceneView sections.
+ *
  * The result is one `FirstFrame` log line and the `firstFrame` instrumentation status, in JSON:
  * - `shownMs`, `completeMs`: from the request to the first frame with the model, then with its
  *   textures;
@@ -83,9 +87,10 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
 
     private fun measure(scenario: String, sceneFirst: Boolean) {
         assumeTrue("Run by tools/first-frame/trials.sh, with -e models <names>", model != null)
-        val asset = "first-frame/$model.glb"
+        val traceScreen = !sceneFirst && InstrumentationRegistry.getArguments().getString("traceScreen") == "true"
+        val asset = if (traceScreen) "$model.glb" else "first-frame/$model.glb"
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val probe = Probe()
+        val probe = Probe(traceScreen)
         var location by mutableStateOf(if (sceneFirst) null else asset)
         val cube = arrayOfNulls<Node>(1)
         ActivityScenario.launch(ComponentActivity::class.java).use { host ->
@@ -149,7 +154,7 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
     }
 
     /** Follows the main thread and Filament's backend, one sample per vsync. Main thread only. */
-    private class Probe : Choreographer.FrameCallback {
+    private class Probe(private val traceScreen: Boolean) : Choreographer.FrameCallback {
 
         var vsyncNanos = 16_666_667L
 
@@ -191,7 +196,9 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
         }
 
         fun request() {
+            if (traceScreen) Trace.beginSection("FirstScreen.request")
             requestNanos = System.nanoTime()
+            if (traceScreen) Trace.endSection()
         }
 
         /** The model's node is in the scene: the frame after the next one has drawn it. */
@@ -201,7 +208,9 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
 
         override fun doFrame(frameTimeNanos: Long) {
             if (!running) return
+            if (traceScreen && !isComplete) Trace.beginSection("FirstScreen.tick")
             val now = System.nanoTime()
+            if (traceScreen && !isComplete) Trace.endSection()
             tick++
             mainNanos += now
             val engine = engine

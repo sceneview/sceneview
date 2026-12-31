@@ -1,0 +1,13 @@
+// Keep the normal test APK debuggable and covered outside this measurement.
+gradle.beforeProject { project ->
+    if (project.path == ':sceneview') {
+        project.pluginManager.withPlugin('com.android.library') {
+            project.androidComponents.beforeVariants { variant ->
+                variant.deviceTests.values().each { test ->
+                    test.debuggable = false
+                    test.enableCodeCoverage = false
+                }
+            }
+        }
+    }
+}
