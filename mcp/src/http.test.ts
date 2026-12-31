@@ -89,7 +89,11 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(res.headers.get("mcp-session-id")).toBeNull();
     const body = (await res.json()) as JsonRpcResponse;
     expect(body.error).toBeUndefined();
-    expect(body.result?.serverInfo).toEqual({ name: "sceneview-mcp", version: PACKAGE_VERSION });
+    expect(body.result?.serverInfo).toEqual({
+      name: "sceneview-mcp",
+      title: "SceneView",
+      version: PACKAGE_VERSION,
+    });
     expect(body.result?.capabilities).toMatchObject({ tools: {}, resources: {} });
     // #3192 — end-to-end, over a real handshake: MCP Apps is opt-in via the
     // extensions mechanism, so a host that follows the spec learns the widget
