@@ -50,7 +50,9 @@ class SplatRevealTest {
                 }
             }
             assertTrue("Expected three growing partial masks: $areas", growing >= 3)
-            assertTrue("Expected three visible counts: $areas", count.count { it > noise } >= 3)
+            // Fewer splats are larger ones: the wall stays whole. If no sort lands during the
+            // sweep, only its first rows show.
+            assertTrue("Expected three whole walls: $areas", count.count { it > full * 9 / 10 } >= 3)
             assertTrue("Empty mask left visible splats: $areas", areas.getValue("shownSplats-empty") <= noise)
             for (name in listOf("shownSplats-final", "shownSplats-restored", "splatCount-final")) {
                 assertTrue(
