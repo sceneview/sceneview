@@ -84,14 +84,14 @@ fragment {
             canyonNoise2(pRot * 1.45 - loopVec * 0.35),
             canyonNoise2(pRot * 1.45 + loopVec * 0.35 + float2(4.1, 9.7))
         ) * 0.28;
-        highp float2 s = riverWave(pWarp, float2(0.86, 0.51), 1.40, 0.015, 6.0, time);
-        s += riverWave(pWarp, float2(-0.62, 0.78), 0.78, 0.015, 9.0, time);
-        s += riverWave(pWarp, float2(0.35, -0.94), 0.44, 0.014, 14.0, time);
-        s += riverWave(pWarp, float2(-0.91, -0.41), 0.25, 0.012, 19.0, time);
-        s += riverWave(pWarp, float2(0.18, 0.98), 0.14, 0.009, 25.0, time);
+        highp float2 s = riverWave(pWarp, float2(0.86, 0.51), 1.40, 0.008, 6.0, time);
+        s += riverWave(pWarp, float2(-0.62, 0.78), 0.78, 0.011, 9.0, time);
+        s += riverWave(pWarp, float2(0.35, -0.94), 0.44, 0.013, 14.0, time);
+        s += riverWave(pWarp, float2(-0.91, -0.41), 0.25, 0.014, 19.0, time);
+        s += riverWave(pWarp, float2(0.18, 0.98), 0.14, 0.011, 25.0, time);
         if (nearFade > 0.01) {
-            s += riverWave(pWarp, float2(-0.48, 0.88), 0.095, 0.008 * nearFade, 31.0, time);
-            s += riverWave(pWarp, float2(0.73, 0.68), 0.062, 0.006 * nearFade, 41.0, time);
+            s += riverWave(pWarp, float2(-0.48, 0.88), 0.095, 0.009 * nearFade, 31.0, time);
+            s += riverWave(pWarp, float2(0.73, 0.68), 0.062, 0.007 * nearFade, 41.0, time);
         }
         return s;
     }

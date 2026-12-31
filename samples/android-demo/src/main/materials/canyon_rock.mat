@@ -128,74 +128,68 @@ fragment {
 
         highp float3 camPos = getWorldCameraPosition() + getWorldOffset();
         float camDist = length(camPos - p);
-        float macroFade = 1.0 - smoothstep(12.0, 38.0, camDist);
-        float midFade = 1.0 - smoothstep(8.0, 24.0, camDist);
-        float nearFade = 1.0 - smoothstep(5.0, 16.0, camDist);
-        float gritFade = 1.0 - smoothstep(2.0, 8.0, camDist);
+        float macroFade = 1.0 - smoothstep(12.0, 36.0, camDist);
+        float midFade = 1.0 - smoothstep(8.0, 22.0, camDist);
+        float nearFade = 1.0 - smoothstep(4.5, 14.0, camDist);
+        float gritFade = 1.0 - smoothstep(2.0, 7.5, camDist);
 
-        // Organic tectonic domain warp prevents regular grids or striped bands.
-        highp float4 nWarp = canyonNoiseGrad3(p * 0.22);
-
-        // Anisotropic horizontal sandstone bedding courses (non-periodic, stretched 8x horizontally)
-        // plus vertical columnar canyon flutes — steep walls only, keeping flat mesas clean.
+        // Multi-octave organic sandstone relief via true lighting normals (no spotted cheetah rings).
+        highp float4 nWarp = canyonNoiseGrad3(p * 0.24);
         float cliffFactor = clamp(1.0 - abs(N_geom.y), 0.0, 1.0);
         float cliffSteep = smoothstep(0.18, 0.62, cliffFactor) * mix(0.28, 1.0, cliffMask);
 
-        highp float3 pBed = float3(p.x * 0.14 + nWarp.z * 0.18, p.y * 1.15 + nWarp.x * 0.28, p.z * 0.14 + nWarp.y * 0.18);
-        highp float4 nBed = canyonNoiseGrad3(pBed);
-        highp float4 nBedFine = canyonNoiseGrad3(pBed * float3(1.4, 2.3, 1.4) + float3(3.1, -1.7, 5.4));
-        float hBedA = sqrt(nBed.x * nBed.x + 0.025);
-        float hBedB = sqrt(nBedFine.x * nBedFine.x + 0.030);
-        float bedCrevice = mix(0.68, 1.0, smoothstep(0.15, 0.34, hBedA)) *
-            mix(0.80, 1.0, smoothstep(0.17, 0.36, hBedB));
+        // Non-periodic horizontally elongated sandstone bedding ledges (tall walls only).
+        highp float3 pBedA = float3(p.x * 0.14 + nWarp.z * 0.18, p.y * 1.15 + nWarp.x * 0.28, p.z * 0.14 + nWarp.y * 0.18);
+        highp float4 nBedA = canyonNoiseGrad3(pBedA);
+        highp float4 nBedB = canyonNoiseGrad3(pBedA * float3(1.5, 2.5, 1.5) + float3(3.1, -1.7, 5.4));
+        float hBedA = sqrt(nBedA.x * nBedA.x + 0.050);
 
         highp float3 gradH =
-            ((nBed.x / hBedA) * nBed.yzw * float3(0.14, 1.15, 0.14) * 0.075 +
-             (nBedFine.x / hBedB) * nBedFine.yzw * float3(0.20, 2.65, 0.20) * 0.022) *
+            ((nBedA.x / hBedA) * nBedA.yzw * float3(0.14, 1.15, 0.14) * 0.068 +
+             nBedB.yzw * float3(0.21, 2.85, 0.21) * 0.018) *
             (cliffSteep * macroFade);
 
-        // Vertical columnar canyon chutes & fractured ribs along tall sandstone walls.
-        highp float4 nFlute = canyonNoiseGrad3(
-            float3(p.x * 0.85 + nWarp.z * 0.28, p.y * 0.20, p.z * 0.85 + nWarp.x * 0.28)
+        // Broad sculpted rock massing + medium sandstone facets (no dark outline rings on arches).
+        highp float4 nMass = canyonNoiseGrad3(
+            float3(p.x * 0.72 + nWarp.z * 0.22, p.y * 0.35 + nWarp.x * 0.16, p.z * 0.72 + nWarp.y * 0.22)
         );
-        float hFlute = sqrt(nFlute.x * nFlute.x + 0.024);
-        float fluteCrevice = mix(0.68, 1.0, smoothstep(0.15, 0.34, hFlute));
-        gradH += ((nFlute.x / hFlute) * nFlute.yzw * float3(0.85, 0.20, 0.85)) *
-            (0.095 * cliffSteep * macroFade);
+        gradH += (nMass.yzw * float3(0.72, 0.35, 0.72)) * (0.14 * macroFade);
 
-        // Tactile dry sandstone micro-tooth: medium chipped ledges, sandstone grain, and close quartz grit.
-        float cragVal = 0.0;
+        float facetVal = 0.0;
         if (midFade > 0.01) {
-            highp float4 nCrag = canyonNoiseGrad3(p * 4.8 + float3(7.3, -4.1, 2.9));
-            gradH += nCrag.yzw * (0.026 * 4.8 * midFade);
-            cragVal = nCrag.x * midFade;
+            highp float4 nFacet = canyonNoiseGrad3(p * 2.4 + nMass.yzw * 0.22 + float3(7.3, -4.1, 2.9));
+            gradH += nFacet.yzw * (0.048 * 2.4 * midFade);
+            facetVal = nFacet.x * midFade;
         }
+
+        // Tactile close sandstone tooth & fine quartz sand grain (zero coarse sponge dimples).
         float fineVal = 0.0;
         if (nearFade > 0.01) {
-            highp float4 nFine = canyonNoiseGrad3(p * 14.5 + float3(-2.7, 5.1, 8.3));
-            gradH += nFine.yzw * (0.014 * 14.5 * nearFade);
+            highp float4 nFine = canyonNoiseGrad3(p * 11.5 + float3(-2.7, 5.1, 8.3));
+            gradH += nFine.yzw * (0.015 * 11.5 * nearFade);
             fineVal = nFine.x * nearFade;
         }
         float gritVal = 0.0;
         if (gritFade > 0.01) {
-            highp float4 nGrit = canyonNoiseGrad3(p * 34.0 + float3(4.9, -8.3, 1.7));
-            gradH += nGrit.yzw * (0.005 * 34.0 * gritFade);
+            highp float4 nGrit = canyonNoiseGrad3(p * 28.0 + float3(4.9, -8.3, 1.7));
+            gradH += nGrit.yzw * (0.006 * 28.0 * gritFade);
             gritVal = nGrit.x * gritFade;
         }
 
-        // Crisp dark sandstone stratification seams against luminous fiery orange cliff faces.
-        float rawCavity = clamp(bedCrevice * fluteCrevice, 0.50, 1.03);
+        // Subtle sedimentary seam shadow while keeping clean sunlit sandstone albedo across arches & walls.
+        float bedCrevice = mix(0.76, 1.0, smoothstep(0.18, 0.42, hBedA));
+        float rawCavity = clamp(bedCrevice * mix(0.90, 1.04, nMass.x * 0.5 + 0.5), 0.74, 1.04);
         float detailCavity = mix(0.98, rawCavity, macroFade);
         // Chalky matte dry sandstone prevents sky glare & oily highlights; only waterline gleams wet.
-        float rockRough = clamp(0.97 - 0.07 * detailCavity, 0.90, 0.98);
+        float rockRough = clamp(0.97 - 0.06 * detailCavity, 0.91, 0.98);
 
-        // Luminous stratified sandstone beds with subtle tectonic jitter across fluted blocks.
-        float strataV = clamp(getUV0().y + nFlute.x * 0.010 + nBed.x * 0.006, 0.002, 0.998);
+        // Luminous stratified sandstone beds with subtle tectonic jitter across rock formations.
+        float strataV = clamp(getUV0().y + nMass.x * 0.010 + nBedA.x * 0.006, 0.002, 0.998);
         float3 rockAlbedo = texture(materialParams_strataTex, float2(getUV0().x, strataV)).rgb;
 
         // Warm copper/ochre sandstone patina shift and desert manganese varnish streaks.
         rockAlbedo *= mix(float3(0.96, 0.95, 1.00), float3(1.12, 0.91, 0.80), patinaBias);
-        float streakSignal = 0.5 + 0.5 * sin(p.x * 1.4 + p.z * 1.1 + nWarp.x * 3.2 + nFlute.x * 1.5);
+        float streakSignal = 0.5 + 0.5 * sin(p.x * 1.4 + p.z * 1.1 + nWarp.x * 3.2 + nMass.x * 1.4);
         float cliffVarnish = smoothstep(0.56, 0.92, cliffFactor) *
             smoothstep(0.56, 0.90, streakSignal) * smoothstep(1.1, 3.8, p.y);
         rockAlbedo = mix(rockAlbedo, float3(0.24, 0.09, 0.05), cliffVarnish * 0.20);
@@ -237,16 +231,16 @@ fragment {
         // Surface-projected displacement gradient guarantees forward-facing normals across curves.
         highp float3 surfGrad = gradH - N_geom * dot(gradH, N_geom);
         highp float gradLen = length(surfGrad);
-        if (gradLen > 0.56) {
-            surfGrad *= 0.56 / gradLen;
+        if (gradLen > 0.54) {
+            surfGrad *= 0.54 / gradLen;
         }
         highp float3 N_world = safeNormalize(N_geom - surfGrad);
         material.normal = safeNormalize(transpose(getWorldTangentFrame()) * N_world);
 
         prepareMaterial(material);
 
-        float microTone = clamp(1.0 + (cragVal * 0.05 + fineVal * 0.06 + gritVal * 0.06), 0.88, 1.12);
-        float grainContrast = clamp(detailCavity * microTone, 0.50, 1.10);
+        float microTone = clamp(1.0 + (facetVal * 0.03 + fineVal * 0.04 + gritVal * 0.05), 0.90, 1.09);
+        float grainContrast = clamp(detailCavity * microTone, 0.72, 1.08);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
