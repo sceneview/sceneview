@@ -86,8 +86,7 @@ fragment {
         // Submerged riverbed refraction + rich deep turquoise-emerald river absorption.
         highp float2 refractUv = p.xz * 1.15 + slope * 0.28;
         float4 bedTex = texture(materialParams_shoreTex, refractUv);
-        float3 bedSand = mix(float3(0.14, 0.09, 0.06), float3(0.42, 0.26, 0.15), bedTex.a) *
-            mix(0.50, 1.0, bedTex.b);
+        float3 bedSand = mix(float3(0.16, 0.09, 0.06), float3(0.46, 0.28, 0.16), bedTex.b);
 
         float waterDepthMetres = 0.03 + 1.65 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.30);
         float3 absorption = float3(2.85, 0.50, 0.36);

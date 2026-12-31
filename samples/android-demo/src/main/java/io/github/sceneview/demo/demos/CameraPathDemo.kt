@@ -589,9 +589,31 @@ private class CanyonStageData(
 
 private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitmaps(
     strata = ImageTexture.getBitmap(assets, "textures/canyon_rock_strata.png", TextureType.COLOR),
-    detail = ImageTexture.getBitmap(assets, "textures/canyon_rock_detail.png", TextureType.DATA),
-    shore = ImageTexture.getBitmap(assets, "textures/canyon_shore_pebbles.png", TextureType.DATA),
+    detail = ImageTexture.getBitmap(assets, "textures/canyon_rock_detail.png", TextureType.COLOR),
+    shore = ImageTexture.getBitmap(assets, "textures/canyon_shore_pebbles.png", TextureType.COLOR),
 )
+
+/** Uploads a Bitmap via raw direct ByteBuffer + PixelBufferDescriptor into linear RGBA8 (no sRGB, no TextureHelper). */
+private fun uploadLinearRgba8(engine: Engine, bitmap: Bitmap): Texture {
+    val buffer = ByteBuffer.allocateDirect(bitmap.byteCount)
+    bitmap.copyPixelsToBuffer(buffer)
+    buffer.rewind()
+    return Texture.Builder()
+        .width(bitmap.width)
+        .height(bitmap.height)
+        .levels(0xff)
+        .sampler(Texture.Sampler.SAMPLER_2D)
+        .format(Texture.InternalFormat.RGBA8)
+        .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+        .build(engine).apply {
+            setImage(
+                engine,
+                0,
+                Texture.PixelBufferDescriptor(buffer, Texture.Format.RGBA, Texture.Type.UBYTE, 1),
+            )
+            generateMipmaps(engine)
+        }
+}
 
 private class CanyonShaders(materialLoader: MaterialLoader) {
     val rock: Material = materialLoader.createMaterial("materials/canyon_rock.filamat")
@@ -609,8 +631,8 @@ private class CanyonMaterials(
     bitmaps: CanyonBitmaps,
 ) : RememberObserver {
     private val strataTex = ImageTexture.Builder().bitmap(bitmaps.strata, TextureType.COLOR).build(engine)
-    private val detailTex = ImageTexture.Builder().bitmap(bitmaps.detail, TextureType.DATA).build(engine)
-    private val shoreTex = ImageTexture.Builder().bitmap(bitmaps.shore, TextureType.DATA).build(engine)
+    private val detailTex = uploadLinearRgba8(engine, bitmaps.detail)
+    private val shoreTex = uploadLinearRgba8(engine, bitmaps.shore)
     private val mirrorFallbackTex = Texture.Builder()
         .width(1).height(1).levels(1)
         .format(Texture.InternalFormat.RGBA8)
@@ -718,7 +740,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 20.0f else 0f
+        val headlightStrength = if (dark) 14.0f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {

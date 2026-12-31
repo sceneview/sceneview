@@ -206,70 +206,67 @@ def bake_strata() -> None:
 
 
 def bake_rock_detail() -> None:
-    """512x512 seamless fractured Navajo sandstone normal XY + cavity AO + roughness.
+    """512x512 seamless fractured Navajo sandstone normal XY + cavity AO (opaque A = 1.0).
 
-    Macro/mid-scale fractured sandstone blocks and deep geological fissures dominate height
-    gradients so hardware mipmapping keeps crisp faceted rock relief from 1.5 m to 40 m.
+    Domain-warped multifractal fault crevices, chipped sandstone block facets, and eroded pits
+    keep rock relief organic (no polygonal web) and crisp across GPU mip levels from 1.5m to 40m.
     """
     w = h = 512
 
-    # Broad domain warp breaks up geometric regularity across cliff faces.
-    warp_a = periodic_fbm_grid(w, h, 2.5, 2.5, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.34
-    warp_b = periodic_fbm_grid(w, h, 4.5, 4.5, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.22
+    # Multi-scale domain warp breaks symmetry and twists fractures organically like real wind-carved stone.
+    warp_a = periodic_fbm_grid(w, h, 2.5, 2.5, 3, Vector((4.1, 2.3, 8.7)), tile_v=True) * 0.36
+    warp_b = periodic_fbm_grid(w, h, 5.5, 5.5, 3, Vector((9.2, 6.4, 1.8)), tile_v=True) * 0.20
 
-    # Bold angular sandstone blocks & deep joint cracks (survived cleanly across mip levels).
-    f1_macro, edge_macro, val_macro = periodic_voronoi(
-        w, h, cells_u=4, cells_v=4, seed=711, jitter=0.90,
-        warp_x=warp_a * 1.4, warp_y=warp_b * 1.4,
+    # Angular F1 sandstone facets (no edge spiderweb lines; domain-warped F1 + per-block elevation shifts).
+    f1_a, _, val_a = periodic_voronoi(
+        w, h, cells_u=5, cells_v=5, seed=711, jitter=0.92,
+        warp_x=warp_a * 2.4, warp_y=warp_b * 2.4,
     )
-    f1_mid, edge_mid, val_mid = periodic_voronoi(
-        w, h, cells_u=8, cells_v=8, seed=823, jitter=0.92,
-        warp_x=warp_a * 1.8, warp_y=warp_b * 1.8,
+    f1_b, _, val_b = periodic_voronoi(
+        w, h, cells_u=9, cells_v=9, seed=823, jitter=0.94,
+        warp_x=warp_b * 3.0, warp_y=warp_a * 3.0,
     )
-    crack_macro = smoothstep(0.0, 0.085, edge_macro)
-    crack_mid = smoothstep(0.0, 0.075, edge_mid)
-    facet_macro = (0.38 * val_macro + 0.62 * (1.0 - f1_macro * 0.95)) * crack_macro
-    facet_mid = (0.35 * val_mid + 0.65 * (1.0 - f1_mid * 0.95)) * crack_mid
+    slabs_macro = np.clip(0.45 * val_a + 0.55 * (1.0 - f1_a * 1.05), 0.0, 1.0)
+    slabs_mid = np.clip(0.40 * val_b + 0.60 * (1.0 - f1_b * 1.05), 0.0, 1.0)
 
-    # Multi-scale ridged crags and carved ledges (keep frequencies 3..28 so mipmaps stay crisp).
-    crag_broad = 1.0 - np.abs(periodic_fbm_grid(w, h, 3.0, 3.0, 3, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a * 0.8)
-    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 7.0, 7.0, 3, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b * 0.7)
-    rock_chips = periodic_fbm_grid(w, h, 14.0, 14.0, 2, Vector((15.2, 11.4, 5.5)), tile_v=True)
-    pitting = smoothstep(-0.35, 0.25, periodic_fbm_grid(w, h, 18.0, 18.0, 2, Vector((7.8, 19.4, 3.2)), tile_v=True))
-    sand_grain = periodic_fbm_grid(w, h, 32.0, 32.0, 2, Vector((21.7, 3.8, 19.1)), tile_v=True)
+    # Natural meandering tectonic fault crevices & cliff ridges (`abs(fbm)` never forms Voronoi polygons).
+    fault_raw_a = periodic_fbm_grid(w, h, 3.5, 3.5, 3, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a * 0.9
+    fault_raw_b = periodic_fbm_grid(w, h, 8.5, 8.5, 3, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b * 0.8
+    ridge_broad = 1.0 - np.abs(fault_raw_a)
+    ridge_mid = 1.0 - np.abs(fault_raw_b)
+    crevice_a = smoothstep(0.015, 0.20, np.abs(fault_raw_a))
+    crevice_b = smoothstep(0.010, 0.16, np.abs(fault_raw_b))
 
-    # Strong macro/mid facets + restrained fine grit prevent slope normalization from attenuating rock relief.
+    rock_chips = periodic_fbm_grid(w, h, 15.0, 15.0, 2, Vector((15.2, 11.4, 5.5)), tile_v=True)
+    pitting = smoothstep(-0.34, 0.24, periodic_fbm_grid(w, h, 22.0, 22.0, 2, Vector((7.8, 19.4, 3.2)), tile_v=True))
+
+    # Mip-resilient heightfield mixing warped sandstone blocks, sharp ridges, and subtle pitted grain.
     height = (
-        0.34 * facet_macro
-        + 0.26 * facet_mid
-        + 0.20 * (crag_broad ** 1.3)
-        + 0.12 * (crag_mid ** 1.2)
-        + 0.04 * rock_chips
-        + 0.025 * pitting
-        + 0.015 * sand_grain
+        0.24 * slabs_macro
+        + 0.18 * slabs_mid
+        + 0.24 * (ridge_broad ** 1.35)
+        + 0.18 * (ridge_mid ** 1.25)
+        + 0.09 * rock_chips
+        + 0.07 * pitting
     )
 
-    nx, ny = height_to_normal(height, strength=34.0)
-    base_relief = 0.36 * facet_macro + 0.30 * facet_mid + 0.22 * crag_broad + 0.12 * crag_mid
+    nx, ny = height_to_normal(height, strength=28.0)
     cavity = np.clip(
-        (0.08 + 0.92 * smoothstep(0.18, 0.74, base_relief))
-        * (0.52 + 0.48 * crack_macro)
-        * (0.68 + 0.32 * crack_mid)
-        * (0.76 + 0.24 * pitting),
-        0.04,
+        (0.18 + 0.82 * smoothstep(0.16, 0.78, 0.32 * slabs_macro + 0.24 * slabs_mid + 0.26 * ridge_broad + 0.18 * ridge_mid))
+        * (0.55 + 0.45 * crevice_a)
+        * (0.72 + 0.28 * crevice_b)
+        * (0.78 + 0.22 * pitting),
+        0.08,
         1.0,
     )
-    roughness = np.clip(
-        0.82 - 0.14 * crag_broad + 0.10 * (1.0 - crack_macro) + 0.08 * sand_grain,
-        0.58,
-        0.96,
-    )
+    # Keep alpha = 1.0 everywhere so Android BitmapFactory / GL RGBA8 uploads never premultiply or alter data.
+    alpha = np.ones_like(cavity)
 
     rgba = np.stack([
         nx * 0.5 + 0.5,
         ny * 0.5 + 0.5,
         cavity,
-        roughness,
+        alpha,
     ], axis=-1).astype(np.float32)
     save_rgba_png(OUT_DIR / "canyon_rock_detail.png", rgba, colorspace="Non-Color")
 
@@ -314,12 +311,15 @@ def bake_shore_pebbles() -> None:
         0.0,
         1.0,
     )
+    # Keep alpha = 1.0 everywhere so Android BitmapFactory / GL RGBA8 uploads stay identical to RGB bytes.
+    cobble_tone_ao = np.clip(ao * (0.78 + 0.44 * (mineral_var - 0.5)), 0.05, 1.0)
+    alpha = np.ones_like(ao)
 
     rgba = np.stack([
         nx * 0.5 + 0.5,
         ny * 0.5 + 0.5,
-        ao,
-        mineral_var,
+        cobble_tone_ao,
+        alpha,
     ], axis=-1).astype(np.float32)
     save_rgba_png(OUT_DIR / "canyon_shore_pebbles.png", rgba, colorspace="Non-Color")
 

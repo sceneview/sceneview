@@ -89,8 +89,8 @@ fragment {
             float3(slopeY.x, 0.0, slopeY.y) * triW.y +
             float3(slopeZ.x, slopeZ.y, 0.0) * triW.z;
 
-        float detailCavity = clamp(mix(macroSample.b, macroSample.b * (0.45 + 0.55 * fineSample.b), nearFade), 0.04, 1.0);
-        float rockRough = clamp(mix(macroSample.a, fineSample.a, 0.45 * nearFade), 0.58, 0.96);
+        float detailCavity = clamp(mix(macroSample.b, macroSample.b * (0.45 + 0.55 * fineSample.b), nearFade), 0.06, 1.0);
+        float rockRough = clamp(0.92 - 0.28 * detailCavity, 0.58, 0.96);
 
         // Luminous stratified sandstone beds along elevation.
         float strataV = clamp(getUV0().y + (macroSample.b - 0.5) * 0.020, 0.002, 0.998);
@@ -117,8 +117,8 @@ fragment {
             float2 pSlope = (pebble.rg * 2.0 - 1.0) * 0.65;
             worldPerturb = mix(worldPerturb, float3(pSlope.x, 0.0, pSlope.y), shoreBlend * 0.62);
             detailCavity = mix(detailCavity, pebble.b, shoreBlend * 0.55);
-            float3 pebbleTone = mix(float3(0.30, 0.13, 0.07), float3(0.68, 0.36, 0.18), pebble.a);
-            rockAlbedo = mix(rockAlbedo, pebbleTone, shoreBlend * 0.46);
+            float3 pebbleTone = mix(float3(0.32, 0.14, 0.08), float3(0.72, 0.42, 0.22), pebble.b);
+            rockAlbedo = mix(rockAlbedo, pebbleTone, shoreBlend * 0.52);
             rockRough = mix(rockRough, 0.78, shoreBlend);
         }
 
@@ -135,8 +135,8 @@ fragment {
         prepareMaterial(material);
 
         // Etched dark rock cracks & fissures against bright sunlit Navajo stone (mean ~1.0).
-        float stoneTint = clamp(1.0 + (macroSample.a - 0.78) * 0.85 + (fineSample.a - 0.78) * (0.72 * nearFade), 0.70, 1.35);
-        float grainContrast = clamp(stoneTint * mix(0.46, 1.26, detailCavity), 0.36, 1.42);
+        float stoneTint = clamp(1.0 + (macroSample.b - 0.55) * 0.55 + (fineSample.b - 0.55) * (0.48 * nearFade), 0.72, 1.32);
+        float grainContrast = clamp(stoneTint * mix(0.45, 1.24, detailCavity), 0.36, 1.38);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
@@ -162,7 +162,7 @@ fragment {
             float spill = smoothstep(0.32, 0.88, cosAng) * 0.38;
             float cone = max(tight, spill);
             float nearMask = smoothstep(1.2, 4.5, dist);
-            float atten = cone * mix(0.28, 1.0, nearMask) / (2.8 + 0.015 * dist * dist);
+            float atten = cone * mix(0.32, 1.0, nearMask) / (2.4 + 0.012 * dist * dist);
             float NoL = max(dot(N_world, -L), 0.0) * 0.90 + 0.10 * smoothstep(-0.20, 0.30, dot(N_geom, -L));
             highp float3 V = safeNormalize(camPos - p);
             highp float3 H = safeNormalize(V - L);
