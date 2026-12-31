@@ -119,9 +119,7 @@ const SOURCES = [
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   // An assistant may have the skill and nothing else: its table of packages is all it knows.
   { slug: "skill", path: "agents/sceneview/SKILL.md", importTable: true },
-  { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md", importTable: true },
-  { slug: "migration", path: "agents/sceneview/references/migration.md", importTable: true },
-  { slug: "recipes", path: "agents/sceneview/references/recipes.md", importTable: true },
+  ...markdownPages("agents/sceneview/references", "skill_", { importTable: true }),
   { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
   { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
