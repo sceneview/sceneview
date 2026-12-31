@@ -12,6 +12,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -349,6 +351,21 @@ class SplatTreeTest {
             // Asked after the splats are counted, and before they are gathered.
             val levels = SplatLevels(wall(40), 40) { shown.fill(rewritten); 20_000L }
             assertEquals(if (rewritten) 10 else 0, levels.of(1600, shown, null, keys)?.splats?.count)
+        }
+    }
+
+    @Test
+    fun `a mask the app writes again during a merge never breaks it`() {
+        val tree = SplatTree(wall(40), keys)
+        val shown = BooleanArray(1600) { true }
+        val writing = AtomicBoolean(true)
+        // An app that alternates two masks fills this one again while the last sort still reads it.
+        val app = thread { while (writing.get()) for (value in listOf(false, true)) shown.fill(value) }
+        try {
+            repeat(500) { assertTrue(tree.merge(200, shown).count in 0..200) }
+        } finally {
+            writing.set(false)
+            app.join()
         }
     }
 
