@@ -326,6 +326,33 @@ class SplatTreeTest {
     }
 
     @Test
+    fun `a filter that keeps few splats needs no room for the whole cloud`() {
+        val cloud = wall(40)
+        val levels = SplatLevels(cloud, 40) { 20_000L }
+        assertNull(levels.whole())
+        val kept = listOf(3, 700, 1599)
+        val shown = BooleanArray(1600) { it in kept }
+
+        val level = checkNotNull(levels.of(1600, shown, null, keys))
+
+        assertEquals(kept.flatMap { i -> List(3) { cloud.positions[i * 3 + it] } }, level.splats.positions.toList())
+        assertEquals(kept.flatMap { i -> List(4) { cloud.rotations[i * 4 + it] } }, level.splats.rotations.toList())
+        assertEquals(kept.map { cloud.opacities[it] }, level.splats.opacities.toList())
+        assertSame("The same filter keeps its level", level, levels.of(1600, shown, level, keys))
+        assertEquals(0, levels.of(1600, BooleanArray(1600), level, keys)?.splats?.count)
+    }
+
+    @Test
+    fun `a mask the app writes again during the sort never overruns the splats counted`() {
+        for (rewritten in listOf(true, false)) {
+            val shown = BooleanArray(1600) { it < 10 }
+            // Asked after the splats are counted, and before they are gathered.
+            val levels = SplatLevels(wall(40), 40) { shown.fill(rewritten); 20_000L }
+            assertEquals(if (rewritten) 10 else 0, levels.of(1600, shown, null, keys)?.splats?.count)
+        }
+    }
+
+    @Test
     fun `the axes of a symmetric matrix are found whatever its shape`() {
         val random = Random(9)
         repeat(200) {
