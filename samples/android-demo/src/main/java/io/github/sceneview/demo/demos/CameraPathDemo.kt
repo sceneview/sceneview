@@ -245,7 +245,8 @@ fun CameraPathDemo(onBack: () -> Unit) {
     DemoScaffold(
         title = stringResource(R.string.demo_camera_path_title),
         onBack = onBack,
-        firstFrameRendered = firstFrame.rendered,
+        // The sky lands seconds before the canyon on a slow phone: a blurred photo is no first picture.
+        firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
         contentIssue = skyStage.contentIssue,
         onReset = if (canFly) player::restart else null,
