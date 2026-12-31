@@ -1298,25 +1298,28 @@ class ModelLoader(
         }
     }
 
-    // Main thread only. A view can submit many empty frames before its first file arrives.
-    private val attachedModels = mutableMapOf<ModelNode, FrameRateGate?>()
+    // Main thread only, created with the first node.
+    // A view can submit many empty frames before its first file arrives.
+    private var attachedModels: MutableMap<ModelNode, FrameRateGate?>? = null
 
     @MainThread
     internal fun onModelAttached(node: ModelNode, gate: FrameRateGate?) {
-        attachedModels[node] = gate
+        val models = attachedModels ?: mutableMapOf<ModelNode, FrameRateGate?>().also { attachedModels = it }
+        models[node] = gate
     }
 
     @MainThread
     internal fun onModelDetached(node: ModelNode) {
-        attachedModels.remove(node)
+        attachedModels?.remove(node)
     }
 
     @MainThread
     internal fun hasVisibleModel(gate: FrameRateGate?): Boolean {
         // rememberModelInstance can also run outside the scene, with only the loader in scope.
+        val models = attachedModels ?: return false
         if (gate != null && !gate.hasPresented) return false
         if (gate == null && EngineRenderInvalidators.views(engine).onScreenFor(this).isEmpty()) return false
-        return attachedModels.any { (node, owner) ->
+        return models.any { (node, owner) ->
             (gate == null || owner === gate) && owner?.hasPresented != false &&
                 !node.isDestroyed && !node.isModelDestroyed && node.isVisible
         }
