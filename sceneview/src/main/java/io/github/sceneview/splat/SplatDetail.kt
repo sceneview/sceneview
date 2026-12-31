@@ -111,6 +111,7 @@ internal class SplatDetailGovernor(
     private var drawn = NOTHING_DRAWN
     private var samples = 0
     private var previous = 0L
+    private var wasPreviousBusy = false
     private var isJudged = false
     private var judgedAt = 0L
     private var wasLimitedByPixels = false
@@ -187,7 +188,9 @@ internal class SplatDetailGovernor(
      * One [BackendLatencyProbe] sample. [limits] is whether [budget] is what limited the frames it
      * covers: they showed the cloud, with as many splats as the budget allows.
      * [isLimitedByPixels] is whether [pixelBudget] did, by shortening them, and [drawnPixels]
-     * about how many they blended.
+     * about how many they blended. [wasSeenBusy] is [BackendLatencyProbe.wasSeenBusy]: without it
+     * the tick may have come late on its own. That cuts nothing, but a raise that made it later
+     * is still undone.
      *
      * @return `true` when [budget] or [pixelBudget] changed. A sort is owed for the first only.
      */
@@ -197,6 +200,7 @@ internal class SplatDetailGovernor(
         nowNanos: Long,
         isLimitedByPixels: Boolean = false,
         drawnPixels: Double = 0.0,
+        wasSeenBusy: Boolean = true,
     ): Boolean {
         if (drawn != budget || isJudged) return false
         samples++
@@ -205,6 +209,8 @@ internal class SplatDetailGovernor(
         val slower = if (isPair) max(latencyNanos, previous) else Long.MAX_VALUE
         val quicker = if (isPair) min(latencyNanos, previous) else 0L
         previous = latencyNanos
+        val isGpuLate = quicker >= BackendLatencyProbe.OVERDUE_NANOS || (wasSeenBusy && wasPreviousBusy)
+        wasPreviousBusy = wasSeenBusy
         if (trial != null && latencyNanos > limit) return endTrial(isKept = false)
         if (!isPair) return false
         if (quicker >= BackendLatencyProbe.OVERDUE_NANOS) {
@@ -226,11 +232,11 @@ internal class SplatDetailGovernor(
         latencyBeforeCut = 0L
         if (quicker > limit) {
             val canCut = !splats.isLeast || (!pixels.isLeast && drawnPixels > pixels.least)
-            if (canAdapt && canCut && !isCutInVain) return cut(quicker, drawnPixels)
+            if (canAdapt && canCut && !isCutInVain && isGpuLate) return cut(quicker, drawnPixels)
             // Still late with nothing left to cut, or after a cut that saved no time: what else costs
             // none is worth a try. Not on an overdue frame, though: all the probe says of it is that it
             // takes longer than that.
-            if (isCutInVain || slower <= quicker + 2 * FREE_NANOS) {
+            if (isCutInVain || !isGpuLate || slower <= quicker + 2 * FREE_NANOS) {
                 limit = min(slower + 2 * FREE_NANOS, BackendLatencyProbe.OVERDUE_NANOS - 1)
                 splats.failures = 0
                 pixels.failures = 0
@@ -455,8 +461,8 @@ internal class SplatDetailGovernor(
  * waiting to learn how much more only delays the cut.
  *
  * The ticks must keep coming while a fence is pending, or the wait for the next tick is counted
- * as the backend's: the owner keeps its scene rendering, and calls [restart] when it stops
- * sampling.
+ * as the backend's: the owner keeps its scene rendering, calls [restart] when it stops
+ * sampling, and asks [wasSeenBusy] whether the backend was late or only the tick.
  *
  * Generic over the fence type and without a clock of its own, like `FreshFenceProbe`.
  */
@@ -471,6 +477,14 @@ internal class BackendLatencyProbe<F : Any>(
     private var skipped = false
     private var overdueReported = false
     private var lastPollAt = NEVER
+    private var isSeenBusy = false
+
+    /**
+     * Whether a tick found the backend still busy during the last sample. If none did, the sample
+     * is the time to the next tick, which an app busy elsewhere makes as long as it likes.
+     */
+    var wasSeenBusy = false
+        private set
 
     /**
      * Call once per frame-loop tick, on the engine's thread.
@@ -499,15 +513,20 @@ internal class BackendLatencyProbe<F : Any>(
         return when (isReached(held)) {
             true -> {
                 val alreadyReported = overdueReported
+                wasSeenBusy = isSeenBusy
                 drop()
                 arm(nowNanos)
                 if (alreadyReported) NO_SAMPLE else latency
             }
-            false -> if (!overdueReported && elapsed >= OVERDUE_NANOS) {
-                overdueReported = true
-                OVERDUE_NANOS
-            } else {
-                NO_SAMPLE
+            false -> {
+                isSeenBusy = true
+                if (!overdueReported && elapsed >= OVERDUE_NANOS) {
+                    overdueReported = true
+                    wasSeenBusy = true
+                    OVERDUE_NANOS
+                } else {
+                    NO_SAMPLE
+                }
             }
             // An errored fence measures nothing: start again on the next tick.
             null -> {
@@ -528,6 +547,7 @@ internal class BackendLatencyProbe<F : Any>(
         fence = null
         skipped = false
         overdueReported = false
+        isSeenBusy = false
     }
 
     private fun arm(nowNanos: Long) {

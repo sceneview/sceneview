@@ -270,6 +270,53 @@ class SplatNodeTexturesTest {
         assertTrue(capped(16, refuse = true) < 32_768)
     }
 
+    /**
+     * The budget after each tick, when a budget brings the next tick [tickMs] later. A Galaxy A05s
+     * orbiting a scan: 166 ms between two ticks, and no frame ever refused.
+     */
+    private fun late(isGpuBusy: Boolean = false, tickMs: (budget: Int) -> Int): List<Int> {
+        val node = SplatNode(materialLoader, cloud(60_000))
+        val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
+        detail.onDrawn(detail.budget)
+        repeat(3) { detail.onSample(16_000_000L, true, 0) }
+        assertEquals(32_768, detail.budget)
+        node.land(detail.budget)
+        val view = View.wrap(1L)
+        node.collisionSystem = CollisionSystem(view)
+        val renderer = Renderer.wrap(1L, node.engine)
+        val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        val frames = RenderedFrames(renderer)
+        RenderedFrames.register(view, frames)
+        var time = 2_000L
+        val budgets = List(80) { i ->
+            gpu.behind = isGpuBusy && i % 2 == 1
+            node.onFrame(time * 1_000_000L)
+            if (gpu.behind) frames.refused++ else frames.submitted++
+            if (node.drawnSplatCount != detail.budget) node.land(detail.budget)
+            time += tickMs(detail.budget)
+            detail.budget
+        }
+        RenderedFrames.unregister(view, frames)
+        node.destroy()
+        return budgets
+    }
+
+    @Test
+    fun `ticks that come late cost no detail when the GPU keeps up`() {
+        // It may try more splats: only a cut would be wrong.
+        val late = late { 166 }
+        assertTrue("$late", late.min() >= 32_768)
+        val busy = late(isGpuBusy = true) { 83 }
+        assertTrue("$busy", busy.min() < 32_768)
+    }
+
+    @Test
+    fun `more splats that make the ticks later are taken back, though no frame was refused`() {
+        val budgets = late { budget -> budget / 250 } // 131 ms at first, 240 ms for the whole cloud.
+        assertTrue("$budgets", budgets.max() > 32_768)
+        assertEquals("Settles instead of trying for ever: $budgets", setOf(32_768), budgets.takeLast(40).toSet())
+    }
+
     @Test
     fun `an unaffordable raise allows cuts and later growth`() {
         assertTrue(capped(320) { throw OutOfMemoryError() } < 32_768)
