@@ -101,7 +101,7 @@ internal class DebugMeter {
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 internal fun SceneDebugOverlay(modifier: Modifier, content: (@Composable (DebugStats) -> Unit)?) {
-    val gate = LocalFrameRateGate.current
+    val gate = checkNotNull(LocalFrameRateGate.current) { "No scene" }
     val activity = LocalSceneFrameActivity.current
     var reading by remember(gate, activity) {
         mutableStateOf(DebugStats(0f, 0f, activity.nodeCount, isIdle = true))

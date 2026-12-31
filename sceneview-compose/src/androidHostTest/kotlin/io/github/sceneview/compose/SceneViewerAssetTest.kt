@@ -1,6 +1,7 @@
 package io.github.sceneview.compose
 
 import android.content.res.AssetManager
+import androidx.compose.runtime.mutableStateOf
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.RenderableManager
@@ -9,9 +10,11 @@ import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.core.model.UnsupportedModelFormat
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.model.ModelInstance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -36,6 +39,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -51,6 +55,33 @@ class SceneViewerAssetTest {
     @Config(shadows = [ViewerAssets::class, Entities::class, Parser::class, Textures::class])
     fun ordinaryAssetDoesNotWaitForTextures() = runTest {
         assertShownWhileTexturesLoad("models/plain.gltf")
+    }
+
+    @Test
+    @Config(shadows = [ViewerAssets::class, Entities::class, Parser::class, Textures::class])
+    fun replacementKeepsTheFirstInstanceUntilUploadFinishes() = runTest {
+        withLoader { loader ->
+            val shown = mutableStateOf<ModelInstance?>(null)
+            val fail: (SceneViewerError) -> Unit = { error(it.message) }
+            shown.loadViewerSource(loader, ModelSource.Asset("models/plain.gltf"), fail)
+            val first = assertNotNull(shown.value)
+            assertTrue(loader.isLoading)
+            loader.updateLoad()
+            Textures.hold = true
+            try {
+                val replacement = ModelSource.Bytes("""{"asset":{"version":"2.0"}}""".toByteArray())
+                val swap = launch { shown.loadViewerSource(loader, replacement, fail) }
+                testScheduler.runCurrent()
+                assertTrue(swap.isActive)
+                assertTrue(loader.isLoading)
+                assertSame(first, shown.value)
+                Textures.hold = false
+                swap.join()
+                assertTrue(assertNotNull(shown.value) !== first)
+            } finally {
+                Textures.hold = false
+            }
+        }
     }
 
     private suspend fun TestScope.assertShownWhileTexturesLoad(path: String) {
@@ -151,6 +182,7 @@ class SceneViewerAssetTest {
     @Suppress("UnusedParameter")
     class Textures {
         companion object {
+            var hold = false
             private var progress = 0f
 
             @JvmStatic
@@ -167,7 +199,7 @@ class SceneViewerAssetTest {
             @JvmStatic
             @Implementation
             fun nAsyncUpdateLoad(loader: Long) {
-                progress = 1f
+                if (!hold) progress = 1f
             }
         }
     }
