@@ -145,41 +145,43 @@ fragment {
         float hBedA = sqrt(nBedA.x * nBedA.x + 0.050);
 
         highp float3 gradH =
-            ((nBedA.x / hBedA) * nBedA.yzw * float3(0.14, 1.15, 0.14) * 0.068 +
-             nBedB.yzw * float3(0.21, 2.85, 0.21) * 0.018) *
+            ((nBedA.x / hBedA) * nBedA.yzw * float3(0.14, 1.15, 0.14) * 0.058 +
+             nBedB.yzw * float3(0.21, 2.85, 0.21) * 0.015) *
             (cliffSteep * macroFade);
 
-        // Broad sculpted rock massing + medium sandstone facets (no dark outline rings on arches).
+        // Broad sculpted rock massing + thin sedimentary flake bevels (no round golf-ball dimples).
         highp float4 nMass = canyonNoiseGrad3(
-            float3(p.x * 0.72 + nWarp.z * 0.22, p.y * 0.35 + nWarp.x * 0.16, p.z * 0.72 + nWarp.y * 0.22)
+            float3(p.x * 0.65 + nWarp.z * 0.22, p.y * 0.45 + nWarp.x * 0.16, p.z * 0.65 + nWarp.y * 0.22)
         );
-        gradH += (nMass.yzw * float3(0.72, 0.35, 0.72)) * (0.14 * macroFade);
+        gradH += (nMass.yzw * float3(0.65, 0.45, 0.65)) * (0.095 * macroFade);
 
         float facetVal = 0.0;
         if (midFade > 0.01) {
-            highp float4 nFacet = canyonNoiseGrad3(p * 2.4 + nMass.yzw * 0.22 + float3(7.3, -4.1, 2.9));
-            gradH += nFacet.yzw * (0.048 * 2.4 * midFade);
+            highp float3 pFacet = float3(p.x * 2.2, p.y * 4.4, p.z * 2.2) + nMass.yzw * 0.24 + float3(7.3, -4.1, 2.9);
+            highp float4 nFacet = canyonNoiseGrad3(pFacet);
+            gradH += (nFacet.yzw * float3(2.2, 4.4, 2.2)) * (0.022 * midFade);
             facetVal = nFacet.x * midFade;
         }
 
-        // Tactile close sandstone tooth & fine quartz sand grain (zero coarse sponge dimples).
+        // Tactile close sandstone grain & fine quartz grit (sharp mineral tooth without coarse blobs).
         float fineVal = 0.0;
         if (nearFade > 0.01) {
-            highp float4 nFine = canyonNoiseGrad3(p * 11.5 + float3(-2.7, 5.1, 8.3));
-            gradH += nFine.yzw * (0.015 * 11.5 * nearFade);
+            highp float3 pFine = float3(p.x * 13.5, p.y * 21.0, p.z * 13.5) + float3(-2.7, 5.1, 8.3);
+            highp float4 nFine = canyonNoiseGrad3(pFine);
+            gradH += (nFine.yzw * float3(13.5, 21.0, 13.5)) * (0.007 * nearFade);
             fineVal = nFine.x * nearFade;
         }
         float gritVal = 0.0;
         if (gritFade > 0.01) {
-            highp float4 nGrit = canyonNoiseGrad3(p * 28.0 + float3(4.9, -8.3, 1.7));
-            gradH += nGrit.yzw * (0.006 * 28.0 * gritFade);
+            highp float4 nGrit = canyonNoiseGrad3(p * 34.0 + float3(4.9, -8.3, 1.7));
+            gradH += nGrit.yzw * (0.0045 * 34.0 * gritFade);
             gritVal = nGrit.x * gritFade;
         }
 
-        // Subtle sedimentary seam shadow while keeping clean sunlit sandstone albedo across arches & walls.
-        float bedCrevice = mix(0.76, 1.0, smoothstep(0.18, 0.42, hBedA));
-        float rawCavity = clamp(bedCrevice * mix(0.90, 1.04, nMass.x * 0.5 + 0.5), 0.74, 1.04);
-        float detailCavity = mix(0.98, rawCavity, macroFade);
+        // Clean horizontal seam contrast so arches & sunlit sandstone stay vivid Navajo orange without blotches.
+        float bedCrevice = mix(0.84, 1.0, smoothstep(0.18, 0.44, hBedA));
+        float rawCavity = clamp(bedCrevice, 0.82, 1.02);
+        float detailCavity = mix(0.99, rawCavity, macroFade);
         // Chalky matte dry sandstone prevents sky glare & oily highlights; only waterline gleams wet.
         float rockRough = clamp(0.97 - 0.06 * detailCavity, 0.91, 0.98);
 
@@ -203,21 +205,21 @@ fragment {
             (1.0 - smoothstep(0.14, 0.46, p.y));
         if (shoreBlend > 0.01) {
             float gravelFade = 1.0 - smoothstep(5.0, 16.0, camDist);
-            float4 c1 = canyonCobble(p.xz * 6.8);
+            float4 c1 = canyonCobble(p.xz * 7.6);
             float4 c2 = float4(0.0, 0.0, 0.88, c1.w);
             if (gravelFade > 0.01) {
-                c2 = canyonCobble(p.xz * 15.0 + float2(3.7, 1.9));
+                c2 = canyonCobble(p.xz * 16.0 + float2(3.7, 1.9));
             }
-            float2 cobbleGrad = c1.xy * (0.20 * nearFade + 0.08 * (1.0 - nearFade)) +
-                c2.xy * (0.14 * gravelFade);
+            float2 cobbleGrad = c1.xy * (0.18 * nearFade + 0.07 * (1.0 - nearFade)) +
+                c2.xy * (0.12 * gravelFade);
             gradH = mix(gradH, float3(cobbleGrad.x, 0.0, cobbleGrad.y), shoreBlend * 0.65);
 
             float cobbleAo = mix(c1.z, c1.z * (0.76 + 0.24 * c2.z), 0.5 * gravelFade);
             float stoneHue = mix(c1.w, c2.w, 0.35 * gravelFade);
             float3 warmStone = mix(float3(0.32, 0.20, 0.14), float3(0.56, 0.28, 0.16), smoothstep(0.18, 0.62, stoneHue));
             float3 pebbleTone = mix(warmStone, float3(0.76, 0.52, 0.32), smoothstep(0.62, 0.90, stoneHue));
-            rockAlbedo = mix(rockAlbedo, pebbleTone * cobbleAo, shoreBlend * 0.54);
-            detailCavity = mix(detailCavity, cobbleAo, shoreBlend * 0.45);
+            rockAlbedo = mix(rockAlbedo, pebbleTone * cobbleAo, shoreBlend * 0.46);
+            detailCavity = mix(detailCavity, cobbleAo, shoreBlend * 0.38);
             rockRough = mix(rockRough, 0.86, shoreBlend);
         }
 
@@ -231,16 +233,16 @@ fragment {
         // Surface-projected displacement gradient guarantees forward-facing normals across curves.
         highp float3 surfGrad = gradH - N_geom * dot(gradH, N_geom);
         highp float gradLen = length(surfGrad);
-        if (gradLen > 0.54) {
-            surfGrad *= 0.54 / gradLen;
+        if (gradLen > 0.46) {
+            surfGrad *= 0.46 / gradLen;
         }
         highp float3 N_world = safeNormalize(N_geom - surfGrad);
         material.normal = safeNormalize(transpose(getWorldTangentFrame()) * N_world);
 
         prepareMaterial(material);
 
-        float microTone = clamp(1.0 + (facetVal * 0.03 + fineVal * 0.04 + gritVal * 0.05), 0.90, 1.09);
-        float grainContrast = clamp(detailCavity * microTone, 0.72, 1.08);
+        float microTone = clamp(1.0 + (facetVal * 0.025 + fineVal * 0.035 + gritVal * 0.045), 0.92, 1.08);
+        float grainContrast = clamp(detailCavity * microTone, 0.80, 1.06);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
