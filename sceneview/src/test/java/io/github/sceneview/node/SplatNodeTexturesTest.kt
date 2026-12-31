@@ -4,12 +4,15 @@ import android.os.Looper
 import com.google.android.filament.Camera
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.HotspotPresentationTest
+import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.RenderedFrames
 import io.github.sceneview.SceneFrameDispatch
+import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.SplatNodeSizeTest
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.core.splat.SplatCloud
@@ -170,6 +173,43 @@ class SplatNodeTexturesTest {
         node.sort(2L) { 100_000_000 }
         assertEquals(1_000, node.drawnSplatCount)
         node.destroy()
+    }
+
+    @Test
+    fun `a filter nothing could be drawn for wakes a resting scene, less and less often`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+        node.land(8_192)
+        node.adaptiveDetail = false
+        val scene = Scene.wrap(63L)
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        SceneRenderInvalidators.register(scene, invalidator)
+        node.attachedScene = scene
+        fun rest() {
+            var now = 1L
+            while (!gate.isSettled) if (gate.shouldRender(false, now++)) gate.didRender(now)
+        }
+        fun wakesWithin(seconds: Long): Boolean {
+            rest()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+            return !gate.isSettled
+        }
+        try {
+            // A fallback picture lands and plans a retry. The filter that follows gets nothing.
+            node.splatCount = 2_000
+            node.sort(1L) { 0 }
+            node.shownSplats = BooleanArray(40_000) { it < 10 }
+            node.sort(2L) { 0 }
+            assertTrue("The picture still shows what the filter hides", wakesWithin(2))
+            repeat(3) { node.sort(3L + it) { 0 }; wakesWithin(9) }
+            node.sort(6L) { 0 }
+            assertFalse("Nothing fits for long: once a second is too often", wakesWithin(2))
+            assertTrue(wakesWithin(7))
+        } finally {
+            SceneRenderInvalidators.unregister(scene, invalidator)
+            node.attachedScene = null
+            node.destroy()
+        }
     }
 
     // Filament reports frame N only after N+1. The first frame can still be busy by then.

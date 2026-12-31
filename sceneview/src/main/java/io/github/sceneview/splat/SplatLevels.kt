@@ -99,12 +99,13 @@ internal class SplatLevels(
         return SplatLevel(merged, isWhole = false, budget, shown, SplatTexels(merged, textureSize))
     }
 
-    /** The [count] splats [shown] keeps, as they are: what fits when the whole cloud does not. */
-    private fun only(shown: BooleanArray, count: Int, budget: Int): SplatLevel? {
-        if (!fits(count, 56L * count)) return null
-        val kept = IntArray(count)
-        var size = 0
-        for (i in 0 until cloud.count) if (shown[i]) kept[size++] = i
+    /** The [most] splats [shown] keeps, as they are: what fits when the whole cloud does not. */
+    private fun only(shown: BooleanArray, most: Int, budget: Int): SplatLevel? {
+        if (!fits(most, 56L * most)) return null
+        val kept = IntArray(most)
+        // An app that recycles its masks may be writing to this one since it was counted.
+        var count = 0
+        for (i in 0 until cloud.count) if (count < most && shown[i]) kept[count++] = i
         fun pick(from: FloatArray, stride: Int) =
             FloatArray(count * stride) { from[kept[it / stride] * stride + it % stride] }
         val splats = SplatCloud(

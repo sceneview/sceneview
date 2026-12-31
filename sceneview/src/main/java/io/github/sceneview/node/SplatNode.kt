@@ -282,6 +282,9 @@ open class SplatNode(
     private var level: SplatLevel? = null
     private var memoryRetry: Job? = null
 
+    /** Sorts in a row that had no memory to draw anything for what was asked. */
+    private var emptySorts = 0
+
     /** The level the data textures hold, `null` until one was uploaded. */
     private var uploadedLevel: SplatLevel? = null
 
@@ -866,13 +869,16 @@ open class SplatNode(
                 // that changes on every frame would otherwise freeze the scan. Only what it says
                 // about memory is out of date.
                 val isCurrent = lastSortCameraPosition != null
+                if (upload != null) emptySorts = 0 else if (isCurrent) emptySorts++
                 if (isCurrent && (requested == null || upload == null)) {
                     detail.onMemoryLimit(upload?.detailBudget ?: drawnSplatCount)
                     if (memoryRetry?.isActive != true) memoryRetry = coroutineScope.launch(Dispatchers.Main) {
-                        delay(SplatDetailGovernor.WATCH_INTERVAL_NANOS / NANOS_PER_MS)
+                        // About a second, then up to eight while nothing fits.
+                        val patience = (emptySorts - 1).coerceIn(0, 3)
+                        delay((SplatDetailGovernor.WATCH_INTERVAL_NANOS / NANOS_PER_MS) shl patience)
                         if (sortJob?.isActive != true) lastSortCameraPosition = null
                         // A resting scene needs waking only if nothing could be drawn for what was asked.
-                        if ((!hasSortLanded || upload == null) && isVisible && splatCount > 0) requestRender()
+                        if ((!hasSortLanded || emptySorts > 0) && isVisible && splatCount > 0) requestRender()
                     }
                 }
                 if (upload != null) {

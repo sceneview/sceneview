@@ -343,6 +343,16 @@ class SplatTreeTest {
     }
 
     @Test
+    fun `a mask the app writes again during the sort never overruns the splats counted`() {
+        for (rewritten in listOf(true, false)) {
+            val shown = BooleanArray(1600) { it < 10 }
+            // Asked after the splats are counted, and before they are gathered.
+            val levels = SplatLevels(wall(40), 40) { shown.fill(rewritten); 20_000L }
+            assertEquals(if (rewritten) 10 else 0, levels.of(1600, shown, null, keys)?.splats?.count)
+        }
+    }
+
+    @Test
     fun `the axes of a symmetric matrix are found whatever its shape`() {
         val random = Random(9)
         repeat(200) {
