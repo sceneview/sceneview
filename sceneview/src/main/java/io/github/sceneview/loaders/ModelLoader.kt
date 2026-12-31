@@ -1254,7 +1254,17 @@ class ModelLoader(
     }
 
     // Main thread only. A view can submit many empty frames before its first file arrives.
-    internal val attachedModels = mutableMapOf<ModelNode, FrameRateGate?>()
+    private val attachedModels = mutableMapOf<ModelNode, FrameRateGate?>()
+
+    @MainThread
+    internal fun onModelAttached(node: ModelNode, gate: FrameRateGate?) {
+        attachedModels[node] = gate
+    }
+
+    @MainThread
+    internal fun onModelDetached(node: ModelNode) {
+        attachedModels.remove(node)
+    }
 
     @MainThread
     internal fun hasVisibleModel(gate: FrameRateGate?): Boolean {
