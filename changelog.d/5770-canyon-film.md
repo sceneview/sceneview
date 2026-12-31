@@ -1,2 +1,2 @@
 <!-- category: Added -->
-- **Reworked Canyon Flight demo & 60 fps film export.** Rebuilt the Android Camera Paths sandstone gorge, rotating cobalt gates, rotor blur, riverbank boulders, dusk headlight look, and responsive GPU passes, plus `gh workflow run film.yml --ref <branch>` to export day and dusk 1080 × 1350 loops and posters.
+- **Demo app: Canyon Flight has a carved gorge, rippling water, spinning rotors and headlights at dusk.** To export its day and dusk loops at 60 fps, with posters, run `gh workflow run film.yml --ref <branch>`.
