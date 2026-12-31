@@ -736,6 +736,8 @@ class ModelLoader(
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
             afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onFailure) {
+                // A failed prepare may already have mapped images against both budgets.
+                transcoder.reset()
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     // No step suspends: an abandoned load would otherwise run them all, holding the file.

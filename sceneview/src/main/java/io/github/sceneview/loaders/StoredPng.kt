@@ -3,6 +3,7 @@ package io.github.sceneview.loaders
 import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.Adler32
 import java.util.zip.CRC32
 
@@ -89,21 +90,59 @@ internal object StoredPng {
         return out
     }
 
-    /** Per model, including its external images. 33 MiB fits two 2048² PNGs with framing. */
-    class Budget(private var remaining: Int = 33 * 1024 * 1024) {
+    private const val MODEL_BYTES = 33 * 1024 * 1024
+    private val processAvailable = AtomicInteger(2 * MODEL_BYTES)
+
+    /** One serial load, sharing the process allowance with concurrent loads. */
+    class Budget(
+        private val limit: Int = MODEL_BYTES,
+        private val available: AtomicInteger = processAvailable,
+        private val unmap: (ByteBuffer) -> Unit,
+    ) {
+        private val mappings = mutableListOf<ByteBuffer>()
+        private var used = 0
+
+        private fun reserve(size: Int): Boolean {
+            if (size !in 1..(limit - used)) return false
+            while (true) {
+                val free = available.get()
+                if (size > free) return false
+                if (available.compareAndSet(free, free - size)) return true
+            }
+        }
+
         fun encode(
             size: Int,
             stored: () -> ByteBuffer,
             compressed: () -> ByteBuffer?,
         ): ByteBuffer? {
-            if (size in 1..remaining) {
-                val png = runCatching { stored() }.getOrNull()
-                if (png != null) {
-                    remaining -= size
-                    return png
+            if (!reserve(size)) return compressed()
+            var png: ByteBuffer? = null
+            try {
+                png = stored()
+                mappings.add(png)
+                used += size
+                return png
+            } catch (_: Throwable) {
+                // Even registering a successful mapping can fail on an exhausted Java heap.
+                try {
+                    if (png != null) unmap(png)
+                } finally {
+                    available.addAndGet(size)
                 }
+                return compressed()
             }
-            return compressed()
+        }
+
+        /** Return the whole attempt's reservations after its mappings have been released. */
+        fun reset() {
+            try {
+                for (i in mappings.indices) unmap(mappings[i])
+            } finally {
+                mappings.clear()
+                if (used != 0) available.addAndGet(used)
+                used = 0
+            }
         }
     }
 }

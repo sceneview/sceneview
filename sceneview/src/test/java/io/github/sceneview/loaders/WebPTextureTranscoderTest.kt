@@ -428,7 +428,10 @@ class WebPTextureTranscoderTest {
                 {"uri":"data:image/webp;base64,UklGRg==","mimeType":"image/webp"}]
         }"""
         val result = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder)
-        assertEquals(setOf("sceneview-embedded-3.png", "sceneview-embedded-4.png"), result.embedded.keys)
+        val again = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder)
+        val reserved = (0..2).map { "sceneview-embedded-$it.png" }
+        assertEquals(4, (result.embedded.keys + again.embedded.keys).size)
+        assertTrue(result.embedded.keys.none { it in reserved })
     }
 
     @Test

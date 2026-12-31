@@ -5,10 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.CRC32
 import java.util.zip.InflaterInputStream
 
@@ -69,7 +72,7 @@ class StoredPngTest {
 
     @Test
     fun `budget includes framing and falls back without allocating an oversized PNG`() {
-        val budget = StoredPng.Budget()
+        val budget = StoredPng.Budget(available = AtomicInteger(Int.MAX_VALUE)) {}
         val fast = ByteBuffer.allocate(1)
         val compressed = ByteBuffer.allocate(1)
         val size = StoredPng.size(2048, 2048)
@@ -77,9 +80,58 @@ class StoredPngTest {
         assertSame(compressed, budget.encode(size, { error("must not allocate") }, { compressed }))
         assertSame(compressed, budget.encode(StoredPng.size(4096, 4096), { error("4K") }, { compressed }))
 
-        val exact = StoredPng.Budget(size)
+        val exact = StoredPng.Budget(size, AtomicInteger(size)) {}
         assertSame(compressed, exact.encode(size, { throw OutOfMemoryError() }, { compressed }))
         assertSame(fast, exact.encode(size, { fast }, { error("failed allocations cost nothing") }))
         assertNull(exact.encode(1, { error("framing counts") }, { null }))
+    }
+
+    @Test
+    fun `retry after OOM restores both allowances on the same budget`() {
+        val available = AtomicInteger(10)
+        val released = mutableListOf<ByteBuffer>()
+        val budget = StoredPng.Budget(10, available) { released.add(it) }
+        fun prepare(png: ByteBuffer) {
+            budget.reset()
+            assertEquals(10, available.get())
+            assertSame(png, budget.encode(10, { png }, { error("unexpected fallback") }))
+            assertEquals(0, available.get())
+        }
+        val first = ByteBuffer.allocate(10)
+        val second = ByteBuffer.allocate(10)
+        assertThrows(OutOfMemoryError::class.java) {
+            prepare(first)
+            throw OutOfMemoryError("GLB preparation")
+        }
+        prepare(second)
+        assertSame(first, released.single())
+        budget.reset()
+        budget.reset()
+        assertEquals(2, released.size)
+        assertSame(second, released.last())
+        assertEquals(10, available.get())
+    }
+
+    @Test
+    fun `overlapping loads reserve before mapping and return bytes on failure and cancellation`() {
+        val available = AtomicInteger(10)
+        val first = StoredPng.Budget(10, available) {}
+        val other = StoredPng.Budget(10, available) {}
+        val png = ByteBuffer.allocate(10)
+        val compressed = ByteBuffer.allocate(1)
+        var overlapping: ByteBuffer? = null
+        assertSame(png, first.encode(7, {
+            overlapping = other.encode(4, { png }, { compressed })
+            png
+        }, { error("fits") }))
+        assertSame(compressed, overlapping)
+        assertNull(other.encode(3, { throw OutOfMemoryError() }, { null }))
+        assertNull(other.encode(3, { throw CancellationException() }, { null }))
+        assertEquals(3, available.get())
+        assertSame(png, other.encode(3, { png }, { error("fits") }))
+        first.reset()
+        assertEquals(7, available.get())
+        other.reset()
+        assertEquals(10, available.get())
     }
 }

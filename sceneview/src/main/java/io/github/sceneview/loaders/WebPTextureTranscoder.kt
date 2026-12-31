@@ -15,6 +15,7 @@ import java.io.Closeable
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Rewrites the WebP-encoded textures of a glTF/GLB payload to PNG before it reaches Filament.
@@ -36,12 +37,14 @@ import java.nio.ByteOrder
  * Only the JSON changes. The BIN is copied once, unchanged, and no PNG goes through the GLB,
  * base64 or the app's resolver. [ModelLoader] supplies these buffers to gltfio on the main thread.
  * External WebP images keep their names and are converted by [transcodeResource] when resolved.
- * Both paths share a [PlatformTranscoder] per load, including its 33 MiB budget for stored PNGs,
- * and the [MAX_TRANSCODED_IMAGES] limit. Serial decoding keeps only one bitmap alive at a time.
+ * Both paths share a [PlatformTranscoder] per load and the [MAX_TRANSCODED_IMAGES] limit.
+ * Stored PNG mappings are capped at 33 MiB per load and 66 MiB across concurrent loads.
+ * Serial decoding keeps only one bitmap alive per load at a time.
  * Non-WebP models pass through by identity, without parsing JSON or copying the BIN.
  */
 internal object WebPTextureTranscoder {
 
+    private val nextImageId = AtomicLong()
     private const val TAG = "SceneView"
 
     private const val GLB_MAGIC = 0x46546C67 // "glTF"
@@ -93,8 +96,9 @@ internal object WebPTextureTranscoder {
      * instead, closed explicitly even on a refused or cancelled load.
      */
     class PlatformTranscoder : ImageTranscoder, Closeable {
-        private val budget = StoredPng.Budget()
-        private val mappings = mutableListOf<ByteBuffer>()
+        private val budget = StoredPng.Budget { buffer ->
+            if (Build.VERSION.SDK_INT >= 27) SharedMemory.unmap(buffer)
+        }
 
         override fun webPToPng(webP: ByteArray): ByteBuffer? = runCatching {
             val bitmap = decode(webP) ?: return@runCatching null
@@ -136,9 +140,7 @@ internal object WebPTextureTranscoder {
             // Closing the descriptor leaves the mapping valid until unmap.
             val out = SharedMemory.create(null, size).use { it.mapReadWrite() }
             try {
-                StoredPng.write(out, bitmap.width, bitmap.height, bitmap::copyPixelsToBuffer)
-                mappings += out
-                return out
+                return StoredPng.write(out, bitmap.width, bitmap.height, bitmap::copyPixelsToBuffer)
             } catch (failure: Throwable) {
                 SharedMemory.unmap(out)
                 throw failure
@@ -155,10 +157,9 @@ internal object WebPTextureTranscoder {
             } else null
         }
 
-        override fun close() {
-            if (Build.VERSION.SDK_INT >= 27) mappings.forEach { SharedMemory.unmap(it) }
-            mappings.clear()
-        }
+        fun reset() = budget.reset()
+
+        override fun close() = reset()
     }
 
     private val logUntranscodable: (Int) -> Unit = { untranscodableCount ->
@@ -260,7 +261,6 @@ internal object WebPTextureTranscoder {
             val uri = image.optString("uri")
             if (uri.isNotEmpty() && !uri.startsWith("data:")) reserved += uri
         }
-        var next = 0
         val converted = mutableSetOf<Int>()
         val externalWebP = mutableSetOf<String>()
         // Everything past the budget is reported, not decoded. Per-image cost is already bounded
@@ -284,7 +284,7 @@ internal object WebPTextureTranscoder {
                     ?: return@forEach
                 var key: String
                 do {
-                    key = "sceneview-embedded-${next++}.png"
+                    key = "sceneview-embedded-${nextImageId.getAndIncrement()}.png"
                 } while (key in reserved)
                 embedded[key] = png
                 image.remove("bufferView")
