@@ -79,29 +79,28 @@ def bake_strata_with_sandstone_photo(diff_path: Path, normal_path: Path) -> None
     w = h = 1024
     v = np.linspace(1.0, 0.0, h, endpoint=False)[:, None]
     u = np.linspace(0.0, 2.0 * np.pi, w, endpoint=False)[None, :]
-    bed_v = np.clip(v + 0.004 * np.sin(u * 2.0 + v * 18.0) + 0.002 * np.cos(u * 5.0 - v * 32.0), 0.0, 1.0)
+    bed_v = np.clip(v + 0.004 * np.sin(u * 2.0 + v * 16.0) + 0.002 * np.cos(u * 5.0 - v * 28.0), 0.0, 1.0)
 
     stops = np.array([
-        [0.000, 146, 74, 42],
-        [0.055, 206, 114, 64],
-        [0.145, 226, 126, 62],
-        [0.240, 240, 174, 108],
-        [0.320, 202, 92, 46],
-        [0.425, 232, 134, 66],
-        [0.530, 246, 198, 138],
-        [0.625, 210, 98, 48],
-        [0.745, 236, 144, 78],
-        [0.865, 226, 136, 76],
-        [1.000, 246, 194, 134],
+        [0.000, 156, 82, 46],
+        [0.055, 212, 122, 70],
+        [0.145, 232, 134, 68],
+        [0.240, 242, 180, 114],
+        [0.320, 206, 96, 50],
+        [0.425, 236, 140, 72],
+        [0.530, 248, 202, 144],
+        [0.625, 214, 102, 52],
+        [0.745, 238, 148, 82],
+        [0.865, 228, 140, 80],
+        [1.000, 248, 198, 140],
     ], dtype=np.float64)
     r = np.interp(bed_v, stops[:, 0], stops[:, 1]) / 255.0
     g = np.interp(bed_v, stops[:, 0], stops[:, 2]) / 255.0
     b = np.interp(bed_v, stops[:, 0], stops[:, 3]) / 255.0
-    lam = 0.045 * np.sin(bed_v * 140.0 + np.sin(u * 3.0) * 1.5) + 0.030 * np.sin(bed_v * 310.0 - np.cos(u * 2.0))
     base_srgb = np.clip(np.stack([r, g, b], axis=-1), 0.0, 1.0)
     base_lin = np.where(base_srgb <= 0.04045, base_srgb / 12.92, ((base_srgb + 0.055) / 1.055) ** 2.4)
 
-    shade_mod = np.clip(1.0 + lam + d_sq * 1.10 - ny_sq * 0.25, 0.48, 1.18)
+    shade_mod = np.clip(1.0 + d_sq * 0.92 - ny_sq * 0.20, 0.64, 1.16)
     lit_lin = np.clip(base_lin * shade_mod[..., None], 0.0, 1.0)
 
     rgba = np.concatenate([linear_to_srgb(lit_lin), np.ones((h, w, 1), dtype=np.float32)], axis=-1).astype(np.float32)

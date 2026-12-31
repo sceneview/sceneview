@@ -54,37 +54,47 @@ fragment {
         float nearFade = 1.0 - smoothstep(8.0, 26.0, camDist);
 
         highp float2 uv = getUV0();
-        float bedWave = sin(p.y * 19.0 + sin(p.x * 0.45 + p.z * 0.45) * 1.4) * 0.0020;
+        float slopeWeight = 1.0 - abs(N_geom.y);
+        // Steep canyon walls keep razor-sharp photographed rock detail; gentle flat shelves
+        // blur cleanly via mip-bias so horizontal elevation UVs never stretch into zigzag contours.
+        float cliffSteep = smoothstep(0.40, 0.78, slopeWeight);
+        float flatShelf = 1.0 - cliffSteep;
+
+        float bedWave = sin(p.y * 8.0 + sin(p.x * 0.40 + p.z * 0.40) * 1.4) * (0.0020 * cliffSteep);
         float strataV = clamp(uv.y + bedWave, 0.002, 0.998);
 
-        float3 rockAlbedo = texture(materialParams_strataTex, float2(uv.x, strataV)).rgb;
+        float3 sharpAlbedo = texture(materialParams_strataTex, float2(uv.x, strataV)).rgb;
+        float3 sandAlbedo = sharpAlbedo;
+        if (flatShelf > 0.01) {
+            sandAlbedo = textureLod(materialParams_strataTex, float2(uv.x, strataV), 3.4).rgb;
+        }
+        float3 rockAlbedo = mix(sharpAlbedo, sandAlbedo, flatShelf);
 
-        // Derive subtle physical sandstone bump along U from real photographed crack transitions.
+        // Derive subtle physical sandstone bump strictly on steep cliffs from real crack transitions.
         highp mat3 tbn = getWorldTangentFrame();
         highp float3 worldPerturb = float3(0.0);
-        if (nearFade > 0.01) {
+        if (nearFade > 0.01 && cliffSteep > 0.01) {
             float du = 0.0014;
             float hL = dot(texture(materialParams_strataTex, float2(uv.x - du, strataV)).rgb, float3(0.30, 0.59, 0.11));
             float hR = dot(texture(materialParams_strataTex, float2(uv.x + du, strataV)).rgb, float3(0.30, 0.59, 0.11));
-            float dU = clamp((hL - hR) * 6.5, -0.45, 0.45) * nearFade;
+            float dU = clamp((hL - hR) * 2.8, -0.26, 0.26) * nearFade * cliffSteep;
             worldPerturb = tbn[0] * dU;
         }
 
         // Warm copper/ochre formation shift across walls without dulling highlights.
         rockAlbedo *= mix(float3(0.97, 0.96, 1.00), float3(1.08, 0.93, 0.84), patinaBias);
 
-        float rockRough = 0.89;
-        float reflectance = 0.16;
+        float rockRough = mix(0.89, 0.93, flatShelf);
+        float reflectance = 0.15;
 
         // Gentle sandy-ochre bank transition where cliff foot meets calm inner bends (y = 0..0.48 m).
-        float slopeWeight = 1.0 - abs(N_geom.y);
         float shoreBlend = shoreMask * (1.0 - smoothstep(0.22, 0.56, slopeWeight)) *
             (1.0 - smoothstep(0.16, 0.48, p.y));
         if (shoreBlend > 0.01) {
             float rockLuma = dot(rockAlbedo, float3(0.30, 0.59, 0.11));
-            float3 riverSand = float3(0.56, 0.34, 0.20) * clamp(0.75 + 0.70 * rockLuma, 0.74, 1.12);
+            float3 riverSand = float3(0.62, 0.38, 0.22) * clamp(0.82 + 0.42 * rockLuma, 0.80, 1.10);
             rockAlbedo = mix(rockAlbedo, riverSand, shoreBlend * 0.48);
-            rockRough = mix(rockRough, 0.85, shoreBlend * 0.6);
+            rockRough = mix(rockRough, 0.86, shoreBlend * 0.6);
         }
 
         // Crisp dark wet capillary contact rim rooting every cliff and boulder cleanly in the river.

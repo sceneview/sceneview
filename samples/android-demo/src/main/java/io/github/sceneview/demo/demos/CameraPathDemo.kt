@@ -525,9 +525,9 @@ private class CanyonLook(
 
 private val DayLook = CanyonLook(
     sunDirection = Direction(-0.56f, -0.64f, 0.52f),
-    sunColor = colorOf(1f, 0.87f, 0.68f),
-    sunLux = 96_000f,
-    skyLux = 24_000f,
+    sunColor = colorOf(1f, 0.90f, 0.74f),
+    sunLux = 112_000f,
+    skyLux = 25_000f,
     haze = colorOf(0.81f, 0.85f, 0.92f),
     hazeDensity = 0.0022f,
     hazeHeightFalloff = 0.042f,
@@ -540,9 +540,9 @@ private val DayLook = CanyonLook(
 
 private val DuskLook = CanyonLook(
     sunDirection = Direction(0.52f, -0.58f, -0.63f),
-    sunColor = colorOf(1.0f, 0.52f, 0.28f),
-    sunLux = 14_500f,
-    skyLux = 18_500f,
+    sunColor = colorOf(1.0f, 0.56f, 0.34f),
+    sunLux = 16_000f,
+    skyLux = 22_500f,
     haze = colorOf(0.22f, 0.12f, 0.22f),
     hazeDensity = 0.0024f,
     hazeHeightFalloff = 0.020f,
@@ -636,7 +636,7 @@ private class CanyonMaterials(
         setParameter("headlightPos", 0f, 1f, 0f)
         setParameter("headlightDir", 0f, 0f, -1f)
         setParameter("headlightStrength", 0f)
-        setParameter("headlightColor", 1f, 0.72f, 0.34f)
+        setParameter("headlightColor", 1f, 0.84f, 0.62f)
     }
 
     val water: MaterialInstance = materialLoader.createInstance(shaders.water).apply {
@@ -651,7 +651,7 @@ private class CanyonMaterials(
         setParameter("headlightPos", 0f, 1f, 0f)
         setParameter("headlightDir", 0f, 0f, -1f)
         setParameter("headlightStrength", 0f)
-        setParameter("headlightColor", 1f, 0.72f, 0.34f)
+        setParameter("headlightColor", 1f, 0.84f, 0.62f)
     }
 
     val foliage: MaterialInstance = materialLoader.createInstance(shaders.foliage).apply {
@@ -701,7 +701,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 10.5f else 0f
+        val headlightStrength = if (dark) 7.5f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
