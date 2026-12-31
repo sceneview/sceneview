@@ -19,10 +19,12 @@ automatically by an installed extension):
 | [`agents/cursor/sceneview.mdc`](cursor/sceneview.mdc) | Cursor | Copy to `.cursor/rules/sceneview.mdc` (`globs: **/*.kt, **/*.kts`, `alwaysApply: false`). Root `.cursorrules` remains for contributors working in this repo. |
 | [`agents/AGENTS-snippet.md`](AGENTS-snippet.md) | Any `AGENTS.md` tool (Junie, Cline, Copilot, Windsurf, …) and Gemini CLI | Drop-in block (< 60 lines) to paste into a project's `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`. Also loaded by [`gemini-extension.json`](../gemini-extension.json) via `contextFileName` when installed with `gemini extensions install https://github.com/sceneview/sceneview`. |
 
-The Kotlin snippets in `agents/sceneview/SKILL.md`, `agents/cursor/sceneview.mdc`,
-and `agents/AGENTS-snippet.md` are extracted by `tools/extract-doc-snippets.js`
-and compiled in CI by `:snippets-check`. Their Maven coordinates are kept in sync
-with `gradle.properties` by `.claude/scripts/sync-versions.sh`.
+`tools/extract-doc-snippets.js` picks up Kotlin examples in `agents/sceneview/SKILL.md`,
+all Markdown files under `agents/sceneview/references/`, `agents/cursor/sceneview.mdc`
+and `agents/AGENTS-snippet.md`. CI compiles them in `:snippets-check`. Complete files
+supply their own imports. Skill fragments get Android and Compose imports and only the
+packages listed in `SKILL.md`. Keep that table in the entry file.
+`.claude/scripts/sync-versions.sh` keeps Maven coordinates in sync with `gradle.properties`.
 
 ## Skills in this directory
 
@@ -56,14 +58,22 @@ cases and the owner gestures for the submission portal live in
 
 ## Antigravity plugin
 
-The Android and web skills and the `sceneview-mcp` server ship as one Antigravity
-plugin in [`plugins/antigravity/sceneview/`](../plugins/antigravity/sceneview).
-Antigravity loads a plugin from its own folder only, so that folder is generated
-from `agents/sceneview`, `agents/sceneview-web` and `.claude-plugin/plugin.json` by
-`tools/sync-antigravity-plugin.sh`; CI fails when it is out of date. Install:
+The [Antigravity plugin](../plugins/antigravity/sceneview/README.md) includes the Android
+and web skills and the local `sceneview-mcp` server. Install it from GitHub with the CLI.
 
-```
+```sh
 agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview
+```
+
+Edit the shared skills in `agents/sceneview` and `agents/sceneview-web`. The generator reads
+`.claude-plugin/plugin.json` and its MCP configuration, adds the Marketplace listing and
+copies everything into the plugin folder. CI rejects stale copies and skill bodies over
+24,000 UTF-8 bytes. Move specialized details to `references/` and link them from `SKILL.md`.
+To regenerate and [validate the package](https://antigravity.google/docs/build-plugins/), run
+
+```sh
+bash tools/sync-antigravity-plugin.sh
+agy plugin validate --strict ./plugins/antigravity/sceneview
 ```
 
 ## Claude Code plugin

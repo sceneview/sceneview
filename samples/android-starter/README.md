@@ -3,6 +3,10 @@
 The smallest SceneView app: one Compose screen that shows a glTF model with an orbit camera.
 Start here if you are new to SceneView; the [demo app](../android-demo/) shows everything else.
 
+For a printable model, [try the standalone AR sample](print-in-ar/). From the repository root,
+`python3 samples/android-starter/print-in-ar/package.py print-in-ar.zip` builds the same
+Android Studio download as the site, including the Gradle wrapper and SceneView's tray.
+
 ## Run it
 
 From the repository root, with **JDK 21** (Android Studio's bundled JBR 21 works; the build refuses an older one) and a device or emulator connected:

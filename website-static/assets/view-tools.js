@@ -1,6 +1,6 @@
 /**
  * Shared UI controller for SceneView browser 3D tools:
- * /view.html, /stl-viewer/, /3mf-viewer/ and /convert/
+ * /view.html, /stl-viewer/, /3mf-viewer/, /claude-3d-builds/ and /convert/
  *
  * All parsing, inspection, rendering, and conversion run 100% locally in the
  * browser. Dropped files never leave the visitor's device: no request is made because of
@@ -25,7 +25,7 @@
     'https://play.google.com/store/apps/details?id=' +
     ARMV_PACKAGE +
     '&referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3D' +
-    ({ '3mf': '3mf_viewer', stl: 'stl_viewer', convert: 'convert' }[mode] || 'view');
+    ({ '3mf': '3mf_viewer', stl: 'stl_viewer', convert: 'convert', 'claude-3d-builds': 'claude_3d_builds' }[mode] || 'view');
   var currentState = null;
   var currentRemoteUrl = null;
   var currentJob = null; // what is open, so the archive selector can open its neighbour
@@ -483,7 +483,9 @@
    */
   function fileForApp(phone) {
     var id = currentState.formatId;
-    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive; // a link or a sample is not on the phone
+    // The original file on the phone cannot carry a size correction made in this tab.
+    var sameSize = currentScalePct === 100 && (currentState.unitFixed || currentSourceUnit === (currentState.defaultUnit || 'mm'));
+    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive && sameSize;
     if (id === 'glb' && phone === 'iphone' && currentState.compressed) return null;
     if (single && (/^(?:stl|obj|ply|glb)$/.test(id) || (id === '3mf' && phone === 'android'))) return 'same';
     return TOOLS.isMeasured(currentState) ? 'glb' : null;
@@ -506,18 +508,8 @@
       (since && file === 'same' && TOOLS.isMeasured(currentState) ? ' If your version does not open it, use the .glb above.' : '');
   }
 
-  function renderArmvBridge() {
-    var box = $('vt-armv-bridge');
-    if (!box) return;
-    box.hidden = false;
-
+  function setArmvStores(play, ios) {
     var phone = visitorPhone();
-    var openLinkBtn = $('vt-armv-open-url');
-    var qrBtn = $('vt-armv-qr-toggle');
-    var qrWrap = $('vt-armv-qr-wrap');
-    var play = $('vt-armv-play');
-    var ios = $('vt-armv-ios');
-
     if (play) {
       play.href = ARMV_PLAY_URL;
       play.hidden = phone === 'iphone';
@@ -527,6 +519,17 @@
       ios.hidden = phone === 'android';
       ios.className = 'btn ' + (phone === 'iphone' ? 'btn--primary' : 'btn--secondary');
     }
+  }
+
+  function renderArmvBridge() {
+    var box = $('vt-armv-bridge');
+    if (!box) return;
+    box.hidden = false;
+
+    var phone = visitorPhone();
+    var openLinkBtn = $('vt-armv-open-url');
+    var qrBtn = $('vt-armv-qr-toggle');
+    var qrWrap = $('vt-armv-qr-wrap');
     if (qrBtn) qrBtn.hidden = !!phone;
 
     var free = ' Opening files, viewing and AR are free, without an account.';
@@ -853,6 +856,7 @@
       return openJob({ input: { files: [{ name: name, buffer: TOOLS.createSampleBracketStl() }] }, name: name, source: 'sample' });
     }
     var path = {
+      'desk-tray-3mf': '/claude-3d-builds/desk-tray.3mf',
       'project-3mf': '/models/sample-planter-project.3mf',
       'icosahedron-3mf': '/models/printed-icosahedron.3mf',
     }[sampleId] || '/models/platforms/desktop_3d_printer.glb';
@@ -1173,6 +1177,8 @@
       });
     }
 
+    setArmvStores($('vt-start-play'), $('vt-start-ios'));
+    setArmvStores($('vt-armv-play'), $('vt-armv-ios'));
     document.querySelectorAll('[data-vt-armv-track]').forEach(function (el) {
       el.addEventListener('click', function () {
         trackToolEvent('armv_bridge_click', {

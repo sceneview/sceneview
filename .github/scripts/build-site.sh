@@ -18,6 +18,7 @@ gradle :sceneview-web:copyToWebsite
 
 rm -rf site
 cp -r website-static site
+python3 samples/android-starter/print-in-ar/package.py site/claude-3d-builds/print-in-ar.zip
 # The Kotlin/JS splat renderer needs its own matching Filament runtime.
 mkdir -p site/js/filament-web
 cp build/js/node_modules/filament/filament.{js,wasm} site/js/filament-web/
