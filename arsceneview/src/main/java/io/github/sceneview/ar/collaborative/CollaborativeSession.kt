@@ -8,6 +8,7 @@ import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Pose
+import com.google.ar.core.ResolveCloudAnchorFuture
 import com.google.ar.core.Session
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.node.CloudAnchorNode
@@ -105,8 +106,9 @@ import kotlinx.coroutines.yield
  * There is no completion event. A write that no remaining peer received cannot be recovered.
  *
  * History only fills a missing [sharedCloudAnchorId]. Call [resolve] on the
- * main thread and wait for success before rendering in the shared frame.
- * A failed resolve leaves the ID and nodes available for another attempt.
+ * main thread. Show shared content only while [sharedAnchorNode] is
+ * available. A pending or failed resolve leaves the ID and nodes available
+ * for another attempt and does not block replies to other peers.
  *
  * Peers through 4.85 exchange live updates only. Peers through 4.53.0 also
  * ignore removals and send placements without counters. Those placements
@@ -143,12 +145,20 @@ import kotlinx.coroutines.yield
  * val transport = LoopbackCollaborativeTransport.LoopbackHub().join("me")
  * val session = CollaborativeSession(transport, displayName = "Alice")
  * session.start()
- * // host (first device):
- * session.host(arSession, anchor) { id, ok -> /* share id out of band */ }
- * // or resolve (joining device):
- * session.resolve(engine, arSession, cloudAnchorId)
- * // every AR frame (in ARSceneView):
- * ARSceneView(onSessionUpdated = { _, frame -> session.onFrame(frame) }) { /* ... */ }
+ * // On the first device
+ * session.host(arSession, anchor, engine)
+ * // On a joining device, once per announced ID or explicit retry
+ * session.sharedCloudAnchorId?.let { id ->
+ *     session.resolve(engine, arSession, id) { node ->
+ *         if (node == null && session.sharedCloudAnchorId == id) { /* offer retry */ }
+ *     }
+ * }
+ * // On both devices
+ * ARSceneView(
+ *     engine = engine,
+ *     cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
+ *     onSessionUpdated = { _, frame -> session.onFrame(frame) },
+ * ) { /* ... */ }
  * ```
  *
  * @param transport   the [CollaborativeTransport] relaying messages between peers.
@@ -200,6 +210,11 @@ public constructor(
     private val lifecycleLock = Any()
     private val outboxLock = Any()
 
+    // Canceling the ARCore future can race a completion already on its way.
+    private class ResolveAttempt(val announcedId: String?, val session: ARSession?) {
+        var task: ResolveCloudAnchorFuture? = null
+    }
+
     /** One disposable I/O generation. Recreated by every successful start(). */
     private inner class Runtime {
         val scope = CoroutineScope(ioDispatcher + SupervisorJob())
@@ -218,7 +233,34 @@ public constructor(
         var pendingPose: PendingPose? = null
         var incomingHandle: AutoCloseable? = null
         var hostNode: CloudAnchorNode? = null
-        var resolveTask: com.google.ar.core.ResolveCloudAnchorFuture? = null
+        var hosting: Any? = null
+        var resolving: ResolveAttempt? = null
+
+        fun cancelHost() {
+            hosting = null
+            val previous = hostNode
+            hostNode = null
+            previous?.cancelHost()
+        }
+
+        fun beginHost(): Any {
+            cancelHost()
+            cancelResolve()
+            return Any().also { hosting = it }
+        }
+
+        fun cancelResolve() {
+            val previous = resolving ?: return
+            resolving = null
+            if (previous.session?.isClosed != true) previous.task?.cancel()
+        }
+
+        fun beginResolve(session: Session? = null): ResolveAttempt {
+            cancelHost()
+            cancelResolve()
+            val announcedId = synchronized(stateLock) { state.sharedAnchor?.cloudAnchorId }
+            return ResolveAttempt(announcedId, session as? ARSession).also { resolving = it }
+        }
     }
 
     @Volatile private var runtime: Runtime? = null
@@ -249,14 +291,23 @@ public constructor(
     private var sharedAnchorIdentity: Any? = null
     private var ownsSharedAnchor = false
 
+    // Keep ownership until main-thread replacement or stop, even if a new
+    // anchor ID arrives on the I/O dispatcher in the meantime.
+    // A failed retry clears the node's latest result, but the previous ID still works.
+    private var managedAnchorId by mutableStateOf<String?>(null)
+    private var managedAnchorNode by mutableStateOf<CloudAnchorNode?>(null)
+
     /**
-     * The shared coordinate-frame [CloudAnchorNode], once [host] has succeeded
-     * or [resolve] has completed. `null` until then. Parent your collaborative
-     * content to this node so every device renders it in the same place. [stop]
-     * destroys this node and its children, then resets this property to `null`.
+     * The last working frame, observable by Compose. A new [sharedCloudAnchorId]
+     * leaves it in place until [resolve] succeeds. Hosting a different local
+     * anchor or calling [stop] destroys the previous node and its children.
+     * A new local anchor stays hidden until hosting succeeds.
      */
-    public var sharedAnchorNode: CloudAnchorNode? = null
-        private set
+    public val sharedAnchorNode: CloudAnchorNode?
+        get() = managedAnchorNode?.takeIf { hasSharedFrame }
+
+    private val hasSharedFrame: Boolean
+        get() = managedAnchorId != null
 
     // ── Compose-observable state ──────────────────────────────────────────
 
@@ -396,13 +447,11 @@ public constructor(
             }
             run.incomingHandle = null
             try {
-                run.hostNode?.cancelHost()
+                run.cancelHost()
             } finally {
-                run.hostNode = null
                 try {
-                    run.resolveTask?.cancel()
+                    run.cancelResolve()
                 } finally {
-                    run.resolveTask = null
                     run.scope.cancel()
                     run.outboxSignal.close()
                     run.replays.cancel()
@@ -420,7 +469,9 @@ public constructor(
 
     /**
      * Hosts [anchor] as the session's shared coordinate-frame Cloud Anchor and
-     * broadcasts the resulting id to every peer.
+     * broadcasts the resulting id to every peer. Only one phone should call
+     * [host]. Anchor announcements have no version. Concurrent hosts can keep
+     * different frames, and replay cannot reconcile them.
      *
      * **Main thread only** — creates a [CloudAnchorNode] and calls into ARCore.
      * The supplied [anchor] remains caller-owned: retrying with the same anchor
@@ -436,7 +487,8 @@ public constructor(
      * @param ttlDays   Cloud Anchor lifetime, `1..365`. Default `1`.
      * @param name      an app-meaningful name for the anchor (registry key).
      * @param onHosted  called on completion with the cloud anchor id (or `null`
-     *   on failure) and a success flag.
+     *   on failure) and a success flag. Calling [host] again, [resolve] or
+     *   [stop] cancels a pending attempt without calling its callback.
      */
     @JvmOverloads
     public fun host(
@@ -452,10 +504,8 @@ public constructor(
             onHosted?.invoke(null, false)
             return
         }
-        run.hostNode?.cancelHost()
-        run.resolveTask?.cancel()
-        run.resolveTask = null
-        val node = sharedAnchorNode?.takeIf { isCurrentSharedAnchor(anchor) }
+        val attempt = run.beginHost()
+        val node = managedAnchorNode?.takeIf { isCurrentSharedAnchor(anchor) }
             ?: CloudAnchorNode(engine, anchor).also {
                 replaceSharedAnchorNode(it, ownsAnchor = false)
             }
@@ -463,13 +513,8 @@ public constructor(
         run.hostNode = node
         node.host(session, ttlDays) completion@{ cloudAnchorId, hostState ->
             val hostedId = cloudAnchorId?.takeUnless { hostState.isError }
-            if (hostedId != null) {
-                if (!completeHostedAnchor(run, hostedId, name)) return@completion
-            } else {
-                if (runtime !== run) return@completion
-                logWarning("host failed: $hostState")
-            }
-            run.hostNode = null
+            if (!completeHostedAnchor(run, attempt, hostedId, name)) return@completion
+            if (hostedId == null) logWarning("host failed: $hostState")
             onHosted?.invoke(cloudAnchorId, hostedId != null)
         }
     }
@@ -485,8 +530,10 @@ public constructor(
      * @param engine        the Filament [Engine] for the created node.
      * @param session       the active ARCore [Session].
      * @param cloudAnchorId the Cloud Anchor ID to resolve.
-     * @param onResolved    called on completion with the resolved
-     *   [CloudAnchorNode] (or `null` on failure).
+     * @param onResolved called with the resolved [CloudAnchorNode], or `null`
+     *   on failure or if a new ID was announced during resolution. Calling
+     *   [resolve] again, [host] or [stop] cancels a pending attempt without
+     *   calling its callback.
      */
     @JvmOverloads
     public fun resolve(
@@ -496,32 +543,29 @@ public constructor(
         onResolved: ((node: CloudAnchorNode?) -> Unit)? = null,
     ) {
         val run = runtime ?: return
-        run.hostNode?.cancelHost()
-        run.hostNode = null
-        run.resolveTask?.cancel()
-        run.resolveTask = CloudAnchorNode.resolve(
-            engine,
-            session,
-            cloudAnchorId,
-        ) completion@{ resolveState, node ->
-            if (node != null && !resolveState.isError) {
-                registerSessionClosing(session, node, ownsAnchor = true)
-            }
-            synchronized(lifecycleLock) {
-                if (runtime !== run) {
-                    // ARCore invokes this completion on the main thread, where
-                    // Filament and anchor destruction must remain.
-                    completeResolvedAnchor(run, cloudAnchorId) { node?.destroy() }
-                    return@completion
-                }
-                run.resolveTask = null
-                if (node != null && !resolveState.isError) {
+        val attempt = run.beginResolve(session)
+        if (attempt.session?.isClosed == true) {
+            run.resolving = null
+            onResolved?.invoke(null)
+            return
+        }
+        attempt.task = session.resolveCloudAnchorAsync(cloudAnchorId) { anchor, resolveState ->
+            // Check the request before constructing a Filament node. A stale
+            // completion only needs to release the ARCore anchor it received.
+            val open = attempt.session?.isClosed != true
+            val resolved = open && anchor != null && !resolveState.isError
+            completeResolvedAnchor(
+                run, attempt, cloudAnchorId.takeIf { resolved },
+                onRejected = { if (open) anchor?.detach() },
+            ) { accepted ->
+                if (accepted) {
+                    val node = CloudAnchorNode(engine, checkNotNull(anchor), cloudAnchorId)
+                    registerSessionClosing(session, node, ownsAnchor = true)
                     replaceSharedAnchorNode(node, ownsAnchor = true)
-                    completeResolvedAnchor(run, cloudAnchorId)
-                } else {
+                } else if (!resolved) {
                     logWarning("resolve failed: $resolveState")
                 }
-                onResolved?.invoke(node)
+                onResolved?.invoke(if (accepted) sharedAnchorNode else null)
             }
         }
     }
@@ -924,7 +968,8 @@ public constructor(
         destroyNode: () -> Unit,
     ) {
         clearSharedAnchorNode()
-        sharedAnchorNode = node
+        managedAnchorId = node?.cloudAnchorId
+        managedAnchorNode = node
         sharedAnchorIdentity = anchorIdentity
         ownsSharedAnchor = ownsAnchor
         sharedAnchorReleaser = releaseAnchor
@@ -933,7 +978,7 @@ public constructor(
 
     /** Called only by main-thread lifecycle and ARCore completion paths. */
     private fun clearSharedAnchorNode() {
-        val node = sharedAnchorNode
+        val node = managedAnchorNode
         val releaseAnchor = sharedAnchorReleaser
         val destroyNode = sharedAnchorDestroyer
         val detachOwnedAnchor = ownsSharedAnchor
@@ -941,7 +986,8 @@ public constructor(
         sharedAnchorReleaser = null
         sharedAnchorIdentity = null
         ownsSharedAnchor = false
-        sharedAnchorNode = null
+        managedAnchorId = null
+        managedAnchorNode = null
         try {
             if (node != null) {
                 if (detachOwnedAnchor) {
@@ -1014,9 +1060,13 @@ public constructor(
             true
         }
 
-    private fun completeHostedAnchor(run: Runtime, cloudAnchorId: String, name: String): Boolean =
+    private fun completeHostedAnchor(run: Runtime, attempt: Any, cloudAnchorId: String?, name: String): Boolean =
         synchronized(lifecycleLock) {
-            if (runtime !== run) return@synchronized false
+            if (runtime !== run || run.hosting !== attempt) return@synchronized false
+            run.hosting = null
+            run.hostNode = null
+            if (cloudAnchorId == null) return@synchronized true
+            managedAnchorId = cloudAnchorId
             synchronized(stateLock) {
                 state.applyLocal(
                     CollaborativeMessage.SharedAnchor(localPeerId, cloudAnchorId, name),
@@ -1033,22 +1083,35 @@ public constructor(
 
     private fun completeResolvedAnchor(
         run: Runtime,
-        cloudAnchorId: String,
-        onRejected: () -> Unit = {},
-    ): Boolean =
+        attempt: ResolveAttempt,
+        resolvedId: String?,
+        onRejected: () -> Unit,
+        onCompleted: (Boolean) -> Unit,
+    ) {
         synchronized(lifecycleLock) {
-            if (runtime !== run) {
+            if (runtime !== run || run.resolving !== attempt) {
                 onRejected()
-                return@synchronized false
+                return
             }
-            synchronized(stateLock) {
-                state.applyLocal(
-                    CollaborativeMessage.SharedAnchor(localPeerId, cloudAnchorId, "session"),
-                )
-                _sharedCloudAnchorId = cloudAnchorId
+            run.resolving = null
+            val accepted = resolvedId != null && synchronized(stateLock) {
+                // An explicit out-of-band ID is valid too, unless a newer
+                // announcement superseded it while ARCore was resolving.
+                when (state.sharedAnchor?.cloudAnchorId) {
+                    resolvedId -> true
+                    attempt.announcedId -> {
+                        state.applyLocal(CollaborativeMessage.SharedAnchor(localPeerId, resolvedId, "session"))
+                        _sharedCloudAnchorId = resolvedId
+                        true
+                    }
+                    else -> false
+                }
             }
-            true
+            // Node disposal and replacement stay on the main thread, outside stateLock.
+            if (!accepted) onRejected()
+            onCompleted(accepted)
         }
+    }
 
     private fun logWarning(msg: String) {
         try { Log.w(tag, msg) } catch (_: RuntimeException) { /* unit test stub */ }
@@ -1064,17 +1127,21 @@ public constructor(
         onTransportMessage(run, peerId, line.toByteArray(Charsets.UTF_8))
     }
 
-    /** Captures the current generation like an ARCore host completion callback. */
-    internal fun testOnlyCaptureHostedCompletion(name: String = "test"): (String) -> Unit {
-        val run = runtime
-        return { cloudAnchorId -> if (run != null) completeHostedAnchor(run, cloudAnchorId, name) }
+    internal val testOnlyHasSharedFrame: Boolean get() = hasSharedFrame
+
+    /** Captures the current attempt like an ARCore host completion callback. */
+    internal fun testOnlyCaptureHostedCompletion(name: String = "test"): (String?) -> Boolean {
+        val run = runtime ?: return { false }
+        val attempt = run.beginHost()
+        return { cloudAnchorId -> completeHostedAnchor(run, attempt, cloudAnchorId, name) }
     }
 
-    /** Captures the current generation like an ARCore resolve completion callback. */
+    /** Captures the current attempt like an ARCore resolve completion callback. */
     internal fun testOnlyCaptureResolvedCompletion(onRejected: () -> Unit = {}): (String) -> Unit {
-        val run = runtime
+        val run = runtime ?: return {}
+        val attempt = run.beginResolve()
         return { cloudAnchorId ->
-            if (run != null) completeResolvedAnchor(run, cloudAnchorId, onRejected)
+            completeResolvedAnchor(run, attempt, cloudAnchorId, onRejected) {}
         }
     }
 
