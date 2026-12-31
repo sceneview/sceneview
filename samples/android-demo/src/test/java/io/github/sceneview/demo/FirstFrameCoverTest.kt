@@ -6,9 +6,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +55,62 @@ class FirstFrameCoverTest {
             }
         }
         composeRule.mainClock.advanceTimeByFrame()
+    }
+
+    @Test
+    fun `content replaces the stalled message and keeps retry`() {
+        val issue = mutableStateOf<DemoContentIssue?>(null)
+        var retried = false
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize()) {
+                    FirstFrameCover(
+                        rendered, loadingLabel = null, onRetry = { retried = true },
+                        contentMessage = issue.value?.message("Model failed"),
+                    )
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(FIRST_FRAME_SCRIM_TIMEOUT_MS + 1_000)
+        composeRule.onNodeWithText("Still loading…").assertIsDisplayed()
+        issue.value = DemoContentIssue.Slow
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("Still loading…").assertDoesNotExist()
+        composeRule.onNodeWithText("Still loading part of this scene…").assertIsDisplayed()
+        issue.value = DemoContentIssue.Failed
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("Still loading part of this scene…").assertDoesNotExist()
+        composeRule.onNodeWithText("Model failed").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        assertTrue(retried)
+    }
+
+    @Test
+    fun `a demo shows its failure once, before and after the cover`() {
+        val issue = mutableStateOf<DemoContentIssue?>(DemoContentIssue.Failed)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                DemoScaffold(
+                    title = "Demo",
+                    onBack = {},
+                    firstFrameRendered = rendered,
+                    contentIssue = issue,
+                    contentFailureLabel = "Model failed",
+                ) {}
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(FIRST_FRAME_SCRIM_TIMEOUT_MS + 1_000)
+        composeRule.onAllNodesWithText("Model failed").assertCountEquals(1)
+        composeRule.onNodeWithText("Still loading…").assertDoesNotExist()
+
+        rendered.value = true
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onAllNodesWithText("Model failed").assertCountEquals(1)
     }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.res.stringResource
 import com.google.android.filament.Engine
 import io.github.sceneview.loaders.ModelLoader
 import kotlinx.coroutines.delay
@@ -225,6 +226,13 @@ enum class DemoContentIssue {
 
     /** A demo reported that a load failed. Never taken back. */
     Failed,
+}
+
+/** The same content diagnosis on the loading cover and over a visible stage. */
+@Composable
+internal fun DemoContentIssue.message(failureLabel: String?): String = when (this) {
+    DemoContentIssue.Failed -> failureLabel ?: stringResource(R.string.demo_content_failed)
+    DemoContentIssue.Slow -> stringResource(R.string.demo_content_slow)
 }
 
 /**
