@@ -1,2 +1,2 @@
 <!-- category: Performance -->
-- **An Android 3D screen no longer sets up the texture loader before its first model.** That work used to run in the frame that opens the screen, even for a scene without a model.
+- **Android creates the texture loader when the first model needs it or when you read `ModelLoader.resourceLoader` directly.** Empty scenes skip this work. A synchronous `createModelInstance` call during initial composition still pays the cost before the first frame. Read `resourceLoader` on the main thread each time. A background read throws `IllegalStateException` whenever it would create a loader, including when the previous loader was retired by destroying the last model.

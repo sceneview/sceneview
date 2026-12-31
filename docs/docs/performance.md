@@ -452,10 +452,11 @@ drawn rather than in `Application.onCreate()`.
 A prepared context that no engine takes within 5 seconds is released; the libraries
 and tables stay loaded.
 
-`rememberModelLoader(engine)` creates gltfio's `ResourceLoader` during composition,
-even for an empty scene. Its material provider and asset loader wait for the first
-model or direct access. Calling `createModel*` or `createInstancedModel` inside
-`remember { }` brings that work and the glTF parse into composition too. Use
+`rememberModelLoader(engine)` defers gltfio's resource loader, material provider
+and asset loader until the first model or direct access. A synchronous call to
+`createModelInstance`, `createModel` or `createInstancedModel` during initial
+composition still pays for that setup and glTF parsing before the first frame,
+even inside `remember { }`. Use
 `rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel`
 to let the scene draw while the model loads.
 
@@ -479,7 +480,8 @@ app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-st
 | Section after `SceneView.` | What it measures |
 |---|---|
 | `acquireEngine` | Look for `loadLibraries`, the warm-up handoff (`takeEglContext`), its fallback (`createEglContext`) and `createEngine`. A retained engine skips creation. |
-| `modelLoader` | Inside `resourceLoader`, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
+| `modelLoader` | Creating the Kotlin `ModelLoader`. |
+| `resourceLoader` | On first use, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
 | `materialLoader`, `materialProvider`, `bundledMaterial` | Creating the loader includes its ubershader provider. Bundled materials load on demand. |
 | `view`, `environmentLoader`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
 | `renderer`, `scene`, `camera`, `mainLight`, `fillLight` | Creating the other default scene objects. |

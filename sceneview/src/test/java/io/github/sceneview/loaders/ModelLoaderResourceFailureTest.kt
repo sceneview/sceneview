@@ -127,19 +127,36 @@ class ModelLoaderResourceFailureTest {
         assertEquals(1, resourceDestroys.get())
     }
 
+    private fun readElsewhere(): Result<ResourceLoader> {
+        var read: Result<ResourceLoader>? = null
+        Thread { read = runCatching { loader.resourceLoader } }.apply { start(); join() }
+        return read!!
+    }
+
     @Test
     fun `only the main thread can create the resource loader`() {
-        fun readElsewhere(): Result<ResourceLoader> {
-            var read: Result<ResourceLoader>? = null
-            Thread { read = runCatching { loader.resourceLoader } }.apply { start(); join() }
-            return read!!
-        }
         val refused = assertThrows(IllegalStateException::class.java) { readElsewhere().getOrThrow() }
         assertEquals("ModelLoader.resourceLoader must first be read on the main thread", refused.message)
         assertEquals(0, resourceCreations.get())
         val created = loader.resourceLoader
         assertSame(created, readElsewhere().getOrThrow())
         assertEquals(1, resourceCreations.get())
+    }
+
+    @Test
+    fun `read off the main thread after the last model is destroyed`() {
+        resourceUris = emptyArray()
+        loadProgress = 1f
+        val model = loader.createModel(modelFile(), releaseSourceData = false)
+        assertSame(loader.resourceLoader, readElsewhere().getOrThrow())
+
+        loader.destroyModel(model)
+
+        assertThrows(IllegalStateException::class.java) { readElsewhere().getOrThrow() }
+        assertEquals(1, resourceCreations.get())
+        val replacement = loader.resourceLoader
+        assertEquals(2, resourceCreations.get())
+        assertSame(replacement, readElsewhere().getOrThrow())
     }
 
     @Test

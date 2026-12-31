@@ -192,12 +192,12 @@ class ModelLoader(
 
     /**
      * The gltfio loader that finalises every model's textures, pumped by [updateLoad].
-     * Created on first use by a model or by reading this property. A read that would create
-     * the loader off the main thread throws [IllegalStateException].
+     * The first model or direct read creates the loader. [destroyModel] can retire it when
+     * the last model is destroyed or a texture load is interrupted. The next model or read
+     * creates a fresh loader. The previous one stays valid until [destroy].
      *
-     * Read it through this property each time rather than keeping your own reference: when a
-     * model's load has to be cancelled before its textures finished decoding, this property moves
-     * to a fresh loader (see [destroyModel]). The previous one stays valid until [destroy].
+     * Read this property on the main thread each time. A background read throws
+     * [IllegalStateException] whenever it would create a loader, including after retirement.
      */
     var resourceLoader: ResourceLoader
         get() = getOrCreateResourceLoader()
