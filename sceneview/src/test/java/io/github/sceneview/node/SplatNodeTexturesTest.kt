@@ -270,8 +270,11 @@ class SplatNodeTexturesTest {
         assertTrue(capped(16, refuse = true) < 32_768)
     }
 
-    // A Galaxy A05s orbiting a scan: 166 ms between two ticks, and no frame ever refused.
-    private fun late(tickMs: Int, isGpuBusy: Boolean = false): Int {
+    /**
+     * The budget after each tick, when a budget brings the next tick [tickMs] later. A Galaxy A05s
+     * orbiting a scan: 166 ms between two ticks, and no frame ever refused.
+     */
+    private fun late(isGpuBusy: Boolean = false, tickMs: (budget: Int) -> Int): List<Int> {
         val node = SplatNode(materialLoader, cloud(60_000))
         val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
         detail.onDrawn(detail.budget)
@@ -284,21 +287,34 @@ class SplatNodeTexturesTest {
         val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
         val frames = RenderedFrames(renderer)
         RenderedFrames.register(view, frames)
-        repeat(12) { i ->
+        var time = 2_000L
+        val budgets = List(80) { i ->
             gpu.behind = isGpuBusy && i % 2 == 1
-            node.onFrame((2_000L + i * tickMs) * 1_000_000L)
+            node.onFrame(time * 1_000_000L)
             if (gpu.behind) frames.refused++ else frames.submitted++
+            if (node.drawnSplatCount != detail.budget) node.land(detail.budget)
+            time += tickMs(detail.budget)
+            detail.budget
         }
         RenderedFrames.unregister(view, frames)
         node.destroy()
-        return detail.budget
+        return budgets
     }
 
     @Test
     fun `ticks that come late cost no detail when the GPU keeps up`() {
-        // Growth is fine, as under a frame rate cap: only a cut would be wrong.
-        assertTrue(late(tickMs = 166) >= 32_768)
-        assertTrue(late(tickMs = 83, isGpuBusy = true) < 32_768)
+        // It may try more splats: only a cut would be wrong.
+        val late = late { 166 }
+        assertTrue("$late", late.min() >= 32_768)
+        val busy = late(isGpuBusy = true) { 83 }
+        assertTrue("$busy", busy.min() < 32_768)
+    }
+
+    @Test
+    fun `more splats that make the ticks later are taken back, though no frame was refused`() {
+        val budgets = late { budget -> budget / 250 } // 131 ms at first, 240 ms for the whole cloud.
+        assertTrue("$budgets", budgets.max() > 32_768)
+        assertEquals("Settles instead of trying for ever: $budgets", setOf(32_768), budgets.takeLast(40).toSet())
     }
 
     @Test
