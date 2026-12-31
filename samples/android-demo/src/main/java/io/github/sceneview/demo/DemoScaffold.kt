@@ -153,9 +153,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -1396,16 +1398,27 @@ fun DemoScaffold(
                         },
                     )
 
-                    if (firstFrameRendered != null && !arSessionFailed && arOverlaysEnabled) {
+                    // A failed sky can coexist with a canyon still loading. Keep the loading
+                    // indicator and its accessibility name until the scene finishes waiting.
+                    val issue = contentIssue?.value?.takeUnless {
+                        it == DemoContentIssue.Failed && sceneReady?.value == false
+                    }
+                    val cardPadding = PaddingValues(
+                        top = slotTop, end = if (focused) 0.dp else sideWidth, bottom = slotBottom,
+                    )
+                    val cover = firstFrameRendered?.takeIf { !arSessionFailed && arOverlaysEnabled }
+                    if (cover != null) {
                         FirstFrameCover(
-                            firstFrameRendered = firstFrameRendered,
+                            firstFrameRendered = cover,
+                            contentMessage = issue?.message(contentFailureLabel),
+                            cardPadding = cardPadding,
                             loadingLabel = loadingLabel,
                             onRetry = onReset,
                         )
                     }
 
-                    val issue = contentIssue?.value
-                    if (issue != null && !arSessionFailed) {
+                    // While covered, the retry card owns the message, even before its timeout.
+                    if (issue != null && !arSessionFailed && cover?.value != false) {
                         // Over the stage rather than instead of it: whatever did load stays visible.
                         // The box does the centring and takes no touches: the stage stays draggable.
                         // "Could not load" is only for a load the demo saw fail; one that is merely
@@ -1414,15 +1427,11 @@ fun DemoScaffold(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = slotTop, end = if (focused) 0.dp else sideWidth, bottom = slotBottom),
+                                .padding(cardPadding),
                             contentAlignment = Alignment.Center,
                         ) {
                             io.github.sceneview.demo.common.DemoStatusCard(
-                                text = if (failed) {
-                                    contentFailureLabel ?: stringResource(R.string.demo_content_failed)
-                                } else {
-                                    stringResource(R.string.demo_content_slow)
-                                },
+                                text = issue.message(contentFailureLabel),
                                 tone = if (failed) {
                                     io.github.sceneview.demo.common.DemoStatusTone.Blocked
                                 } else {
@@ -2757,6 +2766,8 @@ internal fun BoxScope.FirstFrameCover(
     firstFrameRendered: androidx.compose.runtime.State<Boolean>,
     loadingLabel: String?,
     onRetry: (() -> Unit)?,
+    contentMessage: String? = null,
+    cardPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val rendered = firstFrameRendered.value
     var timedOut by remember { mutableStateOf(false) }
@@ -2794,6 +2805,7 @@ internal fun BoxScope.FirstFrameCover(
     // Opaque in the very composition that starts a wait — the one the unrendered view is composed
     // in — not a frame later, when the animation has taken its new target.
     val alpha = if (rendered) fade else 1f
+    val showCard = !rendered && (timedOut || contentMessage != null)
     if (alpha > 0f) {
         Box(
             modifier = Modifier
@@ -2807,14 +2819,15 @@ internal fun BoxScope.FirstFrameCover(
                 // reach the (not-yet-rendered) scene; lets them through once fading, and under
                 // the stalled card: a touch can ask a parked scene for its frame.
                 .then(
-                    if (rendered || timedOut) Modifier
+                    if (rendered || showCard) Modifier
                     else Modifier.pointerInput(Unit) { detectTapGestures { } }
                 )
                 .testTag(DemoScaffoldTestTags.FIRST_FRAME_SCRIM)
-                .semantics { contentDescription = loadingContentDescription },
+                // Not while the card says something else: a load that failed is not loading.
+                .semantics { if (contentMessage == null) contentDescription = loadingContentDescription },
             contentAlignment = Alignment.Center,
         ) {
-            if (!timedOut) {
+            if (!timedOut && contentMessage == null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
@@ -2837,11 +2850,13 @@ internal fun BoxScope.FirstFrameCover(
             }
         }
     }
-    if (timedOut && !rendered) {
+    if (showCard) {
         Card(
             modifier = Modifier
                 .align(Alignment.Center)
+                .padding(cardPadding)
                 .padding(SceneViewTokens.Space.lg)
+                .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(DemoScaffoldTestTags.LOADING_STALLED),
             shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
             colors = CardDefaults.cardColors(
@@ -2852,13 +2867,15 @@ internal fun BoxScope.FirstFrameCover(
                 modifier = Modifier.padding(SceneViewTokens.Space.lg),
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
+                if (contentMessage == null) {
+                    Text(
+                        text = stringResource(R.string.demo_loading_stalled_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.demo_loading_stalled_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.demo_loading_stalled_body),
+                    text = contentMessage ?: stringResource(R.string.demo_loading_stalled_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
