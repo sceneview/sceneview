@@ -603,12 +603,12 @@ class LargeModelLoadTest {
     }
 }
 
-/** A [ResourceLoader] that keeps a copy of the bytes of every resource fed to it. */
+/** Keeps a copy of the first bytes fed under each name: a converted image is replaced once decoded. */
 private class RecordingResourceLoader(engine: Engine) : ResourceLoader(engine, true) {
     val fed = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
     override fun addResourceData(uri: String, buffer: Buffer): ResourceLoader {
-        (buffer as? ByteBuffer)?.duplicate()?.let { bytes -> fed[uri] = ByteArray(bytes.remaining()).also { bytes.get(it) } }
+        (buffer as? ByteBuffer)?.duplicate()?.let { bytes -> fed.getOrPut(uri) { ByteArray(bytes.remaining()).also { bytes.get(it) } } }
         return super.addResourceData(uri, buffer)
     }
 }

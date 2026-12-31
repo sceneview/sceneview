@@ -31,7 +31,7 @@ class WebPTextureTranscoderTest {
     private var decodeCount = 0
     private val fakeTranscoder = WebPTextureTranscoder.ImageTranscoder {
         decodeCount++
-        pngBytes
+        ByteBuffer.allocateDirect(pngBytes.size).put(pngBytes).apply { flip() }
     }
     private val failingTranscoder = WebPTextureTranscoder.ImageTranscoder { null }
 
@@ -51,9 +51,12 @@ class WebPTextureTranscoderTest {
         )
         val bin = webPBytes + byteArrayOf(0, 0, 0, 0)
 
-        val result = transcode(glb(json, bin))
+        val source = glb(json, bin)
+        val original = source.array().copyOf()
+        val result = WebPTextureTranscoder.transcodeModel(source.asReadOnlyBuffer(), fakeTranscoder)
 
-        val (rewritten, newBin) = parseGlb(result)
+        assertArrayEquals(original, source.array())
+        val (rewritten, newBin) = parseGlb(result.buffer)
         assertEquals(1, decodeCount)
         assertFalse(rewritten.toString().contains("image/webp"))
         assertFalse(rewritten.toString().contains("EXT_texture_webp"))
@@ -61,14 +64,12 @@ class WebPTextureTranscoderTest {
 
         val image = rewritten.getJSONArray("images").getJSONObject(0)
         assertEquals("image/png", image.getString("mimeType"))
-        val view = rewritten.getJSONArray("bufferViews").getJSONObject(image.getInt("bufferView"))
-        assertEquals(0, view.getInt("buffer"))
-        assertEquals(pngBytes.size, view.getInt("byteLength"))
-        val offset = view.getInt("byteOffset")
-        assertEquals(0, offset % 4)
-        assertArrayEquals(pngBytes, newBin.copyOfRange(offset, offset + pngBytes.size))
+        assertFalse(image.has("bufferView"))
+        assertEquals(1, rewritten.getJSONArray("bufferViews").length())
+        assertArrayEquals(bin, newBin)
+        assertEmbeddedPng(result, image)
 
-        // The texture now points at the image directly, and the buffer length matches the new BIN.
+        // The texture now points at the image directly and the BIN is unchanged.
         val texture = rewritten.getJSONArray("textures").getJSONObject(0)
         assertEquals(0, texture.getInt("source"))
         assertFalse(texture.has("extensions"))
@@ -349,7 +350,7 @@ class WebPTextureTranscoderTest {
     }
 
     @Test
-    fun `gltf json data uris are re-encoded as png data uris`() {
+    fun `gltf data URIs become private PNG resources without base64 expansion`() {
         val webPDataUri = "data:image/webp;base64," + Base64.encodeToString(webPBytes, Base64.NO_WRAP)
         val json = """
             {
@@ -359,21 +360,15 @@ class WebPTextureTranscoderTest {
             }
         """.trimIndent()
 
-        val result = transcode(ByteBuffer.wrap(json.toByteArray()))
-
-        val rewritten = JSONObject(String(ByteArray(result.remaining()).also { result.get(it) }))
-        val uri = rewritten.getJSONArray("images").getJSONObject(0).getString("uri")
-        assertTrue(uri.startsWith("data:image/png;base64,"))
-        assertArrayEquals(
-            pngBytes,
-            Base64.decode(uri.substringAfter("base64,"), Base64.DEFAULT)
-        )
+        val result = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder)
+        val rewritten = JSONObject(String(ByteArray(result.buffer.remaining()).also { result.buffer.get(it) }))
+        assertEmbeddedPng(result, rewritten.getJSONArray("images").getJSONObject(0))
         assertEquals(0, rewritten.getJSONArray("textures").getJSONObject(0).getInt("source"))
         assertNull(rewritten.optJSONArray("extensionsUsed"))
     }
 
     @Test
-    fun `a glb with no binary buffer keeps its png in a data uri`() {
+    fun `a glb with no binary buffer needs no new buffer or view`() {
         // Everything lives in `data:` URIs here, so appending a `buffer: 0` view would describe
         // bytes no BIN chunk holds — a glTF Filament would then reject outright.
         val webPDataUri = "data:image/webp;base64," + Base64.encodeToString(webPBytes, Base64.NO_WRAP)
@@ -387,18 +382,99 @@ class WebPTextureTranscoderTest {
             """.trimIndent()
         )
 
-        val (rewritten, bin) = parseGlb(transcode(glb(json, ByteArray(0))))
-
+        val result = WebPTextureTranscoder.transcodeModel(glb(json, ByteArray(0)), fakeTranscoder)
+        val (rewritten, bin) = parseGlb(result.buffer)
         assertEquals(1, decodeCount)
         assertEquals(0, bin.size)
         assertNull(rewritten.optJSONArray("bufferViews"))
-        val image = rewritten.getJSONArray("images").getJSONObject(0)
+        assertEmbeddedPng(result, rewritten.getJSONArray("images").getJSONObject(0))
+    }
+
+    private fun assertEmbeddedPng(result: WebPTextureTranscoder.Transcoded, image: JSONObject) {
+        val uri = image.getString("uri")
+        assertFalse(uri.startsWith("data:"))
         assertFalse(image.has("bufferView"))
-        assertTrue(image.getString("uri").startsWith("data:image/png;base64,"))
-        assertArrayEquals(
-            pngBytes,
-            Base64.decode(image.getString("uri").substringAfter("base64,"), Base64.DEFAULT)
-        )
+        assertEquals("image/png", image.getString("mimeType"))
+        assertTrue(result.externalWebP.isEmpty())
+        val png = result.embedded.getValue(uri)
+        assertTrue(png.isDirect)
+        assertArrayEquals(pngBytes, ByteArray(png.remaining()).also { png.get(it) })
+    }
+
+    @Test
+    fun `the GPU size check still sees an embedded image through its private resource`() {
+        val json = """{
+            "nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{},"material":0}]}],
+            "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],
+            "images":[{"uri":"data:image/webp;base64,UklGRg=="}],"textures":[{"source":0}]
+        }"""
+        val codec = WebPTextureTranscoder.ImageTranscoder {
+            val width = 129
+            val out = ByteBuffer.allocateDirect(StoredPng.size(width, 1))
+            StoredPng.write(out, width, 1) { raw -> raw.put(ByteArray(width * 4)) }
+        }
+        val result = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), codec)
+        val violations = GltfLimits.violations(result.buffer, 128, result.embedded::get)
+        assertTrue(violations.single().contains("129x1"))
+        assertTrue(GltfLimits.violations(result.buffer, 129, result.embedded::get).isEmpty())
+    }
+
+    @Test
+    fun `private names avoid image buffer and decoded buffer keys`() {
+        val json = """{
+            "buffers":[{"uri":"sceneview-embedded-0.png"},{"uri":"sceneview-embedded-%31.png"}],
+            "images":[{"uri":"sceneview-embedded-2.png"},
+                {"uri":"data:image/webp;base64,UklGRg==","mimeType":"image/webp"},
+                {"uri":"data:image/webp;base64,UklGRg==","mimeType":"image/webp"}]
+        }"""
+        val result = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder)
+        val again = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder)
+        val reserved = (0..2).map { "sceneview-embedded-$it.png" }
+        assertEquals(4, (result.embedded.keys + again.embedded.keys).size)
+        assertTrue(result.embedded.keys.none { it in reserved })
+    }
+
+    @Test
+    fun `decoded buffer keys stay untouched alongside external and inline images`() {
+        val json = """{
+            "buffers":[{"uri":"a%2Ewebp","byteLength":4}],
+            "images":[{"uri":"a.webp"},{"uri":"b.WEBP"},{"uri":"data:image/webp;base64,UklGRg=="}]
+        }"""
+        val bytes = ("prefix" + json + "suffix").toByteArray()
+        val source = ByteBuffer.wrap(bytes, 6, json.length)
+        var reported = 0
+        val result = WebPTextureTranscoder.transcodeModel(source, fakeTranscoder) { reported += it }
+        assertEquals(6, source.position())
+        assertEquals(1, reported)
+        assertEquals(setOf("b.WEBP"), result.externalWebP)
+        assertEquals(1, result.embedded.size)
+        assertEquals(1, decodeCount)
+    }
+
+    @Test
+    fun `a text gltf slice with no marker passes through without reading outside its limits`() {
+        val json = """{"images":[{"uri":"a.png"}]}"""
+        val bytes = ("webp" + json + "webp").toByteArray()
+        val source = ByteBuffer.wrap(bytes, 4, json.length).asReadOnlyBuffer()
+        assertSame(source, transcode(source))
+        assertEquals(4, source.position())
+        assertEquals(0, decodeCount)
+    }
+
+    @Test
+    fun `a throwing codec reports one failure and keeps the remaining images`() {
+        val json = """{"images":[{"uri":"data:image/webp;base64,UklGRg==","mimeType":"image/webp"},
+            {"uri":"data:image/webp;base64,UklGRg==","mimeType":"image/webp"}]}"""
+        val codec = WebPTextureTranscoder.ImageTranscoder {
+            if (decodeCount++ == 0) error("bad image")
+            ByteBuffer.wrap(pngBytes)
+        }
+        var reported = 0
+        val result = WebPTextureTranscoder.transcodeModel(ByteBuffer.wrap(json.toByteArray()), codec) {
+            reported += it
+        }
+        assertEquals(1, reported)
+        assertEquals(1, result.embedded.size)
     }
 
     @Test

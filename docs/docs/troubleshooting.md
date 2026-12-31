@@ -78,13 +78,16 @@ textures encoded as `EXT_texture_webp` (`image/webp`): they log
 on Android and the web.
 
 **SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`
-re-encodes WebP textures to PNG with Android's own decoder before handing the asset to Filament;
-`sceneview-web` does the same in the browser (`createImageBitmap` → canvas → PNG) before
-`createAsset`. Either way a WebP-textured glTF loads with its textures. This costs one decode +
-PNG encode per texture at load time; a model without WebP textures is passed through untouched.
+decodes WebP textures and passes them to Filament as PNGs. On Android 8.1 and later, eligible
+textures skip PNG compression within a 33 MiB budget per load (66 MiB across loads). This fits
+two 2048×2048 RGBA textures per load. Further textures of that size use compressed PNGs at full
+resolution. Older devices and incompatible pixel formats also use compressed PNGs.
 
-On Android this includes textures stored as **separate `.webp` files** next to a `.gltf`: the
-model declares them PNG, and `ModelLoader` converts each file's bytes once its resolver has read
+On the web, `sceneview-web` converts embedded WebP textures before `createAsset`
+(`createImageBitmap` → canvas → PNG). Models without WebP textures pass through untouched.
+
+Android also supports **separate `.webp` files** next to a `.gltf`. SceneView declares them
+as PNGs in the model, and `ModelLoader` converts each file's bytes once its resolver has read
 them. One that cannot be decoded is named in an actionable `SceneView` error and renders
 untextured; the rest of the model loads. On the web, separate `.webp` files are still **not**
 converted (logged too): only images embedded in a GLB buffer view or in a `data:` URI are. A

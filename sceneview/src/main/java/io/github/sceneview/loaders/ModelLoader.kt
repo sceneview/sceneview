@@ -40,6 +40,7 @@ import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
+import io.github.sceneview.loaders.WebPTextureTranscoder.PlatformTranscoder
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
@@ -305,6 +306,10 @@ class ModelLoader(
     // Builds a model's shader programs before a suspending load hands it out.
     private val shaders = ModelShaders(engine, this)
 
+    // Device tests cancel at these boundaries without racing the decoder or GPU callbacks.
+    internal var onWebPStoredForTest: ((StoredPng.Budget) -> Unit)? = null
+    internal var onShadersSubmittedForTest: (() -> Unit)? = null
+
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
     private val lifecycle = LoaderLifecycle(isEngineAlive = { engine.isValid })
@@ -426,7 +431,7 @@ class ModelLoader(
      * WebP glTF textures (`EXT_texture_webp`) embedded in the payload are re-encoded to PNG first,
      * because Filament's Android build registers no `image/webp` decoder and would otherwise render
      * the model untextured (#2305); separate `.webp` files are converted once [resourceResolver]
-     * has read them. That costs one decode + PNG encode per WebP texture, **on the
+     * has read them. That costs one decode and a lossless PNG write per WebP texture, **on the
      * calling thread** here; the `suspend` [loadModel] does it off the main thread instead. A model
      * without WebP textures is untouched. The same goes for the one parse of the glTF JSON that
      * checks it against Filament's limits: proportional to the JSON, never to the images.
@@ -457,12 +462,12 @@ class ModelLoader(
         unit: ModelUnit?,
         releaseSourceData: Boolean,
         resourceResolver: (resourceFileName: String) -> Buffer?,
-    ): Model {
+    ): Model = PlatformTranscoder().use { transcoder ->
         lifecycle.checkCanCreate("create a model")
         checkMainThread("createModel")
         val byteCount = buffer.remaining()
-        val source = buffer.toFilamentModelSource(location, unit)
-        val gltf = source.gltf.also { it.check(maxTextureSize) }
+        val source = buffer.toFilamentModelSource(transcoder, location, unit)
+        val gltf = source.gltf.also { it.check(maxTextureSize, source.embedded::get) }
         val model = createAsset(source.buffer)
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
@@ -472,7 +477,7 @@ class ModelLoader(
         if (releaseSourceData) {
             model.releaseSourceDataIfAlive()
         }
-        return model
+        model
     }
 
     /**
@@ -696,10 +701,12 @@ class ModelLoader(
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
-        loadModelThenTracked(
-            fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onFailure, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
-        )
+        PlatformTranscoder(onWebPStoredForTest).use { transcoder ->
+            loadModelThenTracked(
+                fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
+                onUnsupported, onFailure, onRefused, onUnreadable, onReadFailed, unit, transcoder, onLoadBegun,
+            )
+        }
     }
 
     /** The body of [loadModelThen], registered in [ModelLoadsInFlight] while it runs. */
@@ -715,6 +722,7 @@ class ModelLoader(
         onUnreadable: (RuntimeException) -> Unit,
         onReadFailed: (Exception) -> Unit,
         unit: ModelUnit?,
+        transcoder: PlatformTranscoder,
         onLoadBegun: (Model) -> R,
     ): R? {
         // What is on screen now is what building the model's programs at its first draw would hold.
@@ -755,10 +763,12 @@ class ModelLoader(
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
             afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onFailure) {
+                // A failed prepare may already have mapped images against both budgets.
+                transcoder.reset()
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     // No step suspends: an abandoned load would otherwise run them all, holding the file.
-                    buffer.toFilamentModelSource(fileLocation, unit, onUnsupported, ownsSource = true) { ensureActive() }
+                    buffer.toFilamentModelSource(transcoder, fileLocation, unit, onUnsupported, ownsSource = true) { ensureActive() }
                 }
             } ?: return null
         } catch (unreadable: RuntimeException) {
@@ -771,7 +781,8 @@ class ModelLoader(
             return null
         }
         val gltf = source.gltf
-        val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
+        val embedded = source.embedded
+        val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize, embedded::get) }
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
             Log.w(TAG, "Could not load $logPath: ${refusal.message}")
@@ -807,20 +818,25 @@ class ModelLoader(
                 // `data:` URIs are decoded by gltfio itself; only the others are fetched here.
                 val uris = withContext(Dispatchers.Main) {
                     model.takeIf { it in models }?.resourceUris
-                }?.filterNot { it.startsWith("data:") } ?: run {
+                }?.filterNot { it.startsWith("data:") || it in embedded } ?: run {
                     onDestroyedMeanwhile()
                     return@destroyOnFailure null
                 }
                 val kinds = withContext(Dispatchers.Default) { GltfBufferUris.kinds(source.buffer, uris) }
                 val bufferUris = kinds.buffers
                 val locations = uris.associateWith(resourceResolver)
+                val convertedImages = mutableMapOf<String, Buffer>()
                 val resources = uris.mapNotNull { uri ->
                     loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris, onFailure)
                         ?.let { data ->
                             // Only an external WebP image is converted, off the main thread; never
                             // a buffer, even one whose bytes start with a WebP of their own.
                             if (source.isExternalWebP(uri) && uri !in bufferUris) {
-                                uri to withContext(Dispatchers.Default) { WebPTextureTranscoder.transcodeResource(uri, data) }
+                                val png = withContext(Dispatchers.Default) {
+                                    WebPTextureTranscoder.transcodeResource(uri, data, transcoder)
+                                }
+                                if (png !== data) convertedImages[uri] = png
+                                uri to png
                             } else {
                                 uri to data
                             }
@@ -869,10 +885,12 @@ class ModelLoader(
                         return@withContext null
                     }
                     getOrCreateResourceLoader()
-                    resources.forEach { (uri, data) -> addResource(uri, data, cgltfKeys[uri]) }
+                    resources.forEach { (uri, data) ->
+                        if (uri !in convertedImages) addResource(uri, data, cgltfKeys[uri])
+                    }
                     // Images only, which cgltfKeys never names: fed under their `uri` as written.
                     missingTextures.forEach { addResource(it, unreadableTexture(), cgltfKeys[it]) }
-                    if (!asyncLoad.begin(model)) {
+                    if (!beginWithImages(model, embedded + convertedImages)) {
                         // A fresh asset is refused only when its meshopt buffers fail to decode,
                         // before gltfio queues any texture. `asyncLoad.begin` already handed the
                         // slot back to the earlier load if one is in flight, so the destroy that
@@ -887,6 +905,9 @@ class ModelLoader(
                                 "(its meshopt-compressed data could not be decoded)",
                         )
                     }
+                    // StbProvider copied the images and beginWithImages cleared their cache entries.
+                    // Return the shared budget before shader preparation can suspend.
+                    transcoder.reset()
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData, shapes)
@@ -1383,12 +1404,12 @@ class ModelLoader(
         unit: ModelUnit?,
         count: Int,
         resourceResolver: (resourceFileName: String) -> Buffer?,
-    ): List<ModelInstance> =
+    ): List<ModelInstance> = PlatformTranscoder().use { transcoder ->
         arrayOfNulls<ModelInstance>(count).apply {
             lifecycle.checkCanCreate("create a model")
             val byteCount = buffer.remaining()
-            val source = buffer.toFilamentModelSource(location, unit)
-            val gltf = source.gltf.also { it.check(maxTextureSize) }
+            val source = buffer.toFilamentModelSource(transcoder, location, unit)
+            val gltf = source.gltf.also { it.check(maxTextureSize, source.embedded::get) }
             (assetLoader.createInstancedAsset(source.buffer, this)
                 .also { recordingProvider.ownership.claim(it) }
                 ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")).also { model ->
@@ -1398,6 +1419,7 @@ class ModelLoader(
                 model.releaseSourceDataIfAlive()
             }
         }.filterNotNull()
+    }
 
     /**
      * Creates a primary [Model] with one or more [ModelInstance]s from the contents of a GLB or
@@ -1776,6 +1798,24 @@ class ModelLoader(
     }
 
     /**
+     * StbProvider copies an image in pushTexture, before asyncBeginLoad returns (Filament 1.77.3,
+     * StbProvider.cpp:118). Drop its reference before unmapping. The URI cache also holds external
+     * geometry that may still be uploading, so replace only our image entries. gltfio exposes no
+     * single-key eviction. All images are supplied before begin, including missing-image stand-ins.
+     */
+    @MainThread
+    private fun beginWithImages(model: Model, images: Map<String, Buffer>): Boolean {
+        if (images.isEmpty()) return asyncLoad.begin(model)
+        val empty = unreadableTexture()
+        return try {
+            images.forEach { (uri, png) -> resourceLoader.addResourceData(uri, png) }
+            asyncLoad.begin(model)
+        } finally {
+            images.keys.forEach { resourceLoader.addResourceData(it, empty) }
+        }
+    }
+
+    /**
      * The name cgltf looks each percent-encoded buffer among [uris] up by, when it is not [uris]'s
      * own. Buffers only: gltfio looks images up by their `uri` as written. And never a name among
      * [uris]: gltfio replaces a resource fed twice under one name, so feeding `a%20b.bin` under
@@ -1824,7 +1864,7 @@ class ModelLoader(
         resourceResolver: (String) -> Buffer?,
     ): Map<String, Buffer> {
         // `data:` URIs are decoded by gltfio itself; only the others are resolved here.
-        val uris = model.resourceUris.filterNot { it.startsWith("data:") }
+        val uris = model.resourceUris.filterNot { it.startsWith("data:") || it in source.embedded }
         // Parsed only for a model with an external WebP image, to keep its buffers unconverted.
         val buffers by lazy { GltfBufferUris.of(source.buffer, uris) }
         // Each resource the resolver could not supply, with the IOException it threw if it did.
@@ -1832,6 +1872,7 @@ class ModelLoader(
         // Each resource it did supply (converted, for a WebP image), for GltfLimits to measure
         // the external textures in.
         val resolved = HashMap<String, Buffer>()
+        val convertedImages = mutableMapOf<String, Buffer>()
         // The resolver is the caller's code, run on the main thread: a `clear()`, `destroy()` or
         // `destroyModel` in it frees this model (and, for `destroy()`, the loader's gltfio
         // objects), and every later gltfio call on them would read freed memory.
@@ -1853,11 +1894,12 @@ class ModelLoader(
                 }
                 if (data != null) {
                     val fed = if (source.isExternalWebP(uri) && uri !in buffers) {
-                        WebPTextureTranscoder.transcodeResource(uri, data)
+                        WebPTextureTranscoder.transcodeResource(uri, data, source.transcoder)
                     } else {
                         data
                     }
-                    addResource(uri, fed, cgltfKeys[uri])
+                    // Feed mapped images only after the last user resolver has returned.
+                    if (fed === data) addResource(uri, fed, cgltfKeys[uri]) else convertedImages[uri] = fed
                     resolved[uri] = fed
                 } else {
                     unresolved[uri] = error
@@ -1921,7 +1963,7 @@ class ModelLoader(
             unloadable.isNotEmpty() -> GltfLimitException(unloadable)
             // A freshly created asset is refused only when its meshopt-compressed buffers fail to
             // decode (its resources were never loaded before), and before gltfio queues any texture.
-            !asyncLoad.begin(model) -> IllegalArgumentException(
+            !beginWithImages(model, source.embedded + convertedImages) -> IllegalArgumentException(
                 "gltfio refused to begin the resource load of a glTF model " +
                     "(its meshopt-compressed data could not be decoded)",
             )
@@ -2353,6 +2395,8 @@ private class FilamentModelSource(
     val buffer: Buffer,
     val gltf: GltfLimits.Parsed,
     private val externalWebP: Set<String>,
+    val embedded: Map<String, ByteBuffer>,
+    val transcoder: PlatformTranscoder,
 ) {
     /**
      * Whether [uri] (raw, as gltfio reports it) is one of those images. The caller still rules out
@@ -2371,6 +2415,7 @@ private class FilamentModelSource(
  * [GltfMaterialCompatibility]).
  */
 private fun Buffer.toFilamentModelSource(
+    transcoder: PlatformTranscoder,
     fileName: String? = null,
     unit: ModelUnit? = null,
     onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
@@ -2385,7 +2430,7 @@ private fun Buffer.toFilamentModelSource(
     // A buffer this function made (a converted mesh, a transcoded GLB) is nobody else's either:
     // the material fix may rewrite it in place instead of copying it.
     val source = this
-    fun prepare(buffer: Buffer, externalWebP: Set<String>): FilamentModelSource {
+    fun prepare(buffer: Buffer, webP: WebPTextureTranscoder.Transcoded?): FilamentModelSource {
         beforeParse()
         // Only the loader's own reads try again, once the abandoned loads have freed their file.
         val gltf = GltfLimits.parse(
@@ -2394,12 +2439,13 @@ private fun Buffer.toFilamentModelSource(
             expectGltf = true,
         )
         val prepared = GltfMaterialCompatibility.prepare(buffer, ownsSource || buffer !== source, gltf)
-        return FilamentModelSource(prepared, if (prepared === buffer) gltf else gltf.movedTo(prepared), externalWebP)
+        return FilamentModelSource(
+            prepared, if (prepared === buffer) gltf else gltf.movedTo(prepared),
+            webP?.externalWebP.orEmpty(), webP?.embedded.orEmpty(), transcoder,
+        )
     }
-    return (converted as? ByteBuffer)
-        ?.let { WebPTextureTranscoder.transcodeModel(it) }
-        ?.let { prepare(it.buffer, it.externalWebP) }
-        ?: prepare(converted, emptySet())
+    val webP = (converted as? ByteBuffer)?.let { WebPTextureTranscoder.transcodeModel(it, transcoder) }
+    return prepare(webP?.buffer ?: converted, webP)
 }
 
 /**
