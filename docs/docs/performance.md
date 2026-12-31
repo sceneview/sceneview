@@ -452,12 +452,54 @@ drawn rather than in `Application.onCreate()`.
 A prepared context that no engine takes within 5 seconds is released; the libraries
 and tables stay loaded.
 
-`rememberModelLoader(engine)` costs nothing until its first model: gltfio's material
-provider is built then. Creating a model synchronously in the screen's first
-composition (`createModel*` or `createInstancedModel` inside `remember { }`) brings
-both that build and the glTF parse back into the first frame; load it with
-`rememberModelInstance`, or the `suspend` `loadModelInstance` / `loadInstancedModel`,
-and the first frame shows the scene while the model follows.
+`rememberModelLoader(engine)` creates gltfio's `ResourceLoader` during composition,
+even for an empty scene. Its material provider and asset loader wait for the first
+model or direct access. Calling `createModel*` or `createInstancedModel` inside
+`remember { }` brings that work and the glTF parse into composition too. Use
+`rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel`
+to let the scene draw while the model loads.
+
+`rememberMaterialLoader(engine)` creates its own
+[ubershader provider](https://google.github.io/filament/dup/gltfio.html)
+on the main thread during composition. Its cost also appears in an empty scene.
+
+#### Trace a slow first screen on Android
+
+Record a [system trace](https://developer.android.com/topic/performance/tracing/custom-events)
+of a profileable release build. Start recording before navigation and include your
+app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-started/atrace#recording-the-trace).
+
+1. Open a screen with only `SceneView { }` in a fresh process. Leave and reopen it
+   in the same process with the shared engine and libraries already loaded.
+2. Repeat in another fresh process with a local `ModelNode("models/chair.glb")`.
+   Keep the same device, build settings and warm-up policy across runs.
+3. Find the longest gap between UI frames during navigation. Search for `SceneView.`
+   on the main thread. Each parent includes its nested sections. Count that time only once.
+
+| Section after `SceneView.` | What it measures |
+|---|---|
+| `acquireEngine` | Look for `loadLibraries`, the warm-up handoff (`takeEglContext`), its fallback (`createEglContext`) and `createEngine`. A retained engine skips creation. |
+| `modelLoader` | Inside `resourceLoader`, a wait for the warm-up thread's texture tables can precede `createResourceLoader`. |
+| `materialLoader`, `materialProvider`, `bundledMaterial` | Creating the loader includes its ubershader provider. Bundled materials load on demand. |
+| `view`, `environmentLoader`, `environment` | Look inside for `colorGrading`, the default lighting file read (`readIbl`) and the Filament call that consumes it (`createIbl`). |
+| `renderer`, `scene`, `camera`, `mainLight`, `fillLight` | Creating the other default scene objects. |
+| `createSwapChain`, `resizeFence` | Connecting the surface and waiting for pending backend work. The initial size also triggers a resize. |
+| `createAsset`, `asyncBeginLoad` | Creating a model and starting its resource load. The first `createAsset` can include `modelProvider`. |
+
+`ARSceneView` shares the engine, loader, surface and submission sections. Its own view,
+environment and camera have none.
+
+For each `SceneRenderer`, `SceneView.firstSubmit` starts after the first successful
+`beginFrame` and ends when `endFrame` returns. Filament can accept two frames
+while the GPU is still working on the first. Compare submissions with a screen
+recording or the surface's presentation track. Measure time to visible content
+and time to the fully textured model separately.
+
+With `EngineWarmUp`, check `loadLibraries`, `warmEglContext` and `warmTextureTables`
+on the warm-up thread for overlap with main-thread waits. Check the scheduling
+track to distinguish CPU work from time waiting to run. For gaps outside these
+sections, use [composition tracing](https://developer.android.com/develop/ui/compose/tooling/tracing)
+and sampled call stacks to investigate Compose work and class loading.
 
 ### Lazy loading
 
@@ -514,7 +556,7 @@ environment load
 and it wakes on every one-shot change: a node added, moved or removed, a surface resize, a
 lifecycle resume. A **recomposition is not one of them**: an invalidation comes from the thing
 that changed, not from the fact that the composable ran again — so a counter that writes Compose
-state from `onFrame` recomposes once per presented frame and is measuring itself, not the scene.
+state from `onFrame` recomposes once per submitted frame and measures its own work.
 Once everything stops it draws a short tail of settle frames
 (Filament finalizes texture uploads, IBL and shadow work across several frames) and then **parks**:
 the loop suspends on the snapshot rather than polling, so an idle scene schedules no work at all —
@@ -547,7 +589,7 @@ callback still asks for frames even when the node is hidden.
     ```
 
 !!! warning "`onFrame` cannot be what keeps the loop awake"
-    It fires once per **presented** frame, right after that frame reached the surface. A callback
+    It fires once per **submitted** frame, after `endFrame`. The image can appear later. A callback
     that advances an animation clock or steps a simulation and relies on nothing but its own next
     invocation stops the first time the scene parks, and never restarts — the screen freezes on
     open, with a perfectly correct first frame. A node, a light or, from 4.83.1, a material it

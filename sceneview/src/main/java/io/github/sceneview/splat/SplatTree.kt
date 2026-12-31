@@ -68,10 +68,12 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
         require(shown == null || shown.size >= cloud.count) {
             "shown must hold ${cloud.count} splats, was ${shown?.size}"
         }
+        // Read several times below, and an app that recycles its masks may be writing to this one.
+        val kept = shown?.copyOf()
         val startsRange = BooleanArray(cloud.count + 1)
-        var ranges = if (shown == null || order.any { shown[it] }) 1 else 0
+        var ranges = if (kept == null || order.any { kept[it] }) 1 else 0
         // A split with nothing to draw on one side adds no splat: the next one takes its place.
-        val useful = shown?.let(::usefulSplits)
+        val useful = kept?.let(::usefulSplits)
         for (position in splits) {
             if (ranges >= budget) break
             if (useful != null && !useful[position]) continue
@@ -83,7 +85,7 @@ internal class SplatTree(private val cloud: SplatCloud, keys: LongArray = LongAr
         var from = 0
         for (to in 1..cloud.count) {
             if (!startsRange[to]) continue
-            merged.add(from, to, shown)
+            merged.add(from, to, kept)
             from = to
         }
         return merged.toCloud()

@@ -282,6 +282,9 @@ open class SplatNode(
     private var level: SplatLevel? = null
     private var memoryRetry: Job? = null
 
+    /** Sorts in a row that had no memory to draw anything for what was asked. */
+    private var emptySorts = 0
+
     /** The level the data textures hold, `null` until one was uploaded. */
     private var uploadedLevel: SplatLevel? = null
 
@@ -708,12 +711,14 @@ open class SplatNode(
         if (!detail.wantsSample(now, isShort)) return
         val latency = backendLatency.poll(now)
         if (latency == BackendLatencyProbe.NO_SAMPLE) return
+        // Otherwise the tick may have come late on its own: fewer splats would not bring the next one sooner.
+        val wasSeenBusy = renderedFrames == null || backendLatency.wasSeenBusy
         val before = detail.budget
         val pixelsBefore = drawnPixels
         // The budget limited these frames if they showed the cloud with every splat it allows:
         // not while [splatCount] or [shownSplats] ask for fewer, whose frames cost less.
         val limits = memoryRetry?.isActive != true && drawnSplatCount >= before && isCloudInView()
-        val changed = detail.onSample(latency, limits, now, isShort, pixelsBefore)
+        val changed = detail.onSample(latency, limits, now, isShort, pixelsBefore, wasSeenBusy)
         if (Log.isLoggable(DETAIL_LOG_TAG, Log.VERBOSE)) {
             Log.v(
                 DETAIL_LOG_TAG,
@@ -860,14 +865,22 @@ open class SplatNode(
                 SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next, shown = drawable)
             }
             withContext(Dispatchers.Main) {
-                if (lastSortCameraPosition == null) return@withContext // A setter requested another sort.
-                if (requested == null || upload == null) {
+                // The splats to hide must not flash before the first filtered order lands.
+                if (shown == null && shownSplats != null && !hasSortLanded) return@withContext
+                // A setter asked for another sort meanwhile. Draw this one until it lands: a value
+                // that changes on every frame would otherwise freeze the scan. Only what it says
+                // about memory is out of date.
+                val isCurrent = lastSortCameraPosition != null
+                if (upload != null) emptySorts = 0 else if (isCurrent) emptySorts++
+                if (isCurrent && (requested == null || upload == null)) {
                     detail.onMemoryLimit(upload?.detailBudget ?: drawnSplatCount)
                     if (memoryRetry?.isActive != true) memoryRetry = coroutineScope.launch(Dispatchers.Main) {
-                        delay(SplatDetailGovernor.WATCH_INTERVAL_NANOS / NANOS_PER_MS)
+                        // About a second, then up to eight while nothing fits.
+                        val patience = (emptySorts - 1).coerceIn(0, 3)
+                        delay((SplatDetailGovernor.WATCH_INTERVAL_NANOS / NANOS_PER_MS) shl patience)
                         if (sortJob?.isActive != true) lastSortCameraPosition = null
-                        // Only a missing first picture needs to wake a resting scene.
-                        if (!hasSortLanded && isVisible && splatCount > 0) requestRender()
+                        // A resting scene needs waking only if nothing could be drawn for what was asked.
+                        if ((!hasSortLanded || emptySorts > 0) && isVisible && splatCount > 0) requestRender()
                     }
                 }
                 if (upload != null) {
@@ -887,7 +900,7 @@ open class SplatNode(
     internal fun fitReach() {
         if (isDestroyed || splatCount == 0 || !isVisible) return
         val level = uploadedLevel ?: return
-        val most = if (level.isWhole) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
+        val most = if (level.isExact) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
         if (!adaptiveDetail || !detail.canAdapt) return applyReach(most)
         if (!moveViewpoint(level)) return
         val shown = uploadedShown

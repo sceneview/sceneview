@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#A6DA72">
+  <meta name="apple-itunes-app" content="app-id=6790808866">
+  <title>True Size — How big is a blue whale next to you? | SceneView</title>
+  <meta name="description" content="Scroll from a 3.5 cm Japanese carving to a 24.5 m blue whale. Compare nine objects in 3D with a person beside them, then see one in your room with 3D AR Viewer.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sceneview.dev/true-size/">
+  <meta property="og:url" content="https://sceneview.dev/true-size/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="True Size — How big is a blue whale next to you?">
+  <meta property="og:description" content="Start with a carving that fits in your palm. Scroll past Apollo 11 and a T. rex to a 24.5 m blue whale. Keep an eye on the person.">
+  <meta property="og:image" content="https://sceneview.dev/true-size/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A blue whale, 24.5 meters long, and a tiny waving person on blue paper.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="True Size — How big is a blue whale next to you?">
+  <meta name="twitter:description" content="Scroll through nine objects at the same scale as a person, from a tiny netsuke to a blue whale.">
+  <meta name="twitter:image" content="https://sceneview.dev/true-size/og.jpg">
+  <meta name="twitter:image:alt" content="A blue whale, 24.5 meters long, and a tiny waving person on blue paper.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/true-size/sora.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./prints/netsuke.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="/assets/v2.css">
+  <script src="/assets/analytics.js"></script>
+  <script src="/assets/theme.js"></script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "True Size",
+      "url": "https://sceneview.dev/true-size/",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "JavaScript for scrolling and WebGL 2 for live 3D.",
+      "isAccessibleForFree": true,
+      "description": "Compare the sizes of nine objects, from a Japanese netsuke to a blue whale, with a 1.70 m person for scale.",
+      "image": "https://sceneview.dev/true-size/og.jpg",
+      "publisher": { "@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/" }
+    }
+  </script>
+  <script type="module" src="./tour.js"></script>
+</head>
+<body class="true-size">
+  <main class="ts-stage" aria-label="True size comparison">
+    <header class="ts-head">
+      <a class="ts-brand" href="/" aria-label="SceneView home"><svg viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg></a>
+      <h1>True size</h1>
+      <a href="#credits" id="sources">Sizes &amp; credits</a>
+      <button id="share" type="button" aria-label="Share this view" title="Share this view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg>
+        <span>Share</span>
+      </button>
+    </header>
+
+    <div class="ts-label">
+      <h2 id="subject">Snake &amp; turtle</h2>
+      <p id="caption">A Japanese netsuke. Both animals fit in your palm.</p>
+    </div>
+    <div class="ts-number" aria-hidden="true">
+      <b id="number">3.5</b>
+      <span><b id="unit">cm</b><span id="axis">tall</span></span>
+    </div>
+    <div class="ts-scene" aria-hidden="true">
+      <div id="prints">
+        <img src="./prints/netsuke.webp" alt="" fetchpriority="high" width="720" height="720">
+      </div>
+      <canvas id="studio"></canvas>
+      <svg class="ts-person" viewBox="-38 0 76 179">
+        <g transform="translate(0 179) scale(1 -1)" fill="currentColor">
+          <path d="M1.2 0H11.5L12 3 9.5 8 10.5 45 13.5 78C17 92 17.5 100 17 112C17 122 22 134 23 141C23 146 20 148 16 149L6 152 5 160H-5L-6 152-16 149C-20 148-23 146-23 141C-22 134-17 122-17 112C-17.5 100-17 92-13.5 78L-10.5 45-9.5 8-12 3-11.5 0H-1.2L-1 76H1Z"/>
+          <ellipse cy="167" rx="10.6" ry="12"/>
+          <path d="M-18.5 143Q-29 118-25 86M18.5 143Q41 133 33 174" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <div class="ts-coin">€1</div>
+      <div id="ruler"></div>
+    </div>
+    <div class="ts-scroll" aria-hidden="true" tabindex="-1"></div>
+
+    <div class="ts-controls">
+      <div class="ts-hint" id="hint">Scroll to the whale ↓</div>
+      <div class="ts-scale">
+        <div id="ticks" aria-hidden="true"></div>
+        <input type="range" min="0" max="1" step="any" value="0" aria-label="Compare objects by size" aria-describedby="instructions">
+      </div>
+      <div class="ts-actions">
+        <button id="prev" type="button" aria-label="Previous object" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <button id="room" type="button" aria-haspopup="dialog" data-vt-armv-track="stage">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V2m-4 8 4 4 4-4M7 14l-5 3 10 5 10-5-5-3"/></svg>
+          See it in my room
+        </button>
+        <button id="next" type="button" aria-label="Next object"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      </div>
+      <span id="instructions" class="ts-sr">Swipe, scroll or use the arrow keys to move. Home and End go to the smallest and largest objects.</span>
+      <span id="announcement" class="ts-sr" role="status"></span>
+    </div>
+    <div id="notice" role="status"></div>
+    <noscript>Read the sizes and credits below. Turn on JavaScript to scroll through the objects.</noscript>
+  </main>
+
+  <dialog class="ts-panel" id="app" aria-labelledby="app-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <div class="ts-app-art"><img alt="" width="216" height="216"><div id="ts-qr"></div></div>
+    <h2 id="app-title">3D AR Viewer</h2>
+    <p id="steps"></p>
+    <p id="fit"></p>
+    <div class="ts-links">
+      <a id="android" data-vt-armv-track="open_url" hidden>Open in 3D AR Viewer</a>
+      <a id="play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dtrue_size" target="_blank" rel="noopener">Google Play</a>
+      <a id="ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
+      <a id="download" download>Download model (.glb)</a>
+    </div>
+  </dialog>
+
+  <dialog class="ts-panel" id="credits" open aria-labelledby="credits-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="credits-title">Sizes &amp; credits</h2>
+    <p>One camera moves along a row of nine objects. The number follows the zoom between stops. At each stop it shows the height of the object, or the length of the dinosaur and whale.</p>
+    <p>The person stays 1.70 m tall. At the smallest scales, look for a <a href="https://www.ecb.europa.eu/euro/pdf/material/Trainer_A4_EN_SPECIMEN.pdf#page=14">€1 coin, 23.25 mm across</a>. The ruler shows the scale through the middle of the scene.</p>
+    <p>Choose an object to go there. We simplified the meshes and textures, posed the models and set their scale in meters. Animal sizes are examples.</p>
+    <ol class="ts-list">
+      <li id="netsuke">
+        <a href="#netsuke">Snake &amp; turtle <b>3.5 cm</b></a>
+        <p>The <a href="https://collections.artsmia.org/art/122704/snake-curled-around-a-turtle-japan">museum record</a> gives this wooden netsuke a height of 3.49 cm. A netsuke held a cord in place at the sash of a kimono.</p>
+        <p><a href="https://sketchfab.com/3d-models/netsuke-snake-curled-around-a-turtle-4c379e58642c471fad32406fe90c7cc4">Netsuke – Snake curled around a turtle</a> · Minneapolis Institute of Art · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></p>
+      </li>
+      <li id="thoth">
+        <a href="#thoth">Thoth <b>15.9 cm</b></a>
+        <p>The <a href="https://collections.artsmia.org/art/126884/baboon-egypt">faience baboon</a> is 15.88 cm tall. The lunar disk that once sat on its head is missing.</p>
+        <p><a href="https://sketchfab.com/3d-models/baboon-moon-god-thoth-ae5278be3e5845a0987ddec061a1c362">Baboon (Moon God Thoth)</a> · Minneapolis Institute of Art · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></p>
+      </li>
+      <li id="kingfisher">
+        <a href="#kingfisher">Kingfisher <b>27.4 cm</b></a>
+        <p>The <a href="./models/kingfisher.glb" download>mounted model</a> includes the branch and base. At this height the bill and tail tips are about 21 cm apart, near the upper end of the <a href="https://animaldiversity.org/accounts/Halcyon_smyrnensis/">length range in Animal Diversity Web</a>.</p>
+        <p><a href="https://sketchfab.com/3d-models/white-throated-kingfisher-eb654151f2d54b3a89169af96da09f89">White-throated Kingfisher</a> · RISD Nature Lab · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </li>
+      <li id="fox">
+        <a href="#fox">Red fox <b>47 cm</b></a>
+        <p>We chose a small red fox, 80 cm including its tail, using <a href="https://animaldiversity.org/accounts/Vulpes_vulpes/">Animal Diversity Web’s body and tail lengths</a>. The model stands 47 cm to the ear tips in this pose.</p>
+        <p><a href="https://sketchfab.com/3d-models/fox-39f97fe58f0b47ce80b6e02814001dd7">Fox</a> · pxltiger · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </li>
+      <li id="armchair">
+        <a href="#armchair">Armchair <b>1.07 m</b></a>
+        <p><a href="https://api.polyhaven.com/info/ArmChair_01">Poly Haven’s dimensions</a> give the chair a height of 1,065 mm from the floor to the top of the back.</p>
+        <p><a href="https://polyhaven.com/a/ArmChair_01">Arm Chair 01</a> · Kirill Sannikov / Poly Haven · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></p>
+      </li>
+      <li id="penny-farthing">
+        <a href="#penny-farthing">Penny-farthing <b>1.48 m</b></a>
+        <p>We scaled the artist’s bicycle to the height of a <a href="https://collection.sciencemuseumgroup.org.uk/objects/co8421051/penny-farthing-bicycle">penny-farthing in the Science Museum Group collection</a>.</p>
+        <p><a href="https://sketchfab.com/3d-models/pennyfarthest-bicycle-507a9cce128d4263adf3fbc2f134faf4">Pennyfarthest Bicycle</a> · Parker (Kobi) Troiani · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </li>
+      <li id="apollo-11">
+        <a href="#apollo-11">Apollo 11 <b>2.72 m</b></a>
+        <p>The <a href="https://www.si.edu/object/nasm_A19700102000">Smithsonian</a> lists the command module Columbia at 271.8 cm high without its display stand.</p>
+        <p><a href="https://sketchfab.com/3d-models/apollo-11-command-module-exterior-bf46ddbfb76b42d2af57d20625b1b603">Apollo 11 Command Module Exterior</a> · Smithsonian Institution · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></p>
+      </li>
+      <li id="t-rex">
+        <a href="#t-rex">Tyrannosaurus rex <b>12 m</b></a>
+        <p>A scan of a replica in Denmark, scaled from snout to tail to the <a href="https://www.nhm.ac.uk/discover/dino-directory/Tyrannosaurus.html">Natural History Museum’s estimated length</a>.</p>
+        <p><a href="https://sketchfab.com/3d-models/tyrannosaurus-rex-skeleton-77e21c4e5d65468bbe11780ae0557b95">Tyrannosaurus Rex skeleton</a> · Rigsters · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </li>
+      <li id="blue-whale">
+        <a href="#blue-whale">Blue whale <b>24.5 m</b></a>
+        <p>We chose the upper end of the <a href="https://killerwhalemuseum.com.au/all-about-whales/blue-whale/">Eden Killer Whale Museum’s 23–24.5 m range</a> for Northern Hemisphere blue whales. Some Antarctic whales grow even longer.</p>
+        <p><a href="https://sketchfab.com/3d-models/blue-whale-textured-d24d19021c724c3a9134eebcb76b0e0f">Blue Whale – Textured</a> · Bohdan Lvov · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      </li>
+    </ol>
+    <footer>
+      <p>True Size by <a href="/">SceneView</a>. Rendered with <a href="https://threejs.org/">Three.js</a>. Set in <a href="./OFL.txt">Sora</a>.</p>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a><a href="/demos/">Demos</a><a href="/docs/">Docs</a><a href="/production.html">Production</a><a href="/teams.html">For teams</a>
+      </nav>
+      <a href="/privacy.html">Privacy</a>
+    </footer>
+  </dialog>
+</body>
+</html>

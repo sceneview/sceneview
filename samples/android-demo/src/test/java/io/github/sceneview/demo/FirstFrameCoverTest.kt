@@ -84,6 +84,8 @@ class FirstFrameCoverTest {
         show()
         composeRule.mainClock.advanceTimeBy(FIRST_FRAME_SCRIM_TIMEOUT_MS + 1_000)
         stalled().assertIsDisplayed()
+        // The card alone would sit on a black viewport.
+        cover().assertIsDisplayed()
         render(true)
         composeRule.mainClock.advanceTimeBy(1_000)
         stalled().assertDoesNotExist()

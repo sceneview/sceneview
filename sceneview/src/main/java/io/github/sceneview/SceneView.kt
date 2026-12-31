@@ -226,19 +226,17 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param onTouchEvent          Raw touch event callback with optional hit-test result.
  * @param activity              Host [ComponentActivity] (auto-resolved from [LocalContext]).
  * @param lifecycle             Lifecycle that drives rendering resume/pause.
- * @param onFrame               Called once per **presented** frame, right after it reached the
- *                              surface. A tick on which `Renderer.beginFrame` refused the frame —
- *                              which is most of them while the GPU warms a heavy material up — is
- *                              not a rendered frame and does not call this back (#3444), so "I was
- *                              called" is a sound signal that there are pixels on screen. Use it to
- *                              drop a loading cover or observe per-frame state; it does not fire
- *                              while the render loop is parked on a settled scene.
+ * @param onFrame               Called once per **submitted** frame, after `Renderer.endFrame`.
+ *                              The GPU may still be rendering the first image when this fires.
+ *                              A callback alone cannot tell you when to remove a loading cover
+ *                              or take a screenshot. No callback runs when `Renderer.beginFrame`
+ *                              refuses a frame or while the render loop is parked.
  *                              Subscribing does not keep the loop awake. A node, a light or a
  *                              material changed here asks for one more frame, but half a second
  *                              without a change parks the scene, and this callback with it. Use
  *                              [onAnimationFrame] to drive motion while keeping [FrameRatePolicy.OnDemand], or
  *                              [renderInvalidator] after a change the library cannot observe.
- *                              A write here lands in the next frame, since this one is presented.
+ *                              A write here lands in the next frame, since this one was submitted.
  *
  *                              For a timeline pass [cameraPath]. For a manual pose, as in
  *                              [applyCinematicOrbit], pass `cameraManipulator = null`. Otherwise
@@ -250,7 +248,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              again. Subscribing queues a frame even if the callback is cleared
  *                              before [FrameRatePolicy.maxFps] permits presentation. Use this
  *                              for animation clocks or simulations, and [onFrame] to observe
- *                              presented frames. A [cameraPath] has already advanced here.
+ *                              submitted frames. A [cameraPath] has already advanced here.
  *                              Read its playhead to animate the rest of the scene in sync.
  * @param disallowParentIntercept Android View/Compose interop. Default `false`: a scrolling or
  *                              draggable parent (`verticalScroll`, `LazyColumn`, `HorizontalPager`,
@@ -527,7 +525,7 @@ fun SceneView(
     activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     /**
-     * Observes each presented frame after rendering; does not keep the loop awake.
+     * Observes each submitted frame without keeping the loop awake.
      */
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
     /**
@@ -988,7 +986,7 @@ fun SceneView(
     // ── Gesture detection ────────────────────────────────────────────────────────────────────────
 
     val lastFrameTimeNanosRef = remember { AtomicLong(0L) }
-    // Timestamp of the last frame that actually reached the surface — the phase reference for
+    // Timestamp of the last submitted frame — the phase reference for
     // [FrameRatePolicy.maxFps]. `0L` means "none yet". Distinct from `lastFrameTimeNanosRef`,
     // which tracks every *tick* and feeds the manipulator's delta.
     val lastPresentNanosRef = remember { AtomicLong(0L) }
@@ -1472,22 +1470,13 @@ fun SceneView(
                         frameDispatch.onCameraPlaced()
                     }
 
-                    // `onFrame` fires only for a frame that actually reached the surface (#3444).
-                    // Everything above runs on every tick — `updateLoad`, the node ticks, the
-                    // framing passes and the manipulator must keep advancing or a stalled surface
-                    // would never recover — but the CALLER's callback means "a frame was
-                    // rendered", and `Renderer.beginFrame` refuses frames while the GPU is behind.
-                    // On emulator-5554 the Materials demo presents 4 frames in its first 6.3 s
-                    // (Filament warming the ToyCar's clearcoat / sheen / transmission variants)
-                    // and then runs at 60 fps; firing `onFrame` on the refused attempts told the
-                    // demo scaffold the scene was up while the surface was still black, so it
-                    // dropped its loading cover and every capture in that window — the Maestro
-                    // screenshot included — recorded a blank viewport.
+                    // Keep updating during refusals, but report only submissions (#3444).
+                    // Filament can accept two frames before completing the first (#6334).
                     if (presented) {
                         currentOnFrame.value?.let { frameRateGate.observe(it, frameTimeNanos) }
                     }
 
-                    // Pay down the settle debt only if a frame was really presented. `renderFrame`
+                    // Pay down the settle debt only if a frame was submitted. `renderFrame`
                     // returns early when no swap chain is ready, and `Renderer.beginFrame` can
                     // refuse a frame for pacing — settling on the *attempt* would park with a
                     // blank surface, which is the bug this guards (#3109).
@@ -1674,7 +1663,9 @@ fun rememberEngine(
     eglContextCreator: () -> EGLContext = defaultEglContextCreator,
     engineCreator: (eglContext: EGLContext) -> Engine = defaultEngineCreator
 ): Engine = remember(eglContextCreator, engineCreator) {
-    defaultEnginePool.acquire(eglContextCreator, engineCreator)
+    traceScene("SceneView.acquireEngine") {
+        defaultEnginePool.acquire(eglContextCreator, engineCreator)
+    }
 }.engine
 
 /**
@@ -1724,7 +1715,8 @@ fun rememberNode(engine: Engine, creator: Node.() -> Unit = {}) =
  */
 @Composable
 fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }) =
-    remember(engine, creator).releaseOnExit { engine.safeDestroyScene(it) }
+    remember(engine) { traceScene("SceneView.scene", creator) }
+        .releaseOnExit { engine.safeDestroyScene(it) }
 
 /**
  * Creates and remembers a Filament [View].
@@ -1747,7 +1739,8 @@ fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }
  */
 @Composable
 fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
-    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
+    remember(engine) { traceScene("SceneView.view", creator) }
+        .releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
  * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
@@ -1786,7 +1779,7 @@ fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) 
 fun rememberRenderer(
     engine: Engine,
     creator: () -> Renderer = { createRenderer(engine) }
-) = remember(engine, creator).releaseOnExit { renderer ->
+) = remember(engine) { traceScene("SceneView.renderer", creator) }.releaseOnExit { renderer ->
     // Renderer teardown waits for queued backend commands (#3799).
     engine.destroyRendererWhenBackendIdle(renderer)
 }
@@ -1800,10 +1793,9 @@ fun rememberRenderer(
  *
  * Use [rememberModelInstance] to load a specific model file.
  *
- * Cheap to create: gltfio's material provider, whose archive takes tens of milliseconds to
- * decompress, is built by the first model the loader creates, not here. The Basis Universal
- * tables its texture loader needs are built here once per process, unless [EngineWarmUp] already
- * built them off the main thread.
+ * The loader creates gltfio's resource loader here. This builds the Basis Universal texture
+ * tables once per process unless [EngineWarmUp] already built them. The material provider and
+ * asset loader wait for the first model or direct access.
  *
  * @param engine  The Filament [Engine] that owns the loaded assets.
  * @param context Android context used to open asset files. Defaults to [LocalContext].
@@ -1816,7 +1808,9 @@ fun rememberModelLoader(
     creator: () -> ModelLoader = {
         engine.createModelLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyModelLoader(it) }
+) = remember(engine, context) {
+    traceScene("SceneView.modelLoader", creator)
+}.releaseOnExit { engine.safeDestroyModelLoader(it) }
 
 /**
  * Creates and remembers a [MaterialLoader] for building Filament material instances.
@@ -1826,6 +1820,8 @@ fun rememberModelLoader(
  * `createColorInstance(color, metallic, roughness)` for a quick PBR material.
  *
  * For a colored shape, write `SphereNode(color = Color.Red)`. The scene supplies its own loader.
+ * The loader creates [MaterialLoader.ubershaderProvider] during composition. Models use a
+ * separate [ModelLoader.materialProvider].
  *
  * @param engine  The Filament [Engine] that owns the material instances.
  * @param context Android context used to open bundled material assets. Defaults to [LocalContext].
@@ -1838,7 +1834,9 @@ fun rememberMaterialLoader(
     creator: () -> MaterialLoader = {
         engine.createMaterialLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyMaterialLoader(it) }
+) = remember(engine, context) {
+    traceScene("SceneView.materialLoader", creator)
+}.releaseOnExit { engine.safeDestroyMaterialLoader(it) }
 
 /**
  * Creates and remembers an [EnvironmentLoader] for decoding HDR and KTX1 environment assets.
@@ -1858,7 +1856,9 @@ fun rememberEnvironmentLoader(
     creator: () -> EnvironmentLoader = {
         engine.createEnvironmentLoader(context)
     }
-) = remember(engine, context, creator).releaseOnExit { loader ->
+) = remember(engine, context) {
+    traceScene("SceneView.environmentLoader", creator)
+}.releaseOnExit { loader ->
     // The IBL prefilter owns a renderer whose teardown can block on queued work (#3885).
     loader.destroyWhenBackendIdle()
 }
@@ -1886,7 +1886,7 @@ fun rememberCameraNode(
     engine: Engine,
     apply: CameraNode.() -> Unit = {},
 ) = rememberNode {
-    createCameraNode(engine).apply(apply)
+    traceScene("SceneView.camera") { createCameraNode(engine).apply(apply) }
 }
 
 /**
@@ -1921,7 +1921,7 @@ fun rememberMainLightNode(
     engine: Engine,
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
-    createMainLightNode(engine)
+    traceScene("SceneView.mainLight") { createMainLightNode(engine) }
 }.also { node ->
     // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
     // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
@@ -2002,7 +2002,7 @@ fun rememberFillLightNode(
     engine: Engine,
     apply: LightNode.() -> Unit = {}
 ) = rememberNode {
-    createFillLightNode(engine)
+    traceScene("SceneView.fillLight") { createFillLightNode(engine) }
 }.also { node ->
     // Re-apply on every recomposition so Compose-state-driven light properties stay reactive.
     // SideEffect runs on the composition applier (main) thread — required for Filament JNI.
@@ -2062,7 +2062,9 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(environmentLoader, isOpaque)
     }
-) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
+) = remember(environmentLoader, isOpaque, key) {
+    traceScene("SceneView.environment", environment)
+}.releaseOnExit {
     environmentLoader.destroyEnvironment(it)
 }
 

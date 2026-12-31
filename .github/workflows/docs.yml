@@ -11,6 +11,7 @@ on:
     paths:
       - 'docs/**'
       - 'website-static/**'
+      - 'samples/android-starter/**'
       - 'samples/web-demo/site/**'
       - 'sceneview-web/**'
       - 'marketing/codelabs/**'

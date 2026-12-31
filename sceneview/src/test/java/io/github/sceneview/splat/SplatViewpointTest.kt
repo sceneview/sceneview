@@ -127,6 +127,10 @@ class SplatViewpointTest {
     )
 
     @Test
+    fun `a level whose filter keeps nothing blends nothing`() =
+        assertEquals(0.0, camera().pixels(scan(0)), 0.0)
+
+    @Test
     fun `the splats are cut just short enough for the budget`() {
         val cloud = scan(5_000)
         val camera = camera()

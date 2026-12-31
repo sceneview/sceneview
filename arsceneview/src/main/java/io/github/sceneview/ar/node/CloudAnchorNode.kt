@@ -64,8 +64,6 @@ open class CloudAnchorNode(
     @Volatile
     var hostTask: HostCloudAnchorFuture? = null
 
-    @Volatile private var hostAttempt: Any? = null
-
     /**
      * Hosts a Cloud Anchor based on the [Anchor], returning the underlying ARCore
      * [HostCloudAnchorFuture] so callers can cancel the pending request.
@@ -115,21 +113,12 @@ open class CloudAnchorNode(
             "ttlDays must be in $TTL_DAYS_RANGE (ARCore Cloud Anchor persistence limit), was $ttlDays."
         }
         cancelHost()
-        val attempt = Any()
-        hostAttempt = attempt
         val future = session.hostCloudAnchorAsync(anchor, ttlDays) { cloudAnchorId, state ->
-            // A cancelled request may finish after another host starts on this node.
-            synchronized(this) {
-                if (hostAttempt !== attempt) return@hostCloudAnchorAsync
-                hostAttempt = null
-                hostTask = null
-            }
             onHosted(cloudAnchorId, state)
             onCompleted?.invoke(cloudAnchorId, state)
+            hostTask = null
         }
-        synchronized(this) {
-            if (hostAttempt === attempt) hostTask = future
-        }
+        hostTask = future
         return future
     }
 
@@ -149,7 +138,6 @@ open class CloudAnchorNode(
      */
     fun cancelHost() {
         synchronized(this) {
-            hostAttempt = null
             hostTask?.cancel()
             hostState = CloudAnchorState.NONE
             hostTask = null

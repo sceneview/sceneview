@@ -7,5 +7,11 @@
         <activity
             android:name="io.github.sceneview.SurfaceHostActivity"
             android:exported="false" />
+        <!-- The tests set the content of this activity from the outside, so one that Android
+             recreates stays blank. Android does it by itself a few seconds after a boot, when it
+             applies the colours of the wallpaper (`assetsPaths`): keep the same activity. -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:configChanges="assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" />
     </application>
 </manifest>
