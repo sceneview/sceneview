@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +90,58 @@ class FirstFrameCoverTest {
         composeRule.onNodeWithText("Model failed").assertIsDisplayed()
         composeRule.onNodeWithText("Retry").performClick()
         assertTrue(retried)
+    }
+
+    @Test
+    fun `a failed sky waits for the canyon before replacing the loading indicator`() {
+        val issue = mutableStateOf<DemoContentIssue?>(DemoContentIssue.Failed)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                DemoScaffold(
+                    title = "Demo",
+                    onBack = {},
+                    firstFrameRendered = rendered,
+                    sceneReady = rendered,
+                    loadingLabel = "Loading canyon",
+                    contentIssue = issue,
+                    contentFailureLabel = "Sky failed",
+                ) {}
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithContentDescription("Scene loading").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading canyon").assertIsDisplayed()
+        composeRule.onNodeWithText("Sky failed").assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(FIRST_FRAME_SCRIM_TIMEOUT_MS + 1_000)
+        composeRule.onNodeWithText("Still loading…").assertIsDisplayed()
+        composeRule.onNodeWithText("Sky failed").assertDoesNotExist()
+
+        render(true)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithContentDescription("Scene loading").assertDoesNotExist()
+        composeRule.onNodeWithText("Sky failed").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the cover card is centred between the top bottom and side panels`() {
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize()) {
+                    FirstFrameCover(
+                        rendered, loadingLabel = null, onRetry = null,
+                        contentMessage = "Model failed",
+                        cardPadding = PaddingValues(top = 20.dp, end = 80.dp, bottom = 60.dp),
+                    )
+                }
+            }
+        }
+        val screen = cover().fetchSemanticsNode().boundsInRoot.center
+        val card = stalled().fetchSemanticsNode().boundsInRoot.center
+        with(composeRule.density) {
+            assertEquals(screen.x - 40.dp.toPx(), card.x, 1f)
+            assertEquals(screen.y - 20.dp.toPx(), card.y, 1f)
+        }
     }
 
     @Test

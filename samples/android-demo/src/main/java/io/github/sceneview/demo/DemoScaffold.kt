@@ -1398,12 +1398,20 @@ fun DemoScaffold(
                         },
                     )
 
-                    val issue = contentIssue?.value
+                    // A failed sky can coexist with a canyon still loading. Keep the loading
+                    // indicator and its accessibility name until the scene finishes waiting.
+                    val issue = contentIssue?.value?.takeUnless {
+                        it == DemoContentIssue.Failed && sceneReady?.value == false
+                    }
+                    val cardPadding = PaddingValues(
+                        top = slotTop, end = if (focused) 0.dp else sideWidth, bottom = slotBottom,
+                    )
                     val cover = firstFrameRendered?.takeIf { !arSessionFailed && arOverlaysEnabled }
                     if (cover != null) {
                         FirstFrameCover(
                             firstFrameRendered = cover,
                             contentMessage = issue?.message(contentFailureLabel),
+                            cardPadding = cardPadding,
                             loadingLabel = loadingLabel,
                             onRetry = onReset,
                         )
@@ -1419,7 +1427,7 @@ fun DemoScaffold(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = slotTop, end = if (focused) 0.dp else sideWidth, bottom = slotBottom),
+                                .padding(cardPadding),
                             contentAlignment = Alignment.Center,
                         ) {
                             io.github.sceneview.demo.common.DemoStatusCard(
@@ -2759,6 +2767,7 @@ internal fun BoxScope.FirstFrameCover(
     loadingLabel: String?,
     onRetry: (() -> Unit)?,
     contentMessage: String? = null,
+    cardPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val rendered = firstFrameRendered.value
     var timedOut by remember { mutableStateOf(false) }
@@ -2845,6 +2854,7 @@ internal fun BoxScope.FirstFrameCover(
         Card(
             modifier = Modifier
                 .align(Alignment.Center)
+                .padding(cardPadding)
                 .padding(SceneViewTokens.Space.lg)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(DemoScaffoldTestTags.LOADING_STALLED),
