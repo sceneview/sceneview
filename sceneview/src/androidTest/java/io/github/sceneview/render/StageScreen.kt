@@ -175,7 +175,8 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
      * decoded, framed, and the on-demand loop has parked.
      *
      * Two empty captures are the same picture too, so neither counts while the GPU is still on the
-     * first frames. A scene that stays empty once the GPU is done is returned as it is.
+     * first frames. That check reads the last frame but one, so the 1.5 s between two captures
+     * covers the last. A scene that stays empty is returned as it is.
      */
     fun captureWhenStill(timeoutMillis: Long = 60_000, ready: () -> Boolean): Bitmap {
         val deadline = System.currentTimeMillis() + timeoutMillis

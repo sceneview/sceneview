@@ -293,7 +293,7 @@ class RenderInvalidator {
 
     /**
      * [attach], naming the [view] the gate's frames are drawn with and the [modelLoader] of its
-     * composable. A view that was detached has to draw again before it counts as on screen:
+     * composable. A view that was detached has to submit two frames again before [hasPresented]:
      * `ARSceneView` detaches and attaches its own when its host pauses.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)

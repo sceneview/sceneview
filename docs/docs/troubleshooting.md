@@ -351,7 +351,7 @@ If the loop still never parks on a current release, look for what keeps it awake
 
 - `frameRatePolicy = FrameRatePolicy.Continuous()` draws every frame. Use it only if you need it.
 - A non-null `onAnimationFrame` driver keeps the loop awake. Pass `null` when you are done.
-  `SceneView(onFrame = …)` only observes presented frames and does not keep the loop awake. A
+  `SceneView(onFrame = …)` only observes submitted frames and does not keep the loop awake. A
   non-null `node.onFrame` does: set it to `null` when the node is done.
 - An active node (a playing animation, a physics body, a video) keeps it awake on purpose.
 

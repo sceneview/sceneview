@@ -486,6 +486,9 @@ app's package in [Perfetto's `atrace_apps`](https://perfetto.dev/docs/getting-st
 | `createSwapChain`, `resizeFence` | Connecting the surface and waiting for pending backend work. The initial size also triggers a resize. |
 | `createAsset`, `asyncBeginLoad` | Creating a model and starting its resource load. The first `createAsset` can include `modelProvider`. |
 
+`ARSceneView` shares the engine, loader, surface and submission sections. Its own view,
+environment and camera have none.
+
 For each `SceneRenderer`, `SceneView.firstSubmit` starts after the first successful
 `beginFrame` and ends when `endFrame` returns. Filament can accept two frames
 while the GPU is still working on the first. Compare submissions with a screen
