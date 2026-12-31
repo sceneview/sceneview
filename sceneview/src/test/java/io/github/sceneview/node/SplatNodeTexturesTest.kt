@@ -294,6 +294,37 @@ class SplatNodeTexturesTest {
         }
     }
 
+    // What a Compose reveal does: the frame sorts, then the same frame recomposes with a new value.
+    private fun animated(count: Int, change: SplatNode.(frame: Int) -> Unit) {
+        val node = SplatNode(materialLoader, cloud(count), cameraPositionProvider = { Position(0f) })
+        fun hasLanded() = ReflectionHelpers.getField<Boolean>(node, "hasSortLanded")
+        fun frame(index: Int, change: SplatNode.(frame: Int) -> Unit) {
+            node.onFrame(index * 16_666_667L)
+            node.change(index)
+            pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(node, "sortJob")?.isActive != true }
+            uncaught.assertNone()
+        }
+        try {
+            val landedAt = (1..10).firstOrNull { frame(it, change); hasLanded() }
+            // Control: the same node, once the value rests, lands on the next frame.
+            if (landedAt == null) {
+                frame(11) {}
+                assertTrue("The control frame must land", hasLanded())
+            }
+            assertTrue("No sort reached the screen in 10 animated frames of $count splats", landedAt != null)
+        } finally {
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun `a reveal that changes shownSplats every frame shows up while it runs`() =
+        animated(2_000) { frame -> shownSplats = BooleanArray(splatCloud.count) { it < frame * 100 } }
+
+    @Test
+    fun `a count that changes every frame shows up while it runs`() =
+        animated(20_000) { frame -> splatCount = frame * 1_000 }
+
     @Test
     fun `the final camera pose ignores inherited scale and includes projection scaling`() {
         // The glTF camera at (1, 0, 2) inherits a 2x scale on X. Its view on screen is rigid.
