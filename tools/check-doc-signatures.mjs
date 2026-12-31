@@ -56,9 +56,10 @@ const DOCS = [
   "docs/docs/recipes.md",
   "README.md",
   "agents/sceneview/SKILL.md",
-  "agents/sceneview/references/cheatsheet.md",
-  "agents/sceneview/references/migration.md",
-  "agents/sceneview/references/recipes.md",
+  ...readdirSync(join(root, "agents/sceneview/references"), { recursive: true })
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => `agents/sceneview/references/${name}`),
   "agents/cursor/sceneview.mdc",
   "agents/AGENTS-snippet.md",
   ".cursorrules",
