@@ -106,7 +106,7 @@ class SplatViewpointTest {
     }
 
     @Test
-    fun `no regular mask hides the cost of what it keeps`() {
+    fun `regular masks keeping roughly a third give stable cost estimates`() {
         for (count in listOf(5_000, 9_000, SplatViewpoint.SAMPLED * 4, 20_000)) {
             val cloud = scan(count).apply {
                 for (i in positions.indices) positions[i] = if (i % 3 == 2) -1f else 0f

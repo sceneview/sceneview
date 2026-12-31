@@ -60,7 +60,9 @@ internal class SplatViewpoint {
     /**
      * About how many pixels the quads that `splat.mat` lays for the splats of [cloud] that [shown]
      * keeps blend, with a reach of [reach] sigmas. Counted on [SAMPLED] of them at most: a level is
-     * in the order of its tree, so one in every so many is an even choice over the whole scan.
+     * in tree order, so sampling one per block spreads the sample across the scan.
+     * Usually useful when [shown] keeps about 1% or more. Below that the estimate is unreliable:
+     * it can be zero or several times the actual cost even for a regular mask.
      */
     fun blendedPixels(cloud: SplatCloud, shown: BooleanArray?, reach: Float): Double {
         val m = viewFromModel
@@ -150,7 +152,7 @@ internal class SplatViewpoint {
         /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
         const val LEAST_REACH = 0.3f
 
-        /** Splats counted per frame: a tenth of a millisecond, and a few percent of error. */
+        /** Maximum number of splats sampled per estimate, before filtering. */
         const val SAMPLED = 4096
 
         /** `splat.mat` draws no splat closer than this. */

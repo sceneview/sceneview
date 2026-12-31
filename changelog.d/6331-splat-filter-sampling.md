@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Android scans count every kind of `shownSplats` filter when they adapt to the GPU.** A regular pattern, such as three points kept in nine, could be read as costing nothing.
+- **Android estimates GPU load more accurately for regular `shownSplats` filters.** The estimate generally works well when the filter keeps about 1% or more of the scan. Below that it can miss every kept splat or overestimate the cost several times over.
