@@ -2889,8 +2889,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         if (node is ModelNodeImpl) {
             val gate = LocalFrameRateGate.current
             DisposableEffect(node, modelLoader, gate) {
-                modelLoader.attachedModels[node] = gate
-                onDispose { modelLoader.attachedModels.remove(node) }
+                modelLoader.onModelAttached(node, gate)
+                onDispose { modelLoader.onModelDetached(node) }
             }
         }
         if (content != null) {
