@@ -319,7 +319,7 @@ class SplatNodeTexturesTest {
 
     @Test
     fun `a reveal that changes shownSplats every frame shows up while it runs`() =
-        animated(2_000) { frame -> shownSplats = BooleanArray(splatCloud.count) { it < frame * 100 } }
+        animated(20_000) { frame -> shownSplats = BooleanArray(splatCloud.count) { it < frame * 1_000 } }
 
     @Test
     fun `a count that changes every frame shows up while it runs`() =
