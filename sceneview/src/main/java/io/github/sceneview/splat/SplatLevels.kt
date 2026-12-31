@@ -90,9 +90,10 @@ internal class SplatLevels(
             return last?.takeIf { it.isWhole } ?: whole() ?: shown?.let { only(it, drawn, budget) }
         }
         // First build: order, errors and splits. Each merge needs range flags, a filtered
-        // merge also needs three index arrays and useful splits. The result has 14 floats.
+        // merge also needs three index arrays, useful splits and a copy of its filter. The result
+        // has 14 floats.
         val build = if (tree == null) 12L else 0L
-        val scratch = if (shown == null) 1L else 14L
+        val scratch = if (shown == null) 1L else 15L
         if (!fits(budget, (build + scratch) * cloud.count + 56L * budget)) return null
         val tree = tree ?: SplatTree(cloud, keys).also { tree = it }
         val merged = tree.merge(budget, shown)
