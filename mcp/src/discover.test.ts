@@ -72,7 +72,7 @@ describe("buildDiscoverResult", () => {
     // `index.ts` builds the `Server` from these very constants, so equality
     // here is what proves discover and `initialize` cannot drift apart.
     expect(result.serverInfo).toEqual({ ...SERVER_INFO });
-    expect(result.serverInfo).toEqual({ name: "sceneview-mcp", version: PACKAGE_VERSION });
+    expect(result.serverInfo).toEqual({ name: "sceneview-mcp", title: "SceneView", version: PACKAGE_VERSION });
     expect(result.capabilities).toEqual({ ...SERVER_CAPABILITIES });
     expect(result.capabilities).toHaveProperty("tools");
     expect(result.capabilities).toHaveProperty("resources");

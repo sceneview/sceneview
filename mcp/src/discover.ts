@@ -58,8 +58,12 @@ export const SERVER_CAPABILITIES = {
   extensions: { [UI_EXTENSION_ID]: uiExtensionSettings() },
 } as const;
 
-/** Server identity, likewise shared with the `Server` constructor. */
-export const SERVER_INFO = { name: "sceneview-mcp", version: PACKAGE_VERSION } as const;
+/**
+ * Server identity, likewise shared with the `Server` constructor. `name` is the
+ * stable identifier; `title` is what a person reads, for instance when ChatGPT
+ * asks whether this server may open a file.
+ */
+export const SERVER_INFO = { name: "sceneview-mcp", title: "SceneView", version: PACKAGE_VERSION } as const;
 
 /**
  * How long a client may cache the discover answer. It is fixed at build time,
