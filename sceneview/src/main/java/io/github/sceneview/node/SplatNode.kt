@@ -709,8 +709,12 @@ open class SplatNode(
         if (!adaptsDetail) return
         val isShort = wantedPixels > detail.pixelBudget
         if (!detail.wantsSample(now, isShort)) return
-        val latency = backendLatency.poll(now)
+        var latency = backendLatency.poll(now)
         if (latency == BackendLatencyProbe.NO_SAMPLE) return
+        if (latency < BackendLatencyProbe.OVERDUE_NANOS && renderedFrames != null && !backendLatency.wasSeenBusy) {
+            // The tick came late, not the GPU: fewer splats would not bring the next one sooner.
+            latency = min(latency, SplatDetailGovernor.LIMIT_NANOS)
+        }
         val before = detail.budget
         val pixelsBefore = drawnPixels
         // The budget limited these frames if they showed the cloud with every splat it allows:

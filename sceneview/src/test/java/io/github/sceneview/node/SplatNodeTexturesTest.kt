@@ -270,6 +270,37 @@ class SplatNodeTexturesTest {
         assertTrue(capped(16, refuse = true) < 32_768)
     }
 
+    // A Galaxy A05s orbiting a scan: 166 ms between two ticks, and no frame ever refused.
+    private fun late(tickMs: Int, isGpuBusy: Boolean = false): Int {
+        val node = SplatNode(materialLoader, cloud(60_000))
+        val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
+        detail.onDrawn(detail.budget)
+        repeat(3) { detail.onSample(16_000_000L, true, 0) }
+        assertEquals(32_768, detail.budget)
+        node.land(detail.budget)
+        val view = View.wrap(1L)
+        node.collisionSystem = CollisionSystem(view)
+        val renderer = Renderer.wrap(1L, node.engine)
+        val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        val frames = RenderedFrames(renderer)
+        RenderedFrames.register(view, frames)
+        repeat(12) { i ->
+            gpu.behind = isGpuBusy && i % 2 == 1
+            node.onFrame((2_000L + i * tickMs) * 1_000_000L)
+            if (gpu.behind) frames.refused++ else frames.submitted++
+        }
+        RenderedFrames.unregister(view, frames)
+        node.destroy()
+        return detail.budget
+    }
+
+    @Test
+    fun `ticks that come late cost no detail when the GPU keeps up`() {
+        // Growth is fine, as under a frame rate cap: only a cut would be wrong.
+        assertTrue(late(tickMs = 166) >= 32_768)
+        assertTrue(late(tickMs = 83, isGpuBusy = true) < 32_768)
+    }
+
     @Test
     fun `an unaffordable raise allows cuts and later growth`() {
         assertTrue(capped(320) { throw OutOfMemoryError() } < 32_768)

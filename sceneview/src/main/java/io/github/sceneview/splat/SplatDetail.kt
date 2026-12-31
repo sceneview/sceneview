@@ -455,8 +455,8 @@ internal class SplatDetailGovernor(
  * waiting to learn how much more only delays the cut.
  *
  * The ticks must keep coming while a fence is pending, or the wait for the next tick is counted
- * as the backend's: the owner keeps its scene rendering, and calls [restart] when it stops
- * sampling.
+ * as the backend's: the owner keeps its scene rendering, calls [restart] when it stops
+ * sampling, and asks [wasSeenBusy] whether the backend was late or only the tick.
  *
  * Generic over the fence type and without a clock of its own, like `FreshFenceProbe`.
  */
@@ -471,6 +471,14 @@ internal class BackendLatencyProbe<F : Any>(
     private var skipped = false
     private var overdueReported = false
     private var lastPollAt = NEVER
+    private var isSeenBusy = false
+
+    /**
+     * Whether a tick found the backend still busy during the last sample. If none did, the sample
+     * is the time to the next tick, which an app busy elsewhere makes as long as it likes.
+     */
+    var wasSeenBusy = false
+        private set
 
     /**
      * Call once per frame-loop tick, on the engine's thread.
@@ -499,15 +507,20 @@ internal class BackendLatencyProbe<F : Any>(
         return when (isReached(held)) {
             true -> {
                 val alreadyReported = overdueReported
+                wasSeenBusy = isSeenBusy
                 drop()
                 arm(nowNanos)
                 if (alreadyReported) NO_SAMPLE else latency
             }
-            false -> if (!overdueReported && elapsed >= OVERDUE_NANOS) {
-                overdueReported = true
-                OVERDUE_NANOS
-            } else {
-                NO_SAMPLE
+            false -> {
+                isSeenBusy = true
+                if (!overdueReported && elapsed >= OVERDUE_NANOS) {
+                    overdueReported = true
+                    wasSeenBusy = true
+                    OVERDUE_NANOS
+                } else {
+                    NO_SAMPLE
+                }
             }
             // An errored fence measures nothing: start again on the next tick.
             null -> {
@@ -528,6 +541,7 @@ internal class BackendLatencyProbe<F : Any>(
         fence = null
         skipped = false
         overdueReported = false
+        isSeenBusy = false
     }
 
     private fun arm(nowNanos: Long) {
