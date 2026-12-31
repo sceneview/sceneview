@@ -53,7 +53,7 @@ manifest = {
         "Add a 3D product viewer to my React page with sceneview-web and a button to switch models.",
     ],
     **{key: src[key] for key in ("author", "homepage", "repository", "license")},
-    "keywords": [word for word in src["keywords"] if word != "webxr"],
+    "keywords": [word for word in src["keywords"] if word not in ("webxr", "android-xr", "jetpack-xr")],
 }
 mcp = {"mcpServers": json.loads((root / src["mcpServers"]).read_text())}
 for path, data in ((".antigravity-plugin/plugin.json", manifest), ("mcp_config.json", mcp)):
