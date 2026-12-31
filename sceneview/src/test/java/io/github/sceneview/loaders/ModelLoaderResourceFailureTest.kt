@@ -77,12 +77,64 @@ class ModelLoaderResourceFailureTest {
         loadProgress = 0f
         assetHandle = ASSET
         begunAssets.clear()
+        resourceCreations.set(0)
+        resourceDestroys.set(0)
         cancelLoadCalls.set(0)
         evictCalls.set(0)
         fedResources.clear()
         ShadowLog.clear()
         engine = FilamentWithoutJni.engine()
         loader = ModelLoader(engine, RuntimeEnvironment.getApplication())
+    }
+
+    @Test
+    fun `an unused loader never creates a resource loader even during teardown`() {
+        assertEquals(0, resourceCreations.get())
+        assertEquals(0f, loader.progress)
+        assertFalse(loader.isLoading)
+        loader.updateLoad()
+        loader.clear()
+        loader.destroy()
+        loader.updateLoad()
+        assertEquals(0f, loader.progress)
+        assertEquals(0, resourceCreations.get())
+        assertEquals(0, resourceDestroys.get())
+    }
+
+    @Test
+    fun `the first model creates one resource loader shared with subsequent loads`() {
+        resourceUris = emptyArray()
+        loader.createModel(modelFile(), releaseSourceData = false)
+        assertEquals(1, resourceCreations.get())
+        val first = loader.resourceLoader
+        assertNotNull(awaitSuspend { loader.loadModel(modelFile().uri) }.getOrThrow())
+        assertSame(first, loader.resourceLoader)
+        assertEquals(1, resourceCreations.get())
+    }
+
+    @Test
+    fun `a suspended first load creates one loader and retirement creates none`() {
+        resourceUris = emptyArray()
+        loadProgress = 1f
+        val model = awaitSuspend { loader.loadModel(modelFile().uri) }.getOrThrow()!!
+        assertEquals(1, resourceCreations.get())
+        loader.destroyModel(model)
+        loader.updateLoad()
+        assertEquals(0f, loader.progress)
+        assertEquals(0, resourceDestroys.get())
+        loader.destroy()
+        assertEquals(1, resourceCreations.get())
+        assertEquals(1, resourceDestroys.get())
+    }
+
+    @Test
+    fun `setting a resource loader before first use skips default creation`() {
+        val supplied = ResourceLoader(engine, true)
+        loader.resourceLoader = supplied
+        resourceUris = emptyArray()
+        loader.createModel(modelFile(), releaseSourceData = false)
+        assertSame(supplied, loader.resourceLoader)
+        assertEquals(1, resourceCreations.get())
     }
 
     @Test
@@ -827,6 +879,20 @@ class ModelLoaderResourceFailureTest {
         companion object {
             @JvmStatic
             @Implementation
+            fun nCreateResourceLoader(nativeEngine: Long, normalizeSkinningWeights: Boolean): Long {
+                check(Looper.myLooper() == Looper.getMainLooper())
+                return resourceCreations.incrementAndGet().toLong()
+            }
+
+            @JvmStatic
+            @Implementation
+            fun nDestroyResourceLoader(nativeLoader: Long) {
+                check(Looper.myLooper() == Looper.getMainLooper())
+                resourceDestroys.incrementAndGet()
+            }
+
+            @JvmStatic
+            @Implementation
             fun nAsyncBeginLoad(nativeLoader: Long, nativeAsset: Long): Boolean {
                 begunAssets += nativeAsset
                 return beginAccepted
@@ -946,6 +1012,8 @@ class ModelLoaderResourceFailureTest {
 
         val begunAssets: MutableList<Long> = Collections.synchronizedList(mutableListOf<Long>())
 
+        val resourceCreations = AtomicInteger()
+        val resourceDestroys = AtomicInteger()
         val cancelLoadCalls = AtomicInteger()
         val progressCalls = AtomicInteger()
         val evictCalls = AtomicInteger()

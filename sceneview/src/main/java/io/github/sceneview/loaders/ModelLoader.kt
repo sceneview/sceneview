@@ -173,23 +173,39 @@ class ModelLoader(
     private fun createAsset(buffer: Buffer): Model? =
         traceScene("SceneView.createAsset") { assetLoader.createAsset(buffer) }
 
+    @Volatile
+    private var activeResourceLoader: ResourceLoader? = null
+
     // Never while EngineWarmUp builds Basis's tables on its own thread: see GltfioTextureTables.
-    private fun newResourceLoader() = traceScene("SceneView.resourceLoader") {
-        GltfioTextureTables.creating {
-            traceScene("SceneView.createResourceLoader") { ResourceLoader(engine, true) }
+    private fun getOrCreateResourceLoader(): ResourceLoader {
+        activeResourceLoader?.let { return it }
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "ModelLoader.resourceLoader must first be read on the main thread"
         }
+        lifecycle.checkCanCreate("create gltfio's resource loader")
+        return traceScene("SceneView.resourceLoader") {
+            GltfioTextureTables.creating {
+                traceScene("SceneView.createResourceLoader") { ResourceLoader(engine, true) }
+            }
+        }.also { activeResourceLoader = it }
     }
 
     /**
      * The gltfio loader that finalises every model's textures, pumped by [updateLoad].
+     * Created on first use by a model or by reading this property. A read that would create
+     * the loader off the main thread throws [IllegalStateException].
      *
      * Read it through this property each time rather than keeping your own reference: when a
      * model's load has to be cancelled before its textures finished decoding, this property moves
      * to a fresh loader (see [destroyModel]). The previous one stays valid until [destroy].
      */
-    var resourceLoader = newResourceLoader()
+    var resourceLoader: ResourceLoader
+        get() = getOrCreateResourceLoader()
+        set(value) {
+            activeResourceLoader = value
+        }
 
-    // Loaders swapped out by an interrupted cancel (see `asyncLoad`), kept alive until `destroy()`:
+    // Loaders detached after a finish or cancel (see `asyncLoad`), kept alive until `destroy()`:
     // gltfio's Java `ResourceLoader.destroy()` does not zero its native handle, so any caller still
     // holding the old reference (an app, a progress read on another thread) would otherwise call
     // into freed memory.
@@ -217,14 +233,22 @@ class ModelLoader(
     private var lastProgress = 0f
 
     /** gltfio's progress, cached for the other threads. Main thread only. */
-    private fun readProgress(): Float =
-        (if (lifecycle.canTouchNatives) resourceLoader.asyncGetLoadProgress() else 0f).also { lastProgress = it }
+    private fun readProgress(): Float {
+        val loader = activeResourceLoader
+        lastProgress = if (loader != null && lifecycle.canTouchNatives) loader.asyncGetLoadProgress() else 0f
+        return lastProgress
+    }
 
     // Written on the main thread only (both `asyncBeginLoad` call sites hop to it, and `updateLoad`
     // is the render loop). Volatile because `isLoading` is public: a progress UI reading it from a
     // composition on another dispatcher must not see a stale `true` forever.
     @Volatile
     private var asyncLoadStarted = false
+
+    private fun retireResourceLoader() {
+        retiredResourceLoaders += checkNotNull(activeResourceLoader)
+        activeResourceLoader = null
+    }
 
     // The model gltfio's ResourceLoader last began an async load for, i.e. the only one whose
     // textures can still be decoding (#3868). Every destroy path goes through `destroyModel`, which
@@ -236,7 +260,7 @@ class ModelLoader(
             // compressed buffers fail to decode (ResourceLoader.cpp, `loadResources`). Both return
             // before any texture is queued. A missing buffer still returns `true`, see
             // GltfBufferUris: that is why every load checks the buffers itself before beginning.
-            traceScene("SceneView.asyncBeginLoad") { resourceLoader.asyncBeginLoad(model) }
+            traceScene("SceneView.asyncBeginLoad") { checkNotNull(activeResourceLoader).asyncBeginLoad(model) }
                 .also { readProgress() }
         },
         restoreLoad = { previous ->
@@ -244,7 +268,7 @@ class ModelLoader(
             // `previous` may still be decoding on this same loader (no cancel or swap happens with
             // an item in flight). Begin it again: it stores the pointer first, then returns
             // `false` at once because its resources are already loaded, with no other effect.
-            resourceLoader.asyncBeginLoad(previous)
+            checkNotNull(activeResourceLoader).asyncBeginLoad(previous)
         },
         cancelLoad = { inFlight ->
             // `asyncCancelLoad` drops the asset pointer `updateLoad` would otherwise keep
@@ -252,13 +276,13 @@ class ModelLoader(
             // interrupt one), then flushes the engine. When it interrupted a load, the providers
             // retire the unfinished textures without counting them as finalised: progress could
             // never reach 1 again on this loader and `isLoading` would hold the render loop awake
-            // forever. A fresh loader replaces it.
-            val interrupted = inFlight != null && resourceLoader.asyncGetLoadProgress() < 1f
-            resourceLoader.asyncCancelLoad()
+            // forever. The next load gets a fresh loader.
+            val loader = checkNotNull(activeResourceLoader)
+            val interrupted = inFlight != null && loader.asyncGetLoadProgress() < 1f
+            loader.asyncCancelLoad()
             if (interrupted) {
-                resourceLoader.evictResourceData()
-                retiredResourceLoaders += resourceLoader
-                resourceLoader = newResourceLoader()
+                loader.evictResourceData()
+                retireResourceLoader()
             }
             asyncLoadStarted = false
             readProgress()
@@ -268,9 +292,8 @@ class ModelLoader(
             // queued no texture: `asyncCancelLoad` would join no decoder and only `flushAndWait`
             // the engine, a backend round trip on the main thread. Its one other
             // effect, dropping the asset pointer before the asset is freed, comes from retiring
-            // this loader instead: nothing of it is left to finalise, and a fresh one takes over.
-            retiredResourceLoaders += resourceLoader
-            resourceLoader = newResourceLoader()
+            // this loader instead: nothing of it is left to finalise.
+            retireResourceLoader()
             asyncLoadStarted = false
             readProgress()
         },
@@ -845,6 +868,7 @@ class ModelLoader(
                         onDestroyedMeanwhile()
                         return@withContext null
                     }
+                    getOrCreateResourceLoader()
                     resources.forEach { (uri, data) -> addResource(uri, data, cgltfKeys[uri]) }
                     // Images only, which cgltfKeys never names: fed under their `uri` as written.
                     missingTextures.forEach { addResource(it, unreadableTexture(), cgltfKeys[it]) }
@@ -857,7 +881,7 @@ class ModelLoader(
                         // Dropping the resources fed above is safe even with an earlier load still
                         // decoding: in Filament 1.72.1 the texture providers copy their source
                         // bytes when a texture is pushed, and the buffers were already uploaded.
-                        resourceLoader.evictResourceData()
+                        activeResourceLoader?.evictResourceData()
                         throw UnloadableModelException(
                             "gltfio refused to begin the resource load of $logPath " +
                                 "(its meshopt-compressed data could not be decoded)",
@@ -1272,7 +1296,7 @@ class ModelLoader(
      */
     @MainThread
     internal fun textureProgress(model: Model): Float =
-        if (asyncLoad.inFlight === model) resourceLoader.asyncGetLoadProgress() else 1f
+        if (asyncLoad.inFlight === model) checkNotNull(activeResourceLoader).asyncGetLoadProgress() else 1f
 
     /**
      * Loads a single [ModelInstance] asynchronously from the contents of a GLB or GLTF file.
@@ -1663,7 +1687,7 @@ class ModelLoader(
         // No blanket `asyncLoad.cancel()` here any more: the only load it could interrupt belongs
         // to a model in `models`, whose destroyModel below cancels it — once doing so is instant
         // (#3981). With nothing in flight it was a pure `flushAndWait` on the main thread.
-        if (lifecycle.canTouchNatives) resourceLoader.evictResourceData()
+        if (lifecycle.canTouchNatives) activeResourceLoader?.evictResourceData()
 
         // A cancelled load's own cleanup (destroyOnFailure/createOrDestroyOnCancel, both wired
         // to destroyModel) may still be queued behind this call on the main dispatcher. That is
@@ -1700,7 +1724,7 @@ class ModelLoader(
                 provider.destroy()
             }
             recordingProvider.detach()
-            resourceLoader.destroy()
+            activeResourceLoader?.destroy()
             retiredResourceLoaders.forEach { it.destroy() }
             retiredResourceLoaders.clear()
         }
@@ -1730,7 +1754,7 @@ class ModelLoader(
         // engine went first: gltfio's ResourceLoader keeps its native handle once destroyed.
         if (!lifecycle.canTouchNatives) return
         // Allow the resource loader to finalize textures that have become ready.
-        resourceLoader.asyncUpdateLoad()
+        activeResourceLoader?.asyncUpdateLoad() ?: return
         // Drop the latch as soon as Filament says the outstanding set is finalised, so `isLoading`
         // stops holding the render loop awake. `asyncGetLoadProgress()` is global over the
         // outstanding set, so one boolean is the right shape here, not a counter. Asked only while
@@ -1843,7 +1867,7 @@ class ModelLoader(
                 // A bare destroyModel leaves the data already added in the loader, where the next
                 // load of the same URI would find it; destroy() cancelled loadScope, and frees the
                 // gltfio objects once the models settle: evict only while they are there.
-                if (lifecycle.canTouchNatives) resourceLoader.evictResourceData()
+                if (lifecycle.canTouchNatives) activeResourceLoader?.evictResourceData()
                 emptyMap()
             } else {
                 val kinds = GltfBufferUris.kinds(source.buffer, unresolved.keys)
@@ -1857,13 +1881,16 @@ class ModelLoader(
                         if (uri in kinds.images) resourceLoader.addResourceData(uri, unreadableTexture())
                     }
                 }
-                unresolved.filterKeys { it in bufferUris }
+                // Even a self-contained model needs a loader before the slot records it.
+                val missingBuffers = unresolved.filterKeys { it in bufferUris }
+                if (missingBuffers.isEmpty()) getOrCreateResourceLoader()
+                missingBuffers
             }
         } catch (failure: Throwable) {
             // Not begun yet, so nothing is decoding: the destroy is immediate. A resolver that
             // destroyed the model itself before throwing already took it, and maybe the loader.
             if (model in models) {
-                resourceLoader.evictResourceData()
+                activeResourceLoader?.evictResourceData()
                 destroyModel(model)
             }
             Log.w(TAG, "Could not resolve glTF resources (${failure.javaClass.simpleName}). The model was destroyed")
@@ -1900,7 +1927,7 @@ class ModelLoader(
             )
             else -> null
         }
-        resourceLoader.evictResourceData()
+        activeResourceLoader?.evictResourceData()
         if (failure != null) {
             // A refused begin queued no texture. `asyncLoad.begin` handed the slot back to an
             // earlier load still in flight, so this destroy is immediate and leaves that load's

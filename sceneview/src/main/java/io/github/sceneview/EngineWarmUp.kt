@@ -20,11 +20,9 @@ import io.github.sceneview.utils.OpenGL
  * shared EGL context the engine is built on, and building the Basis Universal tables gltfio's
  * texture loader needs (see [GltfioTextureTables]).
  *
- * Without it that work runs inside the composition that first calls [rememberEngine] and
- * [rememberModelLoader], on the main thread: on a Pixel 7a, about 55 ms of the long frame a 3D
- * screen opens with. After a warm-up, the next [createEglContext] (the default `eglContextCreator`
- * of [rememberEngine]) takes the prepared context and only has to make it current, and the first
- * [io.github.sceneview.loaders.ModelLoader] finds the tables built.
+ * Without it, [rememberEngine] sets up EGL on the main thread and the first model load builds
+ * the tables there. After a warm-up, [createEglContext] takes the prepared context and only has
+ * to make it current, and the first model finds the tables built.
  *
  * **Opt-in.** Nothing starts it unless the app asks, because it costs every launch that does
  * it: about 60–80 ms of CPU on its own thread, Filament's libraries and the GPU driver loaded, and
@@ -130,8 +128,8 @@ object EngineWarmUp {
 /**
  * Basis Universal's transcoder tables, which gltfio builds the first time anything in the process
  * creates a [ResourceLoader] (its KTX2 texture provider calls `basisu_transcoder_init()`): about
- * 45 ms on a Pixel 7a, otherwise paid by the first [io.github.sceneview.loaders.ModelLoader], on the
- * main thread, in the composition that creates it.
+ * 45 ms on a Pixel 7a, otherwise paid on the main thread at first use of
+ * [io.github.sceneview.loaders.ModelLoader.resourceLoader].
  *
  * The tables are process-wide; an engine is only the way gltfio's API reaches the code that builds
  * them. So [EngineWarmUp] builds them on its own thread with a throwaway [Engine], created, used and
