@@ -577,7 +577,7 @@ private val TAIL_LIGHT = colorOf(9f, 0.4f, 0.14f)
 private val HEADLIGHT_LENS = colorOf(7.5f, 6.4f, 4.4f)
 
 private class CanyonBitmaps(
-    val detail: Bitmap,
+    val strata: Bitmap,
 )
 
 private class CanyonStageData(
@@ -586,7 +586,7 @@ private class CanyonStageData(
 )
 
 private fun loadCanyonBitmaps(assets: AssetManager): CanyonBitmaps = CanyonBitmaps(
-    detail = ImageTexture.getBitmap(assets, "textures/canyon_sandstone_detail.png", TextureType.COLOR),
+    strata = ImageTexture.getBitmap(assets, "textures/canyon_rock_strata.png", TextureType.COLOR),
 )
 
 private class CanyonShaders(materialLoader: MaterialLoader) {
@@ -604,7 +604,7 @@ private class CanyonMaterials(
     shaders: CanyonShaders,
     bitmaps: CanyonBitmaps,
 ) : RememberObserver {
-    private val detailTex = ImageTexture.Builder().bitmap(bitmaps.detail, TextureType.COLOR).build(engine)
+    private val strataTex = ImageTexture.Builder().bitmap(bitmaps.strata, TextureType.COLOR).build(engine)
     private val mirrorFallbackTex = Texture.Builder()
         .width(1).height(1).levels(1)
         .format(Texture.InternalFormat.RGBA8)
@@ -614,10 +614,12 @@ private class CanyonMaterials(
             setImage(engine, 0, Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE))
         }
 
-    private val detailSampler = TextureSampler(
+    private val strataSampler = TextureSampler(
         TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
         TextureSampler.MagFilter.LINEAR,
         TextureSampler.WrapMode.REPEAT,
+        TextureSampler.WrapMode.CLAMP_TO_EDGE,
+        TextureSampler.WrapMode.CLAMP_TO_EDGE,
     )
 
     private val clampSampler = TextureSampler(
@@ -627,7 +629,7 @@ private class CanyonMaterials(
     )
 
     val rock: MaterialInstance = materialLoader.createInstance(shaders.rock).apply {
-        setParameter("detailTex", detailTex, detailSampler)
+        setParameter("strataTex", strataTex, strataSampler)
         setParameter("strataMetres", CANYON_STRATA_METRES)
         setParameter("daylight", 1f)
         setParameter("bounceTint", DayLook.bounceTint.r, DayLook.bounceTint.g, DayLook.bounceTint.b)
@@ -720,7 +722,7 @@ private class CanyonMaterials(
 
     private fun release() {
         listOf(rock, water, foliage, dust, beam).forEach(materialLoader::destroyMaterialInstance)
-        listOf(detailTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
+        listOf(strataTex, mirrorFallbackTex).forEach(engine::safeDestroyTexture)
     }
 }
 

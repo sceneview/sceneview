@@ -553,12 +553,12 @@ NON_CATALOG_BUNDLED = {
         "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
         "note": "Compiled from `samples/android-demo/src/main/materials/canyon_beam.mat` (Canyon Flight)",
     },
-    "canyon_sandstone_detail.png": {
-        "name": "Sandstone Cracks",
+    "canyon_rock_strata.png": {
+        "name": "Navajo strata with Sandstone Cracks",
         "author": "Rob Tuytel",
         "license": "CC0-1.0",
         "sourceUrl": "https://polyhaven.com/a/sandstone_cracks",
-        "note": "Packed tangent normal XY and high-pass crack detail from Poly Haven `sandstone_cracks` (1k) for `CameraPathDemo`",
+        "note": "1024x1024 Navajo sandstone stratigraphy blended with Poly Haven `sandstone_cracks` photogrammetry for `CameraPathDemo`",
     },
     # Hand-authored 1 kB 3MF fixtures for the web /open page (#3512).
     "printed-icosahedron.3mf": {

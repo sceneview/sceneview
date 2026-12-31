@@ -129,20 +129,11 @@ fragment {
         float3 scatterColor = float3(0.005, 0.175, 0.255);
         float3 waterBody = mix(scatterColor, bedSand, transmitted * 0.85);
 
-        // Crisp organic rapid whitewater filigree rotated to eliminate axis-aligned noise grid crosses.
-        highp float omega = 0.5235988 * time;
-        highp float2 flowUv = p.xz + float2(cos(omega), sin(omega)) * 0.45;
-        highp float2 fRot1 = canyonRotate2(flowUv, 0.7986, 0.6018);
-        highp float2 fRot2 = canyonRotate2(flowUv, -0.4226, 0.9063);
-        float eddyMask = smoothstep(0.42, 0.74, canyonNoise2(fRot1 * 1.85));
-        float fineLace = smoothstep(0.54, 0.74, canyonNoise2(fRot2 * 5.2 + 2.3)) *
-            smoothstep(0.40, 0.68, canyonNoise2(fRot1 * 11.5 - 4.1));
-        float crest = smoothstep(0.024, 0.052, length(slope)) * eddyMask * (0.45 + 0.55 * fineLace);
-        float rapidFoam = crest * smoothstep(0.14, 0.48, depthNorm) * 0.28;
-        // Soft water-lap froth where river currents kiss cliff feet and shoreline boulders.
-        float shoreKiss = smoothstep(0.02, 0.22, 1.0 - depthNorm) *
-            smoothstep(0.56, 0.84, canyonNoise2(fRot1 * 9.2 + float2(1.4, -3.2))) * 0.20;
-        float foam = clamp(rapidFoam + shoreKiss, 0.0, 0.32);
+        // Delicate rapid whitewater streaks strictly along sharp wave crests + subtle shoreline lap (zero coarse blobs).
+        float crest = smoothstep(0.030, 0.056, length(slope));
+        float rapidFoam = crest * smoothstep(0.14, 0.48, depthNorm) * 0.24;
+        float shoreKiss = smoothstep(0.01, 0.16, 1.0 - depthNorm) * smoothstep(0.018, 0.042, length(slope)) * 0.16;
+        float foam = clamp(rapidFoam + shoreKiss, 0.0, 0.26);
         waterBody = mix(waterBody, float3(0.88, 0.99, 1.0), foam);
 
         material.baseColor = float4(waterBody, 1.0);
