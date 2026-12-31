@@ -1641,6 +1641,115 @@ class ARSessionDependenciesTest {
         assertEquals(1, state.placementsCreated)
     }
 
+    private inner class LostFloor {
+        init {
+            arCore.resume(context, null)
+        }
+
+        val session = arCore.session!!
+        val state = AutoPlacementState()
+        val floor = nativeObject(Plane::class.java, session)
+        val result = state.placeOn(session, frame(session, 0L), floor)
+        val original = result.anchor
+        val node = AutomaticAnchorNode(engine, result, state) {}
+
+        init {
+            nodes += node
+            result.anchorNode = node
+            result.replaceLostAnchor(session, state, 0L)
+            anchorStates[original] = TrackingState.STOPPED
+            Shadow.extract<NativePlane>(floor).stopped = true
+        }
+
+        fun report(height: Float) = nativeObject(Plane::class.java, session).also {
+            planeCenters[it] = Pose.makeTranslation(0.5f, height, -1f)
+            trackableAnchors[it] = nativeObject(Anchor::class.java, session)
+            reportedPlanes[session] = listOf(floor, it)
+        }
+
+        fun retry(now: Long) {
+            result.replaceLostAnchor(session, state, now)
+        }
+    }
+
+    @Test
+    fun `a new floor takes over where the stopped floor held the object`() = with(LostFloor()) {
+        val next = report(-0.96f)
+        retry(100L)
+        assertSame(next, result.planeOrNull)
+        assertSame(trackableAnchors[next], result.anchor)
+        assertSame(result.anchor, node.anchor)
+        assertEquals(0f, result.anchor.pose.tx(), 0.001f)
+        assertEquals(-0.96f, result.anchor.pose.ty(), 0.001f)
+        assertEquals(-1.5f, result.anchor.pose.tz(), 0.001f)
+        assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
+    fun `a table cannot take over from a stopped floor`() = with(LostFloor()) {
+        report(-0.25f)
+        retry(100L)
+        assertSame(original, result.anchor)
+    }
+
+    @Test
+    fun `a new floor must cover the last tracked position`() = with(LostFloor()) {
+        Shadow.extract<NativePlane>(report(-1f)).rightEdge = -0.1f
+        retry(100L)
+        assertSame(original, result.anchor)
+    }
+
+    @Test
+    fun `a stopped wall is replaced across a small gap but not around a corner`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val state = AutoPlacementState()
+        val half = sqrt(0.5f)
+        fun wall(z: Float, corner: Boolean = false) = nativeObject(Plane::class.java, session).also {
+            Shadow.extract<NativePlane>(it).kind = Plane.Type.VERTICAL
+            planeCenters[it] = Pose(
+                floatArrayOf(0f, 0f, z),
+                if (corner) floatArrayOf(0f, 0f, -half, half) else floatArrayOf(half, 0f, 0f, half),
+            )
+            trackableAnchors[it] = nativeObject(Anchor::class.java, session)
+        }
+        val old = wall(-1.5f)
+        val result = checkNotNull(AutoPlacementCandidate(old, old.centerPose).createAnchor(session))
+        val original = result.anchor
+        result.replaceLostAnchor(session, state, 0L)
+        anchorStates[original] = TrackingState.PAUSED
+        Shadow.extract<NativePlane>(old).stopped = true
+        reportedPlanes[session] = listOf(wall(-1.5f, corner = true), wall(-2f))
+        result.replaceLostAnchor(session, state, 100L)
+        result.replaceLostAnchor(session, state, 1_100L)
+        assertSame(original, result.anchor)
+        val next = wall(-1.54f)
+        reportedPlanes[session] = listOf(next)
+        result.replaceLostAnchor(session, state, 1_200L)
+        assertSame(next, result.planeOrNull)
+        assertEquals(-1.54f, result.anchor.pose.tz(), 0.001f)
+    }
+
+    @Test
+    fun `a new floor can arrive during replacement backoff`() = with(LostFloor()) {
+        report(-0.25f)
+        retry(100L)
+        retry(200L)
+        val next = report(-1f)
+        retry(399L)
+        assertSame(original, result.anchor)
+        retry(400L)
+        assertSame(trackableAnchors[next], result.anchor)
+    }
+
+    @Test
+    fun `a floor in a new world cannot recover the old placement`() = with(LostFloor()) {
+        result.onCameraLost()
+        report(-1f)
+        retry(100L)
+        assertSame(original, result.anchor)
+    }
+
     @Test
     @Config(shadows = [
         SessionDependencyShadows.MaterialHandles::class,
@@ -2218,13 +2327,18 @@ class ARSessionDependenciesTest {
     class NativePlane : NativeTrackable() {
         @RealObject private lateinit var real: Plane
         var rightEdge = Float.POSITIVE_INFINITY
+        var stopped = false
         var kind = Plane.Type.HORIZONTAL_UPWARD_FACING
         @Implementation protected fun getPolygon(): FloatBuffer = open(real) {
             val edge = if (rightEdge.isFinite()) rightEdge - real.centerPose.tx() else 1f
             FloatBuffer.wrap(floatArrayOf(-1f, -1f, edge, -1f, edge, 1f, -1f, 1f))
         }
         @Implementation override fun getTrackingState(): TrackingState = open(real) {
-            if (real === pausedPlane) TrackingState.PAUSED else TrackingState.TRACKING
+            when {
+                stopped -> TrackingState.STOPPED
+                real === pausedPlane -> TrackingState.PAUSED
+                else -> TrackingState.TRACKING
+            }
         }
         @Implementation protected fun isPoseInPolygon(pose: Pose): Boolean = open(real) { pose.tx() <= rightEdge }
         @Implementation protected fun getType(): Plane.Type = open(real) { kind }
