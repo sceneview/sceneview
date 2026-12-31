@@ -1,15 +1,14 @@
+import type { MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Env } from "./env.js";
 import { isRateLimited } from "./rate-limit.js";
 
-export const ingest = new Hono<{ Bindings: Env }>();
+type IngestEnv = { Bindings: Env; Variables: { body: unknown } };
 
-// ── CORS — ingestion only ────────────────────────────────────────────────────
-// The ingestion routes accept events from any origin (npx, browser, etc.).
-// The read routes (stats, timeseries, top-clients, funnel, weekly, export) send no
-// CORS headers at all, so a third-party web page cannot read them from a
-// visitor's browser.
+/** The public write routes: they accept events from any origin (npx, browser, etc.). */
+export const ingest = new Hono<IngestEnv>();
+
 const ingestionCors = cors({
   origin: "*",
   allowMethods: ["GET", "POST", "OPTIONS"],
@@ -18,110 +17,6 @@ const ingestionCors = cors({
 });
 ingest.use("/v1/events", ingestionCors);
 ingest.use("/v1/batch", ingestionCors);
-
-// ── Payload validation ───────────────────────────────────────────────────────
-const VALID_EVENTS = new Set(["init", "tool"]);
-const VALID_TIERS = new Set(["free", "pro"]);
-const VALID_OUTCOMES = new Set(["found", "partial", "not_found", "error"]);
-// The only sizes the sender knows. An exact length is refused: each reference
-// page has its own, so storing one would tell which page a developer read.
-const VALID_ANSWER_SIZES = new Set([
-  0, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000,
-]);
-const MAX_STRING_LEN = 128;
-
-interface EventPayload {
-  timestamp: string;
-  event: "init" | "tool";
-  client: string;
-  clientVersion: string;
-  mcpVersion: string;
-  tier: "free" | "pro";
-  tool?: string;
-  installId?: string;
-  botLikelihood?: number;
-  outcome?: string;
-  answerSize?: number;
-}
-
-function validatePayload(body: unknown): EventPayload | null {
-  if (!body || typeof body !== "object") return null;
-
-  const b = body as Record<string, unknown>;
-
-  if (typeof b.timestamp !== "string" || b.timestamp.length > MAX_STRING_LEN)
-    return null;
-  if (typeof b.event !== "string" || !VALID_EVENTS.has(b.event)) return null;
-  if (typeof b.client !== "string" || b.client.length > MAX_STRING_LEN)
-    return null;
-  if (
-    typeof b.clientVersion !== "string" ||
-    b.clientVersion.length > MAX_STRING_LEN
-  )
-    return null;
-  if (typeof b.mcpVersion !== "string" || b.mcpVersion.length > MAX_STRING_LEN)
-    return null;
-  if (typeof b.tier !== "string" || !VALID_TIERS.has(b.tier)) return null;
-
-  // tool is optional but must be a bounded string if present
-  if (b.tool !== undefined) {
-    if (typeof b.tool !== "string" || b.tool.length > MAX_STRING_LEN)
-      return null;
-  }
-
-  // installId is optional — a bounded string. Reject if present-but-invalid.
-  if (b.installId !== undefined) {
-    if (typeof b.installId !== "string" || b.installId.length === 0 || b.installId.length > MAX_STRING_LEN)
-      return null;
-  }
-
-  // botLikelihood is optional — must be a finite number in [0, 1] if present.
-  if (b.botLikelihood !== undefined) {
-    if (
-      typeof b.botLikelihood !== "number" ||
-      !Number.isFinite(b.botLikelihood) ||
-      b.botLikelihood < 0 ||
-      b.botLikelihood > 1
-    )
-      return null;
-  }
-
-  // outcome and answerSize are optional, and must be values the sender can produce.
-  if (b.outcome !== undefined && !VALID_OUTCOMES.has(b.outcome as string)) return null;
-  if (b.answerSize !== undefined && !VALID_ANSWER_SIZES.has(b.answerSize as number)) return null;
-
-  return {
-    timestamp: b.timestamp,
-    event: b.event as "init" | "tool",
-    client: b.client,
-    clientVersion: b.clientVersion,
-    mcpVersion: b.mcpVersion,
-    tier: b.tier as "free" | "pro",
-    tool: typeof b.tool === "string" ? b.tool : undefined,
-    installId: typeof b.installId === "string" ? b.installId : undefined,
-    botLikelihood:
-      typeof b.botLikelihood === "number" ? b.botLikelihood : undefined,
-    outcome: b.outcome as string | undefined,
-    answerSize: b.answerSize as number | undefined,
-  };
-}
-
-const INSERT_EVENT = `INSERT INTO events (timestamp, event, client, client_ver, mcp_ver, tier, tool, install_id, bot_likelihood, outcome, answer_size)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-
-const eventValues = (p: EventPayload) => [
-  p.timestamp,
-  p.event,
-  p.client,
-  p.clientVersion,
-  p.mcpVersion,
-  p.tier,
-  p.tool ?? null,
-  p.installId ?? null,
-  p.botLikelihood ?? null,
-  p.outcome ?? null,
-  p.answerSize ?? null,
-];
 
 /**
  * The body as text, or null above `maxBytes`. It counts what arrives: a chunked
@@ -145,127 +40,97 @@ async function readBody(request: Request, maxBytes: number): Promise<string | nu
   }
 }
 
-// ── POST /v1/events ──────────────────────────────────────────────────────────
-ingest.post("/v1/events", async (c) => {
-  // An announced size that is too large is refused at once; readBody checks the rest.
-  const maxSize = 65536; // 64 KB
-  const cl = parseInt(c.req.header("content-length") ?? "0", 10);
-  if (cl > maxSize) return c.json({ error: "payload_too_large" }, 413);
+/** What both routes do before they look at the events: size, rate limit, JSON syntax. */
+function parseBody(maxBytes: number): MiddlewareHandler<IngestEnv> {
+  return async (c, next) => {
+    // An announced size that is too large is refused at once; readBody checks the rest.
+    const announced = parseInt(c.req.header("content-length") ?? "0", 10);
+    if (announced > maxBytes) return c.json({ error: "payload_too_large" }, 413);
 
-  // Rate limit by IP (hashed — never stored raw)
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  const rl = await isRateLimited(ip, c.env.RL_KV);
-  if (rl.limited) {
-    return c.json({ error: "rate_limited" }, 429, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-      "Retry-After": "60",
-    });
-  }
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    const { limited, limit, remaining } = await isRateLimited(ip, c.env.RL_KV);
+    const rate = { "X-RateLimit-Limit": String(limit), "X-RateLimit-Remaining": String(remaining) };
+    if (limited) return c.json({ error: "rate_limited" }, 429, { ...rate, "Retry-After": "60" });
 
-  // Parse & validate
-  let body: unknown;
-  try {
-    const text = await readBody(c.req.raw, maxSize);
+    // A body that breaks off is refused like any other that is not JSON.
+    const text = await readBody(c.req.raw, maxBytes).catch(() => "");
     if (text === null) return c.json({ error: "payload_too_large" }, 413);
-    body = JSON.parse(text);
-  } catch {
-    return c.json({ error: "invalid_json" }, 400, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
-  }
 
-  const payload = validatePayload(body);
-  if (!payload) {
-    return c.json({ error: "invalid_payload" }, 400, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
-  }
+    for (const [name, value] of Object.entries(rate)) c.header(name, value);
+    try {
+      c.set("body", JSON.parse(text));
+    } catch {
+      return c.json({ error: "invalid_json" }, 400);
+    }
+    await next();
+  };
+}
 
-  // Insert into D1 — fire-and-forget style but we await for correctness
+const OUTCOMES = new Set<unknown>(["found", "partial", "not_found", "error"]);
+// The only sizes the sender knows. An exact length is refused: each reference
+// page has its own, so storing one would tell which page a developer read.
+const ANSWER_SIZES = new Set<unknown>([
+  0, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000,
+]);
+
+const isText = (value: unknown) => typeof value === "string" && value.length <= 128;
+const isShare = (value: unknown) => typeof value === "number" && value >= 0 && value <= 1;
+
+const INSERT_EVENT = `INSERT INTO events (timestamp, event, client, client_ver, mcp_ver, tier, tool, install_id, bot_likelihood, outcome, answer_size)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+/** The values of INSERT_EVENT, or null when a field is missing or out of bounds. */
+function eventValues(body: unknown): unknown[] | null {
+  if (!body || typeof body !== "object") return null;
+  const {
+    timestamp, event, client, clientVersion, mcpVersion, tier,
+    tool, installId, botLikelihood, outcome, answerSize,
+  } = body as Record<string, unknown>;
+  if (![timestamp, client, clientVersion, mcpVersion].every(isText)) return null;
+  if (event !== "init" && event !== "tool") return null;
+  if (tier !== "free" && tier !== "pro") return null;
+  if (tool !== undefined && !isText(tool)) return null;
+  if (installId !== undefined && (!isText(installId) || installId === "")) return null;
+  if (botLikelihood !== undefined && !isShare(botLikelihood)) return null;
+  if (outcome !== undefined && !OUTCOMES.has(outcome)) return null;
+  if (answerSize !== undefined && !ANSWER_SIZES.has(answerSize)) return null;
+
+  return [
+    timestamp, event, client, clientVersion, mcpVersion, tier,
+    ...[tool, installId, botLikelihood, outcome, answerSize].map((value) => value ?? null),
+  ];
+}
+
+// Both routes answer 202 even when D1 fails: the event is lost, the client is not disturbed.
+
+ingest.post("/v1/events", parseBody(64 * 1024), async (c) => {
+  const values = eventValues(c.get("body"));
+  if (!values) return c.json({ error: "invalid_payload" }, 400);
   try {
-    await c.env.DB.prepare(INSERT_EVENT)
-      .bind(...eventValues(payload))
-      .run();
+    await c.env.DB.prepare(INSERT_EVENT).bind(...values).run();
   } catch (e) {
-    // D1 write failed — log but don't fail the client.
-    // In production, this would go to Workers Logpush.
     console.error("D1 insert failed", e);
-    return c.json({ ok: true, stored: false }, 202, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
+    return c.json({ ok: true, stored: false }, 202);
   }
-
-  return c.json({ ok: true }, 202, {
-    "X-RateLimit-Limit": String(rl.limit),
-    "X-RateLimit-Remaining": String(rl.remaining),
-  });
+  return c.json({ ok: true }, 202);
 });
 
-// ── Batch endpoint (future-proof for client-side batching) ───────────────────
-ingest.post("/v1/batch", async (c) => {
-  const maxBatchSize = 1_048_576; // 1 MB
-  const cl = parseInt(c.req.header("content-length") ?? "0", 10);
-  if (cl > maxBatchSize) return c.json({ error: "payload_too_large" }, 413);
+const MAX_BATCH_EVENTS = 50;
 
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  const rl = await isRateLimited(ip, c.env.RL_KV);
-  if (rl.limited) {
-    return c.json({ error: "rate_limited" }, 429, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-      "Retry-After": "60",
-    });
+ingest.post("/v1/batch", parseBody(1024 * 1024), async (c) => {
+  const body = c.get("body");
+  // A batch is one hit for the rate limit, so this also bounds the rows an address can write.
+  if (!Array.isArray(body) || body.length === 0 || body.length > MAX_BATCH_EVENTS) {
+    return c.json({ error: "invalid_batch", max: MAX_BATCH_EVENTS }, 400);
   }
-
-  let body: unknown;
+  const events = body.map(eventValues).filter((values) => values !== null);
+  if (events.length === 0) return c.json({ error: "no_valid_events" }, 400);
   try {
-    const text = await readBody(c.req.raw, maxBatchSize);
-    if (text === null) return c.json({ error: "payload_too_large" }, 413);
-    body = JSON.parse(text);
-  } catch {
-    return c.json({ error: "invalid_json" }, 400, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
-  }
-
-  // Batch size is capped at 50 events per request (enforced below).
-  // Rate limiting counts the whole batch as a single hit — acceptable because
-  // the 50-event cap bounds the per-minute write amplification to 50×30 = 1500
-  // rows, well within D1 limits. Tighten if abuse is observed.
-  if (!Array.isArray(body) || body.length === 0 || body.length > 50) {
-    return c.json({ error: "invalid_batch", max: 50 }, 400, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
-  }
-
-  const validated = body.map(validatePayload).filter(Boolean) as EventPayload[];
-  if (validated.length === 0) {
-    return c.json({ error: "no_valid_events" }, 400, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
-  }
-
-  // Batch insert with D1 batch API
-  try {
-    const stmt = c.env.DB.prepare(INSERT_EVENT);
-    await c.env.DB.batch(validated.map((p) => stmt.bind(...eventValues(p))));
+    const insert = c.env.DB.prepare(INSERT_EVENT);
+    await c.env.DB.batch(events.map((values) => insert.bind(...values)));
   } catch (e) {
     console.error("D1 batch insert failed", e);
-    return c.json({ ok: true, accepted: validated.length, stored: false }, 202, {
-      "X-RateLimit-Limit": String(rl.limit),
-      "X-RateLimit-Remaining": String(rl.remaining),
-    });
+    return c.json({ ok: true, accepted: events.length, stored: false }, 202);
   }
-
-  return c.json({ ok: true, accepted: validated.length }, 202, {
-    "X-RateLimit-Limit": String(rl.limit),
-    "X-RateLimit-Remaining": String(rl.remaining),
-  });
+  return c.json({ ok: true, accepted: events.length }, 202);
 });

@@ -1,18 +1,9 @@
 /**
- * Simple sliding-window rate limiter using KV.
+ * Fixed-window rate limiter: one KV counter per address and per minute.
  *
- * Key: `rl:<ip-hash>:<minute-bucket>`
- * Value: counter (stringified integer)
- * TTL: 120s (2 minutes — covers current + previous bucket)
- *
- * We hash the IP with a salted prefix so we never store raw IPs.
- *
- * NOTE — TOCTOU / non-atomic: the KV get and put are two separate operations.
- * A burst of concurrent requests can each read count=0 and all increment to 1,
- * effectively bypassing the limit for that race window. This is intentional —
- * KV is eventually consistent by design, and for telemetry rate limiting an
- * approximate limit is acceptable. Use Durable Objects if you need strict
- * atomicity.
+ * The get and the put are two operations, so concurrent requests can read the
+ * same count and pass the limit together. An approximate limit is enough for
+ * telemetry; a strict one would need Durable Objects.
  *
  * KV can refuse an operation: it takes one write per second on a key, and has a
  * daily quota. The limiter then lets the event through and counts the request in
@@ -27,14 +18,9 @@ const BUCKET_TTL_SECONDS = 120;
 const uncounted = new Map<string, number>();
 const MAX_UNCOUNTED_KEYS = 1_000;
 
-/**
- * Fixed salt prefix prepended before hashing. Not cryptographic — the goal is
- * simply to make keys non-reversible at a glance in KV storage. A random salt
- * baked at build-time is sufficient for this purpose; a per-request secret
- * would only matter if we needed anonymization guarantees (we don't here).
- */
 const HASH_SALT = "sv-rl-2024:";
 
+/** Keeps raw addresses out of KV. It hides an address at a glance, it does not anonymize it. */
 function hashIp(ip: string): string {
   const salted = HASH_SALT + ip;
   let hash = 0x811c9dc5;
@@ -68,9 +54,7 @@ export async function isRateLimited(
   }
 
   try {
-    await kv.put(key, String(count + 1), {
-      expirationTtl: BUCKET_TTL_SECONDS,
-    });
+    await kv.put(key, String(count + 1), { expirationTtl: BUCKET_TTL_SECONDS });
     // That count includes them.
     uncounted.delete(key);
   } catch (e) {

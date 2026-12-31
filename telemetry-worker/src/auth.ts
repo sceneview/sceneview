@@ -1,13 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import type { Env } from "./env.js";
 
-// ── Read-route auth — fail closed ────────────────────────────────────────────
-// Every read route requires `Authorization: Bearer <STATS_TOKEN>`. When the
-// STATS_TOKEN secret is not configured, every request is refused: a missing
-// secret must never mean open access. The refusal is the same 401 a wrong
-// token gets, so a caller cannot tell whether the secret is set; the missing
-// secret is only reported in the worker's own logs.
-
 const encoder = new TextEncoder();
 
 /**
@@ -27,20 +20,15 @@ async function timingSafeEqualStrings(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
-/**
- * Credentials of a `Bearer` Authorization header, or null for any other
- * header. The scheme name is case-insensitive (RFC 7235 §2.1), so `bearer`
- * and `BEARER` are accepted; it is followed by one or more spaces.
- */
-function bearerCredentials(header: string | undefined): string | null {
-  const match = /^bearer +(.*)$/i.exec(header ?? "");
-  return match ? match[1] : null;
-}
-
 // Logged once per isolate, not per request: an unauthenticated caller must not
 // be able to flood the worker's logs by hitting a read route.
 let missingTokenLogged = false;
 
+/**
+ * Lets a request through only with `Authorization: Bearer <STATS_TOKEN>`. While
+ * the secret is not configured every request gets the same 401 as a wrong token:
+ * a missing secret never means open access, and only the worker's logs tell it.
+ */
 export const requireStatsToken: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const token = c.env.STATS_TOKEN;
   if (!token && !missingTokenLogged) {
@@ -49,14 +37,13 @@ export const requireStatsToken: MiddlewareHandler<{ Bindings: Env }> = async (c,
       "STATS_TOKEN is not configured: every read route answers 401 until it is set (wrangler secret put STATS_TOKEN).",
     );
   }
-  const credentials = bearerCredentials(c.req.header("Authorization"));
+  // The scheme name is case-insensitive and one or more spaces follow it (RFC 7235 §2.1).
+  const credentials = /^bearer +(.*)$/i.exec(c.req.header("Authorization") ?? "")?.[1] ?? "";
   // The comparison always runs, so a request takes the same path whether the
   // secret is set or not; only its result is ignored when it is missing.
-  const matches = await timingSafeEqualStrings(credentials ?? "", token ?? "");
-  if (!token || credentials === null || !matches) {
-    return c.json({ error: "unauthorized" }, 401, {
-      "WWW-Authenticate": "Bearer",
-    });
+  const matches = await timingSafeEqualStrings(credentials, token ?? "");
+  if (!token || !matches) {
+    return c.json({ error: "unauthorized" }, 401, { "WWW-Authenticate": "Bearer" });
   }
   await next();
 };
