@@ -82,6 +82,22 @@
   {
     "name": "Wikiloc",
     "evidence": "Google Play build",
+    "video": {
+      "type": "youtube",
+      "id": "F2HbihZP8z0",
+      "slug": "wikiloc",
+      "poster": "/assets/apps/wikiloc-ar.webp",
+      "posterWidth": 960,
+      "posterHeight": 540,
+      "posterAlt": "Wikiloc AR Peak Identifier showing mountain peak names and elevations over a Dolomites ridge",
+      "aspect": "landscape",
+      "duration": "0:25",
+      "feature": "AR Peak Identifier",
+      "category": "AR",
+      "summary": "Anchors mountain peak names and elevations over the live camera view in the Wikiloc Android app.",
+      "verification": "Confirmed by the Wikiloc team",
+      "sourceLabel": "Official Wikiloc video"
+    },
     "links": [
       {
         "name": "Wikiloc",
