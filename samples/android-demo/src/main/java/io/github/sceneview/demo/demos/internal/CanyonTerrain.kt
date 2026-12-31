@@ -65,7 +65,7 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
 
         val wallSculpt = (0.14f * mediumSculpt + 0.26f * fins) *
             canyonSmoothstep(half + 0.25f, half + 1.50f, distance)
-        val rim = RIM + (if (offset > 0f) 1.7f else 0.2f) + 2.0f * noise(point.x * 0.095f, point.z * 0.095f)
+        val rim = RIM + (if (offset > 0f) 1.5f else 0.1f) + 1.8f * noise(point.x * 0.095f, point.z * 0.095f)
         val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3.4f, distance) *
             (0.45f + 0.60f * erosion + 0.25f * ridgeA)
         return bed + terrace * rim + wallSculpt + plateau + buttes(offset, point)
@@ -90,11 +90,11 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
         val distantMass = noise(point.x * 0.032f - 11f, point.z * 0.032f + 9f)
         val firstButte = canyonSmoothstep(-0.15f, 0.24f, mass) * canyonSmoothstep(11.8f, 14.2f, offset)
         val outerMesa = canyonSmoothstep(19.5f, 22.5f, offset)
-        val farEscarpment = canyonSmoothstep(33.0f, 41.0f, offset) *
+        val farEscarpment = canyonSmoothstep(35.0f, 43.0f, offset) *
             canyonSmoothstep(-0.20f, 0.35f, distantMass)
-        return 8.0f * firstButte +
-            (9.8f + 5.2f * canyonSmoothstep(-0.25f, 0.42f, mass)) * outerMesa +
-            (11.5f + 7.5f * (1f - abs(distantMass))) * farEscarpment
+        return 7.8f * firstButte +
+            (9.4f + 4.8f * canyonSmoothstep(-0.25f, 0.42f, mass)) * outerMesa +
+            (3.2f + 2.4f * (1f - abs(distantMass))) * farEscarpment
     }
 
     fun halfWidth(angle: Float) = 2.75f + 0.45f * sin(4f * angle + 1.1f)
@@ -104,7 +104,7 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     companion object {
         const val WALL_RUN = 2.9f
         private const val LEDGES = 6f
-        private const val RIM = 9.2f
+        private const val RIM = 8.8f
         private const val Z_STRETCH = 0.82f
 
         /** The angle of a point [keyframe] twelfths of the way round the loop. */

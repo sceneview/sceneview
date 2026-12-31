@@ -80,9 +80,9 @@ fragment {
         float4 macroSample = mX * triW.x + mY * triW.y + mZ * triW.z;
         float4 fineSample = fx * triW.x + fy * triW.y + fz * triW.z;
 
-        float2 slopeX = (mX.rg * 2.0 - 1.0) * 0.78 + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.75 * nearFade), c, -s);
-        float2 slopeY = (mY.rg * 2.0 - 1.0) * 0.78 + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.75 * nearFade), c, -s);
-        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * 0.78 + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.75 * nearFade), c, -s);
+        float2 slopeX = (mX.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fx.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
+        float2 slopeY = (mY.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fy.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
+        float2 slopeZ = (mZ.rg * 2.0 - 1.0) * 0.84 + canyonRotate2D((fz.rg * 2.0 - 1.0) * (0.78 * nearFade), c, -s);
 
         highp float3 worldPerturb =
             float3(0.0, slopeX.y, slopeX.x) * triW.x +
@@ -135,35 +135,35 @@ fragment {
         prepareMaterial(material);
 
         // Zero-centered mineral grain + crisp cavity etching keep sunlit and shaded rock sculptural.
-        float stoneTint = clamp(1.0 + (macroSample.a - 0.80) * 0.65 + (fineSample.a - 0.80) * (0.58 * nearFade), 0.68, 1.32);
-        float grainContrast = clamp(stoneTint * mix(0.36, 1.18, detailCavity), 0.28, 1.32);
+        float stoneTint = clamp(1.0 + (macroSample.a - 0.78) * 0.75 + (fineSample.a - 0.78) * (0.65 * nearFade), 0.72, 1.32);
+        float grainContrast = clamp(stoneTint * mix(0.56, 1.24, detailCavity), 0.42, 1.35);
         float3 texturedAlbedo = rockAlbedo * grainContrast;
         material.baseColor = float4(texturedAlbedo, 1.0);
         material.metallic = 0.0;
         material.roughness = rockRough;
         material.reflectance = reflectance;
-        material.ambientOcclusion = clamp(vertexAO * mix(0.26, 1.0, detailCavity), 0.08, 1.0);
+        material.ambientOcclusion = clamp(vertexAO * mix(0.55, 1.0, detailCavity), 0.22, 1.0);
 
-        // Albedo- & relief-modulated warm gorge bounce (keeps shadow rocks textured, never chalky).
+        // Albedo- & relief-modulated warm gorge bounce (keeps shadow rocks textured, never mud-black).
         float inGorge = 1.0 - smoothstep(2.0, 14.0, p.y);
-        float reliefShade = clamp(0.45 + 0.35 * N_world.y + 0.30 * length(worldPerturb), 0.18, 1.10);
-        float bounceLum = mix(0.22, 1.0, materialParams.daylight);
+        float reliefShade = clamp(0.48 + 0.32 * N_world.y + 0.28 * length(worldPerturb), 0.22, 1.12);
+        float bounceLum = mix(0.26, 1.0, materialParams.daylight);
         float3 bounce = texturedAlbedo * materialParams.bounceTint *
-            (inGorge * reliefShade * bounceLum * vertexAO * 0.20);
+            (inGorge * reliefShade * bounceLum * vertexAO * 0.34);
 
-        // Focused amber drone searchlight with soft near-field falloff so foreground cliffs stay sculpted.
+        // Focused amber drone searchlight revealing canyon cliffs, arches, and boulders in relief at dusk.
         float3 searchlight = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
             highp float3 L = toFrag / max(dist, 1e-4);
             float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
-            float tight = smoothstep(0.84, 0.97, cosAng);
-            float spill = smoothstep(0.56, 0.90, cosAng) * 0.26;
+            float tight = smoothstep(0.84, 0.96, cosAng);
+            float spill = smoothstep(0.45, 0.90, cosAng) * 0.42;
             float cone = max(tight, spill);
-            float nearMask = smoothstep(1.2, 4.2, dist);
-            float atten = cone * mix(0.35, 1.0, nearMask) / (3.2 + 0.022 * dist * dist);
-            float NoL = max(dot(N_world, -L), 0.0);
+            float nearMask = smoothstep(1.0, 3.8, dist);
+            float atten = cone * mix(0.42, 1.0, nearMask) / (1.45 + 0.009 * dist * dist);
+            float NoL = clamp(dot(N_world, -L) * 0.88 + 0.12, 0.0, 1.0) * smoothstep(-0.45, 0.15, dot(N_geom, -L));
             highp float3 V = safeNormalize(camPos - p);
             highp float3 H = safeNormalize(V - L);
             float spec = pow(max(dot(N_world, H), 1e-4), mix(24.0, 96.0, wetness)) * mix(0.09, 0.55, wetness);

@@ -524,31 +524,31 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.34f, -0.78f, 0.52f),
-    sunColor = colorOf(1f, 0.85f, 0.62f),
-    sunLux = 118_000f,
-    skyLux = 13_500f,
+    sunDirection = Direction(-0.48f, -0.78f, 0.40f),
+    sunColor = colorOf(1f, 0.87f, 0.68f),
+    sunLux = 112_000f,
+    skyLux = 22_000f,
     haze = colorOf(0.86f, 0.82f, 0.78f),
     hazeDensity = 0.0011f,
     hazeHeightFalloff = 0.024f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(0.95f, 0.38f, 0.14f),
+    bounceTint = colorOf(0.55f, 0.34f, 0.20f),
     skyZenith = colorOf(0.22f, 0.56f, 0.90f),
     cliffBounce = colorOf(0.86f, 0.34f, 0.14f),
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(-0.20f, -0.36f, 0.91f),
-    sunColor = colorOf(1.0f, 0.46f, 0.22f),
-    sunLux = 14_000f,
-    skyLux = 12_000f,
-    haze = colorOf(0.20f, 0.11f, 0.22f),
-    hazeDensity = 0.0022f,
+    sunDirection = Direction(0.52f, -0.58f, -0.63f),
+    sunColor = colorOf(1.0f, 0.52f, 0.28f),
+    sunLux = 14_500f,
+    skyLux = 18_500f,
+    haze = colorOf(0.22f, 0.12f, 0.22f),
+    hazeDensity = 0.0024f,
     hazeHeightFalloff = 0.020f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(0.58f, 0.20f, 0.14f),
+    bounceTint = colorOf(0.44f, 0.24f, 0.20f),
     skyZenith = colorOf(0.14f, 0.16f, 0.34f),
     cliffBounce = colorOf(0.26f, 0.11f, 0.09f),
 )
@@ -718,14 +718,14 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 22.0f else 0f
+        val headlightStrength = if (dark) 28.0f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
             val droneForward = frame.drone.forward
             val droneUp = cross(frame.drone.right, droneForward)
             val headPos = frame.drone.position + droneForward * 0.18f
-            val headDir = normalize(droneForward - droneUp * 0.20f)
+            val headDir = normalize(droneForward - droneUp * 0.10f)
             rock.setParameter("headlightPos", headPos.x, headPos.y, headPos.z)
             rock.setParameter("headlightDir", headDir.x, headDir.y, headDir.z)
             water.setParameter("headlightPos", headPos.x, headPos.y, headPos.z)
