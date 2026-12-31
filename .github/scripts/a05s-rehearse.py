@@ -135,11 +135,12 @@ def verify_run(key: str, stdout_text: str, logcat_text: str, captures: Path) -> 
 
 
 def main() -> None:
-    if len(sys.argv) != 4:
-        raise SystemExit("Usage: a05s-rehearse.py <debug_emu_apk> <release_emu_apk> <captures_dir>")
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit("Usage: a05s-rehearse.py <debug_emu_apk> <release_emu_apk> <captures_dir> [keys]")
     dbg_apk = Path(sys.argv[1])
     rel_apk = Path(sys.argv[2])
     captures = Path(sys.argv[3])
+    only_keys = set(sys.argv[4].split(",")) if len(sys.argv) == 5 else None
     captures.mkdir(parents=True, exist_ok=True)
 
     apks = {PKG_DBG: dbg_apk, PKG_REL: rel_apk}
@@ -151,6 +152,8 @@ def main() -> None:
 
     all_errors: list[str] = []
     for key, pkg, json_path in RUNS:
+        if only_keys is not None and key not in only_keys:
+            continue
         if pkg not in installed:
             print(f"Installing {apks[pkg]} ...", flush=True)
             subprocess.run(["adb", "install", "-r", "-g", str(apks[pkg])], check=True)
