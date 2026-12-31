@@ -39,3 +39,9 @@ for type in 3d ar; do
   node mcp/scripts/write-android-starter.js "$type" "$work/$type"
   consumer "$work/$type" :app:assembleDebug
 done
+
+# Unpack the Android Studio download just as a reader would. Check the tray inside it.
+python3 samples/android-starter/print-in-ar/package.py "$work/print-in-ar.zip"
+unzip -q "$work/print-in-ar.zip" -d "$work"
+consumer "$work/PrintInAR" :app:assembleDebug :app:testDebugUnitTest
+ran_tests "$work/PrintInAR/app/build/test-results/testDebugUnitTest"

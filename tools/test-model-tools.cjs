@@ -1439,6 +1439,49 @@ test('the Claude 3D Builds viewer opens the tray at its stated size and keeps th
   assert.equal(iphone.el('vt-armv-ios').href, 'https://apps.apple.com/app/id6790808866');
 });
 
+test('the Android walkthrough links the original 3MF and ships the same Kotlin, model and SDK version', async () => {
+  const page = readSite(BUILDS_PAGE);
+  const section = page.match(/<section id="android"[^>]*>([\s\S]*?)<\/section>/)[1];
+  assert.match(page, /href="#android"/);
+  assert.match(section, /not a Claude export/);
+  assert.match(section, /href="\/claude-3d-builds\/desk-tray\.3mf" download/);
+  const project = section.match(/href="\/(claude-3d-builds\/print-in-ar\.zip)" download/)[1];
+  const snippet = section.match(/<code>(import androidx[\s\S]*?)<\/code>/)[1];
+  assert.match(snippet, /size = PlacementSize\.RealWorld/);
+  assert.match(snippet, /allowsScaling = false/);
+  assert.match(snippet, /estimatedFallbackMillis = null/);
+
+  // build-site.sh creates the archive in the deployment tree only.
+  if (SITE === path.join(ROOT, 'website-static')) return;
+  const zip = fs.readFileSync(path.join(SITE, project));
+  const entries = await TOOLS.extractZipEntries(zip, { inflateRaw: (b) => inflateRawSync(b) });
+  const entry = name => Buffer.from(entries.get('PrintInAR/' + name));
+  const version = JSON.parse(readSite('version.json')).version;
+  assert.ok(section.includes('io.github.sceneview:arsceneview:' + version + '"'));
+  assert.ok(entry('gradle.properties').toString().split('\n').includes('sv=' + version));
+  assert.equal(entry('app/src/main/java/io/github/sceneview/sample/print/PrintInRoom.kt').toString()
+    .replace(/^package .*/, '').trim(), snippet);
+  assert.deepEqual(entry('app/src/main/assets/desk-tray.3mf'), fs.readFileSync(path.join(SITE, 'claude-3d-builds/desk-tray.3mf')));
+  assert.deepEqual(entry('gradle/wrapper/gradle-wrapper.jar'), fs.readFileSync(path.join(ROOT, 'gradle/wrapper/gradle-wrapper.jar')));
+});
+
+test('the Android QR code always points to the walkthrough, even with a model URL in the address bar', async () => {
+  const html = readSite(BUILDS_PAGE);
+  const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace(/await import\('\/js\/qrcode-min\.js[^']*'\)/, 'qr');
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)[1];
+  const elements = { 'android-qr': { hidden: true }, 'android-qr-label': { hidden: true } };
+  const targets = [];
+  await vm.runInNewContext(`(async () => { ${script} })()`, {
+    matchMedia: () => ({ matches: true }),
+    document: { getElementById: id => elements[id], querySelector: () => ({ href: canonical }) },
+    location: { href: canonical + '?url=https://example.com/private.3mf' },
+    qr: { renderQrSvg: url => targets.push(url) },
+  });
+  assert.deepEqual(targets, ['https://sceneview.dev/claude-3d-builds/#android']);
+  assert.equal(elements['android-qr'].hidden, false);
+});
+
 test('the phone needs a new download when the size of the original STL changed', async () => {
   const page = openToolPage(BUILDS_PAGE, { userAgent: 'iPhone' });
   await page.tools.openLocalFiles([file('part.stl', bracket())]);

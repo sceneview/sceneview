@@ -138,6 +138,7 @@ for (const name of [
   "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
   // The answer pages: an assistant quotes their code as it is.
   "android-stl-3mf-viewer.html", "product-configurator.html", "gaussian-splats.html",
+  "claude-3d-builds/index.html",
 ]) {
 
   SOURCES.push({
