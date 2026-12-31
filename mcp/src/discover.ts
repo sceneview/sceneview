@@ -63,7 +63,11 @@ export const SERVER_CAPABILITIES = {
  * stable identifier; `title` is what a person reads, for instance when ChatGPT
  * asks whether this server may open a file.
  */
-export const SERVER_INFO = { name: "sceneview-mcp", title: "SceneView", version: PACKAGE_VERSION } as const;
+export const SERVER_INFO = {
+  name: "sceneview-mcp",
+  title: "SceneView",
+  version: PACKAGE_VERSION,
+} as const;
 
 /**
  * How long a client may cache the discover answer. It is fixed at build time,
