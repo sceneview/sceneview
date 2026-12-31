@@ -118,6 +118,7 @@ public constructor(
     /** The most recent shared anchor announced for the session, or `null`. */
     public var sharedAnchor: CollaborativeMessage.SharedAnchor? = null
         private set
+    private var anchorSource: String? = null
 
     /** A stable snapshot of every remote participant currently tracked. */
     public val participants: List<Participant>
@@ -136,31 +137,45 @@ public constructor(
      *   peer, duplicated existing state, or lost to a newer write).
      */
     public fun apply(message: CollaborativeMessage): Boolean {
-        return applyRemote(message, System.currentTimeMillis())
+        val visible = message !is CollaborativeMessage.NodeRemoval || isPlaced(message.nodeKey)
+        return applyRemote(message, System.currentTimeMillis()) && visible
     }
 
-    /** [apply] with an injected wall clock for [CollaborativeSession] and tests. */
+    /**
+     * Returns true for every accepted change, including a newer tombstone for
+     * an absent node. A peer can still need that removal even when [apply]
+     * would report no change to the visible scene.
+     */
     internal fun applyRemote(
         message: CollaborativeMessage,
         nowEpochMs: Long,
-        replay: Boolean = false,
+        replayFrom: String? = null,
     ): Boolean {
         // A restart can recover this device's own writes from a peer. They
         // still go through the remote clock and size limits. Anchors have
         // no version, so history may only supply a missing ID.
-        if (replay) {
+        if (replayFrom != null) {
             if (message is CollaborativeMessage.SharedAnchor && sharedAnchor != null) return false
         } else if (message.peerId == localPeerId) return false
-        return applyMessage(message, nowEpochMs = nowEpochMs)
+        return applyMessage(message, nowEpochMs = nowEpochMs, source = replayFrom ?: message.peerId)
     }
 
-    /** One independent write per key. A legacy placement's synthetic clock is local only. */
-    internal fun replayWrites(): List<CollaborativeMessage> = buildList {
-        sharedAnchor?.let { add(it) }
+    /**
+     * One independent write per key. On disconnect, repeat only the writes
+     * learned from the lost connections. The sender of a replay can differ
+     * from the original author, who still breaks ties on every device.
+     */
+    internal fun replayWrites(from: Set<String>? = null): List<CollaborativeMessage> = buildList {
+        if (from == null || anchorSource in from) sharedAnchor?.let { add(it) }
         for ((key, version) in tombstones) {
+            if (from != null && version.source !in from) continue
             add(CollaborativeMessage.NodeRemoval(version.peerId, key, version.logicalClock))
         }
-        liveVersions.values.mapNotNullTo(this) { it.placement }
+        for (version in liveVersions.values) {
+            if (from != null && version.source !in from) continue
+            // A legacy placement's synthetic clock is local only.
+            version.placement?.let { add(it) }
+        }
     }
 
     /**
@@ -178,12 +193,15 @@ public constructor(
      * also wins over older writes this device never received.
      */
     internal fun nextNodeClock(nodeKey: String, nowEpochMs: Long = 0L): Long {
-        val seen = maxOf(versionOf(nodeKey)?.logicalClock ?: 0L, forgottenClock)
+        val seen = maxOf(nodeClock(nodeKey), forgottenClock)
         // Saturates instead of wrapping: a wrapped counter would lose to
         // every earlier write.
         val aboveSeen = if (seen == Long.MAX_VALUE) seen else seen + 1L
         return maxOf(aboveSeen, nowEpochMs)
     }
+
+    /** Includes accepted removals and the local counter assigned to a legacy placement. */
+    internal fun nodeClock(nodeKey: String): Long = versionOf(nodeKey)?.logicalClock ?: 0L
 
     /** `true` while [nodeKey] is placed — not removed, not unknown. */
     internal fun isPlaced(nodeKey: String): Boolean = nodeKey in nodesByKey
@@ -194,14 +212,15 @@ public constructor(
         message: CollaborativeMessage,
         local: Boolean = false,
         nowEpochMs: Long,
+        source: String = message.peerId,
     ): Boolean =
         when (message) {
             is CollaborativeMessage.Hello -> applyHello(message)
             is CollaborativeMessage.Bye -> applyBye(message)
-            is CollaborativeMessage.SharedAnchor -> applySharedAnchor(message)
+            is CollaborativeMessage.SharedAnchor -> applySharedAnchor(message, source)
             is CollaborativeMessage.ParticipantPose -> applyPose(message)
-            is CollaborativeMessage.NodeState -> applyNode(message, local, nowEpochMs)
-            is CollaborativeMessage.NodeRemoval -> applyNodeRemoval(message, local, nowEpochMs)
+            is CollaborativeMessage.NodeState -> applyNode(message, local, nowEpochMs, source)
+            is CollaborativeMessage.NodeRemoval -> applyNodeRemoval(message, local, nowEpochMs, source)
         }
 
     /** Removes the participant with [peerId] (e.g. transport link dropped). */
@@ -232,9 +251,10 @@ public constructor(
     private fun applyBye(message: CollaborativeMessage.Bye): Boolean =
         participantsById.remove(message.peerId) != null
 
-    private fun applySharedAnchor(message: CollaborativeMessage.SharedAnchor): Boolean {
+    private fun applySharedAnchor(message: CollaborativeMessage.SharedAnchor, source: String): Boolean {
         if (sharedAnchor == message) return false
         sharedAnchor = message
+        anchorSource = source
         return true
     }
 
@@ -259,6 +279,7 @@ public constructor(
         message: CollaborativeMessage.NodeState,
         local: Boolean,
         nowEpochMs: Long,
+        source: String,
     ): Boolean {
         val key = message.nodeKey
         val placed = PlacedNode(
@@ -271,13 +292,13 @@ public constructor(
             ownerPeerId = message.peerId,
         )
         val version = if (message.logicalClock > 0L) {
-            NodeVersion(message.logicalClock, message.peerId, message)
+            NodeVersion(message.logicalClock, message.peerId, source, message)
         } else {
             // No counter: a peer that predates it. Nothing orders this write,
             // so it lands in arrival order, as it did before the counter
             // existed — stamped one above what the key holds.
             if (nodesByKey[key] == placed) return false
-            NodeVersion(nextNodeClock(key), message.peerId)
+            NodeVersion(nextNodeClock(key), message.peerId, source)
         }
         val existing = versionOf(key)
         if (!local && !remoteClockAllowed(version.logicalClock, existing, nowEpochMs)) return false
@@ -299,11 +320,12 @@ public constructor(
         message: CollaborativeMessage.NodeRemoval,
         local: Boolean,
         nowEpochMs: Long,
+        source: String,
     ): Boolean {
         // A removal with no counter cannot be ordered against a placement.
         if (message.logicalClock <= 0L) return false
         val key = message.nodeKey
-        val version = NodeVersion(message.logicalClock, message.peerId)
+        val version = NodeVersion(message.logicalClock, message.peerId, source)
         val existing = versionOf(key)
         if (!local && !remoteClockAllowed(version.logicalClock, existing, nowEpochMs)) return false
         if (existing != null && version <= existing) return false
@@ -311,17 +333,14 @@ public constructor(
         // bounded map. Do not let an older delayed removal recreate a weaker
         // per-key tombstone and give a placement above it a resurrection path.
         if (existing == null && evictedRemovalVersion?.let { version <= it } == true) return false
-        val wasPlaced = nodesByKey.remove(key) != null
+        nodesByKey.remove(key)
         liveVersions.remove(key)
         // Re-inserted, not updated in place: the map evicts in insertion
         // order, and this is now the newest removal.
         tombstones.remove(key)
         tombstones[key] = version
         evictOldestTombstones()
-        // Remembered either way, so the placement it follows is rejected if
-        // it arrives later — but only a node that was there changes what
-        // observers see.
-        return wasPlaced
+        return true
     }
 
     /** Keeps at most [maxNodes] tombstones, forgetting the oldest removals. */
@@ -377,6 +396,7 @@ public constructor(
     private class NodeVersion(
         val logicalClock: Long,
         val peerId: String,
+        val source: String,
         val placement: CollaborativeMessage.NodeState? = null,
     ) : Comparable<NodeVersion> {
         override fun compareTo(other: NodeVersion): Int {

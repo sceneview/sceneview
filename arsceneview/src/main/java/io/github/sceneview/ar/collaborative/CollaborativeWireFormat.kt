@@ -128,12 +128,14 @@ public object CollaborativeWireFormat {
         if (stringField(line, "type") != "replay" || stringField(line, "peer") != peerId ||
             stringField(line, "sync") != syncId
         ) return null
-        return when (val write = parse(stringField(line, "write") ?: return null)) {
-            is CollaborativeMessage.SharedAnchor -> write.takeIf { it.cloudAnchorId.isNotBlank() }
-            is CollaborativeMessage.NodeState -> write.takeIf { it.logicalClock > 0L }
-            is CollaborativeMessage.NodeRemoval -> write
-            else -> null
-        }
+        return parse(stringField(line, "write") ?: return null)?.takeIf(::canReplay)
+    }
+
+    internal fun canReplay(write: CollaborativeMessage): Boolean = when (write) {
+        is CollaborativeMessage.SharedAnchor -> write.cloudAnchorId.isNotBlank()
+        is CollaborativeMessage.NodeState -> write.logicalClock > 0L
+        is CollaborativeMessage.NodeRemoval -> true
+        else -> false
     }
 
     /** Encodes a `bye` message — a peer leaving the session. */

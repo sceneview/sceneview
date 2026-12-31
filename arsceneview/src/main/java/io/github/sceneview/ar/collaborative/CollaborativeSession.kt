@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /**
  * Orchestrates a collaborative (multi-user) AR session: two or more devices
@@ -85,17 +86,23 @@ import kotlinx.coroutines.launch
  * counter jump more than 24 hours ahead is rejected, so `Long.MAX_VALUE`
  * cannot lock a key against local writes.
  *
- * ### Joining a session (4.86)
+ * ### Joining a session
  *
  * On [start] and when a peer connects, the session requests state in its
  * `hello`. Each peer running 4.86 or later answers once per request with its
  * shared anchor ID, numbered placements and remembered removals, one write
  * per line. [placedNodes] updates as they arrive. A live drag or removal
  * competes with history by the same counter and original writer ID.
- * Within the limits above, the scene converges once a copy of the winning
- * write for each key arrives. Evicted removals cannot be sent by key.
- * There is no completion event. If the last copy leaves before delivery,
- * the session cannot recover that write.
+ *
+ * After 4.89, when a peer leaves, each remaining device resends the current
+ * writes it received from that peer to the others that requested state.
+ * This lets two phones that joined together fill gaps in each other's replies.
+ * Even if everyone is up to date, four remaining phones each send three
+ * lines per write they all learned from the departing phone. An anchor ID
+ * and one placement therefore cost 24 lines.
+ * The session merges each write independently. Within the limits above,
+ * peers agree on objects once each has received every winning write.
+ * There is no completion event. A write that no remaining peer received cannot be recovered.
  *
  * History only fills a missing [sharedCloudAnchorId]. Call [resolve] on the
  * main thread and wait for success before rendering in the shared frame.
@@ -198,8 +205,11 @@ public constructor(
         val scope = CoroutineScope(ioDispatcher + SupervisorJob())
         val syncId = UUID.randomUUID().toString()
         val hello = CollaborativeWireFormat.hello(localPeerId, displayName, syncId)
-        // One request per participant, under stateLock. A repeated hello is cheap.
-        val answered = mutableMapOf<String, String>()
+        // One entry per participant under stateLock. Older peers have no request ID.
+        val requests = mutableMapOf<String, String?>()
+        val unconfirmed = mutableSetOf<String>()
+        val replays = Channel<Replay>(CollaborativeState.MAX_PARTICIPANTS)
+        var refreshPending = false // Under stateLock, behind all queued replies.
         val outbox = LinkedHashMap<String, ByteArray>()
         val outboxSignal = Channel<Unit>(capacity = Channel.CONFLATED)
         val inbox = Channel<Inbound>(capacity = Channel.UNLIMITED)
@@ -308,6 +318,19 @@ public constructor(
             }
             .launchIn(run.scope)
 
+        // Keep both the roster collector and the inbox free during long replies.
+        run.scope.launch {
+            for (reply in run.replays) {
+                sendReplay(run, reply)
+                synchronized(stateLock) {
+                    if (runtime === run && run.refreshPending) {
+                        run.refreshPending = false
+                        queueReplay(run, Replay(run.requests.values.filterNotNull(), state.replayWrites()))
+                    }
+                }
+            }
+        }
+
         // Reader loop — merges inbound lines one at a time, in arrival order.
         run.scope.launch {
             for (inbound in run.inbox) {
@@ -382,6 +405,7 @@ public constructor(
                     run.resolveTask = null
                     run.scope.cancel()
                     run.outboxSignal.close()
+                    run.replays.cancel()
                     run.inbox.close()
                     synchronized(outboxLock) { run.outbox.clear() }
                 }
@@ -723,6 +747,8 @@ public constructor(
 
     private class Inbound(val peerId: String, val bytes: ByteArray)
 
+    private class Replay(val requests: List<String>, val writes: List<CollaborativeMessage>)
+
     private fun onTransportMessage(run: Runtime, peerId: String, bytes: ByteArray) {
         // Queued, never merged on the transport's thread: the reader loop is
         // the only place inbound state changes, so two lines cannot race or
@@ -744,34 +770,73 @@ public constructor(
         }
         val message = direct ?: CollaborativeWireFormat.parseReplay(line, peerId, run.syncId) ?: return
         val request = if (message is CollaborativeMessage.Hello) CollaborativeWireFormat.syncId(line) else null
-        val writes = synchronized(stateLock) {
+        synchronized(stateLock) {
             if (runtime !== run) return
-            val nodeKey = message.nodeKeyOrNull()
-            val previousNodeClock = nodeKey?.let { state.nextNodeClock(it) }
-            val changed = state.applyRemote(message, epochMillis(), replay = direct == null)
-            if (nodeKey != null && previousNodeClock != null) {
-                preserveObservedNodeClock(nodeKey, previousNodeClock, changed)
-            }
+            // A queued sync request can outlive its link. It must not restore
+            // a departed participant or make us wait for a second disconnect.
+            if (request != null && peerId !in transport.peers.value) return
+            val visible = message !is CollaborativeMessage.NodeRemoval || state.isPlaced(message.nodeKey)
+            val changed = state.applyRemote(
+                message, epochMillis(), replayFrom = if (direct == null) peerId else null,
+            )
             if (changed) {
-                publishParticipants()
-                publishNodes()
-                state.sharedAnchor?.let { _sharedCloudAnchorId = it.cloudAnchorId }
+                val key = message.nodeKeyOrNull()
+                when {
+                    key != null -> {
+                        preserveNodeClock(key, state.nodeClock(key))
+                        if (visible) publishNodes()
+                    }
+                    message is CollaborativeMessage.SharedAnchor -> _sharedCloudAnchorId = message.cloudAnchorId
+                    else -> publishParticipants()
+                }
             }
-            if (message is CollaborativeMessage.Bye) run.answered.remove(peerId)
-            if (message !is CollaborativeMessage.Hello || !state.hasParticipant(peerId)) return
-            // A pose can precede the hello. A restart can also reuse the same
-            // name and connection, so a roster change alone is not a request.
-            val fresh = request != null && run.answered.put(peerId, request) != request
-            if (!changed && !fresh) return
-            if (fresh) state.replayWrites() else emptyList()
+            val reply = when {
+                message is CollaborativeMessage.Hello && state.hasParticipant(peerId) -> {
+                    // A pose can precede the hello. A restart can reuse the same name.
+                    val previous = run.requests.put(peerId, request)
+                    val gap = run.unconfirmed.remove(peerId)
+                    val fresh = request != null && (gap || request != previous)
+                    if (changed || fresh) enqueue(run, OUTBOX_HELLO, run.hello)
+                    if (fresh) Replay(listOf(request), state.replayWrites()) else null
+                }
+                message is CollaborativeMessage.Bye -> onDeparture(run, setOf(peerId))
+                // A bye or link loss can overtake a final payload. A write
+                // that precedes its sender's hello has no known departure either.
+                changed && peerId !in run.requests && CollaborativeWireFormat.canReplay(message) ->
+                    Replay(run.requests.values.filterNotNull(), listOf(message))
+                else -> null
+            }
+            queueReplay(run, reply)
         }
-        enqueue(run, OUTBOX_HELLO, run.hello)
-        // Every holder answers. Stream on the I/O scope outside stateLock,
-        // without replacing pending live writes in the per-key outbox.
-        if (request == null) return
-        for (write in writes) {
-            val reply = CollaborativeWireFormat.replay(localPeerId, request, write)
-            if (!sendOutboundLine(run, reply.toByteArray())) break
+    }
+
+    // Two joiners can answer each other while both are empty. If a third
+    // peer then leaves halfway through its replies, each survivor can supply
+    // what it learned from that connection. A bye and a link loss count once.
+    // Called under stateLock together with the roster change.
+    private fun onDeparture(run: Runtime, departed: Set<String>): Replay? {
+        if (!run.requests.keys.removeAll(departed)) return null
+        run.unconfirmed.removeAll(departed)
+        val requests = run.requests.values.filterNotNull()
+        if (requests.isEmpty()) return null
+        return Replay(requests, state.replayWrites(from = departed))
+    }
+
+    // Called under stateLock in merge order. If the FIFO fills, one snapshot
+    // for all current requesters covers the overflow as soon as a slot opens.
+    private fun queueReplay(run: Runtime, replay: Replay?) {
+        if (replay == null || replay.requests.isEmpty() || replay.writes.isEmpty()) return
+        if (!run.refreshPending && run.replays.trySend(replay).isFailure) run.refreshPending = true
+    }
+
+    // Stream outside stateLock without replacing live writes in the outbox.
+    private suspend fun sendReplay(run: Runtime, replay: Replay) {
+        for (request in replay.requests) {
+            for (write in replay.writes) {
+                val line = CollaborativeWireFormat.replay(localPeerId, request, write)
+                if (!sendOutboundLine(run, line.toByteArray())) return
+                yield() // Let roster changes run even on a single-thread dispatcher.
+            }
         }
     }
 
@@ -781,8 +846,20 @@ public constructor(
             // observer may already be waiting here while stop/start replaces
             // the state object with the next runtime's fresh roster.
             if (runtime !== run) return
-            run.answered.keys.retainAll(livePeerIds)
-            if (state.retainParticipants(livePeerIds)) publishParticipants()
+            // A newer roster may already include a returning peer. Keep it
+            // visible, but remember the gap even if it reuses its sync ID.
+            val current = transport.peers.value
+            if (state.retainParticipants(current)) publishParticipants()
+            val departed = run.requests.keys - (livePeerIds intersect current)
+            val returned = run.requests.filterKeys { it in departed && it in current }
+            queueReplay(run, onDeparture(run, departed))
+            if (returned.isNotEmpty()) {
+                // The returning hello may already have been merged as a
+                // duplicate. Cover it now, and accept it if still in flight.
+                run.requests.putAll(returned)
+                run.unconfirmed.addAll(returned.keys)
+                queueReplay(run, Replay(returned.values.filterNotNull(), state.replayWrites()))
+            }
         }
     }
 
@@ -806,20 +883,6 @@ public constructor(
             is CollaborativeMessage.NodeRemoval -> nodeKey
             else -> null
         }
-
-    private fun preserveObservedNodeClock(
-        nodeKey: String,
-        previousNextClock: Long,
-        visibleStateChanged: Boolean,
-    ) {
-        // Reading back through CollaborativeState distinguishes accepted
-        // counters (including removals that do not change the visible list)
-        // from rejected hostile counters without duplicating its validation.
-        val next = state.nextNodeClock(nodeKey)
-        if (!visibleStateChanged && next == previousNextClock) return
-        val observed = if (next == Long.MAX_VALUE) next else next - 1L
-        preserveNodeClock(nodeKey, observed)
-    }
 
     private fun preserveNodeClock(nodeKey: String, logicalClock: Long) {
         if (nodeKey !in nodeClockHighWaterByKey &&
