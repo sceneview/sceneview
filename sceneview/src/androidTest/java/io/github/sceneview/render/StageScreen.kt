@@ -144,19 +144,32 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     /**
      * Waits for [ready], then for two captures in a row to show the same picture: the models are
      * decoded, framed, and the on-demand loop has parked.
+     *
+     * Two empty captures are the same picture too, so neither counts while the GPU is still on the
+     * first frames. A scene that stays empty once the GPU is done is returned as it is.
      */
     fun captureWhenStill(timeoutMillis: Long = 60_000, ready: () -> Boolean): Bitmap {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!ready() && System.currentTimeMillis() < deadline) Thread.sleep(250)
         Thread.sleep(1_500)
+        var previousIsDrawn = !isGpuBehind()
         var previous = capture()
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(1_500)
+            val nextIsDrawn = !isGpuBehind()
             val next = capture()
-            if (same(previous, next)) return next
+            if (previousIsDrawn && nextIsDrawn && same(previous, next)) return next
+            previousIsDrawn = nextIsDrawn
             previous = next
         }
         return previous
+    }
+
+    /** Whether a view on screen waits for the GPU, read before the capture it judges. */
+    private fun isGpuBehind(): Boolean {
+        var behind = false
+        instrumentation.runOnMainSync { behind = RenderedFrames.isAnyGpuBehind() }
+        return behind
     }
 
     /**

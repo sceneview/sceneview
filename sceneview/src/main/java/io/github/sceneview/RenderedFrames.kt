@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import androidx.annotation.VisibleForTesting
 import com.google.android.filament.Renderer
 import com.google.android.filament.View
 import java.util.WeakHashMap
@@ -25,6 +26,10 @@ internal class RenderedFrames(private val renderer: Renderer) {
 
         /** `null` for a view that no [SceneRenderer] draws. */
         fun of(view: View): RenderedFrames? = byView[view]
+
+        /** Whether one of the views being drawn has its GPU behind: a screenshot can miss a frame. */
+        @VisibleForTesting
+        fun isAnyGpuBehind(): Boolean = byView.values.any { it.isGpuBehind }
 
         fun register(view: View, frames: RenderedFrames) {
             byView[view] = frames

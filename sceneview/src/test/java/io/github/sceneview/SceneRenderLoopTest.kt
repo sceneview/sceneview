@@ -166,11 +166,13 @@ class SceneRenderLoopTest {
         frames(5, nanos = 1_000_000_000L)
         assertEquals(2, presented)
         assertTrue(RenderedFrames.of(view)!!.isGpuBehind)
+        assertTrue(RenderedFrames.isAnyGpuBehind())
         assertTrue(clock.hasFrameAwaiters)
 
         backend.behind = false
         backend.accept = true
         frames()
+        assertFalse(RenderedFrames.isAnyGpuBehind())
         assertTrue(presented > 2)
         assertFalse(clock.hasFrameAwaiters)
     }
