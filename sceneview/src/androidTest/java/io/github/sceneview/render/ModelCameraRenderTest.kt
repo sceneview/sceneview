@@ -44,8 +44,8 @@ class ModelCameraRenderTest {
     fun requireRendering() = RenderTestCapabilities.assumeGpuReadbackAvailable()
 
     @After
-    fun upright() {
-        device.setRotation(UiAutomation.ROTATION_FREEZE_0)
+    fun freeRotation() {
+        device.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
 
     @Test
@@ -55,8 +55,8 @@ class ModelCameraRenderTest {
     fun on_a_wide_screen() = compare(wide = true)
 
     private fun compare(wide: Boolean) {
-        device.setRotation(if (wide) UiAutomation.ROTATION_FREEZE_90 else UiAutomation.ROTATION_FREEZE_0)
         StageScreen(dark = false).use { screen ->
+            screen.rotate(wide)
             fun shoot(name: String, file: String, referenceAspect: Double? = null, scaling: Double? = null): Bitmap {
                 val frames = AtomicInteger()
                 screen.show { Rig(frames, file, referenceAspect, scaling) }

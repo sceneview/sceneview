@@ -1416,9 +1416,9 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   For all of them: call `node.requestRender()` on a node you hold, or take the new
   `renderInvalidator` parameter with `rememberRenderInvalidator()` and call
   `invalidator.requestRender()` after the edit. Call it on the main thread — post to it from a
-  background upload rather than calling across. Before a `PixelCopy` or a screenshot, request a
-  frame and then **wait for your next `onFrame`**: the request is fire-and-forget, and there is no
-  "await one frame" API.
+  background upload rather than calling across. The request returns
+  immediately, and there is no "await one frame" API. The next `onFrame` reports a submission: a
+  `PixelCopy` or a screenshot taken then can still show the previous image.
 - **`ARSceneView` does not take this parameter.** With a surface, its loop follows the live
   camera. It skips the *GPU submit* when ARCore returns a duplicate `Frame.timestamp` and
   nothing in the scene changed —
@@ -1502,7 +1502,7 @@ drain this release exists to remove, and hides the bug instead of closing it.
 
 The same shape, one level down, and it is the one that costs you a screen rather than a cover.
 
-`onFrame` fires **once per presented frame, right after that frame reached the surface**. Under
+`onFrame` fires **once per submitted frame, right after that frame was handed to the GPU**. Under
 `Continuous` that was indistinguishable from "every vsync, forever", so it became the natural home
 for anything per-frame: advancing an animation clock, stepping a physics simulation, driving a
 turntable, syncing an audio listener pose. Under `OnDemand` it closes on itself. Nothing else
@@ -1520,7 +1520,7 @@ Two things to check in every per-frame callback you own:
   A node, a light or, from 4.83.1, a material that `onFrame` changes does ask for one more frame, so
   a motion that never pauses keeps playing there. Its first half second without a change ends it.
 - **Does it apply a change the user just made?** Then apply it **outside** `onFrame` and request the
-  frame after: `onFrame` runs after presentation, so a pose written there lands in the *next* frame.
+  frame after: `onFrame` runs after submission, so a pose written there lands in the *next* frame.
   One `requestRender()` would draw the old pose, then park one frame behind, permanently.
 
 Tie the subscription to the state that decides — `isPlaying`, `isReplaying`, "is this band on
@@ -1545,7 +1545,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | | when it runs | effect on the loop |
 |---|---|---|
 | `SceneView(onAnimationFrame = …)` | before scene updates and rendering | **pins** — pass `null` to let the scene park |
-| `SceneView(onFrame = …)` | after its frame was presented | **none** by itself — it is an observer; only a change it writes asks for one more frame |
+| `SceneView(onFrame = …)` | after its frame was submitted | **none** by itself — it is an observer; only a change it writes asks for one more frame |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
 `Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs

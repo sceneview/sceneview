@@ -27,7 +27,9 @@ import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.testing.HeadlessComposition
 import io.github.sceneview.utils.GlRenderer
 import io.github.sceneview.utils.OpenGL
@@ -48,6 +50,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowTrace
 
 /** Drive the real Compose loop, including frames requested without presenting anything. */
 @RunWith(RobolectricTestRunner::class)
@@ -93,8 +97,7 @@ class SceneRenderLoopTest {
 
     private fun newView(id: Long) = View.wrap(id).apply { viewport = Viewport(0, 0, 200, 200) }
 
-    @OptIn(ExperimentalSceneViewApi::class)
-    private fun TestScope.compose(quality: RenderQuality = RenderQuality.Default) {
+    private fun TestScope.installClock(quality: RenderQuality) {
         clock = HeadlessComposition(this) {
             CompositionLocalProvider(
                 LocalRenderQuality provides quality,
@@ -103,6 +106,11 @@ class SceneRenderLoopTest {
                 root.setParentCompositionContext(rememberCompositionContext())
             }
         }
+    }
+
+    @OptIn(ExperimentalSceneViewApi::class)
+    private fun TestScope.compose(quality: RenderQuality = RenderQuality.Default) {
+        installClock(quality)
         root.setContent {
             SceneView(
                 modifier = Modifier.size(200.dp), surfaceType = SurfaceType.TextureSurface,
@@ -120,6 +128,53 @@ class SceneRenderLoopTest {
             }
         }
         frames()
+    }
+
+    @Test
+    @Config(shadows = [
+        TextNodeTextureUpdateTest.GpuMaterials::class,
+        TextNodeTextureUpdateTest.GpuMaterialInstances::class,
+        TextNodeTextureUpdateTest.GpuVertexBuffers::class,
+        TextNodeTextureUpdateTest.GpuIndexBuffers::class,
+        TextNodeTextureUpdateTest.GpuRenderables::class,
+        TextNodeTextureUpdateTest.GpuEntities::class,
+    ])
+    fun anImmediateSurfaceGetsTheCubeEvenWhenTwoFramesQueueBeforeTheFirstFinishes() = runTest {
+        val backend = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        lateinit var cube: CubeNode
+        installClock(RenderQuality.Default)
+        root.setContent {
+            SceneView(
+                modifier = Modifier.size(200.dp), surfaceType = SurfaceType.TextureSurface,
+                engine = engine, view = view, renderer = renderer, scene = scene,
+                environment = Environment(), mainLightNode = null, fillLightNode = null,
+                cameraNode = camera, cameraManipulator = null, lifecycle = host.lifecycle,
+                onFrame = {
+                    assertTrue(view.scene === scene && cube.attachedScene === scene)
+                    if (++presented == 2) {
+                        // Filament checks the fence of frame N-2 before accepting frame N.
+                        backend.behind = true
+                        backend.accept = false
+                    }
+                },
+            ) {
+                CubeNode(apply = { cube = this })
+            }
+        }
+        // No intervening clock tick to give the node collector a head start.
+        attach()
+        frames(5, nanos = 1_000_000_000L)
+        assertEquals(2, presented)
+        assertTrue(RenderedFrames.of(view)!!.isGpuBehind)
+        assertTrue(RenderedFrames.isAnyGpuBehind())
+        assertTrue(clock.hasFrameAwaiters)
+
+        backend.behind = false
+        backend.accept = true
+        frames()
+        assertFalse(RenderedFrames.isAnyGpuBehind())
+        assertTrue(presented > 2)
+        assertFalse(clock.hasFrameAwaiters)
     }
 
     private fun frames(count: Int = 4, nanos: Long = 1L) = repeat(count) {
@@ -141,6 +196,34 @@ class SceneRenderLoopTest {
         queue.drainAll()
         controller.pause().stop().destroy()
         buffers.forEach { it.release() }
+    }
+
+    @Test
+    fun startupTraceWaitsForAnAcceptedFrameAndStopsAfterTheFirstSubmission() = runTest {
+        val backend = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        backend.accept = false
+        compose()
+        attach()
+        assertEquals(0, presented)
+        assertFalse("SceneView.firstSubmit" in ShadowTrace.getPreviousSections())
+
+        backend.accept = true
+        frames()
+        showsSecond = true
+        frames()
+        assertTrue(presented > 1)
+        val sections = ShadowTrace.getPreviousSections()
+        val expected = listOf(
+            "resourceLoader", "modelLoader", "materialProvider", "materialLoader",
+            "createSwapChain", "resizeFence", "firstSubmit"
+        )
+        for (name in expected) {
+            assertEquals(name, 1, sections.count { it == "SceneView.$name" })
+        }
+        // The baseline trace must include the provider's cost even with no glTF requests.
+        assertTrue(sections.indexOf("SceneView.materialProvider") < sections.indexOf("SceneView.materialLoader"))
+        assertTrue(sections.indexOf("SceneView.materialLoader") < sections.indexOf("SceneView.firstSubmit"))
+        assertTrue(ShadowTrace.getCurrentSections().none { it.startsWith("SceneView.") })
     }
 
     @Test
