@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **An object placed in AR comes back when ARCore drops both its anchor and the floor under it.** If ARCore finds that surface again at the same place, the object moves onto it. Before, the app gave up after ten seconds.
+- **On Android, `AutoPlacementModel` can recover a lost anchor even when ARCore stops tracking the original plane.** The new plane must cover the last tracked spot. Apps that draw with their own `AnchorNode` still handle stopped anchors themselves.

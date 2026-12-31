@@ -246,9 +246,10 @@ class AutoPlacementResult internal constructor(
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
         val support = generateSequence(trackable) { (it as? Plane)?.subsumedBy }.lastOrNull()
-        val candidate = if (support is Plane && support.trackingState == TrackingState.STOPPED) {
+        val stoppedPlane = (support as? Plane)?.takeIf { it.trackingState == TrackingState.STOPPED }
+        val candidate = if (stoppedPlane != null) {
             // An inferred wall can be anchored to the floor. Never project it onto that floor.
-            if (planeOrNull != null) replacementPlane(session, support.type) else null
+            if (planeOrNull != null) replacementPlane(session, stoppedPlane.type) else null
         } else {
             AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
         }
@@ -259,7 +260,8 @@ class AutoPlacementResult internal constructor(
             }
             return false
         }
-        Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
+        val recovery = if (stoppedPlane == null) "replaced at tracked pose" else "projected onto a new plane"
+        Log.i("SceneView", "Placement anchor lost ($anchorState), $recovery")
         // Same spot, so an estimate goes on refining where it was.
         next.estimateTarget = estimateTarget
         next.pendingPoint = pendingPoint
