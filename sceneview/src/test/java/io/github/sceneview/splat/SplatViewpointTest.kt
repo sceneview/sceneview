@@ -106,18 +106,22 @@ class SplatViewpointTest {
     }
 
     @Test
-    fun `a regular mask cannot hide every sample of a visible scan`() {
-        val count = SplatViewpoint.SAMPLED * 4
-        val cloud = scan(count).apply {
-            for (i in positions.indices) positions[i] = if (i % 3 == 2) -1f else 0f
-            scales.fill(0.01f)
-            opacities.fill(1f)
-        }
-        val camera = camera()
-        val all = camera.pixels(cloud)
-        for (offset in 0..3) {
-            val mask = BooleanArray(count) { it % 4 == offset }
-            assertEquals(all / 4, camera.pixels(cloud, mask), 0.1)
+    fun `no regular mask hides the cost of what it keeps`() {
+        for (count in listOf(5_000, 9_000, SplatViewpoint.SAMPLED * 4, 20_000)) {
+            val cloud = scan(count).apply {
+                for (i in positions.indices) positions[i] = if (i % 3 == 2) -1f else 0f
+                scales.fill(0.01f)
+                opacities.fill(1f)
+            }
+            val camera = camera()
+            val whole = camera.pixels(cloud)
+            for (period in 2..64) for (kept in 0 until period) {
+                val size = (period + 2) / 3
+                val mask = BooleanArray(count) { (it + kept) % period < size }
+                val pixels = camera.pixels(cloud, mask)
+                assertEquals("$count, $kept of $period", size / period.toDouble(), pixels / whole, 0.1)
+                assertEquals(pixels, camera.pixels(cloud, mask), 0.0)
+            }
         }
     }
 

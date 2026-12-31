@@ -70,14 +70,14 @@ internal class SplatViewpoint {
         val focal = scale.toDouble() * scale * abs(projectionX) * abs(projectionY) * screen / 4
         val step = max((cloud.count + SAMPLED - 1) / SAMPLED, 1)
         var pixels = 0.0
-        var offset = 0
+        var random = 0L
         for (first in 0 until cloud.count step step) {
-            // A regular mask can hide every sample at a fixed stride. Cycle through the
-            // offsets within successive blocks, always using the same sample across frames.
+            // A regular mask can hide every sample at a regular stride. Draw one splat at random in
+            // each block, always from the same seed: the sample is the same across frames.
             var i = first
             if (shown != null) {
-                i = min(first + offset, cloud.count - 1)
-                offset = if (offset + 1 == step) 0 else offset + 1
+                random = (random * 1_664_525L + 1_013_904_223L) and 0xFFFFFFFFL
+                i = first + ((random * min(step, cloud.count - first)) ushr 32).toInt()
                 if (!shown[i]) continue
             }
             val p = i * 3
