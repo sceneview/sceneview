@@ -108,7 +108,7 @@ Assets bundled: **85**.
   Compiled from `samples/android-demo/src/main/materials/canyon_mote.mat` (Canyon Flight)
 - `materials/canyon_rock.filamat` — **[canyon_rock.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (360 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_rock.mat` (Canyon Flight)
-- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (360 KB)  
+- `materials/canyon_water.filamat` — **[canyon_water.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (359 KB)  
   Compiled from `samples/android-demo/src/main/materials/canyon_water.mat` (Canyon Flight)
 - `materials/cosmos_dust.filamat` — **[cosmos_dust.filamat](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (59 KB)  
   Compiled from `samples/android-demo/src/main/materials/cosmos_dust.mat` (Cosmos demo, #4152)

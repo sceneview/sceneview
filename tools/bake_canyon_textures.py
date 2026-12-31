@@ -22,10 +22,16 @@ OUT_DIR = ROOT / "samples/android-demo/src/main/assets/textures"
 
 
 def save_rgba_png(path: Path, rgba_float: np.ndarray, colorspace: str) -> None:
-    """Save a (H, W, 4) float32 [0, 1] array as an 8-bit PNG via Blender's image writer."""
+    """Save a (H, W, 4) float32 [0, 1] array as an 8-bit PNG via Blender's image writer.
+
+    Note: Blender's `img.pixels` treats values as scene-linear and applies a linear->sRGB curve on
+    save when `colorspace_settings.name == "sRGB"`. Writing with `"Non-Color"` preserves exact
+    byte-for-byte authored sRGB values (avoiding double-gamma washout) as well as linear data maps.
+    """
+    _ = colorspace  # TextureType.COLOR / DATA on Android controls sRGB decode on load.
     h, w, _ = rgba_float.shape
     img = bpy.data.images.new(path.name, width=w, height=h, alpha=True, float_buffer=False)
-    img.colorspace_settings.name = colorspace
+    img.colorspace_settings.name = "Non-Color"
     flipped = np.ascontiguousarray(np.flipud(np.clip(rgba_float, 0.0, 1.0)))
     img.pixels.foreach_set(flipped.ravel())
     img.filepath_raw = str(path)
@@ -136,9 +142,14 @@ def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
 
 
 def bake_strata() -> None:
-    """256x1024 seamless Navajo sandstone stratigraphy + desert varnish + erosion hardness."""
+    """256x1024 seamless Navajo sandstone stratigraphy + erosion hardness.
+
+    `uv.y = 0` on Android Filament maps to bottom-most rows of the PNG on disk (saved after
+    `np.flipud`). Setting `v = 1 -> 0` before `flipud` puts `stops[0..0.35]` (wet waterline and
+    fiery copper/crimson lower walls) cleanly at `uv.y = 0..0.35` and mesa caprock at `uv.y = 1`.
+    """
     w, h = 256, 1024
-    v = np.linspace(0.0, 1.0, h, endpoint=False)[:, None]
+    v = np.linspace(1.0, 0.0, h, endpoint=False)[:, None]
 
     warp_macro = periodic_fbm_grid(w, h, 4.0, 14.0, 4, Vector((1.2, 3.4, 5.6)), tile_v=False)
     warp_fine = periodic_fbm_grid(w, h, 14.0, 44.0, 3, Vector((9.1, 2.7, 4.3)), tile_v=False)

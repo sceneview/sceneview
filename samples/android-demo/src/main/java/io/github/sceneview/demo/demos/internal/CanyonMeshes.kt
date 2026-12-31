@@ -175,16 +175,17 @@ private fun addArch(
         val turn = -2f * PI.toFloat() * (side % CANYON_ARCH_SIDES) / CANYON_ARCH_SIDES
         val cosT = cos(turn)
         val sinT = sin(turn)
-        val shoulder = canyonSmoothstep(0.35f, 0.90f, abs(across))
-        val chiseledNoise = 0.16f * canyonNoise(across * 3.6f + index * 9f, cosT * 1.5f + 5f, 77) +
-            0.09f * canyonNoise(across * 8.5f, sinT * 2.8f + index * 4f, 78)
-        val lump = 1f + (1f - 0.42f * shoulder) * chiseledNoise
-        // Tabular sandstone cap on top (flatter upper edge) + sculpted high arch underside + wide cliff abutments.
-        val flatCap = if (sinT > 0f) 0.56f else 1.04f
-        val verticalFlare = if (sinT < 0f) 1f + 1.55f * shoulder else 1f + 0.90f * shoulder
-        val horizFlare = 1f + 1.35f * shoulder
+        val shoulder = canyonSmoothstep(0.32f, 0.88f, abs(across))
+        val chiseledNoise = 0.24f * canyonNoise(across * 3.8f + index * 9f, cosT * 1.8f + 5f, 77) +
+            0.13f * canyonNoise(across * 9.5f, sinT * 3.2f + index * 4f, 78)
+        val keystone = 1f - 0.16f * (1f - shoulder)
+        val lump = keystone * (1f + (1f - 0.40f * shoulder) * chiseledNoise)
+        // Stratified sandstone cap on top (flatter rim) + carved craggy underside + massive cliff piers.
+        val flatCap = if (sinT > 0f) 0.50f else 1.06f
+        val verticalFlare = if (sinT < 0f) 1f + 1.65f * shoulder else 1f + 0.95f * shoulder
+        val horizFlare = 1f + 1.45f * shoulder
         val vertical = arch.thickness * lump * sinT * flatCap * verticalFlare
-        val along = arch.thickness * lump * horizFlare * 1.38f * cosT / CanyonTerrain.riverRadius(arch.angle)
+        val along = arch.thickness * lump * horizFlare * 1.48f * cosT / CanyonTerrain.riverRadius(arch.angle)
         val y = max(arch.spineHeight(across) + vertical, 1.5f)
         val point = CanyonTerrain.riverPoint(arch.angle + along, across * reach, y)
         val ao = (0.72f + 0.28f * max(0f, sinT)).coerceIn(0.45f, 1.0f)

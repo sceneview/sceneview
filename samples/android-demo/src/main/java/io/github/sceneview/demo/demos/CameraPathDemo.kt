@@ -44,14 +44,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Box
-import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
-import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import com.google.android.filament.utils.TextureType
 import dev.romainguy.kotlin.math.Quaternion
@@ -303,23 +301,6 @@ fun CameraPathDemo(onBack: () -> Unit) {
             .collect { animateDroneAndLens(it, force = true) }
     }
 
-    // Cinema AgX tone mapping with golden-hour contrast and vivid natural rock/water color.
-    val agxGrading = remember(engine) {
-        ColorGrading.Builder()
-            .toneMapper(ToneMapper.Agx())
-            .contrast(1.05f)
-            .saturation(1.06f)
-            .build(engine)
-    }
-    DisposableEffect(engine, agxGrading) {
-        onDispose { runCatching { engine.destroyColorGrading(agxGrading) } }
-    }
-    val sdkGrading = remember(view) { view.colorGrading }
-    DisposableEffect(view, agxGrading, sdkGrading) {
-        view.colorGrading = agxGrading
-        onDispose { view.colorGrading = sdkGrading }
-    }
-
     DemoScaffold(
         title = stringResource(R.string.demo_camera_path_title),
         onBack = onBack,
@@ -543,33 +524,33 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.61f, -0.52f, 0.59f),
-    sunColor = colorOf(1f, 0.89f, 0.72f),
-    sunLux = 94_000f,
-    skyLux = 18_500f,
-    haze = colorOf(0.84f, 0.85f, 0.90f),
-    hazeDensity = 0.0028f,
+    sunDirection = Direction(-0.61f, -0.54f, 0.58f),
+    sunColor = colorOf(1f, 0.90f, 0.74f),
+    sunLux = 90_000f,
+    skyLux = 21_000f,
+    haze = colorOf(0.84f, 0.86f, 0.92f),
+    hazeDensity = 0.0014f,
     hazeHeightFalloff = 0.024f,
-    inScatteringSize = 0.14f,
-    inScatteringStart = 20f,
-    bounceTint = colorOf(0.95f, 0.42f, 0.16f),
-    skyZenith = colorOf(0.24f, 0.54f, 0.86f),
-    cliffBounce = colorOf(0.84f, 0.36f, 0.16f),
+    inScatteringSize = -1f,
+    inScatteringStart = 0f,
+    bounceTint = colorOf(0.95f, 0.38f, 0.14f),
+    skyZenith = colorOf(0.22f, 0.56f, 0.90f),
+    cliffBounce = colorOf(0.82f, 0.32f, 0.14f),
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(0.55f, -0.22f, 0.80f),
-    sunColor = colorOf(1.0f, 0.54f, 0.30f),
-    sunLux = 20_000f,
-    skyLux = 14_000f,
+    sunDirection = Direction(0.55f, -0.35f, 0.76f),
+    sunColor = colorOf(1.0f, 0.55f, 0.34f),
+    sunLux = 15_000f,
+    skyLux = 16_000f,
     haze = colorOf(0.24f, 0.13f, 0.22f),
-    hazeDensity = 0.0040f,
+    hazeDensity = 0.0028f,
     hazeHeightFalloff = 0.020f,
-    inScatteringSize = 0.18f,
-    inScatteringStart = 18f,
-    bounceTint = colorOf(0.52f, 0.20f, 0.18f),
-    skyZenith = colorOf(0.18f, 0.18f, 0.34f),
-    cliffBounce = colorOf(0.32f, 0.13f, 0.12f),
+    inScatteringSize = -1f,
+    inScatteringStart = 0f,
+    bounceTint = colorOf(0.50f, 0.18f, 0.16f),
+    skyZenith = colorOf(0.16f, 0.18f, 0.36f),
+    cliffBounce = colorOf(0.28f, 0.12f, 0.10f),
 )
 
 private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
@@ -578,10 +559,10 @@ private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
         fog.color[0] = look.haze.r
         fog.color[1] = look.haze.g
         fog.color[2] = look.haze.b
-        fog.distance = if (dark) 24f else 26f
+        fog.distance = if (dark) 28f else 36f
         fog.density = look.hazeDensity
         fog.heightFalloff = look.hazeHeightFalloff
-        fog.maximumOpacity = if (dark) 0.40f else 0.34f
+        fog.maximumOpacity = if (dark) 0.32f else 0.22f
         fog.cutOffDistance = 240f
         fog.fogColorFromIbl = false
         fog.inScatteringStart = look.inScatteringStart
@@ -737,14 +718,14 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 2.65f else 0f
+        val headlightStrength = if (dark) 3.40f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
             val droneForward = frame.drone.forward
             val droneUp = cross(frame.drone.right, droneForward)
             val headPos = frame.drone.position + droneForward * 0.18f
-            val headDir = normalize(droneForward - droneUp * 0.14f)
+            val headDir = normalize(droneForward - droneUp * 0.20f)
             rock.setParameter("headlightPos", headPos.x, headPos.y, headPos.z)
             rock.setParameter("headlightDir", headDir.x, headDir.y, headDir.z)
             water.setParameter("headlightPos", headPos.x, headPos.y, headPos.z)
