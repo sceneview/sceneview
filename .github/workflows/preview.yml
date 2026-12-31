@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: measure-a05s-489-sans-6331
+  group: measure-a05s-489-scan-fix
   cancel-in-progress: true
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build & slim Debug APK (arm64 + emu, sans #6331)
+    name: Build & slim Debug APK (arm64 + emu, scan fix #6344)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
