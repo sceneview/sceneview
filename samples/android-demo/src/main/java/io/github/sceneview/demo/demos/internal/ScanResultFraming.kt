@@ -17,9 +17,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Where the scan result looks from (Scan redesign, PR 1): the model's own box, turned square to
- * its walls, so a room stands straight on the screen; seen from outside, at a three-quarter on its
- * front; an object on its own box, never widened to a room's size. The view never moves by itself.
+ * Where the scan result looks from: the model's own box, turned square to its walls, so a room
+ * stands straight on the screen; seen from outside, at a three-quarter on its front; an object on
+ * its own box, never widened to a room's size.
  *
  * The box is read in a frame turned [yawDegrees] about Y — [RoomMeasure]'s convention, from +X
  * towards +Z — where `a` runs along the walls and `b` across them: [local] is
@@ -61,31 +61,6 @@ class ScanResultFrame(
         ),
     )
 
-    /**
-     * The pose that shows the box from [azimuthDegrees] of the world — the heading a camera
-     * already has — at [elevationDegrees], whole in the [insets] of a view of [aspect] through
-     * [verticalFovDegrees]. What a result learns once it is shown (an object's box, a card that
-     * narrows the zone) moves its framing, never the side it is seen from: [pose] on a frame whose
-     * widest side had changed framed the box for a view the camera, which keeps its heading, did
-     * not have, and the room stood off to one side of the screen (Pixel 4a, 2026-11-15).
-     */
-    fun poseFrom(
-        azimuthDegrees: Float,
-        elevationDegrees: Float,
-        verticalFovDegrees: Double,
-        aspect: Float,
-        insets: FramingInsets,
-    ): OrbitPose = toWorld(
-        ArDebugFraming.fit(
-            bounds = local,
-            azimuthDegrees = azimuthDegrees + yawDegrees,
-            elevationDegrees = elevationDegrees,
-            verticalFovDegrees = verticalFovDegrees,
-            aspect = aspect,
-            insets = insets,
-        ),
-    ).copy(azimuthDegrees = azimuthDegrees)
-
     /** [pose], read in the turned frame, in the world: the same picture. */
     fun toWorld(pose: OrbitPose): OrbitPose {
         val (x, z) = world(pose.target.x, pose.target.z)
@@ -94,31 +69,6 @@ class ScanResultFrame(
             azimuthDegrees = normalized(pose.azimuthDegrees - yawDegrees),
         )
     }
-
-    /** The world box holding the turned one: where the gestures keep the pivot, and the eye out of. */
-    val worldBounds: FloatArray by lazy {
-        val out = floatArrayOf(Float.MAX_VALUE, local[1], Float.MAX_VALUE, -Float.MAX_VALUE, local[4], -Float.MAX_VALUE)
-        for (corner in 0 until CORNERS) {
-            val (x, z) = world(local[if (corner and 1 == 0) 0 else 3], local[if (corner and 2 == 0) 2 else 5])
-            out[0] = min(out[0], x)
-            out[2] = min(out[2], z)
-            out[3] = max(out[3], x)
-            out[5] = max(out[5], z)
-        }
-        out
-    }
-
-    /**
-     * What the gestures may do once [homes] are the views offered: the pivot in the box, the eye
-     * outside it and above its floor — never inside the room — and a pinch out to
-     * [ArDebugFraming.MAX_ZOOM_OUT] past the furthest of them. Never widened to a room's size.
-     */
-    fun limits(vararg homes: OrbitPose): OrbitLimits = OrbitLimits(
-        maxDistance = ((homes.maxOfOrNull { it.distance } ?: 1f) * ArDebugFraming.MAX_ZOOM_OUT)
-            .coerceIn(ArDebugFraming.MIN_DISTANCE, ArDebugFraming.MAX_DISTANCE),
-        bounds = worldBounds,
-        floorY = local[1],
-    )
 
     /**
      * The same frame with its box no higher than [heightM] over its floor: a room cut for the
@@ -131,7 +81,7 @@ class ScanResultFrame(
 
     /**
      * This frame with [marginM] metres more floor on every side: room for the dimensions written
-     * outside its walls, so none is cut by the screen's edge (2026-11-13).
+     * outside its walls, so none is cut by the screen's edge.
      */
     fun padded(marginM: Float): ScanResultFrame = ScanResultFrame(
         yawDegrees,
@@ -144,27 +94,6 @@ class ScanResultFrame(
         frontDegrees,
         turn,
     )
-
-    /**
-     * This frame opened on the side a room shows largest from, square on, at [elevationDegrees]
-     * in the [insets] of a view of [aspect]: its own [frontDegrees], unless a side beside it
-     * stands the camera under [SIDE_GAIN] of the distance — a long room seen down its length is
-     * a sliver across a tall screen, the same room seen along it fills the screen's width.
-     */
-    fun widestSide(
-        elevationDegrees: Float,
-        verticalFovDegrees: Double,
-        aspect: Float,
-        insets: FramingInsets,
-    ): ScanResultFrame {
-        fun distance(side: Float) =
-            ArDebugFraming.fit(local, side, elevationDegrees, verticalFovDegrees, aspect, insets).distance
-        val own = distance(frontDegrees)
-        val (side, best) = listOf(frontDegrees + QUARTER, frontDegrees + 3 * QUARTER)
-            .map { normalized(it) to distance(it) }
-            .minBy { it.second }
-        return if (best < own * SIDE_GAIN) ScanResultFrame(yawDegrees, local, side, turn) else this
-    }
 
     /** The box's middle on the floor plan, in the world: `x` to `z`. */
     val worldCentre: Pair<Float, Float> get() = world((local[0] + local[3]) / 2f, (local[2] + local[5]) / 2f)
@@ -182,13 +111,8 @@ class ScanResultFrame(
 
         private fun normalized(degrees: Float): Float = ((degrees % FULL_TURN) + FULL_TURN) % FULL_TURN
 
-        /** How much closer a side beside the front must bring the camera to open on instead. */
-        const val SIDE_GAIN = 0.85f
-
         private const val BOX = 6
-        private const val CORNERS = 4
         private const val FULL_TURN = 360f
-        private const val QUARTER = 90f
     }
 }
 
@@ -197,17 +121,8 @@ object ScanResultFraming {
     /** An object's three-quarter: low, as a product is shot, its top still seen. */
     const val OBJECT_ELEVATION = 28f
 
-    /** A room's: from outside and above its near walls, cut low, down onto its floor and its depth. */
-    const val ROOM_ELEVATION = 38f
-
     /** How far off the front the view opens: [ArDebugFraming.FRONT_OFFSET_DEGREES], a three-quarter. */
     const val THREE_QUARTER = ArDebugFraming.FRONT_OFFSET_DEGREES
-
-    /**
-     * The pitches a drag turns the result between: never level with the floor, where a scan's
-     * open walls show, nor past the plan's look down.
-     */
-    val PITCHES: ClosedFloatingPointRange<Float> = MIN_PITCH..ArDebugFraming.MAP_ELEVATION
 
     /** The vertices read at most: a room's mesh has millions; its box and its walls need far fewer. */
     const val MAX_SAMPLES = 120_000
@@ -217,15 +132,6 @@ object ScanResultFraming {
      * it says which way the walls run. Floors, ceilings and table tops say nothing of it.
      */
     const val WALL_NORMAL_Y = 0.5f
-
-    /** The elevation the result opens at for [scope]. */
-    fun elevation(scope: ScanScope?): Float = if (scope?.closeUp == true) OBJECT_ELEVATION else ROOM_ELEVATION
-
-    /**
-     * How far off the front the result opens for [scope]: an object at a three-quarter, as a
-     * product is shot; a room square on its walls, standing straight on the screen.
-     */
-    fun offset(scope: ScanScope?): Float = if (scope?.closeUp == true) THREE_QUARTER else 0f
 
     /**
      * The weakest agreement of the walls' normals on one way — the folded mean's length over
@@ -241,13 +147,13 @@ object ScanResultFraming {
     /**
      * The frame of [cloud], a scan's surfels, read as a model's is: what the result opens on while
      * its model is still built, so the model then takes its place in the same frame. From at most
-     * [maxSamples] of them, evenly spread; `null` without normals or without a surfel.
+     * [MAX_SAMPLES] of them, evenly spread; `null` without normals or without a surfel.
      */
-    fun of(cloud: DenseCloud, maxSamples: Int = MAX_SAMPLES): ScanResultFrame? {
+    fun of(cloud: DenseCloud): ScanResultFrame? {
         val from = cloud.normals ?: return null
         val n = cloud.count
         if (n == 0) return null
-        val step = (n + maxSamples - 1) / maxSamples.coerceAtLeast(1)
+        val step = (n + MAX_SAMPLES - 1) / MAX_SAMPLES
         val count = (n + step - 1) / step
         val positions = FloatArray(count * 3)
         val normals = FloatArray(count * 3)
@@ -258,21 +164,20 @@ object ScanResultFraming {
                 normals[i * 3 + k] = from[v * 3 + k]
             }
         }
-        // Trimmed like every other framing: a stray far patch must not shrink the room to a
-        // speck in the middle of the screen (2026-11-13, Pixel 4a).
+        // Trimmed like every other framing: a stray far patch must not shrink the room to a speck.
         return of(positions, normals)
     }
 
     /**
      * The frame of the vertices [positions] (flat xyz) with their [normals]: turned square to the
-     * walls ([yawDegrees]), its box from the [tail] quantile to 1 - [tail] on each turned axis
-     * ([RerunResultView.FRAMING_TAIL]: pieces seen through a window do not shrink the room), its
-     * front the side most of the walls face ([front]). `null` without a vertex.
+     * walls ([wallsYawDegrees]), its box cut of [RerunResultView.FRAMING_TAIL] of them at each end
+     * of each turned axis (pieces seen through a window do not shrink the room), its front the
+     * side most of the walls face ([front]). `null` without a vertex.
      */
-    fun of(positions: FloatArray, normals: FloatArray, tail: Float = RerunResultView.FRAMING_TAIL): ScanResultFrame? {
+    fun of(positions: FloatArray, normals: FloatArray): ScanResultFrame? {
         val n = min(positions.size, normals.size) / 3
         if (n == 0) return null
-        val yaw = if (wallCoherence(normals) >= MIN_WALL_COHERENCE) yawDegrees(normals) else footprintYawDegrees(positions)
+        val yaw = wallsYawDegrees(normals) ?: footprintYawDegrees(positions)
         val radians = Math.toRadians(yaw.toDouble())
         val c = cos(radians).toFloat()
         val s = sin(radians).toFloat()
@@ -289,6 +194,7 @@ object ScanResultFraming {
         val local = FloatArray(6)
         for ((axis, values) in listOf(a, y, b).withIndex()) {
             values.sort()
+            val tail = RerunResultView.FRAMING_TAIL
             local[axis] = values[((n - 1) * tail).toInt()]
             local[axis + 3] = values[((n - 1) * (1f - tail) + 0.5f).toInt().coerceAtMost(n - 1)]
         }
@@ -299,28 +205,10 @@ object ScanResultFraming {
     /**
      * Which way the walls run, degrees in (-45, 45]: the horizontal normals' angles folded four
      * times — a wall and the one across, a wall and the one beside it, all say the same — and
-     * averaged, each weighted by how horizontal it is. 0 when nothing stands up.
+     * averaged, each weighted by how horizontal it is. `null` when they agree on no way
+     * ([MIN_WALL_COHERENCE]) or nothing stands up.
      */
-    fun yawDegrees(normals: FloatArray): Float {
-        var sin4 = 0.0
-        var cos4 = 0.0
-        for (v in 0 until normals.size / 3) {
-            val nx = normals[v * 3]
-            val ny = normals[v * 3 + 1]
-            val nz = normals[v * 3 + 2]
-            if (abs(ny) > WALL_NORMAL_Y) continue
-            val weight = (nx * nx + nz * nz).toDouble()
-            if (weight < MIN_WEIGHT) continue
-            val angle = FOLD * atan2(nz.toDouble(), nx.toDouble())
-            sin4 += weight * sin(angle)
-            cos4 += weight * cos(angle)
-        }
-        if (sin4 * sin4 + cos4 * cos4 < MIN_WEIGHT) return 0f
-        return Math.toDegrees(atan2(sin4, cos4) / FOLD).toFloat()
-    }
-
-    /** How much the walls' normals agree on one way ([MIN_WALL_COHERENCE]): 0 with nothing standing. */
-    fun wallCoherence(normals: FloatArray): Float {
+    fun wallsYawDegrees(normals: FloatArray): Float? {
         var sin4 = 0.0
         var cos4 = 0.0
         var total = 0.0
@@ -335,12 +223,18 @@ object ScanResultFraming {
             cos4 += weight * cos(angle)
             total += weight
         }
-        return if (total < MIN_WEIGHT) 0f else (sqrt(sin4 * sin4 + cos4 * cos4) / total).toFloat()
+        val length2 = sin4 * sin4 + cos4 * cos4
+        val coherence = if (total < MIN_WEIGHT) 0f else (sqrt(length2) / total).toFloat()
+        return when {
+            coherence >= MIN_WALL_COHERENCE ->
+                if (length2 < MIN_WEIGHT) 0f else Math.toDegrees(atan2(sin4, cos4) / FOLD).toFloat()
+            else -> null // A normal that is not a number lands here too: the footprint says it.
+        }
     }
 
     /**
      * The way the footprint of [positions] runs, degrees in (-45, 45]: its long axis on the floor
-     * plan (the principal axis of x and z), folded a quarter turn as [yawDegrees] is. 0 for a
+     * plan (the principal axis of x and z), folded a quarter turn as [wallsYawDegrees] is. 0 for a
      * footprint no longer one way than the other ([MIN_ELONGATION]).
      */
     fun footprintYawDegrees(positions: FloatArray): Float {
@@ -407,8 +301,7 @@ object ScanResultFraming {
      * wrote, evenly spread through it; `null` for any other file. Read in place: the colours and
      * the triangles, most of a model's bytes, are never copied.
      */
-    @Suppress("ReturnCount")
-    fun sample(glb: ByteArray, maxSamples: Int = MAX_SAMPLES): Pair<FloatArray, FloatArray>? = runCatching {
+    private fun sample(glb: ByteArray, maxSamples: Int): Pair<FloatArray, FloatArray>? = runCatching {
         val buffer = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN)
         if (glb.size < HEADER + CHUNK_HEADER || buffer.getInt(0) != GLB_MAGIC) return null
         val jsonLength = buffer.getInt(HEADER)
@@ -439,7 +332,6 @@ object ScanResultFraming {
 
     private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private const val MIN_PITCH = 15f
     private const val FOLD = 4.0
     private const val SIDES = 4
     private const val QUARTER = 90f

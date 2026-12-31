@@ -13,14 +13,14 @@ object DebugOverlayFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(
         id = "debug-overlay",
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/DebugOverlayDemo.kt",
+        recipe = "debug-overlay",
         titleRes = R.string.demo_debug_overlay_title,
         subtitleRes = R.string.demo_debug_overlay_subtitle,
         category = DemoCategory.DEV_TOOLS,
         icon = Icons.Filled.Speed,
-        order = 37,
+        order = 38,
         addedIn = "4.0.1",
-        // #4479: the stress test runs its whole ramp, to 1,000 spheres.
-        updatedIn = "4.56.0",
+        updatedIn = "4.85.0",
         tags = setOf("debug", "fps", "stats", "performance", "overlay"),
     )
 

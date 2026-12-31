@@ -76,6 +76,7 @@ jetpackXrCompose = "1.0.0-rc02"
 # and later; replace it in the change that handles this.
 # Session #800 / #961 track future Filament bumps with the same paired-update
 # guarantee.
+# For HotspotLayer, verify FrameSkipper still keeps two fences and hasGpuFallenBehind() polls N-1 after endFrame(N).
 filament = "1.77.3"
 # The WEB Filament runtime — MUST track the npm `filament` pin in
 # sceneview-web/build.gradle.kts (`npm("filament", ...)`) exactly. The Kotlin/JS

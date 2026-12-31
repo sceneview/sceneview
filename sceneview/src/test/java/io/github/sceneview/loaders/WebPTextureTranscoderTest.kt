@@ -169,10 +169,7 @@ class WebPTextureTranscoderTest {
             """.trimIndent()
         )
         var reported = -1
-        val result = WebPTextureTranscoder.transcode(
-            glb(json, webPBytes),
-            fakeTranscoder
-        ) { reported = it }
+        val result = transcode(glb(json, webPBytes)) { reported = it }
 
         // The first image's view runs past the BIN chunk, so it cannot be read; the second can.
         assertEquals(1, reported)
@@ -196,7 +193,7 @@ class WebPTextureTranscoderTest {
         )
         var reported = -1
         val source = glb(json, ByteArray(0))
-        val result = WebPTextureTranscoder.transcode(source, failingTranscoder) { reported = it }
+        val result = transcode(source, failingTranscoder) { reported = it }
 
         assertSame(source, result)
         assertEquals(1, reported)
@@ -214,7 +211,7 @@ class WebPTextureTranscoderTest {
         """.trimIndent()
         var reported = -1
 
-        val result = WebPTextureTranscoder.transcode(ByteBuffer.wrap(json.toByteArray()), fakeTranscoder) {
+        val result = transcode(ByteBuffer.wrap(json.toByteArray())) {
             reported = it
         }
 
@@ -302,7 +299,7 @@ class WebPTextureTranscoderTest {
      * A hostile asset's *count* is bounded, not just each image's size: a few KB of JSON can
      * declare thousands of images all pointing at one tiny WebP that inflates to 8192², and the
      * decodes run one after another on the calling thread. Everything past the budget must be
-     * reported through the same [WebPTextureTranscoder.transcode] `onUnsupported` path as an
+     * reported through the same [WebPTextureTranscoder.transcodeModel] `onUnsupported` path as an
      * undecodable image, never dropped in silence.
      *
      * 256 is the documented `MAX_TRANSCODED_IMAGES`, written out here rather than read from the
@@ -332,7 +329,7 @@ class WebPTextureTranscoderTest {
         )
 
         var reported = -1
-        val result = WebPTextureTranscoder.transcode(glb(json, webPBytes), fakeTranscoder) {
+        val result = transcode(glb(json, webPBytes)) {
             reported = it
         }
 
@@ -494,8 +491,11 @@ class WebPTextureTranscoderTest {
         assertEquals("image/webp", images.getJSONObject(budget + 1).getString("mimeType"))
     }
 
-    private fun transcode(buffer: ByteBuffer) =
-        WebPTextureTranscoder.transcode(buffer, fakeTranscoder) {}
+    private fun transcode(
+        buffer: ByteBuffer,
+        transcoder: WebPTextureTranscoder.ImageTranscoder = fakeTranscoder,
+        onUnsupported: (Int) -> Unit = {},
+    ) = WebPTextureTranscoder.transcodeModel(buffer, transcoder, onUnsupported).buffer
 
     private fun glb(json: JSONObject, bin: ByteArray): ByteBuffer {
         val jsonBytes = json.toString().toByteArray()

@@ -24,6 +24,10 @@ internal data class ObjectLabelTrack<T>(
     val missedPasses: Int,
 )
 
+private const val EXPIRY_PASSES = 3
+private const val FALLBACK_DISTANCE_PX = 160f
+private const val MAX_TRACKS = 6
+
 /**
  * Associates ML Kit tracking IDs (or nearest same-label fallbacks) and owns payload disposal.
  *
@@ -31,27 +35,16 @@ internal data class ObjectLabelTrack<T>(
  * (nothing is disposed), returning a different one replaces and disposes the previous payload,
  * and returning `null` means the object could not be placed on this pass.
  *
- * A payload is retained briefly to absorb flicker, then disposed after [expiryPasses]
+ * A payload is retained briefly to absorb flicker, then disposed after [EXPIRY_PASSES]
  * consecutive passes that did not confirm it — the object was not detected, or it was detected
  * but `createPayload` returned `null`. The second case matters: an object moved to where no
  * surface is known must not leave its label behind at the old place for as long as it stays
  * in view. Such a track survives without a payload and gets one on the next pass that can
  * place it.
  */
-internal class ObjectLabelTracker<T>(
-    private val expiryPasses: Int = 3,
-    private val fallbackDistancePx: Float = 160f,
-    private val maxTracks: Int = 6,
-    private val dispose: (T) -> Unit,
-) {
+internal class ObjectLabelTracker<T>(private val dispose: (T) -> Unit) {
     private val tracks = linkedMapOf<String, ObjectLabelTrack<T>>()
     private var nextFallbackId = 0L
-
-    init {
-        require(expiryPasses > 0)
-        require(fallbackDistancePx >= 0f)
-        require(maxTracks > 0)
-    }
 
     fun reconcile(
         observations: List<ObjectLabelObservation>,
@@ -65,47 +58,27 @@ internal class ObjectLabelTracker<T>(
             if (!usedKeys.add(key)) return@forEach
 
             val previous = tracks[key]
-            val previousPayload = previous?.payload
-            val replacement = createPayload(observation, previousPayload)
-            if (replacement != null && previousPayload != null && replacement !== previousPayload) {
-                dispose(previousPayload)
-            }
+            val old = previous?.payload
+            val placed = createPayload(observation, old)
             // A pass that could not place the object does not confirm where its payload is:
             // it counts toward expiry like a pass that did not see the object at all.
-            val unconfirmed = previousPayload.takeIf { replacement == null }
-            val missed = if (unconfirmed != null) (previous?.missedPasses ?: 0) + 1 else 0
-            val expired = unconfirmed != null && missed >= expiryPasses
-            if (unconfirmed != null && expired) dispose(unconfirmed)
-            tracks[key] = ObjectLabelTrack(
-                key = key,
-                observation = observation,
-                payload = if (expired) null else replacement ?: previousPayload,
-                missedPasses = if (expired) 0 else missed,
-            )
+            val missed = if (previous != null && old != null && placed == null) previous.missedPasses + 1 else 0
+            val payload = placed ?: old.takeIf { missed < EXPIRY_PASSES }
+            if (old != null && payload !== old) dispose(old)
+            tracks[key] = ObjectLabelTrack(key, observation, payload, missedPasses = if (payload == null) 0 else missed)
         }
 
-        tracks.keys.toList().forEach { key ->
-            if (key !in usedKeys) {
-                val previous = tracks.getValue(key)
-                val missed = previous.missedPasses + 1
-                if (missed >= expiryPasses) {
-                    tracks.remove(key)?.payload?.let(dispose)
-                } else {
-                    tracks[key] = previous.copy(missedPasses = missed)
-                }
-            }
+        for (key in tracks.keys - usedKeys) {
+            val track = tracks.getValue(key)
+            val missed = track.missedPasses + 1
+            if (missed < EXPIRY_PASSES) tracks[key] = track.copy(missedPasses = missed) else drop(key)
         }
-
-        while (tracks.size > maxTracks) {
-            val oldestKey = tracks.keys.first()
-            tracks.remove(oldestKey)?.payload?.let(dispose)
-        }
+        while (tracks.size > MAX_TRACKS) drop(tracks.keys.first())
         return tracks.values.toList()
     }
 
-    fun clear() {
-        tracks.values.forEach { it.payload?.let(dispose) }
-        tracks.clear()
+    private fun drop(key: String) {
+        tracks.remove(key)?.payload?.let(dispose)
     }
 
     /**
@@ -131,7 +104,7 @@ internal class ObjectLabelTracker<T>(
                 track.observation.centerY - observation.centerY,
             )
         }
-        .filter { (_, distance) -> distance <= fallbackDistancePx }
+        .filter { (_, distance) -> distance <= FALLBACK_DISTANCE_PX }
         .minByOrNull { (_, distance) -> distance }
         ?.first
 }

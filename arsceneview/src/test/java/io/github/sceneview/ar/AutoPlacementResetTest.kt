@@ -151,4 +151,70 @@ class AutoPlacementResetTest {
         assertFalse(state.hasPlacement)
         assertFalse(state.wantsSurface)
     }
+
+    // A camera failure (#6074) and a state kept above the scene (#6108), together.
+
+    private val tracked = FrameInput(16L, tracking = true, surfaceAvailable = true)
+
+    @Test
+    fun `a failure on the first visit does not follow the state to the second`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.onSessionFailed()
+        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
+        state.dismiss()
+
+        state.reopen()
+        state.requestPlacement()
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        state.onSessionCreated()
+
+        assertEquals(FrameEffect.PLACE, state.onFrame(tracked))
+        assertEquals(PlacementPhase.PLACED, state.phase)
+    }
+
+    @Test
+    fun `the start-up deadline runs again on the second visit, and a late frame ends it`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.onFrame(tracked)
+        state.dismiss()
+
+        state.reopen()
+        state.requestPlacement()
+        state.cameraFailed()
+        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
+
+        assertEquals(FrameEffect.PLACE, state.onFrame(tracked))
+        assertTrue(state.hasCameraFrame)
+    }
+
+    @Test
+    fun `what the previous session reports after the scene left is gone when it comes back`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.dismiss()
+        assertEquals(FrameEffect.NONE, state.onFrame(tracked))
+        assertFalse(state.hasCameraFrame)
+        state.onSessionFailed()
+
+        state.reopen()
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        state.requestPlacement()
+        assertEquals(FrameEffect.PLACE, state.onFrame(tracked))
+    }
+
+    @Test
+    fun `a failure reported while a model stands does not place it again`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.onFrame(tracked)
+        // The camera was busy when the app came back, and the next try worked.
+        state.onSessionFailed()
+
+        state.onFrame(FrameInput(32L, tracking = true, surfaceAvailable = true, anchorTracking = true))
+
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        assertEquals(1, state.placementsCreated)
+    }
 }

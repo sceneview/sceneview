@@ -10,7 +10,12 @@ import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.android.TextureHelper
+import io.github.sceneview.FrameRateGate
+import io.github.sceneview.RenderInvalidator
+import io.github.sceneview.SceneRenderInvalidators
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.math.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -22,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.nio.Buffer
 import kotlin.math.floor
 import kotlin.math.ln
 
@@ -139,6 +145,28 @@ class TextNodeTextureUpdateTest {
         }
     }
 
+    @Test
+    fun `changing the displayed splat count wakes a parked scene`() {
+        val cloud = SplatCloud(1, FloatArray(3), FloatArray(3) { 1f }, floatArrayOf(0f, 0f, 0f, 1f),
+            FloatArray(3), floatArrayOf(1f))
+        val node = SplatNode(materialLoader, cloud)
+        val scene = com.google.android.filament.Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+        val gate = FrameRateGate()
+        SceneRenderInvalidators.register(scene, RenderInvalidator().also { it.attach(gate) })
+        node.attachedScene = scene
+        try {
+            gate.shouldRender(false, 1L)
+            node.splatCount = 0
+            assertEquals(true, gate.isDirty)
+            gate.shouldRender(false, 2L)
+            node.splatCount = -1
+            assertEquals(false, gate.isDirty)
+        } finally {
+            SceneRenderInvalidators.unregister(scene)
+        }
+    }
+
     /** The native side of Filament, as far as a textured quad goes. */
     object Gpu {
         class TextureBuilderState {
@@ -175,6 +203,9 @@ class TextNodeTextureUpdateTest {
         val textureBindings = HashMap<Pair<Long, String>, TextureBinding>()
         val renderableBuilders = HashMap<Long, RenderableState>()
         val renderables = HashMap<Int, RenderableState>()
+        val finish = HashMap<Pair<Long, String>, Float>()
+        val colors = HashMap<Long, Color>()
+        val vertexReleases = HashMap<Long, Runnable>()
 
         fun handle() = nextHandle++
         fun sampler() = nextSampler++
@@ -190,6 +221,9 @@ class TextNodeTextureUpdateTest {
             textureBindings.clear()
             renderableBuilders.clear()
             renderables.clear()
+            finish.clear()
+            colors.clear()
+            vertexReleases.clear()
         }
     }
 
@@ -294,12 +328,30 @@ class TextNodeTextureUpdateTest {
             @JvmStatic
             @Implementation
             fun nCreateInstance(material: Long, name: String?): Long = Gpu.handle()
+
+            @JvmStatic
+            @Implementation
+            fun nGetDefaultInstance(material: Long): Long = Gpu.handle()
         }
     }
 
     @Implements(MaterialInstance::class)
     class GpuMaterialInstances {
         companion object {
+            @JvmStatic
+            @Implementation
+            fun nSetParameter(materialInstance: Long, name: String, value: Float) {
+                Gpu.finish[materialInstance to name] = value
+            }
+
+            @JvmStatic
+            @Implementation
+            fun nSetParameter(
+                materialInstance: Long, name: String, type: Int, r: Float, g: Float, b: Float, a: Float
+            ) {
+                if (name == "color") Gpu.colors[materialInstance] = Color(r, g, b, a)
+            }
+
             @JvmStatic
             @Implementation
             fun nSetParameter(
@@ -349,6 +401,16 @@ class TextNodeTextureUpdateTest {
             @JvmStatic
             @Implementation
             fun nBuilderBuild(builder: Long, engine: Long): Long = Gpu.handle()
+
+            @JvmStatic
+            @Implementation
+            fun nSetBufferAt(
+                buffer: Long, engine: Long, index: Int, data: Buffer, remaining: Int,
+                offset: Int, count: Int, handler: Any?, released: Runnable?
+            ): Int {
+                if (index == 0 && released != null) Gpu.vertexReleases[buffer] = released
+                return 0
+            }
         }
     }
 
@@ -365,6 +427,11 @@ class TextNodeTextureUpdateTest {
     @Suppress("UnusedParameter")
     @Implements(RenderableManager::class)
     class GpuRenderables {
+        @Implementation
+        fun destroy(entity: Int) {
+            Gpu.renderables.remove(entity)
+        }
+
         companion object {
             @JvmStatic
             @Implementation

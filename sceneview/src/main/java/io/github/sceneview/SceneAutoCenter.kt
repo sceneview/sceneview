@@ -4,9 +4,12 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
+import io.github.sceneview.model.RestPoseBounds
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShadowGroundNode
+import io.github.sceneview.node.SplatNode
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -117,7 +120,8 @@ fun Iterable<Aabb>.union(): Aabb = fold(Aabb()) { acc, box -> acc.union(box) }
  * nodes a `ModelNode` exposes for its meshes — the per-renderable Filament AABB is transformed
  * into [relativeTo]-local space via the renderable's world transform and the inverse world
  * transform of [relativeTo], so the result is invariant of any rotation / scale the camera
- * manipulator applies to the scene root on each frame.
+ * manipulator applies to the scene root on each frame. A [SplatNode] given `scaleToUnits` or
+ * `centerOrigin` counts by the box of its subject; one left as its file has it does not count.
  *
  * **Threading:** reads Filament `RenderableManager` / `TransformManager` state, so it must run on
  * the main (render) thread — `SceneView`'s frame loop satisfies this.
@@ -129,15 +133,26 @@ fun computeContentBounds(node: Node, relativeTo: Node): Aabb =
     computeContentBounds(listOf(node), relativeTo.worldToLocal)
 
 /** Measure directly in world space unless auto-centering requests a local coordinate system. */
-internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = null): Aabb {
+internal fun computeContentBounds(
+    roots: List<Node>,
+    worldToLocal: Transform? = null,
+    framing: FramingPoints? = null,
+): Aabb {
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
-        if (n is RenderableNode && n !is ShadowGroundNode) {
-            val box = runCatching { n.axisAlignedBoundingBox }.getOrNull()?.toAabb()
-            if (box != null && !box.isEmpty) {
-                val world = n.worldTransform
-                acc.add(box, worldToLocal?.times(world) ?: world)
+        val box = n.countedBox()
+        if (box != null) {
+            val world = n.worldTransform
+            val transform = worldToLocal?.times(world) ?: world
+            acc.add(box, transform)
+            if (framing != null) {
+                val shape = when {
+                    n is ModelNode.RenderableNode && n.hasModelGeometry -> RestPoseBounds.shapes(n.model)?.get(box)
+                    n is SplatNode -> n.framingShape
+                    else -> null
+                }
+                framing.add(box, transform, shape)
             }
         }
         n.childNodes.forEach { visit(it) }
@@ -145,6 +160,18 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
     roots.forEach { visit(it) }
     return acc.bounds
 }
+
+/**
+ * The box this node counts by in the content of the scene, in its own coordinates. `null` when it
+ * does not count: a light, a group, a mesh still loading, a [SplatNode] left as its file has it, a
+ * ground that only shows shadows. The camera frames these boxes and the ground of a stage lies
+ * under them.
+ */
+internal fun Node.countedBox(): Aabb? = when {
+    this is RenderableNode && this !is ShadowGroundNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
+    this is SplatNode -> measuredBox
+    else -> null
+}?.toAabb()?.takeUnless { it.isEmpty }
 
 /** Transform each renderable's corners before taking extrema, boxing the scene only once. */
 internal class BoundsAccumulator {

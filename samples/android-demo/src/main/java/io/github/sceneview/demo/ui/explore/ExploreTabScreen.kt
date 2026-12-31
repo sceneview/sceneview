@@ -1189,9 +1189,6 @@ private fun CategoryChip(category: SketchfabCategory, onClick: (SketchfabCategor
     }
 }
 
-// Preserved for a future redesign — see #2237. Currently unwired from
-// ExploreBody; do not delete the definition.
-@Suppress("unused", "UnusedPrivateMember", "UnusedPrivateFunction")
 @Composable
 private fun RecentSearchesSection(
     items: List<String>,

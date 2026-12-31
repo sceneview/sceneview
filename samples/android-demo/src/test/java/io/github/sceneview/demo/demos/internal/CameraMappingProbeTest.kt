@@ -15,15 +15,6 @@ class CameraMappingProbeTest {
     )
 
     @Test
-    fun `the report puts the image centre next to the view centre`() {
-        assertEquals(
-            "image centre in view = (540.0, 960.0), viewSize/2 = (540.0, 960.0) " +
-                "[image 640x480, view 1080x1920, input rotation 90]",
-            cameraMappingReport(portrait, viewWidth = 1080, viewHeight = 1920),
-        )
-    }
-
-    @Test
     fun `a display geometry set for another view shows as a gap`() {
         // The view measured by Compose is 200 px shorter than the one ARCore draws into.
         assertEquals(

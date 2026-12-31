@@ -61,10 +61,8 @@ export default defineConfig({
      * `tests/helpers.ts` (Playwright 1.59+ `page.screencast.start/stop`), not
      * by the legacy `video: 'on'` config. The fixture brackets each test, adds
      * a chapter annotation per `loadCatalogPage(...)` / tab switch, and lands
-     * the .webm at `test-results/screencasts/<test-name>.webm` — parity with
-     * the Maestro Android / iOS device-QA legs. See `helpers.ts:test` for the
-     * extended fixture and `device-qa.sh` for how the runner collects the
-     * recordings into `$ARTIFACTS/`. Issue #1748 item 3. */
+     * the .webm at `test-results/screencasts/<test-name>.webm`. See
+     * `helpers.ts:test` for the extended fixture. Issue #1748 item 3. */
     video: 'off',
 
     /* Viewport size for consistent screenshots */

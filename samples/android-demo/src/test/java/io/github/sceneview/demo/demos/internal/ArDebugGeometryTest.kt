@@ -118,7 +118,7 @@ class ArDebugGeometryTest {
     @Test
     fun `anchors draw rings`() {
         val mesh = DebugMesh()
-        ArDebugGeometry.buildAnchors(listOf(DebugAnchor(1, DebugPose(0f, -1f, -1f), 0f)), style, mesh)
+        ArDebugGeometry.buildAnchors(listOf(DebugAnchor(1, DebugPose(0f, -1f, -1f))), style, mesh)
 
         assertFalse(mesh.isEmpty)
         assertWellFormed(mesh)
@@ -196,7 +196,7 @@ class ArDebugGeometryTest {
 
         assertEquals(1f, bounds[3], 1e-4f)
         assertNull(ArDebugGeometry.contentBounds(frame()))
-        assertNotNull(ArDebugGeometry.contentBounds(frame(anchors = listOf(DebugAnchor(1, DebugPose(2f, 0f, 0f), 0f)))))
+        assertNotNull(ArDebugGeometry.contentBounds(frame(anchors = listOf(DebugAnchor(1, DebugPose(2f, 0f, 0f))))))
     }
 
     @Test

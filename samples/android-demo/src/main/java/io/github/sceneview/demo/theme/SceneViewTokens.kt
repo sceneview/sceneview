@@ -65,7 +65,7 @@ object SceneViewTokens {
 
     /**
      * `DESIGN.md` — `stage-grid-minor` / `stage-grid-major`: the ground grid every 3D viewer of
-     * the demo shares (#4651, `ViewerGroundGrid`). Colour and alpha both: the grid is drawn over
+     * the demo shares (`ViewerGroundGrid`). Colour and alpha both: the grid is drawn over
      * the floor, never instead of it.
      */
     object ViewerGrid {
@@ -79,7 +79,6 @@ object SceneViewTokens {
     object SpatialGalleryColor {
         val stageScrimStart = Color.Transparent
         val stageScrimEnd = Color(0xE6000000)
-        val glassSurfaceLight = Color(0xB8FFFFFF)
         val glassSurfaceDark = Color(0x0DFFFFFF)
         val glassBorderLight = Color(0x14FFFFFF)
         val glassBorderDark = Color(0x14FFFFFF)
@@ -94,65 +93,41 @@ object SceneViewTokens {
      * themes, so the same values serve light and dark. There is no blur: a
      * `SurfaceView` cannot be sampled by a Compose render effect.
      *
-     * ## Why this is no longer the spec's 8 % (#3681)
+     * ## Why 14 %, and not the 8 % web and iOS use
      *
-     * 8 % white is a value borrowed from platforms that back it with a real backdrop
-     * blur, which separates the panel from the media by *structure* — the fill alone was
-     * never doing the work. Without blur it has to, and it cannot: 8 % over the
-     * `#0B0F16` stage is 1.47 → **1.20:1**, and 1.14:1 over a 60 %-scrimmed camera
-     * feed. The panel edge was a guess in both themes.
+     * 8 % white works where a real backdrop blur separates the panel from the media. Without
+     * blur the fill has to do it alone, and it cannot: 8 % over the `#0B0F16` stage is 1.20:1,
+     * and 1.14:1 over a 60 %-scrimmed camera feed. 14 % is the first fill that clears 1.25:1 on
+     * both grounds with margin — 1.47:1 and 1.35:1 — while staying obviously glass.
      *
-     * 14 % is the first fill that clears 1.25:1 on both grounds with margin — 1.47:1 and
-     * 1.35:1 — while staying obviously glass rather than a solid sheet. The web and iOS
-     * surfaces keep 8 % where they have real blur.
-     *
-     * ## And why the border became an edge (#3503)
+     * ## Why the edge is drawn outside the shape
      *
      * 1.25:1 is a *fill* bar. The line that tells you where a control begins is measured by
-     * WCAG 1.4.11 at **3:1**, and the 24 % white border never came close — not because of
-     * its opacity but because of where Compose drew it: `Modifier.border` strokes inside
-     * the bounds, on top of the panel's own 14 % white fill, which is 1.03:1. Every value
-     * we could have chosen was invisible. The replacement is [edgeRing] + [edgeHalo],
-     * painted outside the shape, on the media itself.
+     * WCAG 1.4.11 at **3:1**. `Modifier.border` strokes inside the bounds, on top of the panel's
+     * own white fill, where a white line is 1.03:1 whatever its opacity. The edge is therefore
+     * [edgeRing] + [edgeHalo], painted outside the shape, on the media itself
+     * (`Modifier.overMediaEdge(shape)`).
      */
     object Glass {
         /** `glass-surface` over media — white at 14 %. */
         val surface = Color(0x24FFFFFF)
-        /**
-         * `glass-border` — white at 24 %, 1 dp.
-         *
-         * Kept as a *width* only. The colour is gone: a hairline painted inside a glass
-         * panel is 1.03:1 against its own fill, so it never identified anything. The edge
-         * of an over-media control is [edgeRing] + [edgeHalo], applied with
-         * `Modifier.overMediaEdge(shape)`.
-         */
+        /** `glass-border` — a width only: the edge's colours are [edgeRing] and [edgeHalo]. */
         val borderWidth = 1.dp
 
         /**
          * `over-media-edge`, inner band — white at 36 %, 1 dp.
          *
-         * The boundary that says "this is a control" on an element floating over a camera
-         * frame. It is measured against WCAG 1.4.11, which asks **3:1** for the visual
-         * information needed to identify a component — not against the 1.25:1 surface bar
-         * the old `glass-border` was tuned to, which is a *fill* threshold and was never
-         * the right test for an edge.
-         *
-         * White alone cannot pass it: over a white wall (#F5F5F5) a 36 % white line is
-         * 1.4:1, and raising the opacity makes it worse, not better. The edge therefore has
-         * two bands — this one plus [edgeHalo] immediately outside it — so whichever band
-         * loses against the room, the other one wins. Applied with
-         * `Modifier.overMediaEdge(shape)`.
+         * White alone cannot reach 3:1 over a white wall (#F5F5F5): 36 % is 1.4:1, and raising
+         * the opacity makes it worse. The edge therefore has two bands — this one plus
+         * [edgeHalo] immediately outside it — so whichever band loses against the room, the
+         * other one wins.
          */
         val edgeRing = Color(0x5CFFFFFF)
 
         /**
          * `over-media-edge`, outer band — black at 75 %, 1 dp, drawn **outside** the shape.
-         *
-         * Outside is the whole point. Compose's `Modifier.border` strokes *inside* the
-         * bounds, i.e. on top of the element's own fill, where a 14 % white glass panel and
-         * a white line differ by 1.03:1 — the border was invisible by construction, on every
-         * ground, in both themes. Painted outside, the pair is read against the media:
-         * ≥ 3:1 on a white wall via the halo, ≥ 3:1 on a night scene via the ring.
+         * Read against the media, the pair is ≥ 3:1 on a white wall via the halo, and ≥ 3:1 on
+         * a night scene via the ring.
          */
         val edgeHalo = Color(0xBF000000)
 
@@ -176,7 +151,7 @@ object SceneViewTokens {
          * whatever the demo authored: the contact-shadow studio is a near-white room,
          * where white system icons disappear entirely. The scaffold therefore lays this
          * wash inside the status-bar inset alone, never past it into the scene, where it
-         * would darken the scene's own text too (#3733). 60 % black takes a white
+         * would darken the scene's own text too. 60 % black takes a white
          * background down to ~5.6:1 against white glyphs, so the icons read on the
          * brightest scene the demos ship and the strip stays unobtrusive on the darkest.
          */
@@ -185,7 +160,7 @@ object SceneViewTokens {
         /**
          * `chrome-scrim-dock` — the `glass-ground` the scaffold provides to every glass
          * control: painted under its translucent fill, inside its own outline, so the
-         * scene around the control stays clear (#3733).
+         * scene around the control stays clear.
          *
          * It is two points darker than [scrim] because a glass control's text does not
          * land on the ground directly: the dock's captions sit on the glass [surface]
@@ -201,44 +176,34 @@ object SceneViewTokens {
          * 68 %  scene 255 -> ground  82.0 -> glass 106.4  ->  white text  5.37:1   pass
          * ```
          *
-         * Computed from the tokens, not sampled: it takes a white *camera frame* to
-         * photograph, and 1.4.3's threshold is about the worst case anyway. On a black
-         * scene both values are the same 15.5:1 — the ground is doing nothing there.
-         *
-         * It is deliberately *not* applied to [scrim]: the status-bar icons land on the
-         * wash directly and already clear 4.5:1 at 60 %. One number moves, where the
-         * glass needs it.
+         * [scrim] stays at 60 %: the status-bar icons land on the wash directly and already
+         * clear 4.5:1 there.
          */
         val scrimDock = Color(0xAD000000)
 
         /**
-         * `glass-sheet`, light — `surface-container` at 88 %, with no scrim behind it (#3827).
+         * `glass-sheet`, light — `surface-container` at 88 %, with no scrim behind it.
          *
          * A settings sheet exists to be watched through: you drag a slider and look at what
-         * it did to the scene. An opaque sheet over a dimming scrim hid exactly that. There
-         * is still no blur (a `SurfaceView` cannot be sampled), so the fill alone carries
-         * legibility. Composited over the three grounds a demo can put behind it — the
-         * `#0B0F16` stage, a mid-grey scene, a white AR wall — `on-surface` never drops
-         * under 13:1 and `on-surface-variant` never under 7.4:1 (stage is the worst ground
-         * in light). 78 % already passed on contrast (5.8:1), but on the emulator a lit
-         * model read through the chips as a second, sharp image under the labels; 88 %
-         * keeps the scene as a silhouette and the controls as the only thing in focus.
+         * it did to the scene. There is no blur (a `SurfaceView` cannot be sampled), so the
+         * fill alone carries legibility. Composited over the three grounds a demo can put
+         * behind it — the `#0B0F16` stage, a mid-grey scene, a white AR wall — `on-surface`
+         * never drops under 13:1 and `on-surface-variant` never under 7.4:1. Lower values
+         * pass on contrast too, but a lit model then reads through the chips as a second,
+         * sharp image under the labels.
          */
         const val sheetAlphaLight = 0.88f
 
         /**
-         * `glass-sheet`, dark — `surface-container` at 90 %.
-         *
-         * The worst ground flips in dark: a dark sheet over a *white* scene.
-         * At 78 % `on-surface-variant` fell to 3.0:1 there; 90 % holds 4.5:1, and
-         * `on-surface` 9.5:1. Over the dark stage the extra opacity costs nothing visible —
-         * the translucency that matters is over bright content, and it is still there.
+         * `glass-sheet`, dark — `surface-container` at 90 %. The worst ground flips in dark: a
+         * dark sheet over a *white* scene, where 90 % holds `on-surface-variant` at 4.5:1 and
+         * `on-surface` at 9.5:1.
          */
         const val sheetAlphaDark = 0.90f
 
         /**
          * `sheet-peek` — the resting detent of the demo settings sheet, as a fraction of
-         * the window height (#3827). About a third: the header and the first controls are
+         * the window height. About a third: the header and the first controls are
          * in reach, and the upper two thirds — where every demo frames its hero — stay
          * visible and live. Dragging up reveals the rest; a sheet whose controls are
          * shorter than this hugs them instead.
@@ -258,151 +223,28 @@ object SceneViewTokens {
         val figure = DesignTokens.Type.figure
     }
 
-    /**
-     * Home screen colours that are NOT Material roles (design spec §2).
-     *
-     * The hero is an image card that stays dark in both themes, so its text and
-     * pill are fixed: `hero-title #FFFFFF`, `hero-subtitle rgba(255,255,255,0.80)`,
-     * `hero-pill-bg #FFFFFF`, `hero-pill-text #1A1A2E`. Filter chips follow
-     * `DESIGN.md` surfaces rather than the M3 ramp, which is why they carry
-     * explicit light/dark pairs: unselected `chip-bg` = `surface-dim`
-     * (#F1F3F5 / #161B22) with `chip-text` = `on-surface-dim` (#3D4654 / #9CA3AF);
-     * selected `chip-selected-bg` = `on-surface` (#1A1A2E / #F3F4F6) with
-     * `chip-selected-text` = `surface` (#FFFFFF / #0D1117). `header-overlay` is
-     * `surface` at 94 %.
-     */
+    /** Home screen colours that are not Material roles. */
     object HomeColor {
-        val heroTitle = Color(0xFFFFFFFF)
-        val heroSubtitle = Color(0xCCFFFFFF)
-        val heroPillBackground = Color(0xFFFFFFFF)
-        val heroPillText = Color(0xFF1A1A2E)
         /**
-         * Hero placeholder / stage field, `#0B0F16` — matches the viewer stage clear
-         * colour. This is the **light** and full-screen value; see
-         * [heroFieldEmbeddedDark] for why a stage inside a card needs its own.
-         */
-        val heroField = Color(0xFF0B0F16)
-
-        /**
-         * A stage **embedded in a card**, in dark: `surface-container`.
-         *
-         * `#0B0F16` against the `#0D1117` dark page is 1.01:1 — the stage field, and so
-         * the whole card carrying it, is the page. Painted over the card fill it also
-         * defeats whatever surface role the card was given, which is why this cannot be
-         * fixed from the colour scheme alone. A full-screen stage keeps `#0B0F16`: there
-         * is no card for it to disappear into.
-         */
-        val heroFieldEmbeddedDark = Color(0xFF232A39)
-
-        /**
-         * `hero-sky-*` — the night Compose paints behind the transparent home stage
-         * (#3948), top to bottom: what shows until the night circuit's own sky dome has
-         * landed, and on a device that shows the still. One gradient in both themes:
-         * [heroSkyTop] is the `stage-background` value, [heroSkyHorizon] is the scene's
-         * haze (its fog colour, in sRGB), so the dome lands on the colour already there.
-         */
-        val heroSkyTop = Color(0xFF0B0F16)
-        val heroSkyDusk = Color(0xFF161C2C)
-        val heroSkyHorizon = Color(0xFF3F4D65)
-        val heroSkyGround = Color(0xFF1D2230)
-
-        val chipBackgroundLight = Color(0xFFF1F3F5)
-        /**
-         * Tracks `surfaceContainerHigh`: a chip is a container and has to read as one.
-         * #161B22 was 1.09:1 against the page — in light the identical construction is
-         * 1.11:1 and reads, because at the light end that ratio is a visible step and at
-         * the dark end it is not. 1.54:1 now.
-         */
-        val chipBackgroundDark = Color(0xFF2C3546)
-        val chipTextLight = Color(0xFF3D4654)
-        /** Tracks `onSurfaceVariant`; 5.33:1 on the chip background above. */
-        val chipTextDark = Color(0xFFA4ABB7)
-        val chipSelectedBackgroundLight = Color(0xFF1A1A2E)
-        val chipSelectedBackgroundDark = Color(0xFFF3F4F6)
-        val chipSelectedTextLight = Color(0xFFFFFFFF)
-        val chipSelectedTextDark = Color(0xFF0D1117)
-
-        /**
-         * `primary-light` — the primary role at 8 % (light) / 10 % (dark), the
-         * "Subtle backgrounds" row of `DESIGN.md`. The hue itself stays the
-         * Material `primary` role so the tint follows the scheme; only the
-         * opacity is a token, because the spec sets a different one per theme.
-         */
-        const val primaryLightAlphaLight = 0.08f
-        const val primaryLightAlphaDark = 0.10f
-
-        /**
-         * `outline-subtle` — the 1 dp card + header hairline, and the home search
-         * field's unfocused border.
-         *
-         * The dark value was #1F2937: 1.29:1 against the page, which is why the search
-         * field only existed once you focused it. It now tracks `outlineVariant`
-         * (2.38:1 on the page, 1.81:1 on a card) so the hairline is a boundary rather
-         * than a texture. Light is unchanged.
+         * `outline-subtle` — the 1 dp card + header hairline, and the home search field's
+         * unfocused border. The dark value tracks `outlineVariant` (2.38:1 on the page, 1.81:1
+         * on a card), so the hairline is a boundary rather than a texture.
          */
         val outlineSubtleLight = Color(0xFFEBEDF0)
         val outlineSubtleDark = Color(0xFF46516A)
-
-        const val headerOverlayAlpha = 1f
-
-        /** `header-glass`, light: `surface` over a blurred copy of the list under the header. */
-        const val headerGlassAlphaLight = 0.72f
-
-        /** `header-glass`, dark. */
-        const val headerGlassAlphaDark = 0.78f
-
-        /**
-         * `card-glass`, light — the frosted caption of a home card: `surface-container`
-         * (white) at 80 % over a blurred copy of the card's own image, so the caption is
-         * tinted by the picture it describes instead of sitting in a white box under it. At
-         * 72 % a dark picture pulled the glass to a muddy grey; 80 % keeps it frosted white.
-         * The blur averages the image, so the worst ground is a uniformly black one: there
-         * `on-surface` holds 10.6:1 and `on-surface-variant` 5.9:1.
-         */
-        const val cardGlassAlphaLight = 0.80f
-
-        /**
-         * `card-glass`, dark — `surface-container` at 90 %, the `glass-sheet` value. Light
-         * pictures do reach dark mode (the Animation card's stage is a light grey): at 85 %
-         * its caption measured 4.4:1, under AA. At 90 % the worst ground, a uniformly white
-         * image, holds `on-surface-variant` at 4.56:1 and `on-surface` at 9.6:1.
-         */
-        const val cardGlassAlphaDark = 0.90f
     }
 
-    /** Home screen geometry (design spec §2) — `home-*` tokens. */
+    /** Home screen geometry — `home-*` tokens. */
     object Home {
         val headerHeight = 56.dp
         val markSize = 24.dp
         /** Gap between the header's leading glyph (mark or back arrow) and its title. */
         val markGap = 10.dp
-        val searchFieldHeight = 48.dp
         val contentPadding = Space.md
-        val gridGutter = 12.dp
-        /** Compact live discovery window; action labels grow outside it. */
-        val discoverySceneHeight = 192.dp
-        val heroHeight = 320.dp
-        val heroHeightExpanded = 400.dp
-        val heroPadding = 24.dp
-        val heroSubtitleMaxWidth = 260.dp
-        val heroPillHeight = 44.dp
-        val heroPillPaddingHorizontal = 18.dp
-        /**
-         * The arrow after the hero pill's label (#4622): the pill is the page's one action,
-         * and a bare word on a busy live stage read as a caption, not a button.
-         */
-        val heroPillIconSize = 18.dp
-        /** Gap between the hero pill's label and its arrow — `space-sm`. */
-        val heroPillIconGap = 8.dp
-        val heroTopGap = 8.dp
-        val chipRowTopGap = 28.dp
-        val chipRowHeight = 40.dp
         val chipGap = 8.dp
-        val chipPaddingHorizontal = 16.dp
-        val gridTopGap = 20.dp
         val gridBottomInset = 32.dp
         /**
-         * Space above a catalogue section header (#2239) — `space-lg`. Enough that the
+         * Space above a catalogue section header — `space-lg`. Enough that the
          * header reads as belonging to the group under it rather than to the one above.
          */
         val sectionHeaderTopGap = 24.dp
@@ -413,35 +255,15 @@ object SceneViewTokens {
         val cardTextPaddingHorizontal = 14.dp
         val cardTextPaddingBottom = 14.dp
         val cardOutlineWidth = 1.dp
-        val iconTileGlyph = 40.dp
-        /** Width from which the hero grows to [heroHeightExpanded]. */
-        const val expandedWidthDp = 600
-        const val heroScrimStart = 0.5f
 
-        /**
-         * How far the home stage runs past the bottom of the featured band before it
-         * fades into `surface` (#3948) — the sky ends on a gradient, not on a card edge.
-         */
-        val heroStageBleed = 48.dp
-
-        /** Where [HomeColor.heroSkyHorizon] sits in the stage, as a fraction of its height. */
-        const val heroSkyHorizon = 0.44f
-
-        /**
-         * `card-media-aspect` — a catalogue card's picture is square, not 5:4: the caption
-         * no longer sits in a box of its own under it, so the picture takes the room.
-         */
+        /** `card-media-aspect` — a catalogue card's picture is square. */
         const val cardMediaAspect = 1f
-
-        /** `card-glass-blur` — how far a card's own image is blurred under its caption. */
-        val cardGlassBlur = 28.dp
 
         /**
          * `card-glass-melt` — the band over which a card's sharp picture dissolves into its
          * frosted caption. There is no line between the two: the image turns into the glass.
          */
         val cardGlassMelt = 28.dp
-
 
         // ── Home list (`home-row-*`, `home-banner-*` in DESIGN.md) ────────────
         // Under the 3D header the Home is a list of pictures: each row is its demo's
@@ -473,22 +295,6 @@ object SceneViewTokens {
          */
         const val rowTextStartFraction = 0.44f
 
-        /**
-         * `home-row-whole-dissolve` — the same, for a row that shows its picture whole
-         * (the "What's new" row): the picture stays solid across the band a card holds its
-         * subject in and only its trailing margin dissolves, into its own edge colour.
-         */
-        const val rowWholeDissolveStart = 0.84f
-
-        /**
-         * `home-row-whole-melt` — the strip after a whole picture (`space-xl`) over which
-         * the picture's own edge colour carries on and melts into the row's tint. One
-         * ease runs from `home-row-whole-dissolve` to the end of the strip; the text
-         * starts after it. `space-2xl` breaks the row's subtitle onto a second line on a
-         * 411 dp phone.
-         */
-        val rowWholeMelt = 32.dp
-
         /** Row text insets: `space-md` at the trailing edge, 14 dp above and below. */
         val rowTextPaddingEnd = 16.dp
         val rowTextPaddingVertical = 14.dp
@@ -503,14 +309,8 @@ object SceneViewTokens {
         val badgePaddingVertical = 3.dp
         val badgeIcon = 12.dp
 
-        /** Glyph of a row that has no picture (a demo without a capture, a utility row). */
-        val rowGlyph = 40.dp
-
         /** `home-row-min-width` — from two of these across, the list goes multi-column. */
         val rowMinWidth = 340.dp
-
-        /** Gap between two groups that have no section header between them. */
-        val groupGap = 16.dp
 
         /** `home-banner-aspect` — a Featured row's picture, across the row's width. */
         const val bannerAspect = 2f
@@ -523,9 +323,6 @@ object SceneViewTokens {
 
         /** A banner caption's side insets. */
         val bannerTextPaddingHorizontal = 16.dp
-
-        /** `header-glass-blur` — backdrop blur of the sticky header over the scrolled list. */
-        val headerGlassBlur = 24.dp
     }
 
     /**
@@ -533,8 +330,8 @@ object SceneViewTokens {
      *
      * The mark is the launcher icon, so its size is a product decision, not a spacing
      * one. 80 dp: big enough to be read as identity, small enough that the dark tile
-     * does not become a hole punched in a light page — and it keeps the support card
-     * on the first screenful of a 411 x 891 dp phone, which is the point of #3565.
+     * does not become a hole punched in a light page, and that the support card stays
+     * on the first screenful of a 411 x 891 dp phone.
      */
     object About {
         /** `ic_sceneview_hero` tile — the launcher icon at identity size. */
@@ -577,8 +374,8 @@ object SceneViewTokens {
         val onScrim = Color(0xFFFFFFFF)
 
         /**
-         * `ar-camera-dim` — the veil over the live camera under 3D Scan's coloured cloud
-         * (#4628): dark enough that the cloud's own colours lead, light enough that what is
+         * `ar-camera-dim` — the veil over the live camera under 3D Scan's coloured cloud:
+         * dark enough that the cloud's own colours lead, light enough that what is
          * not scanned yet still reads on the camera behind and guides the next move. Black
          * at 55 % in both themes: the ground is the camera, not a `surface`.
          */
@@ -603,10 +400,10 @@ object SceneViewTokens {
 
         /**
          * Foreground on a control *filled* with [accentProgress] — the dark-scheme
-         * `onPrimary`, in both themes (#3726): the dock's accent disc, the Physics "Drop"
-         * button. 7.3:1 on [accentProgress]. A filled over-media control that reached for
-         * `colorScheme.primary` / `onPrimary` instead changed tint with the system theme
-         * while the chrome around it stayed fixed.
+         * `onPrimary`, in both themes: the dock's accent disc, the Physics "Drop" button.
+         * 7.3:1 on [accentProgress]. A filled over-media control takes this pair, never
+         * `colorScheme.primary` / `onPrimary`, which change tint with the system theme while
+         * the chrome around it stays fixed.
          */
         val onAccentProgress = Color(0xFF002F64)
 
@@ -614,11 +411,9 @@ object SceneViewTokens {
         val accentGuidance = Color(0xFFF59E0B)
 
         /**
-         * A step just finished and needs no more of the user's effort — `success`
-         * ([#3834](https://github.com/sceneview/sceneview/issues/3834)). Distinct from
-         * [accentProgress]: "Well mapped" is not merely further along than "Good enough",
-         * it is the state that unblocks Host, and it read as identical to every other
-         * lavender bar until this was added.
+         * A step just finished and needs no more of the user's effort — `success`. Distinct
+         * from [accentProgress]: "Well mapped" is not merely further along than "Good enough",
+         * it is the state that unblocks Host.
          */
         val accentSuccess = Color(0xFF16A34A)
 
@@ -626,15 +421,15 @@ object SceneViewTokens {
         val accentBlocked = Color(0xFFFFB4AB)
 
         /**
-         * A capture is in progress — `danger`, the camera-app convention for "recording"
-         * (#3831): the live dot of the AR Recording card and the shutter disc. The only red
+         * A capture is in progress — `danger`, the camera-app convention for "recording":
+         * the live dot of the AR Recording card and the shutter disc. The only red
          * drawn over the camera, and there it never means an error.
          */
         val accentRecord = Color(0xFFEA4335)
 
         /**
          * `ar-mesh-ground` — the ground ARCore found (Streetscape terrain, a floor plane
-         * marker) drawn **into** the camera image (#4623). A saturated azure rather than the
+         * marker) drawn **into** the camera image. A saturated azure rather than the
          * brand `primary`: #005bc1 sinks into a dim room and the dark-scheme #a4c1ff turns to
          * milk once blended over a white wall. Theme-independent, like every accent here —
          * the ground is the camera. Paired with [meshStructure], blue against orange: the one
@@ -644,19 +439,19 @@ object SceneViewTokens {
 
         /**
          * `ar-mesh-structure` — what stands on the ground (Streetscape buildings, walls), drawn
-         * into the camera image (#4623). Saturated orange, the complement of [meshGround]. Filmic
+         * into the camera image. Saturated orange, the complement of [meshGround]. Filmic
          * pushes it red over mid-grey and amber over a white wall; this hue sits in the middle.
          */
         val meshStructure = Color(0xFFFF7A1A)
 
         /**
-         * `ar-mesh-fill-alpha` — the strength of a mesh overlay's tint (#4623): strong enough
+         * `ar-mesh-fill-alpha` — the strength of a mesh overlay's tint: strong enough
          * that the colour leads on a bright wall, light enough that the room still reads.
          */
         const val MESH_FILL_ALPHA = 0.6f
 
         /**
-         * `ar-points-settled` — a feature point ARCore is confident about (#4623). Vivid cyan;
+         * `ar-points-settled` — a feature point ARCore is confident about. Vivid cyan;
          * the low end of the confidence ramp is [meshGround], the fresh end `warning`.
          */
         val pointsSettled = Color(0xFF00E5FF)
@@ -666,7 +461,7 @@ object SceneViewTokens {
 
         /**
          * `card-min-width` — narrowest a decision card may be when it moves into the corner
-         * beside the bottom chrome on a phone held sideways (#4509). Its title and each of
+         * beside the bottom chrome on a phone held sideways. Its title and each of
          * its buttons still hold on one line at this width; with less room than this the
          * card stays above the chrome instead.
          */
@@ -674,7 +469,7 @@ object SceneViewTokens {
 
         /**
          * `action-label-min-width` — the least room a card's action label is given, per unit
-         * of font scale (#4509). "Try again" breaks at its space and each word stays whole at
+         * of font scale. "Try again" breaks at its space and each word stays whole at
          * this width; with less, the label would break inside a word, so the card is not moved
          * into a corner that narrow.
          */
@@ -682,7 +477,7 @@ object SceneViewTokens {
 
         /**
          * `sdk-card-margin` — the margin the SDK's own AR cards (`ARCameraPermissionOverlay`,
-         * `ARCoreAvailabilityOverlay`) keep around themselves, on every side (#4533). Not a
+         * `ARCoreAvailabilityOverlay`) keep around themselves, on every side. Not a
          * spacing this app chooses: a measurement of the SDK card, which the app needs to
          * place that card beside its chrome. `ArOverlaySdkCardTokensTest` measures the card
          * and fails when the SDK moves away from this value.
@@ -692,7 +487,7 @@ object SceneViewTokens {
         /**
          * `sdk-card-action-insets` — everything the SDK's AR card puts on either side of its
          * action's label, both sides together: [sdkCardMargin], 20 dp of card padding and
-         * 20 dp of button padding, twice (#4533). Measured by the same test.
+         * 20 dp of button padding, twice. Measured by the same test.
          */
         val sdkCardActionInsets = 128.dp
     }
@@ -719,9 +514,9 @@ object SceneViewTokens {
     }
 
     /**
-     * `DESIGN.md` — AR Debug View: the in-app 3D view of the Rerun demo (#3950).
+     * `DESIGN.md` — AR Debug View: the in-app 3D view of the Rerun demo.
      *
-     * Two palettes, one per ground (#4080). [Dark] is drawn on [Stage.background] — the live
+     * Two palettes, one per ground. [Dark] is drawn on [Stage.background] — the live
      * camera's picture-in-picture, and the replay in dark theme. [Light] is drawn on the light
      * stage the replay takes in light theme (`surface-dim`, see [StageChrome.Light]). Every
      * colour is an existing palette value — one blue, faint to strong, for the trail, `warning` for what the
@@ -734,12 +529,12 @@ object SceneViewTokens {
     object DebugView {
         /** On the dark stage. */
         val Dark = DebugPalette(
-            // Trail, oldest → newest, one blue faint to strong (#4597): `gradient-hero-alt`'s
+            // Trail, oldest → newest, one blue faint to strong: `gradient-hero-alt`'s
             // `#0D419D` → `mark-color` body `#3D7FD9` → `primary` (dark) `#A4C1FF`.
             trailOld = Color(0xFF0D419D),
             trailMid = Color(0xFF3D7FD9),
             trailNew = Color(0xFFA4C1FF),
-            // Glows are held low (#4306): the room is the result, the tracking aids stand behind it.
+            // Glows are held low: the room is the result, the tracking aids stand behind it.
             trailHeadGlow = 2.0f,
             // The live camera frustum, and the fainter history frusta left every 60 cm.
             frustum = Color(0xFFA4C1FF),
@@ -761,7 +556,7 @@ object SceneViewTokens {
             // Anchors — `success`: something the user placed and that holds.
             anchor = Color(0xFF16A34A),
             anchorGlow = 1.6f,
-            // Floor grid (#4040): 25 cm minor, 1 m major, white at 16 % / 36 %, fading out round the room.
+            // Floor grid: 25 cm minor, 1 m major, white at 16 % / 36 %, fading out round the room.
             gridMinor = Color(0x29FFFFFF),
             gridMajor = Color(0x5CFFFFFF),
             // Origin gizmo: X `danger`, Y `success`, Z `primary` (dark value).
@@ -775,10 +570,10 @@ object SceneViewTokens {
          * one blue, `#BDD3FF` → `#3D7FD9` → `primary` (the oldest is the palest, as it is the
          * dimmest on the dark stage); the frustum and the floor planes take `primary`, the walls
          * `tertiary`; history points are `on-surface` at 55 %; the grid is `on-surface` at
-         * 18 % / 40 % (#4040).
+         * 18 % / 40 %.
          */
         val Light = DebugPalette(
-            // One blue, faint to strong (#4597): `mark-color` lid → body → `primary`.
+            // One blue, faint to strong: `mark-color` lid → body → `primary`.
             trailOld = Color(0xFFBDD3FF),
             trailMid = Color(0xFF3D7FD9),
             trailNew = Color(0xFF005BC1),
@@ -806,7 +601,7 @@ object SceneViewTokens {
         )
 
         /**
-         * A phone on its side (#4306, #4379): under [compactStageHeight] the window has no height
+         * A phone on its side: under [compactStageHeight] the window has no height
          * to give a row above or under the room. The replay's timeline bar stands in the top
          * corner, [compactCardWidth] wide, and the room keeps the middle.
          */
@@ -856,18 +651,18 @@ object SceneViewTokens {
         const val shortMillis = 200
         const val mediumMillis = 350
         const val longMillis = 700
-        /** Design spec §6 — the one fade (`tween(300, FastOutSlowIn)`). */
+        /** The one fade (`tween(300, FastOutSlowIn)`). */
         const val fadeMillis = 300
         /**
          * `motion-handover` — the loading cover giving way to the first rendered
-         * frame (#4160). Short on purpose: the scene is already there, so every
+         * frame. Short on purpose: the scene is already there, so every
          * extra millisecond of fade is the user waiting on a veil, not on work.
          */
         const val handoverMillis = 150
     }
 
     /**
-     * Demo-chrome motion (`final-spec.md` §6): one spring, one fade.
+     * Demo-chrome motion: one spring, one fade.
      *
      * The spring drives dock show/hide and press scale; the fade drives every
      * opacity change in the chrome (chrome toggle, menu, preview crossfade uses
@@ -890,7 +685,7 @@ object SceneViewTokens {
             easing = FastOutSlowInEasing,
         )
 
-        /** `motion-focus`: the camera re-framing as full screen opens or closes (#4558). */
+        /** `motion-focus`: the camera re-framing as full screen opens or closes. */
         const val focusMillis = 600
 
         fun <T> focus(): TweenSpec<T> = tween(
@@ -920,15 +715,11 @@ object SceneViewTokens {
 
     /** `DESIGN.md` — Easing curves (`ease-*`). */
     object Ease {
-        val spring = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
         val expressive = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     }
 
-    /** `DESIGN.md` — Layout constants (`container-padding`, `nav-height`). */
+    /** `DESIGN.md` — Layout constants. */
     object Layout {
-        val containerPaddingDesktop = 24.dp
-        val containerPaddingMobile = 16.dp
-        val navigationHeight = 64.dp
         /** Minimum touch target (M3 / WCAG). */
         val touchTarget = 48.dp
         /** Height of the demo dock (`HorizontalFloatingToolbar`). */
@@ -939,8 +730,7 @@ object SceneViewTokens {
          * `dock-accent` — visual diameter of the dock's filled accent disc. Its touch
          * target stays [touchTarget]. 40 dp inside the 64 dp dock leaves **12 dp on
          * every side** — the same air as the first labelled item has from the leading
-         * end (8 dp toolbar padding + the item's 4 dp inset). At 48 dp the disc sat
-         * 8 dp from the rounded end and read as touching it (#3835).
+         * end (8 dp toolbar padding + the item's 4 dp inset).
          */
         val dockAccentSize = 40.dp
         val viewerEnvironmentTile = 72.dp

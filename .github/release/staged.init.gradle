@@ -1,0 +1,8 @@
+// Makes a consumer project take io.github.sceneview from the folder $MAVEN_BUNDLE, and from
+// nowhere else: a version that is already on Maven Central cannot hide a broken build.
+beforeSettings { settings ->
+    settings.dependencyResolutionManagement.repositories.exclusiveContent {
+        forRepository { settings.dependencyResolutionManagement.repositories.maven { url = uri(System.getenv('MAVEN_BUNDLE')) } }
+        filter { includeGroup 'io.github.sceneview' }
+    }
+}

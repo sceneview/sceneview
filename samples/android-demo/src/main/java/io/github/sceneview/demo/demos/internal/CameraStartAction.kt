@@ -49,11 +49,9 @@ fun cameraStartAction(
     frameReceived: Boolean,
     restartsDone: Int,
     arBlocked: Boolean,
-    timeoutMs: Long = CAMERA_START_TIMEOUT_MS,
-    maxRestarts: Int = CAMERA_START_MAX_RESTARTS,
 ): CameraStartAction = when {
     frameReceived || arBlocked -> CameraStartAction.IDLE
-    waitedMs < timeoutMs -> CameraStartAction.WAIT
-    restartsDone < maxRestarts -> CameraStartAction.RESTART_SESSION
+    waitedMs < CAMERA_START_TIMEOUT_MS -> CameraStartAction.WAIT
+    restartsDone < CAMERA_START_MAX_RESTARTS -> CameraStartAction.RESTART_SESSION
     else -> CameraStartAction.GIVE_UP
 }

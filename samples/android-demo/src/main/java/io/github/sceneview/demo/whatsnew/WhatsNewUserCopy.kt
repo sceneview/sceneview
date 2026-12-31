@@ -38,24 +38,6 @@ internal val WHATS_NEW_USER_COPY: Map<String, String?> = mapOf(
     // v4.71.0
     "AR Measure and 3D Scan no longer read a closed AR session" to
         "AR Measure and 3D Scan start again cleanly after the camera stops",
-    // v4.70.0
-    "Spatial answer links" to "Share a spatial answer with a single link",
-    "Give Matter a midnight-blue studio backdrop, lower side lighting, closer framing and a " +
-        "warmer ivory memory foam finish with deeper wells" to
-        "Matter has a new midnight-blue studio look and a warmer memory foam",
-    "Smooth foam presses and recovery trails before the rim, brighten clear gel with internal " +
-        "highlights and stronger ripple contrast, and sweep a brushed steel reflection across " +
-        "the top during the idle orbit with a softer front bevel" to
-        "Smoother foam presses, brighter gel and a brushed steel reflection in Matter",
-    "Raw depth dots are drawn in one batch per colour band" to "The raw depth view runs more smoothly",
-    "Keep SceneView shipping" to "Donate to SceneView from Home, the menu or About",
-    "Google Play release notes are written for users" to null,
-    "Useful feedback reports" to "Bug reports and feature requests are clearer to write",
-    "AR demos no longer touch a closed camera session after a failure, preventing crashes" to
-        "AR demos no longer crash when the camera fails",
-    "Discard snackbars blocked by AR cards for ten seconds" to
-        "Old messages no longer pop up late over AR cards",
-    "Matter hint and per-frame scans" to "Matter's first hint fits large text sizes",
 )
 
 /** The headline the app shows for [headline], or `null` to leave the entry out. */

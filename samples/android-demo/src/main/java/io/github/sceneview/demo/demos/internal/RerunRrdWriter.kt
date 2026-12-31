@@ -223,7 +223,8 @@ object RerunRrdWriter {
                 Column.floats("Points3D", "radii", "Radius", listOf(floatArrayOf(POINT_RADIUS))),
             )
             if (scene.pointColors.isNotEmpty()) {
-                components += Column.colors("Points3D", listOf(scene.pointColors.map { packedColor(it.r, it.g, it.b) }))
+                val colors = scene.pointColors.map { packedColor(it.r, it.g, it.b) }
+                components += Column.colors("Points3D", listOf(colors.toIntArray()))
             }
             chunks += RerunChunk("/world/points", components)
             liveChunk(scene)?.let { chunks += it }
@@ -239,16 +240,12 @@ object RerunRrdWriter {
     private fun denseChunk(cloud: DenseCloud, voxelM: Float): RerunChunk = RerunChunk(
         "/world/dense",
         listOf(
-            Column.vectors("Points3D", "positions", "Position3D", listOf(cloud.positions.copyOf(cloud.count * 3)), 3),
+            Column.vectors("Points3D", "positions", "Position3D", listOf(cloud.positions), 3),
             Column.floats("Points3D", "radii", "Radius", listOf(floatArrayOf(voxelM / 2f))),
             Column.colors(
                 "Points3D",
-                listOf(
-                    cloud.colors.map { c ->
-                        val rgb = if (c == 0) 0xFFFFFF else c
-                        packedColor(rgb shr 16 and 0xFF, rgb shr 8 and 0xFF, rgb and 0xFF)
-                    },
-                ),
+                // `0xFFRRGGBB` to `0xRRGGBBFF`.
+                listOf(IntArray(cloud.count) { i -> if (cloud.colors[i] == 0) -1 else (cloud.colors[i] shl 8) or 0xFF }),
             ),
         ),
     )
@@ -268,7 +265,7 @@ object RerunRrdWriter {
             listOf(
                 Column.vectors("Points3D", "positions", "Position3D", observations.map { flatten(it.second) }, 3),
                 Column.floats("Points3D", "radii", "Radius", observations.map { floatArrayOf(LIVE_POINT_RADIUS) }),
-                Column.colors("Points3D", observations.map { listOf(LIVE_POINT_COLOR) }),
+                Column.colors("Points3D", observations.map { intArrayOf(LIVE_POINT_COLOR) }),
             ),
             times = observations.map { nanoseconds(it.first) },
         )
@@ -278,7 +275,7 @@ object RerunRrdWriter {
         if (plane.polygon.size < 2) return null
         val components = arrayListOf(
             Column.strips("LineStrips3D", listOf(listOf(plane.polygon + plane.polygon[0]))),
-            Column.colors("LineStrips3D", listOf(listOf(planeColor(plane.kind)))),
+            Column.colors("LineStrips3D", listOf(intArrayOf(planeColor(plane.kind)))),
         )
         val texture = plane.texture
         if (texture != null && plane.polygon.size >= 3) {
@@ -295,7 +292,7 @@ object RerunRrdWriter {
             Column.vectors("Transform3D", "translation", "Translation3D", listOf(flatten(listOf(anchor.position))), 3),
             Column.vectors("Transform3D", "quaternion", "RotationQuat", listOf(quaternion(anchor.orientation)), 4),
             Column.vectors("Boxes3D", "half_sizes", "HalfSize3D", listOf(FloatArray(3) { ANCHOR_BOX }), 3),
-            Column.colors("Boxes3D", listOf(listOf(packedColor(255, 200, 0)))),
+            Column.colors("Boxes3D", listOf(intArrayOf(packedColor(255, 200, 0)))),
             Column.strings("Boxes3D", "labels", "Text", listOf(listOf(anchor.modelName ?: "anchor ${anchor.id}"))),
         ),
     )
@@ -329,16 +326,15 @@ object RerunRrdWriter {
         }
         // The path's poses plus each photo's own pose, so the camera sits exactly where the
         // photo was taken at that instant (on a tie, the later row — the photo's — wins).
-        val poses = (path.map { Triple(it.time, 0, it) } + keyframes.map { Triple(it.time, 1, it.pose) })
-            .sortedWith(compareBy<Triple<Double, Int, RerunExportScene.CameraSample>> { it.first }.thenBy { it.second })
-        if (poses.isNotEmpty()) chunks += poseChunk(poses.map { it.first to it.third })
+        val poses = (path.map { it.time to it } + keyframes.map { it.time to it.pose }).sortedBy { it.first }
+        if (poses.isNotEmpty()) chunks += poseChunk(poses)
         if (photos.isNotEmpty()) chunks += photoChunk(photos)
         if (path.size >= 2) {
             chunks += RerunChunk(
                 "/world/camera_path",
                 listOf(
                     Column.strips("LineStrips3D", listOf(listOf(path.map { it.position }))),
-                    Column.colors("LineStrips3D", listOf(listOf(packedColor(120, 200, 255)))),
+                    Column.colors("LineStrips3D", listOf(intArrayOf(packedColor(120, 200, 255)))),
                 ),
             )
         }

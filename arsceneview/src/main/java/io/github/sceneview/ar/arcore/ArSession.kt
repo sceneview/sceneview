@@ -22,6 +22,7 @@ import io.github.sceneview.ar.OwedCamera
 import io.github.sceneview.ar.beginSessionClose
 import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
+import io.github.sceneview.ar.replay.beforeARSessionResume
 
 class ARSession(
     context: Context,
@@ -57,9 +58,14 @@ class ARSession(
         }
     }
 
+    // Camera handover can pause and resume this same session between two touch callbacks.
+    internal var tapSession: Any? = null
+        private set
+
     var isResumed = false
         set(value) {
             if (field && !value) pausedAtMillis = SystemClock.uptimeMillis()
+            if (field != value) tapSession = if (value) Any() else null
             field = value
         }
     private var pausedAtMillis = 0L
@@ -177,8 +183,6 @@ class ARSession(
             isSemanticModeSupported(mode)
         }
 
-        hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
-
         // Not `super.getConfig()`: ARCore's own calls the override below, which hides a kept depth.
         val running = Config(this)
         super.getConfig(running)
@@ -189,6 +193,8 @@ class ARSession(
 
         try {
             super.configure(config)
+            // After the call: a configuration ARCore refuses leaves these as they were.
+            hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
             keptDepth = kept
         } finally {
             // The app's own object: ARCore can refuse it, and the app try again with it.
@@ -223,6 +229,7 @@ class ARSession(
                 .onFailure { android.util.Log.w("ARCore", "Could not change the depth mode", it) }
         }
         try {
+            beforeARSessionResume(this)
             super.resume()
         } catch (exception: Exception) {
             isResumed = false

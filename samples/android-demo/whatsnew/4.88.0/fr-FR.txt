@@ -1,0 +1,4 @@
+Configurateur : touchez un point de la montre pour lire une note sur cette pièce.
+Les modèles remplissent l’écran : le studio cadre l’objet lui-même, pas le vide autour.
+Une ombre douce pose chaque modèle au sol dès sa première image.
+Les animations reprennent exactement là où vous les avez mises en pause.

@@ -134,11 +134,9 @@ fun ProceduralScene() {
 ```kotlin
 @Composable
 fun ComposeIn3D() {
-    val engine = rememberEngine()
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        ViewNode(windowManager = windowManager) {
+    // From 4.87
+    SceneView {
+        ViewNode {
             Card { Text("Hello from 3D!") }
         }
     }
@@ -148,7 +146,22 @@ fun ComposeIn3D() {
 ### Animated model with controls
 
 ```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun AnimatedModel() {
@@ -260,7 +273,7 @@ Nothing runs the validator automatically since #3244 removed the local
 harness (`pre-push-check.sh`, `quality-gate.sh`) — run it by hand before
 touching demo assets. Its could-not-run contract (no `curl` → exit 2, never
 a pass and never a "broken CDN") is self-tested by
-`.claude/scripts/test-validate-demo-assets.sh`, which `mcp-tests.yml` runs
+`.claude/scripts/test-validate-demo-assets.sh`, which `ci.yml` runs
 next to the other shell self-test.
 
 To run it manually:

@@ -6,18 +6,13 @@ import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DenseFusion
 import io.github.sceneview.demo.demos.internal.DepthBackProjection
 import io.github.sceneview.demo.demos.internal.ReconstructionBench
-import io.github.sceneview.demo.demos.internal.RerunCapturePack
 import io.github.sceneview.demo.demos.internal.RerunMarchingCubes
 import io.github.sceneview.demo.demos.internal.RerunMesh
 import io.github.sceneview.demo.demos.internal.RerunMeshGlb
 import io.github.sceneview.demo.demos.internal.RerunResultView
-import io.github.sceneview.demo.demos.internal.RerunRrdReader
-import io.github.sceneview.demo.demos.internal.RerunScanFile
 import io.github.sceneview.demo.demos.internal.RerunScanModel
-import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.demos.internal.RerunTsdf
 import io.github.sceneview.demo.demos.internal.ScreenedPoisson
-import io.github.sceneview.demo.demos.internal.SvpcCodec
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -135,19 +130,8 @@ class ReconstructionCorpusTest {
 
     /** [file]'s surfels, read as the app reads a kept scan; `null` without them or their normals. */
     private fun cloudOf(file: File): DenseCloud? {
-        val pack: RerunCapturePack = if (file.isDirectory) {
-            checkNotNull(RerunSessionStore(file.parentFile).capture(file.name)) { "incomplete session folder" }
-        } else {
-            val bytes = file.readBytes()
-            when (file.extension.lowercase()) {
-                RerunScanFile.EXTENSION -> checkNotNull(RerunScanFile.read(bytes)) { "not a scan file" }
-                else -> RerunRrdReader.recording(bytes, JvmRerunImageCodec).pack
-            }
-        }
-        val capture = checkNotNull(pack.open()) { "unreadable manifest" }
-        val dense = capture.manifest.dense ?: return null
-        val blob = capture.bytesOf(dense.path) ?: return null
-        return SvpcCodec.decode(blob)?.takeIf { it.count > 0 && it.normals != null }
+        val capture = checkNotNull(CleanModelCorpus.read(file).open()) { "unreadable manifest" }
+        return CleanModelCorpus.denseCloud(capture)?.takeIf { it.normals != null }
     }
 
     private fun skipped(name: String, why: String): JsonObject = buildJsonObject {

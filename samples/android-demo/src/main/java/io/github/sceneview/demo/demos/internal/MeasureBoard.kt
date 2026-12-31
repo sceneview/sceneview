@@ -31,6 +31,7 @@ enum class MeasurePhase {
  * One measured figure. [P] is whatever the demo anchors a point with (an ARCore anchor on
  * device, a plain position in tests): the board only orders them.
  *
+ * @property points the points placed so far, one at least.
  * @property closed the outline loops back to its first point.
  * @property ended a Distance chain the user ended with Done, open: the next point starts a new chain.
  * @property raising the walls follow the aim (wall or room still open for a height).
@@ -40,7 +41,7 @@ enum class MeasurePhase {
  */
 data class MeasureFigure<P>(
     val mode: MeasureMode,
-    val points: List<P> = emptyList(),
+    val points: List<P>,
     val closed: Boolean = false,
     val ended: Boolean = false,
     val raising: Boolean = false,
@@ -77,20 +78,16 @@ data class MeasureBoard<P>(
         get() = figures.lastOrNull()?.takeIf { !it.finished && it.mode == mode }
 
     val phase: MeasurePhase
-        get() {
-            val figure = active ?: return MeasurePhase.First
-            return when {
-                figure.raising -> MeasurePhase.Raising
-                figure.points.isEmpty() -> MeasurePhase.First
-                else -> MeasurePhase.Next
-            }
+        get() = when (active?.raising) {
+            null -> MeasurePhase.First
+            true -> MeasurePhase.Raising
+            false -> MeasurePhase.Next
         }
 
     /**
      * Whether figure [index] is drawn: only the mode on screen shows its figures, labels and
      * readout. The others stay on the board — undo, the plan and sharing still see them — but
-     * a mode switch takes them out of the camera view instead of leaving their labels piled onto
-     * the next mode's (2026 walkthrough, 03:24: a Room's "Wall 6 · 0 cm" left in Distance).
+     * out of the camera view, where their labels would pile onto the next mode's.
      */
     fun isOnScreen(index: Int): Boolean = figures.getOrNull(index)?.mode == mode
 
@@ -101,7 +98,7 @@ data class MeasureBoard<P>(
     /** Every anchored point on the board, for cleanup. */
     val allPoints: List<P> get() = figures.flatMap { it.points }
 
-    val isEmpty: Boolean get() = figures.all { it.points.isEmpty() }
+    val isEmpty: Boolean get() = figures.isEmpty()
 
     /**
      * Switches mode. A half-drawn figure of the old mode is kept on screen as it is; a door or
@@ -160,17 +157,11 @@ data class MeasureBoard<P>(
     }
 
     /**
-     * The measured figure an opening goes on: the last figure, when it is a wall with its height
-     * or a closed room with its ceiling height, and its mode is still the mode. `null` otherwise.
+     * The measured figure an opening goes on: the last figure, when it is a wall or a room with its
+     * height and its mode is still the mode. `null` otherwise.
      */
     val openingWall: MeasureFigure<P>?
-        get() = figures.lastOrNull()?.takeIf {
-            it.mode == mode && it.height != null && when (mode) {
-                MeasureMode.Wall -> it.points.size == 2
-                MeasureMode.Room -> it.closed
-                MeasureMode.Distance, MeasureMode.Object -> false
-            }
-        }
+        get() = figures.lastOrNull()?.takeIf { it.mode == mode && it.height != null }
 
     /** Marking a door or a window: on, with no corner placed yet. */
     fun startOpening(): MeasureBoard<P> = copy(markingOpening = true, openingCorner = null)

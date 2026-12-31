@@ -1,6 +1,6 @@
 /**
  * Shared UI controller for SceneView browser 3D tools:
- * /view.html, /stl-viewer/, /3mf-viewer/ and /convert/
+ * /view.html, /stl-viewer/, /3mf-viewer/, /claude-3d-builds/ and /convert/
  *
  * All parsing, inspection, rendering, and conversion run 100% locally in the
  * browser. Dropped files never leave the visitor's device: no request is made because of
@@ -12,7 +12,7 @@
   var TOOLS = window.SVModelTools;
   if (!TOOLS) return;
 
-  var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
+  var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js'];
   var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
   var ARMV_LINK_HOST = 'ar.sceneview.dev';
   var ARMV_APPSTORE_URL = 'https://apps.apple.com/app/id6790808866';
@@ -25,7 +25,7 @@
     'https://play.google.com/store/apps/details?id=' +
     ARMV_PACKAGE +
     '&referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3D' +
-    ({ '3mf': '3mf_viewer', stl: 'stl_viewer', convert: 'convert' }[mode] || 'view');
+    ({ '3mf': '3mf_viewer', stl: 'stl_viewer', convert: 'convert', 'claude-3d-builds': 'claude_3d_builds' }[mode] || 'view');
   var currentState = null;
   var currentRemoteUrl = null;
   var currentJob = null; // what is open, so the archive selector can open its neighbour
@@ -55,16 +55,16 @@
     }
   }
 
-  function loadScript(src) {
+  function loadScript(src, doc = document) {
     return new Promise(function (resolve, reject) {
-      var existing = document.querySelector('script[data-sv-src="' + src + '"]');
+      var existing = doc.querySelector('script[data-sv-src="' + src + '"]');
       if (existing && existing.dataset.loaded === '1') { resolve(); return; }
-      var el = document.createElement('script');
+      var el = doc.createElement('script');
       el.src = src;
       el.dataset.svSrc = src;
       el.onload = function () { el.dataset.loaded = '1'; resolve(); };
       el.onerror = function () { el.remove(); reject(new Error('Failed to load ' + src)); };
-      document.head.appendChild(el);
+      doc.head.appendChild(el);
     });
   }
 
@@ -90,7 +90,7 @@
   function stageClearColor() {
     var hex = getComputedStyle(document.documentElement).getPropertyValue('--vp-studio-horizon');
     var m = /#([0-9a-f]{6})/i.exec(hex || '');
-    var n = parseInt(m ? m[1] : 'f2f4f7', 16);
+    var n = parseInt(m ? m[1] : stageStudio() === 'dark' ? '222833' : 'f2f4f7', 16);
     return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1.0];
   }
 
@@ -161,7 +161,79 @@
     }, 320);
   }
 
+  // The KMP renderer and the mesh inspector use different Filament builds. Give the
+  // scan its own window so a dropped mesh can still open on the original canvas.
+  var scanFrame;
+  async function showScan(source, generation) {
+    if (isStale(generation)) return null;
+    var size = source.size ?? source.byteLength;
+    if (!size || size % 32 || size / 32 > 2 ** 24) {
+      showErrorPanel('Invalid .splat file', 'Use a scan with complete 32-byte records and at most 16,777,216 points.');
+      return null;
+    }
+    var buffer = source.arrayBuffer ? await source.arrayBuffer() : source;
+    if (isStale(generation)) return null;
+    var frame = scanFrame = document.createElement('iframe');
+    frame.title = 'Gaussian splat scan. Drag to orbit and pinch or scroll to zoom.';
+    $('vp-stage').appendChild(frame);
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.createElement('canvas');
+    canvas.id = 'scan';
+    canvas.style.cssText = 'display:block;width:100vw;height:100vh;touch-action:none';
+    doc.body.style.margin = '0';
+    doc.body.appendChild(canvas);
+    try {
+      await loadScript('/js/filament-web/filament.js', doc);
+      await loadScript('/js/sceneview-web.js', doc);
+      if (isStale(generation)) return null;
+      var scene = await win.sceneview.createViewerAutoRotate('scan', false);
+      if (isStale(generation)) { scene.dispose(); return null; }
+      var background = function () { scene.setBackgroundColor(...stageClearColor()); };
+      background();
+      var theme = new MutationObserver(background);
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      frame.release = function () { theme.disconnect(); scene.dispose(); };
+      // addSplatNode needs a path ending in .splat (the format has no header).
+      // Serve the bytes already in memory only inside this frame, without uploading
+      // the local file or downloading a signed link twice.
+      var fetch = win.fetch;
+      win.fetch = (url, options) => url === 'scan.splat'
+        ? Promise.resolve(new Response(buffer)) : fetch.call(win, url, options);
+      try { await scene.addSplatNode('scan.splat'); } finally { win.fetch = fetch; }
+      if (isStale(generation)) return null;
+      // fitToModels only sees meshes. Frame the centers in the validated records.
+      var data = new DataView(buffer);
+      var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+      for (var i = 0; i < buffer.byteLength; i += 32) {
+        for (var axis = 0; axis < 3; axis++) {
+          var p = data.getFloat32(i + 4 * axis, true);
+          min[axis] = Math.min(min[axis], p);
+          max[axis] = Math.max(max[axis], p);
+        }
+      }
+      var span = Math.max(...max.map((v, a) => v - min[a]));
+      var distance = (span || 1) * 1.8 * Math.max(1, canvas.clientHeight / canvas.clientWidth);
+      scene.setCameraTarget(...min.map((v, a) => (v + max[a]) / 2));
+      scene.setZoomLimits(distance / 100, distance * 10);
+      scene.setCameraOrbit(0, Math.PI / 2, distance);
+      setText('vt-format-pill', 'Gaussian splat');
+      setText('vt-size-pill', formatBytes(buffer.byteLength));
+      $('vt-format-pill').hidden = $('vt-size-pill').hidden = false;
+      hideLoadingVeil();
+      return 'splat';
+    } catch (err) {
+      if (!isStale(generation)) showErrorPanel('Could not open this scan', 'Check that the file is a .splat capture and WebGL2 is available.');
+      return null;
+    }
+  }
+
   function clearModelStateAndUi() {
+    if (scanFrame) {
+      scanFrame.release?.();
+      scanFrame.remove();
+      scanFrame = null;
+    }
     currentState = null;
     currentRemoteUrl = null;
     if (currentBlobUrl) {
@@ -411,7 +483,9 @@
    */
   function fileForApp(phone) {
     var id = currentState.formatId;
-    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive; // a link or a sample is not on the phone
+    // The original file on the phone cannot carry a size correction made in this tab.
+    var sameSize = currentScalePct === 100 && (currentState.unitFixed || currentSourceUnit === (currentState.defaultUnit || 'mm'));
+    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive && sameSize;
     if (id === 'glb' && phone === 'iphone' && currentState.compressed) return null;
     if (single && (/^(?:stl|obj|ply|glb)$/.test(id) || (id === '3mf' && phone === 'android'))) return 'same';
     return TOOLS.isMeasured(currentState) ? 'glb' : null;
@@ -434,18 +508,8 @@
       (since && file === 'same' && TOOLS.isMeasured(currentState) ? ' If your version does not open it, use the .glb above.' : '');
   }
 
-  function renderArmvBridge() {
-    var box = $('vt-armv-bridge');
-    if (!box) return;
-    box.hidden = false;
-
+  function setArmvStores(play, ios) {
     var phone = visitorPhone();
-    var openLinkBtn = $('vt-armv-open-url');
-    var qrBtn = $('vt-armv-qr-toggle');
-    var qrWrap = $('vt-armv-qr-wrap');
-    var play = $('vt-armv-play');
-    var ios = $('vt-armv-ios');
-
     if (play) {
       play.href = ARMV_PLAY_URL;
       play.hidden = phone === 'iphone';
@@ -455,6 +519,17 @@
       ios.hidden = phone === 'android';
       ios.className = 'btn ' + (phone === 'iphone' ? 'btn--primary' : 'btn--secondary');
     }
+  }
+
+  function renderArmvBridge() {
+    var box = $('vt-armv-bridge');
+    if (!box) return;
+    box.hidden = false;
+
+    var phone = visitorPhone();
+    var openLinkBtn = $('vt-armv-open-url');
+    var qrBtn = $('vt-armv-qr-toggle');
+    var qrWrap = $('vt-armv-qr-wrap');
     if (qrBtn) qrBtn.hidden = !!phone;
 
     var free = ' Opening files, viewing and AR are free, without an account.';
@@ -749,6 +824,11 @@
     try {
       if (job.load) job.input = await job.load();
       if (isStale(generation)) return;
+      if (mode === 'view' && job.input.files.length === 1 && /\.splat$/i.test(job.name)) {
+        setText('vp-name', job.name.slice(0, -6));
+        var file = job.input.files[0];
+        return await showScan(file.buffer || file, generation);
+      }
       res = await TOOLS.openModel(Object.assign({}, job.input, { selectedEntry: selectedEntry, selectedPart: selectedPart })).promise;
       if (isStale(generation)) return;
       adoptResult(job, res, selectedPart);
@@ -776,6 +856,7 @@
       return openJob({ input: { files: [{ name: name, buffer: TOOLS.createSampleBracketStl() }] }, name: name, source: 'sample' });
     }
     var path = {
+      'desk-tray-3mf': '/claude-3d-builds/desk-tray.3mf',
       'project-3mf': '/models/sample-planter-project.3mf',
       'icosahedron-3mf': '/models/printed-icosahedron.3mf',
     }[sampleId] || '/models/platforms/desktop_3d_printer.glb';
@@ -816,6 +897,7 @@
    */
   async function openDownloaded(opts) {
     var generation = opts.generation;
+    if (/\.splat$/i.test(opts.fileName)) return showScan(opts.buffer, generation);
     var job = {
       input: { files: [{ name: opts.fileName, buffer: opts.buffer }] },
       name: opts.displayName,
@@ -1079,6 +1161,7 @@
           return;
         }
         beginOpen(); // whatever is still loading must not come back
+        clearModelStateAndUi();
         if ($('vp-viewer')) $('vp-viewer').hidden = true;
         if ($('vp-empty')) $('vp-empty').hidden = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1094,6 +1177,8 @@
       });
     }
 
+    setArmvStores($('vt-start-play'), $('vt-start-ios'));
+    setArmvStores($('vt-armv-play'), $('vt-armv-ios'));
     document.querySelectorAll('[data-vt-armv-track]').forEach(function (el) {
       el.addEventListener('click', function () {
         trackToolEvent('armv_bridge_click', {

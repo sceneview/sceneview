@@ -114,7 +114,7 @@ public class DemoImagePolicyTest {
         String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
         for (String id : List.of("model-viewer", "lighting", "camera-gestures", "camera-path",
             "model-thumbnails", "animation-physics", "contact-shadow-preview",
-            "ar-placement", "ar-surfaces")) {
+            "ar-placement")) {
             String resource = "preview_" + id.replace('-', '_');
             assertTrue("Use both supplied scene captures for " + id, table.contains(
                 "\"" + id + "\" to Preview.Image(R.drawable." + resource + "_light, R.drawable." + resource + "_dark)"));
@@ -175,7 +175,6 @@ public class DemoImagePolicyTest {
         assertTrue("News must omit the entire media node for Missing", news.contains("if (preview != null) {"));
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScreen.kt"));
         assertFalse("Samples must not mount the removed carousel", home.contains("HomeFeaturedPager("));
-        assertFalse("Samples must not create another live scene", home.contains("HomeHeroStage("));
     }
 
     @Test public void homeMountsTheViewerUnderSamplesAndPersistentTabs() throws IOException {
@@ -185,7 +184,6 @@ public class DemoImagePolicyTest {
         assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"));
         assertTrue(root.contains("onSamples = openSamples"));
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"));
-        assertFalse(Files.readString(PACKAGE.resolve("MainActivity.kt")).contains("ProvideHomeHeroEngine"));
     }
 
     @Test public void fullFramePosterWaitsForTheTexturedModelWithoutATimeout() throws IOException {
@@ -204,20 +202,13 @@ public class DemoImagePolicyTest {
     }
 
     @Test public void homeArActionHasALabelAndCatalogueKeepsItsCompactButton() throws IOException {
+        // Check the two entry points here. DemoScaffoldBottomBandTest measures both buttons.
         String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
-        String scaffold = Files.readString(PACKAGE.resolve("DemoScaffold.kt"));
         assertTrue(viewer.contains("inlineLabel = homeState != null"));
         assertTrue(home.contains("inlineLabel = true"));
         assertTrue(viewer.contains("stringResource(R.string.scan_result_view_ar)"));
         assertTrue(home.contains("stringResource(R.string.scan_result_view_ar)"));
-        assertTrue(scaffold.contains("val inlineLabel: Boolean = false"));
-        String labelled = scaffold.substring(scaffold.indexOf("if (accent.inlineLabel)"));
-        labelled = labelled.substring(0, labelled.indexOf("} else {"));
-        assertTrue(labelled.contains("Text(accent.label"));
-        assertTrue(labelled.contains("contentDescription = accent.label"));
-        assertTrue(labelled.contains(".heightIn(min = SceneViewTokens.Layout.touchTarget)"));
-        assertTrue(labelled.contains(".widthIn(min = SceneViewTokens.Layout.touchTarget)"));
     }
 
     @Test public void surpriseIsOnlyInTheCatalogueViewerAndHomeHintIsPlainText() throws IOException {

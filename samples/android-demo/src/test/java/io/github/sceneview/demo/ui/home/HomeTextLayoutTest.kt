@@ -2,6 +2,9 @@ package io.github.sceneview.demo.ui.home
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
@@ -9,13 +12,16 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,7 +35,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,12 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoPreviews
+import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.viewerModelBand
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -197,6 +206,57 @@ class HomeTextLayoutTest {
         assertTrue(railLuminance() < 0.5f)
     }
 
+    /** The rail's rounded top is drawn over the scene, above the rail's own bounds. */
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun theRailLeavesTheWholeDockVisible() {
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        rule.setContent {
+            SceneViewDemoTheme(dynamicColor = false) {
+                Column {
+                    Box(Modifier.weight(1f)) {
+                        DemoScaffold(
+                            title = "Home",
+                            onBack = {},
+                            hasScene = false,
+                            dock = listOf(DockItem(Icons.Outlined.Category, "Models", {})),
+                            dockAccent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}, inlineLabel = true),
+                        ) { Box(Modifier.fillMaxSize()) }
+                    }
+                    HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
+                }
+            }
+        }
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        val rail = rule.onNodeWithTag("home-demo-rail").getUnclippedBoundsInRoot()
+        assertTrue("The rail covers the dock: $dock, $rail", dock.bottom + 8.dp <= rail.top - 24.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w320dp-h640dp-notnight-xhdpi")
+    fun theModelStandsAboveADockOfTwoRows() {
+        var covered = 0.dp
+        rule.setContent {
+            SceneViewDemoTheme(dynamicColor = false) {
+                DemoScaffold(
+                    title = "Home",
+                    onBack = {},
+                    hasScene = false,
+                    dock = listOf("Models", "Light", "Anim", "Reset").map { DockItem(Icons.Outlined.Category, it, {}) },
+                    dockAccent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}, inlineLabel = true),
+                ) {
+                    val band = viewerModelBand(home = true).bottom
+                    SideEffect { covered = band }
+                    Box(Modifier.fillMaxSize().testTag("scene"))
+                }
+            }
+        }
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        val scene = rule.onNodeWithTag("scene").getUnclippedBoundsInRoot()
+        assertTrue("The tools fit on one row: $dock", dock.bottom - dock.top > 90.dp)
+        assertTrue("The dock covers the model: $dock, $covered of $scene", scene.bottom - covered <= dock.top)
+    }
+
     @Test fun frenchRailLabelsFitInPortrait() = checkRail()
 
     @Test
@@ -206,9 +266,9 @@ class HomeTextLayoutTest {
     @Test
     fun frenchRailGradientStartsAboveTwoLineTitle() {
         setRail { 1.3f }
-        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
-        val gradient = railGradient("rolling-balls")
-        val title = railLabels("rolling-balls")[0].assertTextEquals("Balles en mouvement")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("camera-path")
+        val gradient = railGradient("camera-path")
+        val title = railLabels("camera-path")[0].assertTextEquals("Trajectoires de caméra")
         assertEquals(2, title.textLayout().lineCount)
         assertTrue("The fade must start above the first line",
             gradient.getUnclippedBoundsInRoot().top < title.getUnclippedBoundsInRoot().top)
@@ -226,8 +286,18 @@ class HomeTextLayoutTest {
     fun smallFrenchRailAtMaximumTextInDarkTheme() = checkLargeFrenchRail()
 
     private fun checkLargeFrenchRail() {
-        val catalogue = setRail { 2f }
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        // Contrast needs the final pictures. A cache entry can appear before the card
+        // receives it, and PixelCopy redraws the whole row, including its neighbours.
+        runBlocking {
+            for (demo in catalogue.demos) {
+                DemoPreviews.bitmap(resources, checkNotNull(DemoPreviews.resourceFor(demo.id, dark)))
+            }
+        }
+        setRail(catalogue) { 2f }
         val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
         val exploreLayout = rule.onNodeWithText(explore, useUnmergedTree = true).textLayout()
         assertEquals(1, exploreLayout.lineCount)
@@ -239,12 +309,6 @@ class HomeTextLayoutTest {
             val title = railLabels(demo.id).assertCountEquals(1)[0]
                 .assertTextEquals(resources.getString(demo.titleRes)).assertTextFits(maxLines = 2)
             if (demo.id == "product-page" || demo.id == "rolling-balls") {
-                // Wait for the shipped image, including its fade from the placeholder.
-                val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                    Configuration.UI_MODE_NIGHT_YES
-                val preview = checkNotNull(DemoPreviews.resourceFor(demo.id, dark))
-                rule.waitUntil { DemoPreviews.cachedBitmap(preview) != null }
-                rule.mainClock.advanceTimeBy(500)
                 // Sample the background at the top of the first line, above the glyphs.
                 val pixels = card.captureToImage().toPixelMap()
                 val y = (title.fetchSemanticsNode().boundsInRoot.top -
@@ -271,8 +335,10 @@ class HomeTextLayoutTest {
         useUnmergedTree = true,
     )
 
-    private fun setRail(scale: () -> Float): HomeDemoCatalogue {
-        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+    private fun setRail(
+        catalogue: HomeDemoCatalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false)),
+        scale: () -> Float,
+    ): HomeDemoCatalogue {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale())) {
                 SceneViewDemoTheme(dynamicColor = false) {

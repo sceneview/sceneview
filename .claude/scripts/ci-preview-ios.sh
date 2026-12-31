@@ -37,7 +37,7 @@ for id in $(printf '%s' "$IDS_RAW" | tr ',' ' '); do
 done
 [ "${#IDS[@]}" -gt 0 ] || { echo "::error::no valid demo id in '$IDS_RAW'"; exit 1; }
 
-# Same resolver as ios.yml / render-tests.yml (#3174): wait for CoreSimulator,
+# Shared resolver (#3174): wait for CoreSimulator,
 # pick the newest iPhone by UDID rather than pinning a model name.
 # shellcheck source=lib/ios-simulator.sh
 . "$ROOT/.claude/scripts/lib/ios-simulator.sh"

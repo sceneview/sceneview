@@ -21,14 +21,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Regression contract for #3051 item 1 — a model created on the main thread but never
- * returned to a caller cancelled mid-flight must still be destroyed.
+ * A model created on the main thread for a caller cancelled meanwhile is destroyed (#3051):
+ * `withContext` drops what its block returned once the caller is cancelled.
  *
- * A real `ModelLoader` needs a Filament `Engine`, so what is exercised here is the helper
- * `loadModel` / `loadInstancedModel` route their creation through, on a single-thread
- * dispatcher standing in for `Dispatchers.Main`. The first test is the premise, measured:
- * `withContext` discards its block's result when the caller is cancelled while the block
- * runs. Without that fact the helper would be dead code.
+ * A single-thread dispatcher stands in for `Dispatchers.Main`.
  */
 class ModelLoaderCancellationTest {
 
@@ -38,29 +34,6 @@ class ModelLoaderCancellationTest {
     @After
     fun tearDown() {
         executor.shutdownNow()
-    }
-
-    @Test
-    fun `premise - a bare withContext drops the value created before cancellation`() = runBlocking {
-        val blockEntered = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        var created: String? = null
-        var returned: String? = null
-
-        val job = launch(Dispatchers.Default) {
-            returned = withContext(main) {
-                blockEntered.countDown()
-                release.await(5, TimeUnit.SECONDS)
-                "model".also { created = it }
-            }
-        }
-        assertTrue(blockEntered.await(5, TimeUnit.SECONDS))
-        job.cancel()
-        release.countDown()
-        job.join()
-
-        assertEquals("The block did finish and did build the value", "model", created)
-        assertNull("The caller never sees the value — this is the leak window", returned)
     }
 
     @Test
@@ -120,14 +93,19 @@ class ModelLoaderCancellationTest {
         runBlocking {
             val destroyed = mutableListOf<String>()
             var blockRan = false
-            val job = launch(Dispatchers.Default, start = CoroutineStart.LAZY) {
+            val mainBusy = CountDownLatch(1)
+            executor.execute { mainBusy.await(5, TimeUnit.SECONDS) }
+            // Undispatched: the creation is already queued on the main thread when the cancel comes.
+            val job = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
                 createOrDestroyOnCancel(destroy = { destroyed += it }, dispatcher = main) {
                     blockRan = true
                     "model"
                 }
             }
             job.cancel()
+            mainBusy.countDown()
             job.join()
+            withContext(main) {} // Whatever was queued on the main thread has run.
             assertFalse(blockRan)
             assertTrue(destroyed.isEmpty())
         }

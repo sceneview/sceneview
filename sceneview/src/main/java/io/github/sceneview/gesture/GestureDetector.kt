@@ -1,10 +1,17 @@
 package io.github.sceneview.gesture
 
 import android.content.Context
+import android.os.Build
+import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.annotation.RestrictTo
 import dev.romainguy.kotlin.math.Float2
+import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.HeldAim
 import io.github.sceneview.collision.HitResult
+import io.github.sceneview.isValid
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.notifyEditingPressed
 import io.github.sceneview.node.notifyEditingReleased
@@ -90,8 +97,22 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var emptySpaceEditTarget: (() -> Node?)? = null
 
-    /** The node an edit gesture begins on: the touched one, else [emptySpaceEditTarget]. */
-    private fun editTarget(): Node? = touchedNode ?: emptySpaceEditTarget?.invoke()
+    /**
+     * Where the part a finger lands on is looked for, for [ModelNode.onPartTap][io.github.sceneview.node.ModelNode.onPartTap].
+     *
+     * Library plumbing between the gesture detector and the scenes.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    var collisionSystem: CollisionSystem? = null
+
+    /** Set by both scenes. A standalone detector has no stream owner. */
+    internal var streamOwner: TouchStreamOwner? = null
+
+    private fun editTarget(): Node? {
+        val owner = streamOwner ?: return touchedNode ?: emptySpaceEditTarget?.invoke()
+        return owner.editTarget(touchedNode)
+    }
 
     /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */
     private val editingInertia = NodeEditingInertia { listener }
@@ -128,27 +149,88 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
     }
 
-    private data class PendingSingleTap(val down: MotionEvent, val node: Node?)
+    /** The scene and the gesture listener share a confirmation but can pick different colliders. */
+    internal var onSceneTap: ((down: MotionEvent) -> (hit: HitResult?, isCurrent: () -> Boolean) -> Unit)? = null
 
-    private var currentDown: MotionEvent? = null
-    private var currentDownNode: Node? = null
+    // A standalone detector has no lifecycle. Both scenes open a new session on each resume.
+    // Never compare a touch with the clock: in a Compose test, touches carry a time of their own.
+    internal class TapSession(val cameraRun: () -> Any? = { Unit })
+    internal var tapSession: TapSession? = TapSession()
+
+    // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
+    internal class PendingSingleTap(
+        val down: MotionEvent,
+        val node: Node?,
+        val sceneHit: HitResult?,
+        val sceneTap: ((HitResult?, () -> Boolean) -> Unit)?,
+        val part: HeldAim?,
+        val collisionSystem: CollisionSystem?,
+        val isCurrent: () -> Boolean,
+    ) {
+        val sceneHitSystem = sceneHit?.nodeOrNull?.collisionSystem
+    }
+
+    /** Capture before raw touch, node and gesture callbacks can change the scene. */
+    internal fun captureTap(event: MotionEvent, hit: HitResult?, sceneHit: HitResult?): PendingSingleTap {
+        val session = tapSession
+        val run = session?.cameraRun?.invoke()
+        // A Compose hotspot gets its click without sending a DOWN through this detector.
+        // Check for that newer choice both at confirmation and after the triangles arrive.
+        val hotspot = collisionSystem?.lastHotspotClick
+        val down = MotionEvent.obtain(event)
+        return PendingSingleTap(
+            down, hit?.nodeOrNull,
+            sceneHit?.let { HitResult().apply { set(it) } }, if (run != null) onSceneTap?.invoke(down) else null,
+            if (run != null) collisionSystem?.tappedPart(event) else null,
+            collisionSystem,
+        ) {
+            run != null && session === tapSession && run === session.cameraRun() &&
+                hotspot === collisionSystem?.lastHotspotClick
+        }
+    }
+
+    private var currentDown: PendingSingleTap? = null
     private var pendingSingleTap: PendingSingleTap? = null
+
+    // A tap still held when the next one comes is dropped: two answers at once would undo each other.
+    private var lastTap = 0
 
     private fun clearPendingSingleTap() {
         pendingSingleTap?.down?.recycle()
         pendingSingleTap = null
     }
 
-    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?) {
+    private fun dispatchSingleTapConfirmed(e: MotionEvent, pending: PendingSingleTap?) {
+        val node = if (pending != null) pending.node else touchedNode
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
+        val isCurrent = pending?.isCurrent ?: return
+        if (!isCurrent()) return
+        // Android can confirm on UP after a held tap. Always use DOWN, even in that case.
+        // A node removed during the timeout must never turn into a tap on the plane behind it.
+        val hit = pending.sceneHit
+        if (hit == null || hit.node.canReceiveTap(pending.sceneHitSystem)) {
+            pending.sceneTap?.invoke(hit, isCurrent)
+        }
+        val tap = ++lastTap
+        pending.part?.whenKnown { partHit ->
+            // Reading triangles can finish after a pause, even if confirmation came before it.
+            val node = partHit.part.node
+            if (tap == lastTap && isCurrent() && node.collisionSystem === pending.collisionSystem) {
+                node.onPartTap?.invoke(partHit)
+            }
+        }
     }
+
+    // [system] is the one it was in at DOWN. A node taken out of the scene since has none.
+    private fun Node.canReceiveTap(system: CollisionSystem?) = collisionSystem === system && !isDestroyed && engine.isValid && isVisible && isTouchable &&
+        isHittable && (this !is ModelNode || !isModelDestroyed)
 
     private fun confirmPendingSingleTap() {
         val pending = pendingSingleTap ?: return
         pendingSingleTap = null
         try {
-            dispatchSingleTapConfirmed(pending.down, pending.node)
+            dispatchSingleTapConfirmed(pending.down, pending)
         } finally {
             pending.down.recycle()
         }
@@ -168,9 +250,8 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onSingleTapUp(e: MotionEvent) = super.onSingleTapUp(e).also {
                 clearPendingSingleTap()
-                currentDown?.let {
-                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownNode)
-                }
+                pendingSingleTap = currentDown
+                currentDown = null
                 touchedNode?.onSingleTapUp(e)
                 listener?.onSingleTapUp(e, touchedNode)
             }
@@ -204,10 +285,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                 val pending = pendingSingleTap
                 pendingSingleTap = null
                 try {
-                    dispatchSingleTapConfirmed(
-                        e,
-                        if (pending != null) pending.node else touchedNode,
-                    )
+                    dispatchSingleTapConfirmed(e, pending)
                 } finally {
                     pending?.down?.recycle()
                 }
@@ -261,7 +339,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onMove(detector: MoveGestureDetector, e: MotionEvent) =
                 super.onMove(detector, e).also {
-                    if (moveInProgress) {
+                    if (moveInProgress && moveBeginNode?.isDestroyed != true) {
                         editingInertia.onMoveSample(e)
                         moveBeginNode?.onMove(detector, e)
                         listener?.onMove(detector, e, moveBeginNode)
@@ -306,7 +384,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onRotate(detector: RotateGestureDetector, e: MotionEvent) =
                 super.onRotate(detector, e).also {
-                    if (rotateInProgress) {
+                    if (rotateInProgress && rotateBeginNode?.isDestroyed != true) {
                         editingInertia.onRotateSample(detector, e)
                         rotateBeginNode?.onRotate(detector, e)
                         listener?.onRotate(detector, e, rotateBeginNode)
@@ -325,7 +403,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         })
 
-    private val scaleGestureDetector = ScaleGestureDetector(context,
+    private val scaleGestureDetector = PinchDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleListener {
             // Same live-event contract as the move listener above (#2629).
             var scaleBeginNode: Node? = null
@@ -337,7 +415,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     scaleBeginNode = target
                     scaleInProgress = true
                     // Finish any coast first: its deferred `…End` must not close the new edit.
-                    editingInertia.onScaleBegin(e)
+                    editingInertia.onScaleBegin()
                     val accepted = target?.onScaleBegin(detector, e) == true
                     // An overridden begin handler accepts without its delegate: own it then.
                     editingInertia.scaleOwner = (
@@ -346,14 +424,16 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     listener?.onScaleBegin(detector, e, target)
                 }
 
-            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
-                super.onScale(detector, e).also {
-                    if (scaleInProgress) {
-                        editingInertia.onScaleSample(detector, e)
-                        scaleBeginNode?.onScale(detector, e)
-                        listener?.onScale(detector, e, scaleBeginNode)
-                    }
+            // `true`: the step is taken, the next one starts from here. `false` would hand over the
+            // whole pinch again at every event, multiplied into what the last one did.
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
+                if (scaleInProgress && scaleBeginNode?.isDestroyed != true) {
+                    editingInertia.onScaleSample(detector, e)
+                    scaleBeginNode?.onScale(detector, e)
+                    listener?.onScale(detector, e, scaleBeginNode)
                 }
+                return true
+            }
 
             override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
                 if (scaleInProgress &&
@@ -369,21 +449,63 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     )
 
     /**
+     * Begins a pinch where the fingers pass Android's thresholds. Android begins it where they are
+     * when it recognizes it: on a busy screen most of the pinch is behind them.
+     */
+    private class PinchDetector(context: Context, listener: OnScaleListener) :
+        ScaleGestureDetector(context, listener) {
+        /** What Android's own detector waits for: a change of the span, and fingers far enough apart. */
+        private val spanSlop = 2f * ViewConfiguration.get(context).scaledTouchSlop
+        private val minSpan = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ViewConfiguration.get(context).scaledMinimumScalingSpan.toFloat()
+        } else {
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, 27f, context.resources.displayMetrics)
+        }
+        private var landingSpan = 0f
+        private var isFirstStep = false
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val wasInProgress = isInProgress
+            isFirstStep = !wasInProgress && event.pointerCount > 1
+            return super.onTouchEvent(event).also {
+                isFirstStep = false
+                if (event.actionMasked != MotionEvent.ACTION_MOVE || wasInProgress && !isInProgress) {
+                    landingSpan = currentSpan
+                }
+            }
+        }
+
+        override fun getScaleFactor(): Float {
+            // Without a landing, the app kept the event of the second finger: no way to catch up.
+            // Under the minimum, it began with a double tap, which Android measures in another way.
+            if (!isFirstStep || !isInProgress || landingSpan == 0f || currentSpan < minSpan) {
+                return super.getScaleFactor()
+            }
+            val isSpreading = currentSpan > landingSpan
+            return currentSpan / if (isSpreading) maxOf(landingSpan + spanSlop, minSpan) else landingSpan - spanSlop
+        }
+    }
+
+    /**
      * The editable node currently held down, so its press can be released on UP/CANCEL
      * even when the finger has since travelled off it.
      */
     private var pressedNode: Node? = null
 
-    fun onTouchEvent(event: MotionEvent, hitResult: HitResult?) {
+    fun onTouchEvent(event: MotionEvent, hitResult: HitResult?) =
+        onTouchEvent(event, hitResult, if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            captureTap(event, hitResult, hitResult.takeIf { onSceneTap != null })
+        } else null)
+
+    internal fun onTouchEvent(event: MotionEvent, hitResult: HitResult?, tap: PendingSingleTap?) {
         lastTouchEvent = event
         touchedNode = hitResult?.node
 
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // A finger on the screen stops whatever is still coasting from the last edit.
             editingInertia.stopAll()
-            currentDown?.recycle()
-            currentDown = MotionEvent.obtain(event)
-            currentDownNode = touchedNode
+            currentDown?.down?.recycle()
+            currentDown = tap
         }
 
         // Press/release is dispatched ahead of gesture recognition: the sub-detectors only
@@ -393,8 +515,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             MotionEvent.ACTION_DOWN -> {
                 // Editing gestures bubble to the first editable ancestor (see
                 // NodeGestureDelegate's parent delegation), so the press does too.
-                val node = generateSequence(hitResult?.node) { it.parent }
-                    .firstOrNull { it.isEditable }
+                val node = hitResult?.node?.editedNode
                 if (node !== pressedNode) {
                     pressedNode?.gestureDelegate?.notifyEditingReleased()
                     pressedNode = node
@@ -412,13 +533,15 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         moveGestureDetector.onTouchEvent(event)
         rotateGestureDetector.onTouchEvent(event)
         scaleGestureDetector.onTouchEvent(event)
+        // An edit the previous stream left open has just been ended by this DOWN: it is not a
+        // release, nothing coasts under the new finger.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) editingInertia.stopAll()
 
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
-            currentDown?.recycle()
+            currentDown?.down?.recycle()
             currentDown = null
-            currentDownNode = null
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearPendingSingleTap()
         }
     }

@@ -69,8 +69,8 @@ class EngineDestroyQueue private constructor(
         if (alreadyDestroyed) drainAll()
     }
 
-    /** Number of resources currently waiting to be destroyed. Exposed for tests. */
-    val size: Int get() = queue.size
+    /** Number of pending resources. The AR loop observes only transitions to and from zero. */
+    val size: Int get() = if (queue.hasPending) queue.size else 0
 
     /** Observable empty/non-empty state used to wake and park the OnDemand loop. */
     internal val hasPending: Boolean get() = queue.hasPending
@@ -267,13 +267,14 @@ class DeferredDestroyQueue(private val graceFrames: Int) {
      */
     fun drain() {
         frame++
-        while (true) {
-            val head = pending.firstOrNull() ?: break
-            if (head.runAtFrame > frame) break
-            val entry = pending.removeFirst()
-            if (pending.isEmpty()) pendingState.value = false
-            entry.action()
-        }
+        while (pending.isNotEmpty() && pending.first().runAtFrame <= frame) runNext()
+    }
+
+    /** The entry leaves the queue first: its action may enqueue or drain in turn. */
+    private fun runNext() {
+        val entry = pending.removeFirst()
+        if (pending.isEmpty()) pendingState.value = false
+        entry.action()
     }
 
     /**
@@ -318,10 +319,6 @@ class DeferredDestroyQueue(private val graceFrames: Int) {
      */
     fun drainAll() {
         drainedAll = true
-        while (pending.isNotEmpty()) {
-            val entry = pending.removeFirst()
-            if (pending.isEmpty()) pendingState.value = false
-            entry.action()
-        }
+        while (pending.isNotEmpty()) runNext()
     }
 }

@@ -17,10 +17,6 @@ import kotlin.math.sin
  * own, as a network gives.
  */
 class LearnedFillTest {
-    private val whole = DenseFusion().apply {
-        RerunSyntheticRoom.poses().forEach { add(DepthBackProjection.project(RerunSyntheticRoom.scene.render(it))) }
-    }.cloud()
-    private val photos = TexturedSyntheticRoom.photos()
     private val lens = TexturedSyntheticRoom.PHOTO_LENS
 
     @Test
@@ -28,7 +24,7 @@ class LearnedFillTest {
         val holed = whole.without(::missing)
         assertTrue("the hole is real", (0 until whole.count).count { missing(whole, it) } > 500)
         val reads = ArrayList<Int>()
-        val filled = checkNotNull(LearnedFill.complete(holed, scan(), relative(), progress = { read, _ -> reads += read }))
+        val filled = checkNotNull(complete(holed, scan, relative(), progress = { read, _ -> reads += read }))
 
         val added = holed.count until filled.count
         val back = added.filter { missing(filled, it) }
@@ -47,7 +43,7 @@ class LearnedFillTest {
     fun `what one photo puts in the air and the others see past is not added`() {
         val holed = whole.without(::missing)
         // The photos see a little more of the room than its depth frames do: that is no scrap.
-        val truth = checkNotNull(LearnedFill.complete(whole, scan(), relative()))
+        val truth = checkNotNull(complete(whole, scan, relative()))
         val honest = relative()
         var n = 0
         // One photo in five sees something half way to a patch of the room.
@@ -58,7 +54,7 @@ class LearnedFillTest {
             }
             inverse
         }
-        val filled = checkNotNull(LearnedFill.complete(holed, scan(), lying))
+        val filled = checkNotNull(complete(holed, scan, lying))
         val added = holed.count until filled.count
         val inTheAir = added.count { i -> !near(truth, filled, i, 0.12f) }
         assertTrue("$inTheAir of ${added.count()} in the air", inTheAir < added.count() * 0.1)
@@ -68,15 +64,15 @@ class LearnedFillTest {
     @Test
     fun `photos that do not agree with the scan add nothing`() {
         val noise = PhotoDepth { FloatArray(LearnedFill.GRID_W * LearnedFill.GRID_H) { i -> 1f + sin(i * 12.9898f) } }
-        assertNull(LearnedFill.complete(whole.without(::missing), scan(), noise))
+        assertNull(complete(whole.without(::missing), scan, noise))
     }
 
     @Test
     fun `nothing to read, or told to stop at once, adds nothing`() {
-        assertNull(LearnedFill.complete(whole, ModelPhotos(lens, listOf(ModelPhoto(photos[0].pose) { null })), relative()))
-        assertNull(LearnedFill.complete(whole, scan(), relative(), goOn = { false }))
+        assertNull(complete(whole, ModelPhotos(lens, listOf(ModelPhoto(scan.photos[0].pose) { null })), relative()))
+        assertNull(complete(whole, scan, relative(), goOn = { false }))
         val bare = DenseCloud(whole.positions, whole.colors)
-        assertNull("no normals to mesh", LearnedFill.complete(bare, scan(), relative()))
+        assertNull("no normals to mesh", complete(bare, scan, relative()))
     }
 
     @Test
@@ -119,7 +115,14 @@ class LearnedFillTest {
         assertEquals((box.left + box.width).toFloat(), cells.last(), 2f)
     }
 
-    private fun scan() = ModelPhotos(lens, photos.map { photo -> ModelPhoto(photo.pose) { photo } })
+    /** [cloud] with what [depth] adds to it from [photos], as the app makes it: read, then joined. */
+    private fun complete(
+        cloud: DenseCloud,
+        photos: ModelPhotos,
+        depth: PhotoDepth,
+        goOn: () -> Boolean = { true },
+        progress: (read: Int, of: Int) -> Unit = { _, _ -> },
+    ): DenseCloud? = LearnedFill.fused(cloud, photos, depth, goOn, progress)?.let { LearnedFill.added(cloud, it) {} }
 
     /** Each photo's true depth, as a network says it: inverse, with a scale and a shift of its own. */
     private fun relative(): PhotoDepth {
@@ -159,6 +162,16 @@ class LearnedFillTest {
     }
 
     private companion object {
+        /** The room as its depth frames fuse it, and its photos: made once, the tests only read them. */
+        val whole by lazy {
+            DenseFusion().apply {
+                RerunSyntheticRoom.poses().forEach { add(DepthBackProjection.project(RerunSyntheticRoom.scene.render(it))) }
+            }.cloud()
+        }
+        val scan by lazy {
+            val photos = TexturedSyntheticRoom.photos().map { photo -> ModelPhoto(photo.pose) { photo } }
+            ModelPhotos(TexturedSyntheticRoom.PHOTO_LENS, photos)
+        }
         val WALL_Z = RerunSyntheticRoom.MIN.z
         val MIDDLE_X = (RerunSyntheticRoom.MIN.x + RerunSyntheticRoom.MAX.x) / 2
         const val RED = 0xFFFF0000.toInt()

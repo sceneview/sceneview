@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.room.RoomStructure
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
@@ -55,15 +56,18 @@ class PlanPage private constructor(
             if (structure.walls.isEmpty() || survey.walls.isEmpty()) return null
             val c = cos(structure.yaw)
             val s = sin(structure.yaw)
-            val u = structure.walls.map { c * it.ax + s * it.az }
-            val v = structure.walls.map { -s * it.ax + c * it.az }
-            val minU = u.min()
-            val minV = v.min()
-            val extentU = u.max() - minU
-            val extentV = v.max() - minV
-            return PlanPage(c, s, minU, minV, extentV, turned = extentV > extentU)
+            val (minU, minV, maxU, maxV) = structure.extent(c, s)
+            val extentV = maxV - minV
+            return PlanPage(c, s, minU, minV, extentV, turned = extentV > maxU - minU)
         }
     }
+}
+
+/** The walls' extent squared to them, [c] and [s] their yaw's cosine and sine: `[minU, minV, maxU, maxV]`. */
+private fun RoomStructure.extent(c: Float, s: Float): FloatArray {
+    val u = walls.map { c * it.ax + s * it.az }
+    val v = walls.map { -s * it.ax + c * it.az }
+    return floatArrayOf(u.min(), v.min(), u.max(), v.max())
 }
 
 /**
@@ -90,18 +94,7 @@ object ResultFloor {
         if (structure.walls.isEmpty()) return null
         val c = cos(structure.yaw)
         val s = sin(structure.yaw)
-        var minA = Float.MAX_VALUE
-        var maxA = -Float.MAX_VALUE
-        var minB = Float.MAX_VALUE
-        var maxB = -Float.MAX_VALUE
-        for (wall in structure.walls) {
-            val a = c * wall.ax + s * wall.az
-            val b = -s * wall.ax + c * wall.az
-            minA = min(minA, a)
-            maxA = max(maxA, a)
-            minB = min(minB, b)
-            maxB = max(maxB, b)
-        }
+        val (minA, minB, maxA, maxB) = structure.extent(c, s)
         val width = maxA - minA
         val depth = maxB - minB
         if (min(width, depth) < RoomMeasure.MIN_SIDE_M) return null

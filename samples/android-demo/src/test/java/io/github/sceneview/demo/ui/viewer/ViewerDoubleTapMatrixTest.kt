@@ -161,12 +161,16 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                 .newInstance(target, { yaw }, { sourceEye.z }, { sourceEye.y }, { if (scriptedOrbit) null else sourceEye }) as CameraGestureDetector.CameraManipulator
         } else entrance
         val spin = OrbitSpin()
-        val orbit = HeroOrbitCameraManipulator(
-            yawProvider = { spin.yawDegrees + yaw }, radius = 4f, yHeight = 1.1f,
-            target = target, targetProvider = { target }, radiusProvider = { length(Position(sourceEye.x, 0f, sourceEye.z)) },
-            yHeightProvider = { sourceEye.y - target.y }, nanoTime = { now },
-            spin = spin, spinDegreesPerSecond = { if (touched) 0f else 18f },
-        )
+        // The controller above it takes every gesture, so what is left of Explore's orbit is its
+        // turntable around the framing of the moment.
+        val orbit = object : CameraGestureDetector.CameraManipulator by scripted {
+            override val isFrameActive get() = false
+            override fun update(deltaTime: Float) = spin.advance(deltaTime, if (touched) 0f else 18f)
+            override fun getTransform() = HeroOrbitCameraManipulator(
+                yawProvider = { spin.yawDegrees + yaw }, radius = length(Position(sourceEye.x, 0f, sourceEye.z)),
+                yHeight = sourceEye.y - target.y, target = target,
+            ).getTransform()
+        }
         val continuity = ContinuousCameraManipulator(pivot = { target }, nanoTime = { now }).also {
             it.drive(if (surface == "Explore") orbit else scripted)
         }
@@ -470,7 +474,6 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                 }
                 "06-close-reset" -> {
                     close()
-                    entrance.beginRecenterFlight(holdUntilFlight = false)
                     recenter(); pose(home, target, "Reset"); rest(); close()
                 }
                 "06-close-tab-return" -> {
@@ -576,7 +579,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                         if (surface != "Animation") {
                             // Explore recreates its orbit and restarts the opening on a new key.
                             continuity.drive(HeroOrbitCameraManipulator({ 0f }, 6f, 1.6f, target, nanoTime = { now }))
-                            opening.startOver(); openingProgress = 0f
+                            openingProgress = 0f
                             var elapsed = 0f
                             framingStep = { elapsed += DT; openingProgress = ViewerOpeningMove.progressAt(elapsed) }
                             camera.modelChanged(ViewerModelPolicy.KeepAngle)

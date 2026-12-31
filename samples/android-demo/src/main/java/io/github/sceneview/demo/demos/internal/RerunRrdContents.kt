@@ -2,6 +2,9 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.demos.internal.RerunRrdReader.Failure
 import io.github.sceneview.demo.demos.internal.RerunRrdReader.PoseRow
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -12,17 +15,12 @@ import kotlin.math.roundToInt
  * `RerunRRDReader.Contents`.
  */
 internal class RerunRrdContents(chunks: List<RrdChunk>) {
-    private class Photo(val time: Long, val order: Int, val data: ByteArray, val mediaType: String?)
+    private class Photo(val time: Long, val data: ByteArray, val mediaType: String?)
 
     /** One row of `world/points/live`: what the camera saw at [time]. */
-    private class Sighting(val time: Long, val order: Int, val positions: FloatArray)
+    private class Sighting(val time: Long, val positions: FloatArray)
 
-    private class CameraRow(
-        val time: Long,
-        val order: Int,
-        val position: Vec3?,
-        val orientation: RerunExportScene.Quat?,
-    )
+    private class CameraRow(val time: Long, val position: Vec3?, val orientation: RerunExportScene.Quat?)
 
     class Plane(val name: String) {
         var outline: List<Vec3>? = null
@@ -52,7 +50,6 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
     private var path: List<Vec3> = emptyList()
     private val planes = LinkedHashMap<String, Plane>()
     private val anchors = LinkedHashMap<String, Anchor>()
-    private var order = 0
 
     init {
         for (chunk in chunks) read(chunk)
@@ -80,7 +77,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
                 val positions = chunk.floatVectors("Points3D:positions", 3)
                 chunk.times?.forEachIndexed { row, time ->
                     val flat = positions?.getOrNull(row)
-                    if (time != null && flat != null && flat.size >= 3) sightings += Sighting(time, order++, flat)
+                    if (time != null && flat != null && flat.size >= 3) sightings += Sighting(time, flat)
                 }
             }
             "world/camera" -> readCamera(chunk)
@@ -101,9 +98,9 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
             if (time == null) return@forEachIndexed
             val position = translations?.get(row)?.takeIf { it.size >= 3 }?.let { Vec3(it[0], it[1], it[2]) }
             val orientation = rotations?.get(row)?.let(::quaternion)
-            if (position != null || orientation != null) cameraRows += CameraRow(time, order++, position, orientation)
+            if (position != null || orientation != null) cameraRows += CameraRow(time, position, orientation)
             blobs?.get(row)?.firstOrNull()?.let { blob ->
-                photos += Photo(time, order++, blob, mediaTypes?.get(row)?.firstOrNull())
+                photos += Photo(time, blob, mediaTypes?.get(row)?.firstOrNull())
             }
         }
         last(chunk.floatVectors("Pinhole:image_from_camera", 9))?.let { pinhole = it }
@@ -132,83 +129,86 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
 
     // Capture
 
-    private class PlaneEvent(
-        val entity: String,
-        val id: Int,
-        val kind: String,
-        val polygon: List<Vec3>,
-        val texture: Texture?,
-    )
-
-    private class AnchorEvent(val entity: String, val position: Vec3, val orientation: RerunExportScene.Quat)
-
-    private class Shot(val time: Long, val data: ByteArray, val mediaType: String?)
+    private class Surface(val id: Int, val kind: DebugPlaneKind, val polygon: List<Vec3>, val texture: Texture?)
 
     /** The recording as a capture; [codec] re-encodes plane texels as PNG. */
     fun recording(codec: RerunImageCodec): RerunRrdReader.Recording {
         val poses = RerunRrdReader.pathPoses(resolvedPoses(), path, photos.map { it.time })
         val shots = distinctPhotos()
-        val planeEvents = planeEvents(codec)
-        val anchorEvents = anchors.values.mapNotNull { anchor ->
-            val position = anchor.position?.takeIf { it.isFinite() } ?: return@mapNotNull null
-            AnchorEvent(ANCHORS_PREFIX + anchor.name, position, anchor.orientation ?: RerunExportScene.Quat.Identity)
-        }
-        val mapPoints = points.indices.filter { points[it].isFinite() }
+        val surfaces = surfaces(codec)
+        val map = StaticMap()
         val dense = denseCloud()
-        val hasPoints = mapPoints.isNotEmpty() || dense != null
-        if (poses.isEmpty() && !hasPoints && planeEvents.none { it.polygon.size >= 3 }) {
-            rrdFail(Failure.NothingToReplay())
-        }
+        val hasPoints = map.shown.isNotEmpty() || dense != null
+        if (poses.isEmpty() && !hasPoints && surfaces.none { it.polygon.size >= 3 }) rrdFail(Failure.NothingToReplay())
         // The session starts at 0 on the writer's timeline (seconds since the first event).
-        val seen = sightings.sortedWith(compareBy<Sighting> { it.time }.thenBy { it.order })
-        val times = poses.map { it.time } + shots.map { it.time } + seen.map { it.time }
+        val times = poses.map { it.time } + shots.map { it.time } + sightings.map { it.time }
         val start = minOf(0L, times.minOrNull() ?: 0L)
         val end = maxOf(start, times.maxOrNull() ?: start)
 
-        val log = StringBuilder()
+        // In time order, at one instant the pose first and the photo last like the recorder.
+        val frames = shots.mapIndexed { i, shot ->
+            "frames/%03d.%s".format(Locale.ROOT, i, fileExtension(shot.mediaType)) to shot
+        }
+        val timed = (
+            poses.map { ArDebugEvent.CameraPose(it.time, pose(it.position, it.orientation)) } +
+                sightings.map(map::seen) + frames.map { (path, shot) -> ArDebugEvent.Image(shot.time, path) }
+            ).sortedBy { it.nanos }
         // With the sightings, the map grows as it was seen and the live points come back; the
         // static map only colours them, and gives the points no sighting kept at the start.
         // Without them (an older file, another writer), the whole map is there from the start.
-        val colors = MapColors(pointColors)
-        val sightingLines = seen.map { it.time to colors.line(it.time, it.positions) }
-        val unseen = if (seen.isEmpty()) mapPoints else colors.unseen(mapPoints)
-        if (unseen.isNotEmpty()) log.append(pointCloudLine(start, unseen)).append('\n')
-        val planeMedia = ArrayList<Pair<String, ByteArray>>()
-        val textures = ArrayList<String>()
-        for (plane in planeEvents) {
-            log.append("{\"t\":$start,\"type\":\"plane\",\"entity\":${Json.string(plane.entity)}")
-            log.append(",\"kind\":${Json.string(plane.kind)},\"polygon\":[")
-            log.append(plane.polygon.joinToString(",", transform = Json::vector)).append("]}\n")
-            val texture = plane.texture
-            if (texture != null && plane.polygon.size >= 3) {
-                val path = "planes/plane-${plane.id}.png"
-                planeMedia += path to texture.png
-                textures += "{\"plane\":${plane.id},\"path\":${Json.string(path)}" +
-                    ",\"origin\":${Json.vector(texture.origin)}" +
-                    ",\"u\":${Json.vector(texture.u)},\"v\":${Json.vector(texture.v)}}"
-            }
-        }
-        for (anchor in anchorEvents) {
-            log.append("{\"t\":$start,\"type\":\"anchor\",\"entity\":${Json.string(anchor.entity)}")
-            log.append(",\"translation\":${Json.vector(anchor.position)}")
-            log.append(",\"quaternion\":${Json.quaternion(anchor.orientation)}}\n")
-        }
-        val photoMedia = cameraLines(poses, shots, sightingLines, log)
+        val log = listOfNotNull(map.unseen(start)) +
+            surfaces.map { ArDebugEvent.Plane(start, it.id, it.kind, RerunRrdWriter.flatten(it.polygon)) } +
+            anchors.values.mapNotNull { anchorEvent(start, it) } + timed
 
         // Photos first in the archive, as in a recorded capture; plane photos, then the dense
         // cloud's SVPC blob (a `.svscan` v2's `dense/points.bin`) after them.
-        val denseMedia = dense?.let { listOf(ReplayDense.PATH to SvpcCodec.encode(it)) }.orEmpty()
+        val textured = surfaces.filter { it.texture != null && it.polygon.size >= 3 }
+        val files = frames.map { (path, shot) -> path to shot.data } +
+            textured.map { photoPath(it) to it.texture!!.png } +
+            listOfNotNull(dense?.let { ReplayDense.PATH to SvpcCodec.encode(it) })
         val media = ByteArrayOutputStream()
-        val entries = (photoMedia + planeMedia + denseMedia).map { (path, bytes) ->
-            val offset = media.size()
-            media.write(bytes)
-            "{\"path\":${Json.string(path)},\"offset\":$offset,\"length\":${bytes.size}}"
+        val spans = files.map { (path, bytes) ->
+            path to MediaSpan(media.size(), bytes.size).also { media.write(bytes) }
         }
-        val manifest = manifest(start, end, photoMedia.size, planeEvents, textures, entries, dense)
+        // In Double: hostile times cannot overflow.
+        val seconds = (end.toDouble() - start.toDouble()) / NANOS_PER_SECOND
+        val manifest = buildJsonObject {
+            // A dense cloud makes it a `.svscan` v2 (ReplayManifest.parse); without one it stays v1.
+            if (dense != null) {
+                put("version", 2)
+                putDense(ReplayDense(ReplayDense.PATH, dense.count, denseVoxelM(), normals = false, dense.bounds()))
+            }
+            lens()?.let { lens ->
+                putJsonObject("intrinsics") {
+                    put("width", lens.width)
+                    put("height", lens.height)
+                    put("fx", lens.fx)
+                    put("fy", lens.fy)
+                    put("cx", lens.cx)
+                    put("cy", lens.cy)
+                }
+            }
+            put("frameRate", (if (seconds > 0 && shots.size > 1) shots.size / seconds else DEFAULT_FRAME_RATE).toFloat())
+            put("frames", shots.size)
+            floorY(surfaces)?.let { put("floorY", finite(it)) }
+            putTextures(textured.map { s -> s.texture!!.let { ReplayPlaneTexture(s.id, photoPath(s), it.origin, it.u, it.v) } })
+            put("media", mediaIndex(spans))
+        }.toString()
         return RerunRrdReader.Recording(
             title,
-            RerunCapturePack(manifest.encodeToByteArray(), log.toString().encodeToByteArray(), media.toByteArray()),
+            RerunCapturePack(manifest.encodeToByteArray(), ArDebugLogWriter.writeBytes(log), media.toByteArray()),
         )
+    }
+
+    private fun photoPath(surface: Surface) = "planes/plane-${surface.id}.png"
+
+    private fun pose(p: Vec3, q: RerunExportScene.Quat) = DebugPose(p.x, p.y, p.z, q.x, q.y, q.z, q.w)
+
+    private fun anchorEvent(start: Long, anchor: Anchor): ArDebugEvent? {
+        val position = anchor.position?.takeIf { it.isFinite() } ?: return null
+        val q = anchor.orientation ?: RerunExportScene.Quat.Identity
+        val finite = RerunExportScene.Quat(finite(q.x), finite(q.y), finite(q.z), finite(q.w))
+        return ArDebugEvent.Anchor(start, idOf(anchor.name), pose(position, finite))
     }
 
     /**
@@ -225,150 +225,58 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
         if (kept.isEmpty()) return null
         val positions = FloatArray(kept.size * 3)
         kept.forEachIndexed { j, i -> System.arraycopy(flat, 3 * i, positions, 3 * j, 3) }
-        val argb = IntArray(kept.size) { j -> colors?.let { (0xFF shl 24) or (it[kept[j]] ushr 8) } ?: 0 }
+        val argb = IntArray(kept.size) { j -> colors?.let { argb(it[kept[j]]) } ?: 0 }
         return DenseCloud(positions, argb)
     }
 
     /** The dense cloud's voxel: twice the writer's half-voxel radius. */
     private fun denseVoxelM(): Float =
-        denseRadius?.takeIf { it.isFinite() && it > 0f }?.let { it * 2f } ?: DenseFusion.VOXEL_M
+        denseRadius?.let { it * 2f }?.takeIf { it.isFinite() && it > 0f } ?: DenseFusion.VOXEL_M
 
-    private fun planeEvents(codec: RerunImageCodec): List<PlaneEvent> = planes.values.mapNotNull { plane ->
+    private fun surfaces(codec: RerunImageCodec): List<Surface> = planes.values.mapNotNull { plane ->
         val polygon = plane.outline?.filter { it.isFinite() }?.toMutableList()?.takeIf { it.isNotEmpty() }
             ?: return@mapNotNull null
         if (polygon.size >= 2 && polygon.first() == polygon.last()) polygon.removeAt(polygon.lastIndex)
-        // The replay's log parser names a plane after its entity's last segment the same way.
-        val id = plane.name.toIntOrNull() ?: plane.name.hashCode()
-        PlaneEvent(PLANES_PREFIX + plane.name, id, planeKind(plane.color), polygon, Texture.of(plane, codec))
+        Surface(idOf(plane.name), planeKind(plane.color), polygon, Texture.of(plane, codec))
     }
 
     /**
-     * The static map's colours by voxel, so a sighting's points take the colour the map gave
-     * them; it remembers which voxels a sighting has shown.
+     * The static map by voxel, so a sighting's points take the colour the map gave them; it
+     * remembers which voxels a sighting has shown.
      */
-    private inner class MapColors(colors: IntArray?) {
-        private val colors = colors?.takeIf { it.size == points.size }
+    private inner class StaticMap {
+        /** Indices of the points a replay can draw. */
+        val shown = points.indices.filter { points[it].isFinite() }
+        private val colors = pointColors?.takeIf { it.size == points.size }
         private val byVoxel = HashMap<Long, Int>()
         private val sighted = HashSet<Long>()
 
         init {
-            points.forEachIndexed { i, p -> if (p.isFinite()) byVoxel.putIfAbsent(voxelOf(p), i) }
+            for (i in shown) byVoxel.putIfAbsent(voxelOf(points[i]), i)
         }
 
-        /** A `point_cloud` line at [time] for [flat] xyz; a point the map has no colour for gets none. */
-        fun line(time: Long, flat: FloatArray): String {
-            val line = StringBuilder("{\"t\":$time,\"type\":\"point_cloud\",")
-                .append("\"entity\":\"world/points\",\"positions\":[")
-            val rgb = StringBuilder()
-            var n = 0
-            for (i in 0 until flat.size / 3) {
-                val p = Vec3(flat[3 * i], flat[3 * i + 1], flat[3 * i + 2])
-                if (!p.isFinite()) continue
-                val voxel = voxelOf(p)
-                sighted += voxel
-                if (n++ > 0) {
-                    line.append(',')
-                    rgb.append(',')
-                }
-                line.append(Json.vector(p))
-                val c = byVoxel[voxel]?.let { colors?.get(it) }
-                rgb.append(if (c == null) "[-1,-1,-1]" else "[${c ushr 24},${c ushr 16 and 0xFF},${c ushr 8 and 0xFF}]")
-            }
-            line.append(']')
-            if (colors != null) line.append(",\"colors\":[").append(rgb).append(']')
-            return line.append('}').toString()
+        /** What the camera saw in [sighting]; a point the map has no colour for gets none. */
+        fun seen(sighting: Sighting): ArDebugEvent {
+            val positions = vectors3(sighting.positions).filter { it.isFinite() }
+            val voxels = positions.map(::voxelOf)
+            sighted += voxels
+            return event(sighting.time, positions, voxels.map { byVoxel[it] })
         }
 
-        /** The map points of [indices] no sighting showed. */
-        fun unseen(indices: List<Int>): List<Int> = indices.filter { voxelOf(points[it]) !in sighted }
+        /** The points no sighting showed, `null` when there is none. */
+        fun unseen(time: Long): ArDebugEvent? =
+            shown.filter { voxelOf(points[it]) !in sighted }.takeIf { it.isNotEmpty() }
+                ?.let { indices -> event(time, indices.map { points[it] }, indices) }
+
+        /** [positions], each with the colour of the map point at the same place in [indices]. */
+        private fun event(time: Long, positions: List<Vec3>, indices: List<Int?>) = ArDebugEvent.Points(
+            time,
+            RerunRrdWriter.flatten(positions),
+            confidences = null,
+            colors = colors?.let { map -> IntArray(indices.size) { i -> indices[i]?.let { argb(map[it]) } ?: 0 } },
+        )
 
         private fun voxelOf(p: Vec3) = ArDebugTrace.voxelKey(p.x, p.y, p.z)
-    }
-
-    private fun pointCloudLine(start: Long, mapPoints: List<Int>): String {
-        val colors = pointColors?.takeIf { it.size == points.size }
-        val line = StringBuilder("{\"t\":$start,\"type\":\"point_cloud\",\"entity\":\"world/points\",\"positions\":[")
-        mapPoints.joinTo(line, ",") { Json.vector(points[it]) }
-        line.append(']')
-        if (colors != null) {
-            line.append(",\"colors\":[")
-            mapPoints.joinTo(line, ",") { i ->
-                val c = colors[i]
-                "[${c ushr 24},${c ushr 16 and 0xFF},${c ushr 8 and 0xFF}]"
-            }
-            line.append(']')
-        }
-        return line.append('}').toString()
-    }
-
-    /**
-     * Poses, point sightings and photos in time order, at one instant the pose first and the
-     * photo last like the recorder; returns the photos' media.
-     */
-    private fun cameraLines(
-        poses: List<PoseRow>,
-        shots: List<Shot>,
-        sightings: List<Pair<Long, String>>,
-        log: StringBuilder,
-    ): List<Pair<String, ByteArray>> {
-        val photoMedia = ArrayList<Pair<String, ByteArray>>()
-        var i = 0
-        var j = 0
-        var k = 0
-        while (i < poses.size || j < shots.size || k < sightings.size) {
-            val next = minOf(
-                poses.getOrNull(i)?.time ?: Long.MAX_VALUE,
-                shots.getOrNull(j)?.time ?: Long.MAX_VALUE,
-                sightings.getOrNull(k)?.first ?: Long.MAX_VALUE,
-            )
-            if (i < poses.size && poses[i].time == next) {
-                val pose = poses[i++]
-                log.append("{\"t\":${pose.time},\"type\":\"camera_pose\",\"entity\":\"world/camera\"")
-                log.append(",\"translation\":${Json.vector(pose.position)}")
-                log.append(",\"quaternion\":${Json.quaternion(pose.orientation)}}\n")
-            } else if (k < sightings.size && sightings[k].first == next) {
-                log.append(sightings[k++].second).append('\n')
-            } else {
-                val shot = shots[j++]
-                val path = "frames/" + "%03d".format(Locale.ROOT, photoMedia.size) + "." + fileExtension(shot.mediaType)
-                photoMedia += path to shot.data
-                log.append("{\"t\":${shot.time},\"type\":\"image\",\"entity\":\"world/camera/image\"")
-                log.append(",\"path\":${Json.string(path)}}\n")
-            }
-        }
-        return photoMedia
-    }
-
-    @Suppress("LongParameterList") // the manifest's sections
-    private fun manifest(
-        start: Long,
-        end: Long,
-        frames: Int,
-        planes: List<PlaneEvent>,
-        textures: List<String>,
-        media: List<String>,
-        dense: DenseCloud?,
-    ): String {
-        // In Double: hostile times cannot overflow.
-        val seconds = (end.toDouble() - start.toDouble()) / NANOS_PER_SECOND
-        val frameRate = if (seconds > 0 && frames > 1) frames / seconds else DEFAULT_FRAME_RATE
-        val out = StringBuilder("{")
-        // A dense cloud makes it a `.svscan` v2 (ReplayManifest.parse); without one it stays v1.
-        if (dense != null) {
-            out.append("\"version\":2,\"dense\":{\"path\":${Json.string(ReplayDense.PATH)}")
-            out.append(",\"count\":${dense.count},\"voxelM\":${Json.number(denseVoxelM())},\"normals\":false")
-            out.append(",\"bounds\":[").append(dense.bounds().joinToString(",", transform = Json::number)).append("]},")
-        }
-        lens()?.let { lens ->
-            out.append("\"intrinsics\":{\"width\":${lens.width},\"height\":${lens.height}")
-            out.append(",\"fx\":${Json.number(lens.fx)},\"fy\":${Json.number(lens.fy)}")
-            out.append(",\"cx\":${Json.number(lens.cx)},\"cy\":${Json.number(lens.cy)}},")
-        }
-        out.append("\"frameRate\":${Json.number(frameRate.toFloat())},\"frames\":$frames")
-        floorY(planes.map { it.kind to it.polygon })?.let { out.append(",\"floorY\":${Json.number(it)}") }
-        out.append(",\"textures\":[").append(textures.joinToString(",")).append("],\"media\":[")
-        out.append(media.joinToString(",")).append("]}")
-        return out.toString()
     }
 
     /** Camera rows in time order, each completed with the last position and rotation seen (Rerun's latest-at). */
@@ -376,7 +284,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
         var position: Vec3? = null
         var orientation = RerunExportScene.Quat.Identity
         val out = ArrayList<PoseRow>()
-        for (row in cameraRows.sortedWith(compareBy<CameraRow> { it.time }.thenBy { it.order })) {
+        for (row in cameraRows.sortedBy { it.time }) {
             row.position?.let { position = it }
             row.orientation?.let { orientation = it }
             val p = position ?: continue
@@ -386,14 +294,12 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
     }
 
     /** The photos in time order, each once: two keyframes that shared a photo logged it twice. */
-    private fun distinctPhotos(): List<Shot> {
-        val out = ArrayList<Shot>()
-        for (photo in photos.sortedWith(compareBy<Photo> { it.time }.thenBy { it.order })) {
+    private fun distinctPhotos(): List<Photo> {
+        val out = ArrayList<Photo>()
+        for (photo in photos.sortedBy { it.time }) {
             if (photo.data.isEmpty()) continue
             val last = out.lastOrNull()
-            if (last == null || last.time != photo.time || !last.data.contentEquals(photo.data)) {
-                out += Shot(photo.time, photo.data, photo.mediaType)
-            }
+            if (last == null || last.time != photo.time || !last.data.contentEquals(photo.data)) out += photo
         }
         return out
     }
@@ -506,29 +412,6 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
         }
     }
 
-    /** The session's JSON, written by hand at full `Float` precision so the replay sees the file's exact values. */
-    private object Json {
-        fun number(v: Float): String = if (v.isFinite()) v.toString() else "0"
-
-        fun vector(v: Vec3): String = "[${number(v.x)},${number(v.y)},${number(v.z)}]"
-
-        fun quaternion(q: RerunExportScene.Quat): String =
-            "[${number(q.x)},${number(q.y)},${number(q.z)},${number(q.w)}]"
-
-        fun string(s: String): String {
-            val out = StringBuilder("\"")
-            for (c in s) {
-                when {
-                    c == '"' -> out.append("\\\"")
-                    c == '\\' -> out.append("\\\\")
-                    c < ' ' -> out.append("\\u%04x".format(c.code))
-                    else -> out.append(c)
-                }
-            }
-            return out.append('"').toString()
-        }
-    }
-
     companion object {
         const val PLANES_PREFIX = "world/planes/"
         const val ANCHORS_PREFIX = "world/anchors/"
@@ -542,7 +425,6 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
         private const val DEFAULT_FRAME_RATE = 10.0
         private const val MAX_LENS_SIZE = 1e6f
         private const val FLOOR_MIN_AREA = 0.2f
-        private val PLANE_KINDS = listOf("horizontal_upward", "horizontal_downward", "vertical")
 
         /** Whether a chunk on [entity] carries anything the replay uses; other chunks are not decoded. */
         fun reads(entity: String): Boolean =
@@ -556,13 +438,21 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
             return name.takeUnless { it.isEmpty() || '/' in it }
         }
 
-        /** The writer tints each plane kind; the tint is how the kind travels. */
-        fun planeKind(color: Int?): String =
-            PLANE_KINDS.firstOrNull { RerunRrdWriter.planeColor(it) == color } ?: "unknown"
+        /** The session log's id of a plane or an anchor: its name's number, or a stable hash of it. */
+        private fun idOf(name: String): Int = name.toIntOrNull() ?: name.hashCode()
 
-        /** The recorder's rule: the lowest upward plane of at least 0.2 m², else the lowest upward plane. */
-        fun floorY(planes: List<Pair<String, List<Vec3>>>): Float? {
-            val upward = planes.filter { it.first == PLANE_KINDS[0] && it.second.size >= 3 }.map { it.second }
+        /** The writer tints each plane kind; the tint is how the kind travels. */
+        private fun planeKind(color: Int?): DebugPlaneKind =
+            DebugPlaneKind.entries.firstOrNull { RerunRrdWriter.planeColor(it.wireName) == color } ?: DebugPlaneKind.Unknown
+
+        /** Rerun's `0xRRGGBBAA` as the `0xFFRRGGBB` of a capture. */
+        private fun argb(rgba: Int): Int = (0xFF shl 24) or (rgba ushr 8)
+
+        private fun finite(v: Float): Float = if (v.isFinite()) v else 0f
+
+        /** The iOS recorder's rule: the lowest upward plane of at least 0.2 m², else the lowest upward plane. */
+        private fun floorY(surfaces: List<Surface>): Float? {
+            val upward = surfaces.filter { it.kind == DebugPlaneKind.Floor && it.polygon.size >= 3 }.map { it.polygon }
             val large = upward.filter { area(it) >= FLOOR_MIN_AREA }
             return large.ifEmpty { upward }.minOfOrNull { polygon -> polygon.map { it.y }.sum() / polygon.size }
         }

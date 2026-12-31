@@ -1,10 +1,12 @@
 package io.github.sceneview.animation
 
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.dot
+import dev.romainguy.kotlin.math.length2
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.equals
+import io.github.sceneview.math.quaternion
 import io.github.sceneview.math.slerp
 import kotlin.math.abs
 
@@ -14,16 +16,13 @@ import kotlin.math.abs
  * Tracks a current transform being interpolated toward a target transform using
  * speed-scaled slerp/lerp. Pure data — no mutation, no side effects.
  *
- * **Hot-path note:** [updateSmoothTransform] feeds `current`/`target` to the
- * `slerp(start: Transform, end: Transform, …)` overload, which decomposes both operands
- * into position/quaternion/scale internally — 6 `Mat4` decompositions per tick. Callers
- * that already hold the decomposed components should prefer [SmoothTransformTRSState],
- * which decomposes nothing.
+ * [updateSmoothTransform] decomposes both matrices on each tick. Callers that
+ * already hold the components can skip this work with [SmoothTransformTRSState].
  *
  * @param current Current transform value.
  * @param target Target transform to interpolate toward (null = no active interpolation).
  * @param speed Interpolation speed multiplier. Higher = faster convergence.
- * @param convergenceDelta Threshold below which the transform is considered "arrived".
+ * @param convergenceDelta Arrival tolerance in position units, radians and relative scale per axis.
  */
 data class SmoothTransformState(
     val current: Transform,
@@ -45,9 +44,8 @@ data class SmoothTransformTRSTarget(
  * Pre-decomposed TRS-tuple variant of [SmoothTransformState] — tracks the interpolated
  * position/quaternion/scale directly instead of a [Transform] (`Mat4`).
  *
- * Prefer this over [SmoothTransformState] on a per-frame hot path when the caller already
- * holds position/quaternion/scale: [updateSmoothTransform] then calls the pre-decomposed
- * `slerp` overload and pays **zero** `Mat4` decompositions per tick instead of six.
+ * [updateSmoothTransform] can pass these components directly to [slerp] without
+ * building or decomposing a matrix.
  *
  * @param position Current position.
  * @param quaternion Current rotation.
@@ -55,7 +53,7 @@ data class SmoothTransformTRSTarget(
  * @param target Target position/quaternion/scale to interpolate toward (null = no active
  * interpolation).
  * @param speed Interpolation speed multiplier. Higher = faster convergence.
- * @param convergenceDelta Threshold below which the transform is considered "arrived".
+ * @param convergenceDelta Arrival tolerance in position units, radians and relative scale per axis.
  */
 data class SmoothTransformTRSState(
     val position: Position,
@@ -83,8 +81,8 @@ data class SmoothTransformResult(
  * Pure function — no mutation, no side effects.
  *
  * - If no target is set, returns the state unchanged with `arrived = false`.
- * - If this step moves the transform by less than [SmoothTransformState.convergenceDelta],
- *   snaps to the target and clears it (`arrived = true`).
+ * - Once within [SmoothTransformState.convergenceDelta] of the target or out of float
+ *   precision, snaps to the exact target and clears it (`arrived = true`).
  * - Otherwise, returns the slerp'd intermediate transform.
  *
  * @param state Current interpolation state.
@@ -104,22 +102,27 @@ fun updateSmoothTransform(
         )
     }
 
-    val interpolated = slerp(
-        start = state.current,
-        end = target,
-        deltaSeconds = deltaSeconds,
-        speed = state.speed
+    if (deltaSeconds <= 0.0) return SmoothTransformResult(state, arrived = false)
+
+    // Compare the components we can interpolate. A mirrored or sheared matrix may
+    // never round-trip through TRS, so keep the original matrix for the final write.
+    val (next, arrived) = updateSmoothTransform(
+        SmoothTransformTRSState(
+            state.current.position, state.current.quaternion, state.current.scale,
+            SmoothTransformTRSTarget(target.position, target.quaternion, target.scale),
+            state.speed, state.convergenceDelta
+        ),
+        deltaSeconds
     )
 
-    return if (interpolated.equals(state.current, delta = state.convergenceDelta)) {
-        // Close enough — snap to target
+    return if (arrived) {
         SmoothTransformResult(
             state = state.copy(current = target, target = null),
             arrived = true
         )
     } else {
         SmoothTransformResult(
-            state = state.copy(current = interpolated),
+            state = state.copy(current = Transform(next.position, next.quaternion, next.scale)),
             arrived = false
         )
     }
@@ -162,15 +165,14 @@ data class SmoothTransformTRSResult(
 /**
  * Advance the smooth transform interpolation by [deltaSeconds] — TRS-tuple variant.
  *
- * Pure function — no mutation, no side effects. Behaviourally equivalent to
+ * Pure function — no mutation, no side effects. Behaviorally equivalent to
  * [updateSmoothTransform] (Transform overload) — same frame-rate-independent slerp/lerp
  * factor, same convergence semantics — but never builds or decomposes a [Transform], so it
  * pays zero `Mat4` decompositions per tick (see [SmoothTransformTRSState]).
  *
  * - If no target is set, returns the state unchanged with `arrived = false`.
- * - If the interpolated position/quaternion/scale are within
- *   [SmoothTransformTRSState.convergenceDelta] of the current ones, snaps to the target and
- *   clears it (`arrived = true`).
+ * - Once within [SmoothTransformTRSState.convergenceDelta] of the target or out of float
+ *   precision, snaps to the exact target and clears it (`arrived = true`).
  * - Otherwise, returns the slerp'd/lerp'd intermediate components.
  *
  * @param state Current interpolation state.
@@ -193,6 +195,8 @@ fun updateSmoothTransform(
         )
     }
 
+    if (deltaSeconds <= 0.0) return SmoothTransformTRSResult(state, arrived = false)
+
     val (position, quaternion, scale) = slerp(
         startPosition = state.position,
         startQuaternion = state.quaternion,
@@ -204,9 +208,14 @@ fun updateSmoothTransform(
         speed = state.speed
     )
 
-    val converged = position.equals(state.position, state.convergenceDelta) &&
-        scale.equals(state.scale, state.convergenceDelta) &&
-        quaternion.convergesTo(state.quaternion, state.convergenceDelta)
+    val delta = state.convergenceDelta
+    val converged = state.position.x.reached(target.position.x, position.x, delta) &&
+        state.position.y.reached(target.position.y, position.y, delta) &&
+        state.position.z.reached(target.position.z, position.z, delta) &&
+        state.scale.x.reachedScale(target.scale.x, scale.x, delta) &&
+        state.scale.y.reachedScale(target.scale.y, scale.y, delta) &&
+        state.scale.z.reachedScale(target.scale.z, scale.z, delta) &&
+        (quaternion == state.quaternion || quaternion.convergesTo(target.quaternion, delta))
 
     return if (converged) {
         // Close enough — snap to target
@@ -250,12 +259,18 @@ fun setSmoothTarget(
 fun cancelSmooth(state: SmoothTransformTRSState): SmoothTransformTRSState =
     state.copy(target = null)
 
-/**
- * Approximate quaternion equality via `|dot| ≈ 1`, tolerating the double-cover sign
- * ambiguity (`q` and `-q` represent the same rotation) — the same comparison approach used
- * elsewhere for TRS-tuple-produced quaternions (see `MathTest`'s TRS-tuple `slerp` checks).
- */
+// Bound the final step by the remaining distance. Far from the origin a positive
+// time step can round back to the same float even with several millimeters left.
+private fun Float.reached(target: Float, next: Float, delta: Float) =
+    abs(target - this) <= delta || next == this || next == target
+
+// Measure scale relative to each axis. The floor lets an axis shrink to zero.
+private fun Float.reachedScale(target: Float, next: Float, delta: Float) =
+    reached(target, next, delta * maxOf(abs(target), 0.001f))
+
+// q and -q represent the same rotation. Near the target the chord is half the angle
+// in radians. A dot product alone rounds to 1 for small angles.
 private fun Quaternion.convergesTo(other: Quaternion, delta: Float): Boolean {
-    val dot = x * other.x + y * other.y + z * other.z + w * other.w
-    return abs(dot) >= 1f - delta
+    val difference = if (dot(this, other) < 0f) this + other else this - other
+    return length2(difference) <= delta * delta * 0.25f
 }

@@ -1,11 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.io.File
 import java.util.UUID
 
@@ -67,15 +64,7 @@ internal object RerunShareCopy {
         val manifest = JsonObject(
             root + mapOf(
                 "frames" to JsonPrimitive(0),
-                "media" to JsonArray(
-                    spans.map { (path, span) ->
-                        buildJsonObject {
-                            put("path", path)
-                            put("offset", span.offset)
-                            put("length", span.length)
-                        }
-                    },
-                ),
+                "media" to mediaIndex(spans.toList()),
             ),
         )
         val log = String(capture.log).lineSequence().filterNot(::isImageEvent).joinToString("\n")

@@ -153,12 +153,6 @@ class GeospatialFlowTest {
     }
 
     @Test
-    fun `tracking shows the status card, even before earth has a fix`() {
-        val frame = GeospatialFrame(cameraReady = true, scrimNarrating = false, cameraTracking = true)
-        assertEquals(GeospatialOverlay.Status, frame.overlay())
-    }
-
-    @Test
     fun `a blocker wins over every loader`() {
         assertEquals(GeospatialOverlay.Blocker, GeospatialFrame(blocked = true).overlay())
         assertEquals(
@@ -259,7 +253,7 @@ class GeospatialFlowTest {
     }
 
     @Test
-    fun `status copy never names ARCore internals`() {
+    fun `every outcome says something, and the copy never names ARCore internals`() {
         val jargon = listOf("ARCore", "VPS", "tracking", "EUS", "ERROR_", "Earth")
         val lines = GeospatialScenario.entries.flatMap { scenario ->
             val card = scenario.frame().statusCard()
@@ -268,6 +262,7 @@ class GeospatialFlowTest {
             GeospatialAnchorMode.entries.map { DropFeedback(it, outcome).message() }
         }
         lines.forEach { line ->
+            assertTrue(line, line.isNotBlank())
             jargon.forEach { word -> assertFalse("\"$line\" contains $word", line.contains(word)) }
         }
     }
@@ -373,15 +368,6 @@ class GeospatialFlowTest {
     // ── Drop feedback ─────────────────────────────────────────────────────────────────
 
     @Test
-    fun `every drop outcome says something`() {
-        GeospatialAnchorMode.entries.forEach { mode ->
-            DropOutcome.entries.forEach { outcome ->
-                assertTrue(DropFeedback(mode, outcome).message().isNotBlank())
-            }
-        }
-    }
-
-    @Test
     fun `anchored ahead reports the distance only`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 4.2, -1.1)
         assertEquals("Anchored 14 ft away.", feedback.message())
@@ -427,7 +413,7 @@ class GeospatialFlowTest {
     // ── Drop pose ─────────────────────────────────────────────────────────────────────
 
     /** Rotates +Z by the pose's quaternion (pure Y rotation) and returns its X/Z. */
-    private fun DropPose.facing(): Pair<Float, Float> {
+    private fun DebugPose.facing(): Pair<Float, Float> {
         val theta = 2f * atan2(qy, qw)
         return kotlin.math.sin(theta) to kotlin.math.cos(theta)
     }

@@ -107,8 +107,6 @@ internal class RecordingLibrary(
                 retriever.getFrameAtTime(atMicros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             }
             thumbnail = frame?.asImageBitmap()
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: RuntimeException) {
             Log.w(TAG, "No thumbnail for ${file.name}: ${e.message}")
         } finally {
@@ -128,8 +126,6 @@ internal class RecordingLibrary(
             }
             Log.d(TAG, "${file.name}: tracks $mimeTypes")
             if (placementTrack >= 0) placementCount = countPlacements(extractor, placementTrack)
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Could not list the tracks of ${file.name}: ${e.message}")
         } finally {
@@ -150,24 +146,16 @@ internal class RecordingLibrary(
         extractor.selectTrack(track)
         val buffer = ByteBuffer.allocate(PlacementTrack.PACKET_BYTES * 64)
         val indices = HashSet<Int>()
-        var decoded = 0
-        var samples = 0
-        var more = true
-        while (more && samples < MAX_PLACEMENT_SAMPLES) {
+        for (sample in 0 until MAX_PLACEMENT_SAMPLES) {
             buffer.clear()
             val size = extractor.readSampleData(buffer, 0)
-            if (size >= 0) {
-                buffer.position(0)
-                buffer.limit(size)
-                PlacementTrack.decode(buffer)?.let {
-                    indices += it.index
-                    decoded++
-                }
-                samples++
-            }
-            more = size >= 0 && extractor.advance()
+            if (size < 0) break
+            buffer.position(0)
+            buffer.limit(size)
+            PlacementTrack.decode(buffer)?.let { indices += it.index }
+            if (!extractor.advance()) break
         }
-        return if (decoded == 0) null else indices.size
+        return indices.size.takeIf { it > 0 }
     }
 }
 
@@ -246,8 +234,8 @@ internal fun shareRecording(context: Context, file: File): Boolean {
  * The rotation to hand `ARRecorder.start`, as a `Surface.ROTATION_*` constant: the camera
  * sensor's orientation relative to the display, which is what ARCore's
  * `RecordingConfig.setRecordingRotation` expects so the MP4 — and its thumbnail — plays
- * upright (#3831). The display rotation alone, which this demo used to pass, is 0 in
- * portrait and left every portrait take lying on its side.
+ * upright (#3831). The display rotation alone is 0 in portrait: every portrait take would lie
+ * on its side.
  */
 internal fun recordingSurfaceRotation(context: Context, session: Session?): Int {
     val display = displayRotation(context)

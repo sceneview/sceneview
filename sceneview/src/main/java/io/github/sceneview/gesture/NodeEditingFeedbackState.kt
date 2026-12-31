@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
+import kotlin.math.abs
 
 /**
  * Observable Compose state describing the editing gesture currently applied to a [Node].
@@ -79,11 +80,11 @@ class NodeEditingFeedbackState(
     /**
      * See [NodeEditingFeedbackState] — the scale that reads as `100 %`.
      *
-     * A non-positive baseline is ignored by [scalePercent] rather than producing `NaN`.
+     * A baseline of `0` is ignored by [scalePercent] rather than producing `NaN`.
      */
     var scaleBaseline by mutableFloatStateOf(scaleBaseline)
 
-    /** Current scale of the node as a percentage of [scaleBaseline]. */
+    /** Current size of the node as a percentage of [scaleBaseline], mirrored on X or not. */
     var scalePercent by mutableFloatStateOf(percentOf(node.scale.x, scaleBaseline))
         private set
 
@@ -184,7 +185,7 @@ class NodeEditingFeedbackState(
     private companion object {
         /** `100 %` when the baseline is not a usable divisor (a node placed at scale 0). */
         fun percentOf(scale: Float, baseline: Float) =
-            if (baseline > 0f) scale / baseline * 100f else 100f
+            if (abs(baseline) > 0f) abs(scale / baseline) * 100f else 100f
     }
 }
 

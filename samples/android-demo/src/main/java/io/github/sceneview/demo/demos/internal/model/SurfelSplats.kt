@@ -3,9 +3,12 @@ package io.github.sceneview.demo.demos.internal.model
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DenseFusion
+import io.github.sceneview.demo.demos.internal.DepthBackProjection
 import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.math.toSrgbSpace
 import io.github.sceneview.splat.SplatBuffers
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -30,8 +33,8 @@ import kotlin.math.sqrt
  *   each splat by `sqrt(count / kept)`, so the room is drawn whole, softer, not with holes.
  * - **Colour.** A surfel's colour is sRGB, as the splat material expects. The material undoes
  *   the PBR Neutral tone mapper of a default view; the result's view tone-maps linearly, so
- *   with [linearView] the colour is first put through PBR Neutral, and the two cancel: the
- *   splats show the colours the model shows. A surfel with no colour (`0`) is left out.
+ *   the colour is first put through PBR Neutral ([colour]), and the two cancel: the splats show
+ *   the colours the model shows. A surfel with no colour (`0`) is left out.
  *
  * Pure Kotlin, no Filament: it runs off the main thread, and on the JVM in tests.
  */
@@ -40,8 +43,7 @@ internal object SurfelSplats {
      * The most splats the preview draws: one `SplatNode` draw batch
      * ([SplatBuffers.MAX_INSTANCES_PER_BATCH]). Each splat costs four vertices that read four
      * textures, and the Pixel 4a is GPU-bound on them: a whole home (~300k) orbits at ~16 fps, and
-     * 65 535 still drops it below the model's rate (#4896). Main drew as many until #4896, the back
-     * half of its 65 535 lost to Filament's instance clamp. Fewer splats are each widened to cover
+     * 65 535 still drops it below the model's rate (#4896). Fewer splats are each widened to cover
      * the same surface (`widen` in [of]), so the cap trades detail, not coverage.
      */
     const val MAX_SPLATS = SplatBuffers.MAX_INSTANCES_PER_BATCH
@@ -61,8 +63,8 @@ internal object SurfelSplats {
     /** Opacity of a surfel at full confidence (and of every surfel of a cloud with none). */
     const val MAX_OPACITY = 0.92f
 
-    /** The lowest confidence a surfel is fused with (`DepthBackProjection.MIN_CONFIDENCE`). */
-    const val CONFIDENCE_FLOOR = 128
+    /** The lowest confidence a surfel is fused with. */
+    const val CONFIDENCE_FLOOR = DepthBackProjection.MIN_CONFIDENCE
 
     /** The coarsest level a splat is widened for, as the surfel mesh does. */
     private const val LEVEL_LIMIT = DenseFusion.LEVEL_LIMIT
@@ -126,8 +128,7 @@ internal object SurfelSplats {
     private const val CELL_STEP_X = 1L shl 42
 
     /**
-     * [cloud]'s surfels as splats, [voxelM] the size of its level-0 voxels, at most [maxSplats];
-     * [linearView] when the view they are drawn in tone-maps linearly (the scan result's).
+     * [cloud]'s surfels as splats, [voxelM] the size of its level-0 voxels, at most [maxSplats].
      * The surfels [skip] marks are left out, as the uncoloured ones are.
      * Empty when the cloud has no coloured surfel.
      */
@@ -135,7 +136,6 @@ internal object SurfelSplats {
         cloud: DenseCloud,
         voxelM: Float = DenseFusion.VOXEL_M,
         maxSplats: Int = MAX_SPLATS,
-        linearView: Boolean = true,
         skip: BooleanArray? = null,
     ): SplatCloud {
         require(maxSplats >= 0) { "maxSplats must be >= 0, was $maxSplats" }
@@ -152,7 +152,6 @@ internal object SurfelSplats {
         val widen = sqrt(coloured.toFloat() / n)
         val normals = cloud.normals
         val confidences = cloud.confidences
-        val rgb = FloatArray(3)
         var seen = 0
         var o = 0
         for (i in 0 until cloud.count) {
@@ -160,24 +159,19 @@ internal object SurfelSplats {
             if (argb == 0 || skip?.get(i) == true) continue
             val keep = (seen + 1).toLong() * n / coloured > seen.toLong() * n / coloured
             seen++
-            if (!keep || o >= n) continue
+            if (!keep) continue
             for (a in 0 until 3) positions[o * 3 + a] = cloud.positions[i * 3 + a]
             val sigma = voxelM * SIGMA_VOXELS * (1 shl cloud.levelOf(i).coerceAtMost(LEVEL_LIMIT)) * widen
+            scales[o * 3] = sigma
+            scales[o * 3 + 1] = sigma
             if (normals != null) {
-                scales[o * 3] = sigma
-                scales[o * 3 + 1] = sigma
                 scales[o * 3 + 2] = maxOf(sigma * THICKNESS_SHARE, MIN_THICKNESS_M)
                 rotationToNormal(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2], rotations, o * 4)
             } else {
-                scales[o * 3] = sigma
-                scales[o * 3 + 1] = sigma
                 scales[o * 3 + 2] = sigma
                 rotations[o * 4 + 3] = 1f
             }
-            colour(argb, linearView, rgb)
-            colors[o * 3] = rgb[0]
-            colors[o * 3 + 1] = rgb[1]
-            colors[o * 3 + 2] = rgb[2]
+            colour(argb, colors, o * 3)
             opacities[o] = opacity(confidences?.get(i)?.toInt()?.and(0xFF))
             o++
         }
@@ -223,31 +217,14 @@ internal object SurfelSplats {
     }
 
     /**
-     * [argb]'s sRGB colour, 0–1, into [out]; with [linearView], the colour the splat material
-     * turns back into it under a linear tone mapper (see the class doc).
+     * Writes into [out] at [at] the sRGB colour, 0–1, the splat material turns back into [argb]'s
+     * under a linear tone mapper (see the class doc). It decodes with the same exact sRGB curve:
+     * `viewInverseSrgbToLinear` in `include/view_tone_map_inverse.fs`, which `splat.mat` includes.
      */
-    fun colour(argb: Int, linearView: Boolean, out: FloatArray) {
-        val r = (argb shr 16 and 0xFF) / 255f
-        val g = (argb shr 8 and 0xFF) / 255f
-        val b = (argb and 0xFF) / 255f
-        if (!linearView) {
-            out[0] = r; out[1] = g; out[2] = b
-            return
-        }
-        val toned = ViewerBackdrop.pbrNeutral(floatArrayOf(srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)))
-        for (c in 0 until 3) out[c] = linearToSrgb(toned[c]).coerceIn(0f, 1f)
-    }
-
-    /**
-     * The exact sRGB EOTF, as `viewInverseSrgbToLinear` in `include/view_tone_map_inverse.fs`,
-     * which `splat.mat` includes.
-     */
-    fun srgbToLinear(c: Float): Float = if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
-
-    /** The exact sRGB OETF, the inverse of [srgbToLinear]. */
-    fun linearToSrgb(c: Float): Float = when {
-        c <= 0f -> 0f
-        c <= 0.0031308f -> c * 12.92f
-        else -> 1.055f * c.pow(1f / 2.4f) - 0.055f
+    fun colour(argb: Int, out: FloatArray, at: Int) {
+        val surfel = colorOf((argb shr 16 and 0xFF) / 255f, (argb shr 8 and 0xFF) / 255f, (argb and 0xFF) / 255f).toLinearSpace()
+        val (r, g, b) = ViewerBackdrop.pbrNeutral(floatArrayOf(surfel.r, surfel.g, surfel.b))
+        val toned = colorOf(r, g, b).toSrgbSpace()
+        for (c in 0 until 3) out[at + c] = toned[c].coerceIn(0f, 1f)
     }
 }

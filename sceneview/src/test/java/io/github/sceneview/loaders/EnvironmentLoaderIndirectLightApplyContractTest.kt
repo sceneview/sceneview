@@ -1,6 +1,5 @@
 package io.github.sceneview.loaders
 
-import com.google.android.filament.IndirectLight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -87,17 +86,6 @@ class EnvironmentLoaderIndirectLightApplyContractTest {
                 "Got: ${candidate!!.signature()}",
             candidate.hasBuilderLambdaParam()
         )
-    }
-
-    @Test
-    fun `the IndirectLight Builder lambda call site compiles with the receiver style`() {
-        // Pure compile-fence: if any overload drops the param from its signature or changes
-        // the receiver style to a plain `(Builder) -> Unit`, this lambda binding no longer
-        // type-checks at the `intensity()` call. We never invoke it — the test exists only
-        // to keep the receiver-lambda ergonomic at call sites like
-        // `environmentLoader.createHDREnvironment(file, indirectLightApply = { intensity(30_000f) })`.
-        @Suppress("UNUSED_VARIABLE")
-        val override: IndirectLight.Builder.() -> Unit = { intensity(30_000f) }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────

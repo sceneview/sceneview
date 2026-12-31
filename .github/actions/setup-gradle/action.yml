@@ -1,99 +1,47 @@
 name: Set up Gradle
-description: |
-  Installs the JDK, configures Gradle caching, and makes ./gradlew executable.
-  Used by every workflow that invokes ./gradlew so the JDK/cache snippet
-  lives in exactly one place.
+description: JDK, Gradle cache, Maven mirror and wrapper check, for every job that runs ./gradlew.
 
 inputs:
-  java-version:
-    description: JDK major version (e.g. 17 for Flutter jobs, 21 for everything else)
-    required: false
-    default: "21"
-  java-distribution:
-    description: JDK distribution (temurin, zulu, etc.)
-    required: false
-    default: temurin
   cache-write:
-    description: Allow the designated CI cache writer to save on a hosted main push
-    required: false
+    description: This job saves the cache at its end, so it must not start from an older one.
     default: "false"
+
+outputs:
+  cache-key:
+    description: The entry to save, empty when it is already there
+    value: ${{ steps.cache.outputs.cache-hit != 'true' && steps.cache.outputs.cache-primary-key || '' }}
 
 runs:
   using: composite
   steps:
-    # One JDK. Until #4423, `:sceneview-compose` and `:samples:desktop-demo`
-    # pinned `jvmToolchain(22)` for filament-kmp's FFM binding, and Gradle
-    # configures every included subproject on any root `./gradlew`, so every
-    # job also installed a JDK 22. filament-kmp 0.7+ is JNI and both modules
-    # are on `jvmToolchain(21)`, the default below. The jobs that pass 17
-    # (Flutter, React Native) build standalone projects through `-p`, which
-    # never configure the root build. Its settings.gradle requires JDK 21+.
-    - name: Set up JDK ${{ inputs.java-version }}
-      uses: actions/setup-java@v5
+    - uses: actions/setup-java@v5
       with:
-        distribution: ${{ inputs.java-distribution }}
-        java-version: ${{ inputs.java-version }}
+        distribution: temurin
+        java-version: "21"
 
-    # The basic provider keys by OS/architecture plus the Gradle build files,
-    # not by workflow and job. The 2026-10-19 audit found 12 job-specific
-    # copies using 10.94 GB against the repo's 10 GB limit; one shared key lets
-    # jobs that build the same graph reuse one entry instead.
-    # Only ci.yml's build job opts in, on hosted pushes to main. Every other
-    # caller restores only. A downstream job purges the key if the writer fails.
-    #
-    # A self-hosted runner never writes (#3469). Its Gradle User Home is the
-    # machine's own `~/.gradle`, which the action refuses to restore into
-    # anyway ("Gradle User Home already exists: will not restore from cache"),
-    # so nothing saved from it is ever consumed by that machine — yet on every
-    # `main` push the post-step tarred and uploaded that whole home. On
-    # `sceneview-mac` that meant a 2.2 GB + 3.0 GB upload still at
-    # `Sent 1073741824 of 2201734690 (48.8%), 0.6 MBs/sec` when the job's
-    # 30 min timeout fired (job 100769714909), or a transfer stuck at
-    # `Sent 0 of 1269721491 (0.0%), 0.0 MBs/sec` for the full 30 min (job
-    # 100796430540): every `main` push that reached the iOS-sim job ended
-    # `cancelled` in `Post Run ./.github/actions/setup-gradle` with the tests
-    # green in ~20 s, while the same commits' PR runs (read-only) spent 0 s
-    # there. The save also ran `gradle --stop` against the developer's live
-    # daemons and pushed multi-GB macOS entries into a repo cache already at
-    # 14.5 GB active against the 10 GB quota, evicting the Linux entries every
-    # hosted job restores.
-    - name: Set up Gradle
-      uses: gradle/actions/setup-gradle@v6
+    # One entry for everybody: one per job once filled the 10 GB of the repository.
+    - id: cache
+      uses: actions/cache/restore@v6
       with:
-        cache-provider: basic
-        cache-read-only: ${{ inputs.cache-write != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/main' || runner.environment == 'self-hosted' }}
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/*.versions.toml', '**/gradle-wrapper.properties', '!.github/**') }}
+        restore-keys: ${{ inputs.cache-write != 'true' && 'gradle-' || '' }}
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-disabled: true
 
-    # Job environment only: no user-home properties file, including on the
-    # shared self-hosted Mac. Defaults and Gradle 9.9.4 source links are in
-    # .github/DEPENDENCY_RESOLUTION.md. max.retries is NOT the supported key.
-    - name: Configure CI repository retries and timeouts
-      shell: bash
-      run: |
-        printf 'GRADLE_OPTS=%s -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000\n' \
-          "${GRADLE_OPTS:-}" >> "$GITHUB_ENV"
-
-    # Hosted CI only; settings.gradle and self-hosted user homes stay unchanged.
-    - name: Install CI repository mirror and diagnostics
-      if: runner.environment != 'self-hosted'
-      shell: bash
+    # Retries, timeouts, a mirror of Maven Central that does not rate-limit the runners, and a
+    # readable report when a dependency does not resolve: .github/DEPENDENCY_RESOLUTION.md.
+    - shell: bash
       env:
-        DIAGNOSTICS_ACTION_PATH: ${{ github.action_path }}
+        ACTION: ${{ github.action_path }}
       run: |
-        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-        mkdir -p "$gradle_home/init.d"
-        cp "$DIAGNOSTICS_ACTION_PATH/dependency-resolution-diagnostics.groovy" \
-          "$gradle_home/init.d/sceneview-dependency-resolution.gradle"
-        cp "$DIAGNOSTICS_ACTION_PATH/ci-maven-mirror.gradle" \
-          "$gradle_home/init.d/sceneview-maven-mirror.gradle"
+        echo "GRADLE_OPTS=${GRADLE_OPTS:-} -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000" >> "$GITHUB_ENV"
+        mkdir -p ~/.gradle/init.d
+        cp "$ACTION/dependency-resolution-diagnostics.groovy" ~/.gradle/init.d/sceneview-dependency-resolution.gradle
+        cp "$ACTION/ci-maven-mirror.gradle" ~/.gradle/init.d/sceneview-maven-mirror.gradle
 
-    # Verify the checked-in gradle-wrapper.jar matches the SHA of a known-good
-    # Gradle distribution. A malicious PR can otherwise sneak a tampered
-    # wrapper jar into the repo and have it executed by every downstream
-    # `./gradlew` call. Centralised here so every workflow that calls
-    # `./gradlew` inherits the guard.
-    - name: Validate Gradle wrapper
-      uses: gradle/actions/wrapper-validation@v6
-
-    - name: Make gradlew executable
-      shell: bash
-      run: chmod +x ./gradlew
+    # A pull request cannot slip in another gradle-wrapper.jar.
+    - uses: gradle/actions/wrapper-validation@v6

@@ -8,7 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,8 +66,8 @@ import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.rememberArGuidanceState
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.DemoTopOverlayScope
-import io.github.sceneview.demo.LocalDemoChromeBottomInset
+import io.github.sceneview.demo.demoSideWidth
+import io.github.sceneview.demo.demoCoachingPadding
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.isDemoCompactHeight
@@ -128,7 +128,6 @@ import java.io.File
  * @param startIn3d open on the 3D view rather than in AR (QA captures).
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // one screen, five stages
 internal fun RoomDollhouseScreen(
     onBack: () -> Unit,
     title: String,
@@ -274,14 +273,40 @@ internal fun RoomDollhouseScreen(
     val fit = room?.fit
     // The scale pill shows once the room stands: in the 3D view, or placed in AR.
     val showsScale = hasSurfaces && (stage == DollhouseStage.Preview || canAdjust)
-    // A phone held sideways: the chip goes to the top end corner, the room to the band beside
-    // the chrome (DollhousePreview, #4527).
+    val side = demoSideWidth() > 0.dp
     val compactHeight = isDemoCompactHeight()
-    val card =when (state.phase) {
+    val card = when (state.phase) {
         PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
         PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
         else -> null
     }
+
+    // Keep the recording picker with the controls when the dock moves to the side.
+    val recording: (@Composable ColumnScope.() -> Unit)? = if (
+        stage == DollhouseStage.InRoom || stage == DollhouseStage.Preview
+    ) {
+        {
+            DollhouseRecordingChip(
+                // Where the room stands, said only once it does, and only when it is known.
+                // Held sideways the scale line below already says "Real size": once is enough.
+                place = if (inRoom && !(compactHeight && showsScale && place == DollhousePlace.RealSize)) {
+                    dollhouseCopy.place(place)
+                } else null,
+                title = session?.title ?: title,
+                origin = origin,
+                scale = if (fit != null && showsScale && compactHeight) {
+                    dollhouseCopy.size(fit, realSize && inRoom, pinch)
+                } else null,
+                corner = compactHeight && !side,
+                note = if (compactHeight && stage == DollhouseStage.Preview && !arAvailable) {
+                    dollhouseCopy.NO_AR
+                } else null,
+                choices = choices,
+                current = session,
+                onPick = pickSession,
+            )
+        }
+    } else null
 
     DemoScaffold(
         monitorArMotionSensors = stage == DollhouseStage.InRoom,
@@ -293,36 +318,12 @@ internal fun RoomDollhouseScreen(
         themedStage = !inRoom,
         // The mode pill belongs to 3D Scan's landing, not to a session opened from it.
         modeSwitch = null,
-        // Held sideways, the pill above the dock would stand in the middle of the room's band:
-        // the scale moves into the recording's chip, in the top end corner (#4527).
+        // In short windows the recording picker already shows the scale.
         peekHeader = if (fit != null && showsScale && !compactHeight) {
             dollhouseCopy.peek(title, fit, realSize && inRoom, pinch)
         } else null,
         onReset = if (inRoom) ::reset else null,
-        // Which recording stands, by name and date, and the way to stand another.
-        topOverlay = if (stage == DollhouseStage.InRoom || stage == DollhouseStage.Preview) {
-            {
-                DollhouseRecordingChip(
-                    // Where the room stands, said only once it does, and only when it is known.
-                    // Held sideways the scale line below already says "Real size": once is enough.
-                    place = if (inRoom && !(compactHeight && showsScale && place == DollhousePlace.RealSize)) {
-                        dollhouseCopy.place(place)
-                    } else null,
-                    title = session?.title ?: title,
-                    origin = origin,
-                    scale = if (fit != null && showsScale && compactHeight) {
-                        dollhouseCopy.size(fit, realSize && inRoom, pinch)
-                    } else null,
-                    corner = compactHeight,
-                    note = if (compactHeight && stage == DollhouseStage.Preview && !arAvailable) {
-                        dollhouseCopy.NO_AR
-                    } else null,
-                    choices = choices,
-                    current = session,
-                    onPick = pickSession,
-                )
-            }
-        } else null,
+        topOverlay = if (side) null else recording,
         controls = {
             Text(dollhouseCopy.INTRO, style = MaterialTheme.typography.bodyMedium)
             if (fit != null && hasSurfaces) {
@@ -372,10 +373,9 @@ internal fun RoomDollhouseScreen(
             )
             else -> emptyList()
         },
-        // Held sideways, nothing stands above the dock outside AR: the room's band runs beside
-        // the dock, measured, and the "no AR" note moves into the chip (#4527).
-        bottomOverlay = if (!compactHeight || stage == DollhouseStage.InRoom) {
+        bottomOverlay = if (compactHeight && !side && !inRoom) null else {
             {
+            if (side) recording?.invoke(this)
             when (stage) {
                 DollhouseStage.InRoom -> {
                     val status = scanRoomStatus(
@@ -409,11 +409,11 @@ internal fun RoomDollhouseScreen(
                     )
                 }
                 DollhouseStage.Preview ->
-                    if (!arAvailable) DemoStatusBanner(dollhouseCopy.NO_AR, tone = DemoStatusTone.Guidance)
+                    if (!compactHeight && !arAvailable) DemoStatusBanner(dollhouseCopy.NO_AR, tone = DemoStatusTone.Guidance)
                 else -> Unit
             }
             }
-        } else null,
+        },
     ) {
         val chrome = LocalStageChrome.current
         when (stage) {
@@ -468,7 +468,7 @@ internal fun RoomDollhouseScreen(
                     engine = engine,
                     modelLoader = modelLoader,
                     materialLoader = materialLoader,
-                    coachingContentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+                    coachingContentPadding = demoCoachingPadding(),
                     playbackDataset = arPlaybackDataset,
                     onARCoreAvailability = { availability = it },
                     onTrackingFailureChanged = { trackingFailure = it },
@@ -555,7 +555,7 @@ internal fun DollhousePermissionScreen(
  * newest first, with how many surfaces each kept — picking one stands it instead.
  */
 @Composable
-private fun DemoTopOverlayScope.DollhouseRecordingChip(
+private fun ColumnScope.DollhouseRecordingChip(
     place: String?,
     title: String,
     origin: String?,
@@ -671,7 +671,6 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
  * room" to fix it and, when there are others, the recordings that could stand instead.
  */
 @Composable
-@Suppress("LongParameterList")
 private fun DollhouseMessage(
     title: String,
     body: String,

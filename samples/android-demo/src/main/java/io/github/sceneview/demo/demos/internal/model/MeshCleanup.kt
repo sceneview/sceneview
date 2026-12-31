@@ -47,16 +47,15 @@ internal class WorkMesh(val positions: FloatArray, val colors: IntArray, val ind
 
 /*
  * The clean-up steps between marching cubes and the final model, each a plain function of a
- * [WorkMesh]. Order matters and is [CleanModel]'s: pieces, doubled surfaces, pieces again,
- * smoothing, planes ([PlaneFlattening]), holes.
+ * [WorkMesh]. Order matters and is [CleanGeometry.clean]'s.
  */
 internal object MeshCleanup {
     /**
-     * Drops the connected pieces whose area is under [minShare] of the largest one's: the
+     * Drops the connected pieces whose area is under [MIN_PIECE_SHARE] of the largest one's: the
      * floating fragments a scan leaves (a reflection, a passer-by, depth noise), whatever the
      * scan's size. Returns the mesh and how many pieces went.
      */
-    fun removeSmallPieces(mesh: WorkMesh, minShare: Float = MIN_PIECE_SHARE): Pair<WorkMesh, Int> {
+    fun removeSmallPieces(mesh: WorkMesh): Pair<WorkMesh, Int> {
         if (mesh.triangleCount == 0) return mesh to 0
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
         val (piece, count) = topology.components()
@@ -64,7 +63,7 @@ internal object MeshCleanup {
         val faces = FaceGeometry(mesh.positions, mesh.indices)
         for (t in 0 until mesh.triangleCount) area[piece[mesh.indices[t * 3]]] += faces.areas[t].toDouble()
         val largest = area.maxOrNull() ?: 0.0
-        val keepPiece = BooleanArray(count) { area[it] >= largest * minShare }
+        val keepPiece = BooleanArray(count) { area[it] >= largest * MIN_PIECE_SHARE }
         val dropped = keepPiece.count { !it }
         if (dropped == 0) return mesh to 0
         val keep = BooleanArray(mesh.triangleCount) { keepPiece[piece[mesh.indices[it * 3]]] }
@@ -78,21 +77,17 @@ internal object MeshCleanup {
      * Removes the hidden sheet of a doubled surface: where a pass drifted, a wall is meshed twice,
      * two sheets a few centimetres apart facing the same way. A triangle whose own normal, cast
      * towards the free space it faces, meets another triangle facing the same way within
-     * [maxGapM] is behind that one, where no camera could have seen it: it goes. A thin object
+     * [DOUBLED_GAP_M] is behind that one, where no camera could have seen it: it goes. A thin object
      * seen from both sides (a door, a table top) faces opposite ways and stays. What the cut
      * leaves of a hidden sheet goes with it ([dropCutPieces]) — except where the sheet in front
      * has a hole: there the hidden sheet is the surface the camera saw, and it stays. Returns the
      * mesh and how many triangles went.
      */
-    fun removeDoubledSurfaces(
-        mesh: WorkMesh,
-        maxGapM: Float = DOUBLED_GAP_M,
-        minCos: Float = DOUBLED_MIN_COS,
-    ): Pair<WorkMesh, Int> {
+    fun removeDoubledSurfaces(mesh: WorkMesh): Pair<WorkMesh, Int> {
         val n = mesh.triangleCount
         if (n == 0) return mesh to 0
         val faces = FaceGeometry(mesh.positions, mesh.indices)
-        val grid = TriangleGrid(mesh.positions, mesh.indices, maxGapM)
+        val grid = TriangleGrid(mesh.positions, mesh.indices, DOUBLED_GAP_M)
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
         val rings = RingWalk(n)
         val keep = BooleanArray(n) { true }
@@ -100,18 +95,14 @@ internal object MeshCleanup {
         var removed = 0
         val p = mesh.positions
         val idx = mesh.indices
+        val ray = FaceRay(faces)
         for (t in 0 until n) {
             if (faces.areas[t] <= 0f) continue
-            val nx = faces.normals[t * 3]
-            val ny = faces.normals[t * 3 + 1]
-            val nz = faces.normals[t * 3 + 2]
-            val ox = faces.centroids[t * 3] + nx * RAY_START_M
-            val oy = faces.centroids[t * 3 + 1] + ny * RAY_START_M
-            val oz = faces.centroids[t * 3 + 2] + nz * RAY_START_M
-            val hidden = grid.anyAlong(ox, oy, oz, nx, ny, nz, maxGapM) { u ->
-                if (u == t || faces.dot(t, u) < minCos) return@anyAlong false
+            ray.aim(t, RAY_START_M)
+            val hidden = grid.anyAlong(ray, DOUBLED_GAP_M) { u ->
+                if (u == t || faces.dot(t, u) < DOUBLED_MIN_COS) return@anyAlong false
                 if (sharesVertex(idx, t, u)) return@anyAlong false
-                rayHits(p, idx, u, ox, oy, oz, nx, ny, nz, maxGapM, DOUBLED_MIN_GAP_M) &&
+                rayHits(p, idx, u, ray, DOUBLED_GAP_M, DOUBLED_MIN_GAP_M) &&
                     !rings.near(topology, idx, t, u, FOLD_RINGS)
             }
             if (hidden) {
@@ -127,14 +118,9 @@ internal object MeshCleanup {
         val hiddenOnly = BooleanArray(n)
         for (t in 0 until n) {
             if (!keep[t] || faces.areas[t] <= 0f) continue
-            val nx = faces.normals[t * 3]
-            val ny = faces.normals[t * 3 + 1]
-            val nz = faces.normals[t * 3 + 2]
-            val ox = faces.centroids[t * 3] + nx * RAY_START_M
-            val oy = faces.centroids[t * 3 + 1] + ny * RAY_START_M
-            val oz = faces.centroids[t * 3 + 2] + nz * RAY_START_M
-            val facesHidden = grid.anyAlong(ox, oy, oz, nx, ny, nz, maxGapM) { u ->
-                !keep[u] && faces.dot(t, u) <= -minCos && rayHits(p, idx, u, ox, oy, oz, nx, ny, nz, maxGapM)
+            ray.aim(t, RAY_START_M)
+            val facesHidden = grid.anyAlong(ray, DOUBLED_GAP_M) { u ->
+                !keep[u] && faces.dot(t, u) <= -DOUBLED_MIN_COS && rayHits(p, idx, u, ray, DOUBLED_GAP_M)
             }
             if (facesHidden) hiddenOnly[t] = true
         }
@@ -144,7 +130,7 @@ internal object MeshCleanup {
                 removed++
             }
         }
-        removed += dropCutPieces(mesh, topology, faces, grid, keep, behind, minCos, maxGapM)
+        removed += dropCutPieces(mesh, topology, faces, grid, keep, behind)
         return mesh.keepTriangles(keep) to removed
     }
 
@@ -160,11 +146,10 @@ internal object MeshCleanup {
      * a floor scanned twice, each pass missing its own patches, is whole from above only with
      * both sheets. Such a piece stays, however small: most of its cut rim
      * ([SEEN_THROUGH_SHARE]) borders triangles of the hidden sheet ([behind]) facing its way, and
-     * most of its area ([SEEN_OPEN_SHARE]) looks out on nothing within [maxGapM] — the specks
+     * most of its area ([SEEN_OPEN_SHARE]) looks out on nothing within [DOUBLED_GAP_M] — the specks
      * the hidden-sheet test missed under a rough wall look out on that wall.
      * Returns how many triangles went.
      */
-    @Suppress("LongParameterList")
     private fun dropCutPieces(
         mesh: WorkMesh,
         topology: MeshTopology,
@@ -172,92 +157,55 @@ internal object MeshCleanup {
         grid: TriangleGrid,
         keep: BooleanArray,
         behind: BooleanArray,
-        minCos: Float,
-        maxGapM: Float,
     ): Int {
         val n = mesh.triangleCount
         val idx = mesh.indices
-        val parent = IntArray(mesh.vertexCount) { it }
-        fun root(v: Int): Int {
-            var r = v
-            while (parent[r] != r) r = parent[r]
-            var x = v
-            while (parent[x] != r) {
-                val next = parent[x]
-                parent[x] = r
-                x = next
-            }
-            return r
-        }
+        val (pieceOf, count) = topology.components(keep)
+        val area = FloatArray(count)
+        val triangles = IntArray(count)
+        val rim = IntArray(count)
+        val cut = IntArray(count)
+        val seenThrough = IntArray(count)
         for (t in 0 until n) {
             if (!keep[t]) continue
-            val a = root(idx[t * 3])
-            val b = root(idx[t * 3 + 1])
-            if (a != b) parent[a] = b
-            val c = root(idx[t * 3 + 2])
-            val r = root(b)
-            if (c != r) parent[c] = r
-        }
-        val area = HashMap<Int, Float>()
-        val cut = HashMap<Int, Int>()
-        val seenThrough = HashMap<Int, Int>()
-        val rim = HashMap<Int, Int>()
-        val triangles = HashMap<Int, Int>()
-        for (t in 0 until n) {
-            if (!keep[t]) continue
-            val piece = root(idx[t * 3])
-            area.merge(piece, faces.areas[t], Float::plus)
-            triangles.merge(piece, 1, Int::plus)
+            val piece = pieceOf[idx[t * 3]]
+            area[piece] += faces.areas[t]
+            triangles[piece]++
             for (k in 0 until 3) {
                 val u = topology.neighbours[t * 3 + k]
                 if (u >= 0 && keep[u]) continue
-                rim.merge(piece, 1, Int::plus)
+                rim[piece]++
                 if (u < 0) continue
-                cut.merge(piece, 1, Int::plus)
-                if (behind[u] && faces.dot(t, u) >= minCos) seenThrough.merge(piece, 1, Int::plus)
+                cut[piece]++
+                if (behind[u] && faces.dot(t, u) >= DOUBLED_MIN_COS) seenThrough[piece]++
             }
         }
-        val largest = area.values.maxOrNull() ?: return 0
-        val inHole = area.keys.filter { piece ->
-            val cutEdges = cut[piece] ?: 0
-            cutEdges > 0 && (seenThrough[piece] ?: 0) >= cutEdges * SEEN_THROUGH_SHARE
-        }.toHashSet()
-        val open = HashMap<Int, Float>()
-        if (inHole.isNotEmpty()) {
-            val p = mesh.positions
-            for (t in 0 until n) {
-                if (!keep[t] || faces.areas[t] <= 0f) continue
-                val piece = root(idx[t * 3])
-                if (piece !in inHole) continue
-                val nx = faces.normals[t * 3]
-                val ny = faces.normals[t * 3 + 1]
-                val nz = faces.normals[t * 3 + 2]
-                val ox = faces.centroids[t * 3] + nx * RAY_START_M
-                val oy = faces.centroids[t * 3 + 1] + ny * RAY_START_M
-                val oz = faces.centroids[t * 3 + 2] + nz * RAY_START_M
-                val blocked = grid.anyAlong(ox, oy, oz, nx, ny, nz, maxGapM) { u ->
-                    keep[u] && root(idx[u * 3]) != piece &&
-                        rayHits(p, idx, u, ox, oy, oz, nx, ny, nz, maxGapM, DOUBLED_MIN_GAP_M)
-                }
-                if (!blocked) open.merge(piece, faces.areas[t], Float::plus)
+        val largest = area.maxOrNull() ?: return 0
+        val inHole = BooleanArray(count) { cut[it] > 0 && seenThrough[it] >= cut[it] * SEEN_THROUGH_SHARE }
+        val open = FloatArray(count)
+        val ray = FaceRay(faces)
+        for (t in 0 until n) {
+            if (!keep[t] || faces.areas[t] <= 0f) continue
+            val piece = pieceOf[idx[t * 3]]
+            if (!inHole[piece]) continue
+            ray.aim(t, RAY_START_M)
+            val blocked = grid.anyAlong(ray, DOUBLED_GAP_M) { u ->
+                keep[u] && pieceOf[idx[u * 3]] != piece && rayHits(mesh.positions, idx, u, ray, DOUBLED_GAP_M, DOUBLED_MIN_GAP_M)
             }
+            if (!blocked) open[piece] += faces.areas[t]
         }
-        val drop = area.keys.filter { piece ->
-            val edges = rim[piece] ?: 0
-            val cutEdges = cut[piece] ?: 0
-            val pieceArea = area.getValue(piece)
+        val drop = BooleanArray(count) {
             when {
-                piece in inHole && (open[piece] ?: 0f) >= pieceArea * SEEN_OPEN_SHARE -> false
-                pieceArea < largest * MIN_PIECE_SHARE -> true
+                inHole[it] && open[it] >= area[it] * SEEN_OPEN_SHARE -> false
+                area[it] < largest * MIN_PIECE_SHARE -> true
                 // Mostly cut rim, and narrow: the rim is long next to the piece's size.
-                else -> edges > 0 && cutEdges * 2 >= edges && cutEdges * CUT_PIECE_TRIANGLES_PER_EDGE >= (triangles[piece] ?: 0) &&
-                    pieceArea < largest * CUT_PIECE_SHARE
+                else -> rim[it] > 0 && cut[it] * 2 >= rim[it] && cut[it] * CUT_PIECE_TRIANGLES_PER_EDGE >= triangles[it] &&
+                    area[it] < largest * CUT_PIECE_SHARE
             }
-        }.toHashSet()
-        if (drop.isEmpty()) return 0
+        }
         var dropped = 0
         for (t in 0 until n) {
-            if (keep[t] && root(idx[t * 3]) in drop) {
+            if (keep[t] && drop[pieceOf[idx[t * 3]]]) {
                 keep[t] = false
                 dropped++
             }
@@ -272,13 +220,7 @@ internal object MeshCleanup {
      * wall's ripple goes; the crease where it meets the floor stays sharp. In place. [tick] runs
      * after each pass, so a caller can stop the work by throwing from it.
      */
-    fun smooth(
-        mesh: WorkMesh,
-        normalPasses: Int = SMOOTH_NORMAL_PASSES,
-        vertexPasses: Int = SMOOTH_VERTEX_PASSES,
-        sharpness: Float = SMOOTH_NORMAL_SIGMA,
-        tick: () -> Unit = {},
-    ) {
+    fun smooth(mesh: WorkMesh, tick: () -> Unit = {}) {
         val n = mesh.triangleCount
         if (n == 0) return
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
@@ -286,11 +228,11 @@ internal object MeshCleanup {
         val idx = mesh.indices
         val spacing = meanEdge(mesh)
         val inverseSpatial = 1f / (2f * spacing * spacing * SMOOTH_SPATIAL_EDGES * SMOOTH_SPATIAL_EDGES)
-        val inverseRange = 1f / (2f * sharpness * sharpness)
+        val inverseRange = 1f / (2f * SMOOTH_NORMAL_SIGMA * SMOOTH_NORMAL_SIGMA)
         val ring = RingCollector(n)
         var normals = faces.normals.copyOf()
         var next = FloatArray(normals.size)
-        repeat(normalPasses) {
+        repeat(SMOOTH_NORMAL_PASSES) {
             for (t in 0 until n) {
                 var sx = 0f
                 var sy = 0f
@@ -327,7 +269,7 @@ internal object MeshCleanup {
         }
         val p = mesh.positions
         val moved = FloatArray(p.size)
-        repeat(vertexPasses) {
+        repeat(SMOOTH_VERTEX_PASSES) {
             tick()
             faces.update()
             for (v in 0 until mesh.vertexCount) {
@@ -365,34 +307,25 @@ internal object MeshCleanup {
      * and the piece lie on each other — two surfaces in one place, which the renderer would
      * show in stripes. A triangle before [firstNew] goes when the line along its normal meets a
      * patch triangle (from [firstNew] on) facing its way, from [COVERED_BACK_M] behind it to
-     * [maxGapM] in front. Returns the mesh and how many triangles went.
+     * [DOUBLED_GAP_M] in front. Returns the mesh and how many triangles went.
      */
-    fun removeCovered(
-        mesh: WorkMesh,
-        firstNew: Int,
-        maxGapM: Float = DOUBLED_GAP_M,
-        minCos: Float = DOUBLED_MIN_COS,
-    ): Pair<WorkMesh, Int> {
+    fun removeCovered(mesh: WorkMesh, firstNew: Int): Pair<WorkMesh, Int> {
         val n = mesh.triangleCount
         if (firstNew >= n) return mesh to 0
         val p = mesh.positions
         val idx = mesh.indices
         val faces = FaceGeometry(p, idx)
-        val grid = TriangleGrid(p, idx.copyOfRange(firstNew * 3, n * 3), maxGapM)
+        val grid = TriangleGrid(p, idx.copyOfRange(firstNew * 3, n * 3), DOUBLED_GAP_M)
         val keep = BooleanArray(n) { true }
         var removed = 0
+        val ray = FaceRay(faces)
+        val length = DOUBLED_GAP_M + COVERED_BACK_M
         for (t in 0 until firstNew) {
             if (faces.areas[t] <= 0f) continue
-            val nx = faces.normals[t * 3]
-            val ny = faces.normals[t * 3 + 1]
-            val nz = faces.normals[t * 3 + 2]
-            val ox = faces.centroids[t * 3] - nx * COVERED_BACK_M
-            val oy = faces.centroids[t * 3 + 1] - ny * COVERED_BACK_M
-            val oz = faces.centroids[t * 3 + 2] - nz * COVERED_BACK_M
-            val length = maxGapM + COVERED_BACK_M
-            val covered = grid.anyAlong(ox, oy, oz, nx, ny, nz, length) { patch ->
+            ray.aim(t, -COVERED_BACK_M)
+            val covered = grid.anyAlong(ray, length) { patch ->
                 val u = firstNew + patch
-                faces.dot(t, u) >= minCos && rayHits(p, idx, u, ox, oy, oz, nx, ny, nz, length)
+                faces.dot(t, u) >= DOUBLED_MIN_COS && rayHits(p, idx, u, ray, length)
             }
             if (covered) {
                 keep[t] = false
@@ -404,8 +337,8 @@ internal object MeshCleanup {
     }
 
     /**
-     * Closes the small holes: a border loop of at most [maxEdges] edges spanning at most
-     * [maxSpanM] gets a fan of triangles around its centre, coloured as its rim. A large opening
+     * Closes the small holes: a border loop of at most [MAX_HOLE_EDGES] edges spanning at most
+     * [MAX_HOLE_SPAN_M] gets a fan of triangles around its centre, coloured as its rim. A large opening
      * — a doorway, a part of the room nobody scanned — is left open rather than invented, and so
      * is a small piece's own outline ([isOutline]).
      *
@@ -415,14 +348,7 @@ internal object MeshCleanup {
      * there, the depth just missed it. A rim on two planes — a hole at a corner, a doorway down
      * to the floor — keeps the small-hole rule. Returns the mesh and how many holes were closed.
      */
-    @Suppress("CyclomaticComplexMethod", "LongMethod")
-    fun fillSmallHoles(
-        mesh: WorkMesh,
-        maxEdges: Int = MAX_HOLE_EDGES,
-        maxSpanM: Float = MAX_HOLE_SPAN_M,
-        facePlane: IntArray? = null,
-        planes: List<Plane> = emptyList(),
-    ): Pair<WorkMesh, Int> {
+    fun fillSmallHoles(mesh: WorkMesh, facePlane: IntArray? = null, planes: List<Plane> = emptyList()): Pair<WorkMesh, Int> {
         if (mesh.triangleCount == 0) return mesh to 0
         val topology = MeshTopology(mesh.vertexCount, mesh.indices)
         val idx = mesh.indices
@@ -438,7 +364,7 @@ internal object MeshCleanup {
             }
         }
         val onPlanes = facePlane != null && planes.isNotEmpty()
-        val longest = if (onPlanes) maxOf(maxEdges, MAX_PLANE_HOLE_EDGES) else maxEdges
+        val longest = if (onPlanes) MAX_PLANE_HOLE_EDGES else MAX_HOLE_EDGES
         val visited = BooleanArray(idx.size)
         val stamp = IntArray(mesh.vertexCount)
         val loops = ArrayList<IntArray>()
@@ -476,7 +402,7 @@ internal object MeshCleanup {
                 planeHoles++
                 continue
             }
-            if (length > maxEdges || holeSpan > maxSpanM) continue
+            if (length > MAX_HOLE_EDGES || holeSpan > MAX_HOLE_SPAN_M) continue
             loops += loop.copyOf(length)
         }
         if (loops.isEmpty() && planeHoles == 0) return mesh to 0
@@ -525,7 +451,6 @@ internal object MeshCleanup {
      * loop is then a piece's own outline — an island of the hidden sheet [removeDoubledSurfaces]
      * kept — not a hole in it, and the patch would lie back to back with the piece.
      */
-    @Suppress("LongParameterList")
     private fun isOutline(p: FloatArray, idx: IntArray, loop: IntArray, faces: IntArray, length: Int): Boolean {
         // The rim's own normal (Newell's), the way it runs; the patch runs it the other way.
         var nx = 0f
@@ -559,7 +484,7 @@ internal object MeshCleanup {
         val patch = sqrt(nx * nx + ny * ny + nz * nz)
         val rim = sqrt(rx * rx + ry * ry + rz * rz)
         if (patch <= 0f || rim <= 0f) return false
-        return -(nx * rx + ny * ry + nz * rz) < -OUTLINE_COS * patch * rim
+        return nx * rx + ny * ry + nz * rz > OUTLINE_COS * patch * rim
     }
 
     /** The plane every face along a loop's rim ([faces]) lies on, or -1 when they run over more than one, or none. */
@@ -591,7 +516,7 @@ internal object MeshCleanup {
     }
 
     /** The mean edge length of [mesh]: the scale its filters work at. */
-    fun meanEdge(mesh: WorkMesh): Float {
+    private fun meanEdge(mesh: WorkMesh): Float {
         val p = mesh.positions
         var total = 0.0
         var count = 0
@@ -660,21 +585,8 @@ internal object MeshCleanup {
         return false
     }
 
-    /** Möller–Trumbore: whether the ray from o along d meets triangle [u] within ([minT], [maxT]]. */
-    @Suppress("LongParameterList")
-    internal fun rayHits(
-        p: FloatArray,
-        idx: IntArray,
-        u: Int,
-        ox: Float,
-        oy: Float,
-        oz: Float,
-        dx: Float,
-        dy: Float,
-        dz: Float,
-        maxT: Float,
-        minT: Float = 0f,
-    ): Boolean {
+    /** Möller–Trumbore: whether [ray] meets triangle [u] within ([minT], [maxT]]. */
+    private fun rayHits(p: FloatArray, idx: IntArray, u: Int, ray: FaceRay, maxT: Float, minT: Float = 0f): Boolean {
         val a = idx[u * 3] * 3
         val b = idx[u * 3 + 1] * 3
         val c = idx[u * 3 + 2] * 3
@@ -684,21 +596,21 @@ internal object MeshCleanup {
         val e2x = p[c] - p[a]
         val e2y = p[c + 1] - p[a + 1]
         val e2z = p[c + 2] - p[a + 2]
-        val hx = dy * e2z - dz * e2y
-        val hy = dz * e2x - dx * e2z
-        val hz = dx * e2y - dy * e2x
+        val hx = ray.ny * e2z - ray.nz * e2y
+        val hy = ray.nz * e2x - ray.nx * e2z
+        val hz = ray.nx * e2y - ray.ny * e2x
         val det = e1x * hx + e1y * hy + e1z * hz
         if (abs(det) < PARALLEL) return false
         val inv = 1f / det
-        val sx = ox - p[a]
-        val sy = oy - p[a + 1]
-        val sz = oz - p[a + 2]
+        val sx = ray.ox - p[a]
+        val sy = ray.oy - p[a + 1]
+        val sz = ray.oz - p[a + 2]
         val bu = (sx * hx + sy * hy + sz * hz) * inv
         if (bu < 0f || bu > 1f) return false
         val qx = sy * e1z - sz * e1y
         val qy = sz * e1x - sx * e1z
         val qz = sx * e1y - sy * e1x
-        val bv = (dx * qx + dy * qy + dz * qz) * inv
+        val bv = (ray.nx * qx + ray.ny * qy + ray.nz * qz) * inv
         if (bv < 0f || bu + bv > 1f) return false
         val t = (e2x * qx + e2y * qy + e2z * qz) * inv
         return t > minT && t <= maxT
@@ -764,6 +676,25 @@ internal object MeshCleanup {
     private const val RAY_START_M = 0.002f
     private const val PARALLEL = 1e-12f
     private const val EDGE_SAMPLES = 20_000
+}
+
+/** The ray along a face's normal, from [aim]'s distance in front of its centroid: a reusable one. */
+internal class FaceRay(private val faces: FaceGeometry) {
+    var ox = 0f
+    var oy = 0f
+    var oz = 0f
+    var nx = 0f
+    var ny = 0f
+    var nz = 0f
+
+    fun aim(t: Int, start: Float) {
+        nx = faces.normals[t * 3]
+        ny = faces.normals[t * 3 + 1]
+        nz = faces.normals[t * 3 + 2]
+        ox = faces.centroids[t * 3] + nx * start
+        oy = faces.centroids[t * 3 + 1] + ny * start
+        oz = faces.centroids[t * 3 + 2] + nz * start
+    }
 }
 
 /** Whether two triangles are within a few rings of each other across shared vertices: a reusable walk. */
@@ -873,24 +804,14 @@ internal class TriangleGrid(positions: FloatArray, indices: IntArray, private va
         keys.sort()
     }
 
-    /** Whether [test] holds for a triangle in a cell the segment from o along d, [length] long, touches. */
-    @Suppress("LongParameterList")
-    inline fun anyAlong(
-        ox: Float,
-        oy: Float,
-        oz: Float,
-        dx: Float,
-        dy: Float,
-        dz: Float,
-        length: Float,
-        test: (Int) -> Boolean,
-    ): Boolean {
-        val ex = ox + dx * length
-        val ey = oy + dy * length
-        val ez = oz + dz * length
-        for (cz in cellOf(min(oz, ez))..cellOf(max(oz, ez))) {
-            for (cy in cellOf(min(oy, ey))..cellOf(max(oy, ey))) {
-                for (cx in cellOf(min(ox, ex))..cellOf(max(ox, ex))) {
+    /** Whether [test] holds for a triangle in a cell the first [length] metres of [ray] touch. */
+    inline fun anyAlong(ray: FaceRay, length: Float, test: (Int) -> Boolean): Boolean {
+        val ex = ray.ox + ray.nx * length
+        val ey = ray.oy + ray.ny * length
+        val ez = ray.oz + ray.nz * length
+        for (cz in cellOf(min(ray.oz, ez))..cellOf(max(ray.oz, ez))) {
+            for (cy in cellOf(min(ray.oy, ey))..cellOf(max(ray.oy, ey))) {
+                for (cx in cellOf(min(ray.ox, ex))..cellOf(max(ray.ox, ex))) {
                     val key = cellKey(cx, cy, cz)
                     var i = firstOf(key)
                     while (i < size && (keyAt(i) ushr TRIANGLE_BITS) == key) {

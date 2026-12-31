@@ -7,19 +7,20 @@ import { isExtraCall, key, parseDumps } from "./dump.mjs";
 
 export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
-  `SceneScope ARSceneScope NodeScope SurfaceType PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
+  `SceneScope ARSceneScope NodeScope ModelScope SurfaceType SceneCameraState SceneTap ARTap PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
 AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
-Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
+Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState AssetLoadState
 Node ModelNode CameraNode AnchorNode ARCameraNode
 io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );
 const calls = new Set(
-  `SceneView ARSceneView AutoPlacementScene AutoPlacementModel rememberAutoPlacementState
+  `SceneView ARSceneView AutoPlacementScene AutoPlacementModel AutoPlacementNode rememberAutoPlacementState
 rememberHDREnvironment rememberKTXEnvironment rememberEquirectEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
-rememberCameraManipulator rememberOnGestureListener rememberNode rememberRenderInvalidator
-rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager`.split(
+rememberCameraManipulator rememberSceneCameraState rememberOnGestureListener rememberNode rememberRenderInvalidator
+rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager
+rememberSplatCloud ModelThumbnail`.split(
     /\s+/
   )
 );
@@ -27,10 +28,14 @@ rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rem
 // hides this call wherever @Deprecated is present, including at WARNING.
 calls.add("PlacementScene");
 
-export const exclusions = readFileSync(new URL("exclusions.txt", import.meta.url), "utf8")
-  .split("\n")
-  .filter((line) => line && !line.startsWith("#"))
-  .map((line) => "io.github.sceneview." + line);
+// Early releases predate the list of exclusions.
+function excludedCalls(source) {
+  const rules = source.exclusions ?? readFileSync(new URL("exclusions.txt", import.meta.url), "utf8");
+  return rules
+    .split("\n")
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => "io.github.sceneview." + line);
+}
 
 const primitives = {
   B: "Byte",
@@ -55,13 +60,13 @@ export function kotlinReturn(descriptor) {
   return descriptor.match(/^L(.+);$/)?.[1].split("/").pop().replaceAll("$", ".");
 }
 
-function select(source) {
+function select(source, exclusions) {
   const { methods } = parseDumps(source.dumps);
   const items = [];
   for (const x of source.items) {
     if (x.hidden) continue;
     if (x.kind === "fun") {
-      if (!calls.has(x.name) && !x.owner.endsWith("SceneScope") && !isExtraCall(x.owner, x.name))
+      if (!calls.has(x.name) && !/(Scene|Node|Model)Scope$/.test(x.owner) && !isExtraCall(x.owner, x.name))
         continue;
       if (exclusions.includes(key(x))) continue;
       // The inline reified overload has no JVM ABI entry to verify, nor to read its type from.
@@ -102,7 +107,8 @@ function section(pkg, items) {
     const body = items
       .filter((y) => y.member && (y.parent ?? y.owner) === x.owner)
       .map((y) => y.signature);
-    if (x.name.endsWith("Scope")) body.unshift(...x.properties);
+    if (x.name.endsWith("Scope") || x.name === "SceneTap" || x.name === "ARTap")
+      body.unshift(...x.properties);
     lines.push(body.length ? x.signature + " {\n  " + body.join("\n  ") + "\n}" : x.signature);
   }
   return ["package " + pkg, ...[...imports].sort().map((p) => "import " + p), ...lines].join("\n");
@@ -110,7 +116,8 @@ function section(pkg, items) {
 
 export function generate(ref, version) {
   const source = readSource(ref);
-  const items = select(source);
+  const exclusions = excludedCalls(source);
+  const items = select(source, exclusions);
   const packages = [...new Set(items.map((x) => x.pkg))].sort();
   const header = [
     "// SceneView v" + (version ?? source.version),
@@ -129,7 +136,7 @@ export function generate(ref, version) {
       .filter((part) => part.length)
       .map((part) => section(pkg, part));
   });
-  return { text: [header, ...sections].join("\n\n") + "\n", items, source };
+  return { text: [header, ...sections].join("\n\n") + "\n", items, source, exclusions };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

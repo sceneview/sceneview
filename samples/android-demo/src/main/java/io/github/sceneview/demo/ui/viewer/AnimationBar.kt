@@ -10,8 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.sample.ui.StudioSlider
 
 private val GENERIC_CLIP_REGEX = Regex(
     "^(?:anim|animation|take|clip)[_\\s-]*\\d+$|^mixamo\\.com$",
@@ -45,6 +48,7 @@ internal fun humanizeAnimationClipName(
     val playContentDescription = stringResource(
         if (playing) R.string.viewer_animation_pause else R.string.viewer_animation_play,
     )
+    val scrubDescription = stringResource(R.string.demo_animation_physics_scrub)
     // 16 dp gutters keep the scrubber thumb off the screen edge; the scaffold stacks this slot above the dock band.
     Surface(Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.md), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
@@ -67,7 +71,14 @@ internal fun humanizeAnimationClipName(
                     }
                 }
             }
-            Slider(progress, onProgressChange, Modifier.weight(1f).padding(end = SceneViewTokens.Space.sm))
+            StudioSlider(
+                value = progress,
+                onValueChange = onProgressChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = SceneViewTokens.Space.sm)
+                    .semantics { contentDescription = scrubDescription },
+            )
         }
     }
 }

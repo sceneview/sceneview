@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal.feel
 
+import io.github.sceneview.demo.demos.internal.smoothstep
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -29,7 +30,7 @@ internal class MatterOpening(enabled: Boolean) {
         if (age >= TOTAL_MILLIS) { cancel(); return false }
         visible = age < LIFT_MILLIS + LIFT_DURATION
         loadKg = if (age in FALL_MILLIS until LIFT_MILLIS) MARK_MASS_KG else 0f
-        impactDepthMm = if (loadKg > 0f) 12f * smooth((age - FALL_MILLIS) / 120f) else 0f
+        impactDepthMm = if (loadKg > 0f) 12f * smoothstep((age - FALL_MILLIS) / 120f) else 0f
         val impactAge = (age - FALL_MILLIS) / 1000f
         squash = if (impactAge in 0f.. .32f) {
             .045f * exp(-impactAge * 10f) * sin(impactAge * 18f).coerceAtLeast(0f)
@@ -37,7 +38,7 @@ internal class MatterOpening(enabled: Boolean) {
         heightAbovePad = when {
             age < FALL_MILLIS -> travel * (1f - (age.toFloat() / FALL_MILLIS).let { it * it })
             age < LIFT_MILLIS -> 0f
-            else -> travel * smooth((age - LIFT_MILLIS).toFloat() / LIFT_DURATION)
+            else -> travel * smoothstep((age - LIFT_MILLIS).toFloat() / LIFT_DURATION)
         }
         return impact
     }
@@ -49,8 +50,6 @@ internal class MatterOpening(enabled: Boolean) {
         impactDepthMm = 0f
         squash = 0f
     }
-
-    private fun smooth(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
     companion object {
         fun isAllowed(systemAnimations: Boolean, qaMode: Boolean): Boolean = systemAnimations && !qaMode
@@ -66,6 +65,5 @@ internal class MatterOpening(enabled: Boolean) {
         const val MARK_WIDTH = FeelSimulation.PAD_HALF_WIDTH * 2f / 5f
         const val WELL_RADIUS = 1.65f
         const val TRAVEL = 1.1f
-        const val SHOW_BRACKETS = false
     }
 }

@@ -14,7 +14,7 @@ import kotlin.js.Promise
  *
  * Registers the SceneView API on `window.sceneview` so it can be used
  * from plain JavaScript after loading via `<script>` tag. Filament.js is not
- * bundled: its script must come first.
+ * bundled. Load it before creating a viewer.
  *
  * Usage:
  * ```html
@@ -42,6 +42,8 @@ fun main() {
     // wants the GLB — e.g. to hand it to another glTF viewer, or to a Blob URL.
     api["isThreeMf"] = ::jsIsThreeMf
     api["threeMfToGlb"] = ::jsThreeMfToGlb
+    // The MCP widget needs the same conversion without starting a second renderer.
+    api["convertMesh"] = ::jsConvertMesh
 
     // Cross-platform haptic facade (mirrors Android `SceneViewHaptic` and iOS
     // `SceneViewSwift.SceneViewHaptic`) — exposed as `sceneview.haptic.*` so
@@ -108,7 +110,7 @@ fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Bool
  * Detection only checks for the model part. [jsThreeMfToGlb] also checks its uncompressed size.
  */
 fun jsIsThreeMf(bytes: dynamic): Boolean =
-    asArrayBuffer(bytes)?.let { ThreeMfConverter.isThreeMf(it) } ?: false
+    asBytes(bytes)?.let(ThreeMfLoader::isThreeMf) ?: false
 
 /**
  * Converts a 3MF to a self-contained GLB — metres, Y-up, flat-shaded, one material per 3MF colour
@@ -119,30 +121,26 @@ fun jsIsThreeMf(bytes: dynamic): Boolean =
  * Handle conversion errors even if [jsIsThreeMf] returned `true`. It only detects the model part.
  */
 fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
-    val buffer = asArrayBuffer(bytes)
+    val threeMf = asBytes(bytes)
         ?: throw IllegalArgumentException(
             "threeMfToGlb expects an ArrayBuffer or an ArrayBufferView (Uint8Array, …)",
         )
-    val glb = ThreeMfLoader.toGlb(Int8Array(buffer).unsafeCast<ByteArray>())
-    return Uint8Array(glb.toArrayBuffer())
+    return Uint8Array(ThreeMfLoader.toGlb(threeMf).toArrayBuffer())
 }
 
 /**
- * The `ArrayBuffer` behind a JS value, or `null` when it is neither a buffer nor a view of one.
+ * The bytes behind a JS value, or `null` when it is neither a buffer nor a view of one.
  *
- * A view is narrowed to the bytes it actually spans: `new Uint8Array(buf, 8, 4)` must convert those
- * four bytes, not the whole buffer.
+ * Nothing is copied, and a view keeps the bytes it actually spans: `new Uint8Array(buf, 8, 4)` must
+ * convert those four bytes, not the whole buffer.
  */
-private fun asArrayBuffer(value: dynamic): ArrayBuffer? = when {
+internal fun asBytes(value: dynamic): ByteArray? = when {
     value == null || value == undefined -> null
-    value is ArrayBuffer -> value
+    value is ArrayBuffer -> Int8Array(value as ArrayBuffer)
     js("ArrayBuffer.isView")(value) as Boolean ->
-        (value.buffer as ArrayBuffer).slice(
-            value.byteOffset as Int,
-            (value.byteOffset as Int) + (value.byteLength as Int),
-        )
+        Int8Array(value.buffer as ArrayBuffer, value.byteOffset as Int, value.byteLength as Int)
     else -> null
-}
+}?.unsafeCast<ByteArray>()
 
 // --- Internal implementation ---
 
@@ -160,6 +158,10 @@ internal fun createViewerImpl(
     // white blob (the /view Duck bug). Calibrated on the Khronos Duck.
     lightIntensity: Double = 15_000.0
 ): Promise<SceneViewJS> {
+    val filament: dynamic = js("typeof Filament === 'undefined' ? null : Filament")
+    if (jsTypeOf(filament?.init) != "function") {
+        return Promise.reject(Throwable("Load filament.js before creating a viewer."))
+    }
     val canvas = document.getElementById(canvasId) as? HTMLCanvasElement
         ?: return Promise.reject(Throwable("Canvas element '$canvasId' not found"))
 
@@ -170,43 +172,35 @@ internal fun createViewerImpl(
     }
 
     return Promise { resolve, reject ->
-        try {
-            SceneView.create(
-                canvas = canvas,
-                configure = {
-                    camera {
-                        eye(cameraX, cameraY, cameraZ)
-                        target(0.0, 0.0, 0.0)
-                        fov(fov)
-                    }
-                    light(defaultMainLightConfig(lightIntensity))
-                    autoRotate(autoRotate)
-                    cameraControls(cameraControls)
-                },
-                // Init runs async inside Filament's `init` callback, so a crash
-                // there can't reach the `try/catch` below. Reject the Promise on
-                // failure so `createViewer(...).then(...)` callers get a rejected
-                // Promise instead of an infinite hang on a blank canvas.
-                onError = { error -> reject(error) },
-                onReady = { sceneView ->
-                    sceneView.startRendering()
-
-                    // #2048: no `window` resize listener here. SceneView's
-                    // render loop already auto-resizes when the canvas CSS
-                    // size changes (`autoResize = true`) and does it correctly
-                    // — it also updates the Filament viewport + projection,
-                    // which a bare `canvas.width/height` mutation does not.
-                    // A `window`-scoped listener would also leak: it captures
-                    // `canvas` and is untracked, so `dispose()` cannot detach
-                    // it (same class of bug as #1698).
-
-                    val viewer = SceneViewJS()
-                    viewer.attach(sceneView)
-                    resolve(viewer)
+        SceneView.create(
+            canvas = canvas,
+            configure = {
+                camera {
+                    eye(cameraX, cameraY, cameraZ)
+                    target(0.0, 0.0, 0.0)
+                    fov(fov)
                 }
-            )
-        } catch (e: Throwable) {
-            reject(e)
-        }
+                light(defaultMainLightConfig(lightIntensity))
+                autoRotate(autoRotate)
+                cameraControls(cameraControls)
+            },
+            // Init runs async inside Filament's `init` callback, so a crash there never reaches
+            // this executor: without this hook the Promise would hang.
+            onError = reject,
+            onReady = { sceneView ->
+                sceneView.startRendering()
+
+                // #2048: no `window` resize listener here. SceneView's render loop already
+                // auto-resizes when the canvas CSS size changes (`autoResize = true`) and does it
+                // correctly — it also updates the Filament viewport + projection, which a bare
+                // `canvas.width/height` mutation does not. A `window`-scoped listener would also
+                // leak: it captures `canvas` and is untracked, so `dispose()` cannot detach it
+                // (same class of bug as #1698).
+
+                val viewer = SceneViewJS()
+                viewer.attach(sceneView)
+                resolve(viewer)
+            }
+        )
     }
 }

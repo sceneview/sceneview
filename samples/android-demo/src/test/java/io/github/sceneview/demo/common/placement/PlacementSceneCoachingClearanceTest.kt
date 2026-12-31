@@ -30,29 +30,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * `PlacementScene(coachingBottomClearance = …)` — the parameter that lets a host tell the
- * built-in coaching about chrome the SDK cannot see
- * ([#3735](https://github.com/sceneview/sceneview/issues/3735)) — now that the coaching is the
- * [ARCoachingOverlay] card (#4038) rather than the plane-discovery pill.
+ * `PlacementScene(coachingBottomClearance = …)` tells the SDK's coaching about chrome it cannot see
+ * ([#3735](https://github.com/sceneview/sceneview/issues/3735)): the card and its "Surface found"
+ * pill stay out of the band the host names, and the clearance is paid once.
  *
- * ## What is pinned
- *
- * `PlacementScene` cannot be composed on the JVM (it builds an `ARSceneView`: Filament plus
- * an ARCore session), so this composes what it hands the clearance to, with the same
- * arithmetic: the card keeps its own 16 dp gutter off the safe area, so `PlacementScene`
- * passes only the excess, `coachingBottomClearance - 16 dp`, as the card's bottom
- * `contentPadding` ([placementSceneCoaching]). The claims:
- *
- *  - the default clearance is the card's own gutter, so a host that passes nothing lands
- *    exactly where a bare card does;
- *  - the card and its "Surface found" pill never reach into the band the host names — in
- *    portrait and in a short landscape window, where the pill's 120 dp drop under the centre
- *    used to overshoot the band and land on the dock;
- *  - the clearance is paid once: in that short window the pill rests exactly on the band's
- *    bottom edge, not a second clearance above it.
- *
- * Robolectric reports no window inset, so `safeDrawing` contributes 0 dp throughout. The card
- * renders in inspection mode, its resting pose.
+ * `PlacementScene` needs Filament and an ARCore session, so this composes [ARCoachingOverlay] with
+ * the padding `PlacementScene` computes for it ([COACHING_PADDING]). Robolectric reports no
+ * window inset, and the card renders in inspection mode, its resting pose.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -62,8 +46,6 @@ class PlacementSceneCoachingClearanceTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** `null` composes a bare card: no `contentPadding` argument at all. */
-    private var clearance by mutableStateOf<Dp?>(null)
     private var cue by mutableStateOf(ArGuidanceCue.SCAN)
 
     private fun show() {
@@ -71,12 +53,7 @@ class PlacementSceneCoachingClearanceTest {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = true) {
                     Box(Modifier.fillMaxSize()) {
-                        val current = clearance
-                        if (current == null) {
-                            ARCoachingOverlay(cue = cue)
-                        } else {
-                            ARCoachingOverlay(cue = cue, contentPadding = placementSceneCoaching(current))
-                        }
+                        ARCoachingOverlay(cue = cue, contentPadding = COACHING_PADDING)
                     }
                 }
             }
@@ -85,38 +62,18 @@ class PlacementSceneCoachingClearanceTest {
     }
 
     @Test
-    fun defaultClearance_isTheCardsOwnGutter_soExistingHostsDoNotMove() {
-        show()
-        val bare = cardBounds()
-
-        clearance = DEFAULT_CLEARANCE
-        settle()
-        val byDefault = cardBounds()
-
-        assertDp(
-            "PlacementScene's default clearance must place the card exactly where a bare card " +
-                "sits. It differs by ${byDefault.top - bare.top}: the default and the card's own " +
-                "gutter drifted apart, and every host that passes nothing moved.",
-            expected = 0.dp,
-            actual = byDefault.top - bare.top,
-        )
-    }
-
-    @Test
     fun hostClearance_keepsTheCardAndThePill_outOfTheBandItNames() {
-        clearance = DOCK_CLEARANCE
         show()
-        assertAboveBand("card", cardBounds(), DOCK_CLEARANCE)
+        assertAboveBand("card", cardBounds())
 
         cue = ArGuidanceCue.SURFACE_FOUND
         settle()
-        assertAboveBand("\"Surface found\" pill", pillBounds(), DOCK_CLEARANCE)
+        assertAboveBand("\"Surface found\" pill", pillBounds())
     }
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-xhdpi")
     fun shortLandscapeWindow_thePillRestsOnTheBand_insteadOfDroppingOntoTheDock() {
-        clearance = DOCK_CLEARANCE
         cue = ArGuidanceCue.SURFACE_FOUND
         show()
         val pill = pillBounds()
@@ -140,10 +97,10 @@ class PlacementSceneCoachingClearanceTest {
         composeRule.waitForIdle()
     }
 
-    private fun assertAboveBand(what: String, bounds: DpRect, clearance: Dp) {
-        val bandTop = windowHeight() - clearance
+    private fun assertAboveBand(what: String, bounds: DpRect) {
+        val bandTop = windowHeight() - DOCK_CLEARANCE
         assertTrue(
-            "the $what must end above the ${clearance.value.toInt()} dp the host names; its " +
+            "the $what must end above the ${DOCK_CLEARANCE.value.toInt()} dp the host names; its " +
                 "bottom is ${bounds.bottom - bandTop} into that band.",
             bounds.bottom <= bandTop + TOLERANCE,
         )
@@ -167,9 +124,6 @@ class PlacementSceneCoachingClearanceTest {
     }
 
     private companion object {
-        /** `PlacementScene`'s default `coachingBottomClearance`, spelled out: the SDK symbol is internal. */
-        val DEFAULT_CLEARANCE = 16.dp
-
         /** What a host with this app's dock passes: the dock band plus one gutter. */
         val DOCK_CLEARANCE = 80.dp + SceneViewTokens.Space.md
 
@@ -181,8 +135,7 @@ class PlacementSceneCoachingClearanceTest {
         /** `sceneview_coaching_found_surface`. */
         const val FOUND_WORDS = "Surface found"
 
-        /** What `PlacementScene` hands the card for its `coachingBottomClearance`. */
-        fun placementSceneCoaching(clearance: Dp) =
-            PaddingValues(bottom = (clearance - DEFAULT_CLEARANCE).coerceAtLeast(0.dp))
+        /** What `PlacementScene` hands the card: the clearance less the card's own 16 dp gutter. */
+        val COACHING_PADDING = PaddingValues(bottom = DOCK_CLEARANCE - 16.dp)
     }
 }

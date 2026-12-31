@@ -3,35 +3,17 @@ package io.github.sceneview.node
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
+import io.github.sceneview.FrameDispatchEpoch
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.geometries.mergedForSinglePrimitive
 
 /**
- * Mesh are bundles of primitives, each of which has its own geometry and material.
+ * Renders a [Geometry] with one material for the whole mesh or one per submesh.
+ * In Compose, use [io.github.sceneview.SceneScope.GeometryNode] to manage the node's lifetime.
  *
- * All primitives in a particular renderable share a set of rendering attributes, such as whether
- * they cast shadows or use vertex skinning. Kotlin usage example:
- *
- * ```
- * // Prefer letting GeometryNode allocate and own its Filament entity — the node then
- * // manages that entity's full lifecycle (and, once it owns it, frees it on destroy()).
- * // Passing a manually-created entity makes the node *borrow* it instead.
- * val node = GeometryNode(
- *     engine = engine,
- *     geometry = geometry,
- *     materialInstance = material,
- * )
- * // Add it to the scene declaratively inside a SceneView { } content block, or
- * // imperatively with parentNode.addChildNode(node).
- * ```
- *
- * To modify the state of an existing renderable, clients should first use RenderableManager to get
- * a temporary handle called an <em>instance</em>. The instance can then be used to get or set the
- * renderable's state. Please note that instances are ephemeral; clients should store entities,
- * not instances.
- *
- * @see Geometry
+ * For imperative use, attach `GeometryNode(engine, geometry, materialInstance)` to a parent
+ * and call [destroy] when finished. [updateGeometry] can change vertex and index counts.
  */
 open class GeometryNode(
     engine: Engine,
@@ -60,7 +42,17 @@ open class GeometryNode(
         apply(builderApply)
     }) {
 
-    open val geometry: Geometry = geometry
+    /** Only the round Compose shapes with no explicit subdivision counts opt in. */
+    internal var adaptiveDetail = false
+        set(value) {
+            if (field == value) return
+            field = value
+            FrameDispatchEpoch.bump()
+            if (value) requestRender()
+        }
+
+    private var currentGeometry = geometry
+    open val geometry: Geometry get() = currentGeometry
 
     init {
         // Register even when Geometry.update is called directly, or through another shared node.
@@ -92,11 +84,17 @@ open class GeometryNode(
     }
 
     /**
-     * Rebinds this node's fixed geometry with its natural or merged primitive policy.
-     * Use RenderableNode when replacing the geometry object itself at runtime.
+     * Rebinds this node's current geometry with its natural or merged primitive policy.
+     * To replace the geometry object, pass it to [io.github.sceneview.SceneScope.GeometryNode]
+     * or use [RenderableNode] in imperative code.
      */
     override fun setGeometry(geometry: Geometry) {
         require(geometry === this.geometry) { "GeometryNode owns a fixed geometry object" }
+        replaceGeometry(geometry)
+    }
+
+    /** Only the generic scene composable can switch shapes. A CubeNode must keep its Cube. */
+    internal fun replaceGeometry(geometry: Geometry) {
         setGeometry(
             geometry,
             if (mergePrimitives) {
@@ -106,5 +104,6 @@ open class GeometryNode(
             },
             mergePrimitives
         )
+        currentGeometry = geometry
     }
 }

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findNodeSection, parseNodeSections } from "./node-reference.js";
 
 const generator = new URL("../scripts/generate-llms-txt.js", import.meta.url);
-const writer = new URL("../scripts/write-if-changed.js", import.meta.url);
+const writer = new URL("../scripts/files.js", import.meta.url);
 const compact = "# SceneView\n\nSee [BillboardNode](llms-full.txt#billboardnode).\n";
 
 describe("generate-llms-txt", () => {
@@ -29,7 +29,7 @@ describe("generate-llms-txt", () => {
     mkdirSync(dirname(script), { recursive: true });
     writeFileSync(join(root, "mcp/package.json"), '{"type":"module"}');
     copyFileSync(generator, script);
-    copyFileSync(writer, join(root, "mcp/scripts/write-if-changed.js"));
+    copyFileSync(writer, join(root, "mcp/scripts/files.js"));
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -93,7 +93,7 @@ describe("generate-llms-txt", () => {
     writeFileSync(join(root, "llms.txt"), compact);
     const result = generate();
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("full reference");
+    expect(result.stderr).toContain("No usable file");
     expect(existsSync(output)).toBe(false);
   });
 });

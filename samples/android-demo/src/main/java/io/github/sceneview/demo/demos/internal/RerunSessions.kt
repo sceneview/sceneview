@@ -13,6 +13,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -166,9 +168,6 @@ data class RerunStoredSession(
 
         /** ISO 8601 with an offset (`2026-09-28T12:32:05Z`), in epoch seconds; `null` otherwise. */
         fun epochSecondOf(iso: String): Long? = runCatching { OffsetDateTime.parse(iso).toEpochSecond() }.getOrNull()
-
-        /** "Room · Sep 28, 2:32 PM": the title a fresh recording gets, [date] formatted by the caller. */
-        fun recordingTitle(date: String): String = "Room · $date"
 
         /**
          * What the sessions list keeps of [capture]: its figures read off its last frame. `null`
@@ -544,23 +543,16 @@ object RerunScanFile {
      * What [capture] was a scan of, as its manifest's top-level `scope` key says (#4683): a room
      * for a file without one — every scan file written before the key was — or with one unknown.
      */
-    fun scopeOf(capture: RerunCapturePack): ScanScope {
-        val root = runCatching { Json.parseToJsonElement(String(capture.manifest)) as? JsonObject }.getOrNull()
-        return RerunStoredSession.scopeOf((root?.get(SCOPE) as? JsonPrimitive)?.content)
-    }
+    fun scopeOf(capture: RerunCapturePack): ScanScope =
+        RerunStoredSession.scopeOf((manifestOf(capture)?.get(SCOPE) as? JsonPrimitive)?.content)
 
     /**
      * [capture] with [scope] in its manifest, so an object scan shared as a file opens as one. The
      * same capture, byte for byte, when the manifest already reads as [scope] — a room's file is
      * unchanged. The rest of the manifest, keys this version does not know included, is kept.
      */
-    fun withScope(capture: RerunCapturePack, scope: ScanScope): RerunCapturePack {
-        if (scopeOf(capture) == scope) return capture
-        val root = runCatching { Json.parseToJsonElement(String(capture.manifest)) as? JsonObject }.getOrNull()
-            ?: return capture
-        val manifest = JsonObject(root + (SCOPE to JsonPrimitive(scope.key)))
-        return RerunCapturePack(manifest.toString().toByteArray(), capture.log, capture.media)
-    }
+    fun withScope(capture: RerunCapturePack, scope: ScanScope): RerunCapturePack =
+        if (scopeOf(capture) == scope) capture else capture.withKey(SCOPE, scope.key)
 
     /**
      * The title [capture] was saved under, as its manifest's top-level `title` key says (#4695);
@@ -576,15 +568,18 @@ object RerunScanFile {
      */
     fun withTitle(capture: RerunCapturePack, title: String): RerunCapturePack {
         val name = title.trim()
-        if (name.isEmpty() || titleOf(capture) == name) return capture
-        val root = manifestOf(capture) ?: return capture
-        val manifest = JsonObject(root + (TITLE to JsonPrimitive(name)))
-        return RerunCapturePack(manifest.toString().toByteArray(), capture.log, capture.media)
+        return if (name.isEmpty() || titleOf(capture) == name) capture else capture.withKey(TITLE, name)
     }
 
     /** [capture] as a file carries it: marked with its [scope] and its [title]. */
     fun stamped(capture: RerunCapturePack, scope: ScanScope, title: String): RerunCapturePack =
         withTitle(withScope(capture, scope), title)
+
+    /** This capture with [key] set to [value] in its manifest; itself when the manifest does not parse. */
+    private fun RerunCapturePack.withKey(key: String, value: String): RerunCapturePack {
+        val root = manifestOf(this) ?: return this
+        return RerunCapturePack(JsonObject(root + (key to JsonPrimitive(value))).toString().toByteArray(), log, media)
+    }
 
     private fun manifestOf(capture: RerunCapturePack): JsonObject? =
         runCatching { Json.parseToJsonElement(String(capture.manifest)) as? JsonObject }.getOrNull()
@@ -629,66 +624,40 @@ internal object StoredZip {
      * the whole archive ever sitting in memory a second time (#4815).
      */
     fun write(files: List<Pair<String, ByteArray>>, sink: OutputStream) {
-        val out = LittleEndianBuffer(sink)
-        val central = LittleEndianBuffer()
+        val central = ByteArrayOutputStream()
+        var offset = 0
         for ((path, data) in files) {
             val name = path.toByteArray()
             val crc = CRC32().apply { update(data) }.value
-            val offset = out.size
-            var pad = (ALIGN - (out.size + LOCAL_HEADER + name.size) % ALIGN) % ALIGN
+            var pad = (ALIGN - (offset + LOCAL_HEADER + name.size) % ALIGN) % ALIGN
             if (pad in 1..3) pad += ALIGN
-            val extra = LittleEndianBuffer()
-            if (pad > 0) {
-                extra.u16(PAD_ID)
-                extra.u16(pad - 4)
-                extra.bytes(ByteArray(pad - 4))
-            }
-            out.u32(LOCAL)
-            out.u16(VERSION)
-            out.u16(0) // flags
-            out.u16(0) // method: stored
-            out.u16(0) // time
-            out.u16(DOS_DATE)
-            out.u32(crc)
-            out.u32(data.size.toLong())
-            out.u32(data.size.toLong())
-            out.u16(name.size)
-            out.u16(extra.size)
-            out.bytes(name)
-            out.bytes(extra.toByteArray())
-            out.bytes(data)
 
-            central.u32(CENTRAL)
-            central.u16(VERSION) // version made by
-            central.u16(VERSION)
-            central.u16(0)
-            central.u16(0)
-            central.u16(0)
-            central.u16(DOS_DATE)
-            central.u32(crc)
-            central.u32(data.size.toLong())
-            central.u32(data.size.toLong())
-            central.u16(name.size)
-            central.u16(0) // extra
-            central.u16(0) // comment
-            central.u16(0) // disk
-            central.u16(0) // internal attributes
-            central.u32(0) // external attributes
-            central.u32(offset.toLong())
-            central.bytes(name)
+            /** What both headers say of the file: stored, no flags, no time; [extra] bytes follow its name. */
+            fun ByteBuffer.file(extra: Int): ByteBuffer = u16(VERSION).u16(0).u16(0).u16(0).u16(DOS_DATE)
+                .u32(crc).putInt(data.size).putInt(data.size).u16(name.size).u16(extra)
+
+            val local = littleEndian(LOCAL_HEADER + name.size + pad).u32(LOCAL).file(extra = pad).put(name)
+            if (pad > 0) local.u16(PAD_ID).u16(pad - 4)
+            sink.write(local.array())
+            sink.write(data)
+            central.write(
+                littleEndian(CENTRAL_HEADER + name.size).u32(CENTRAL).u16(VERSION).file(extra = 0)
+                    .u16(0).u16(0).u16(0).putInt(0) // comment, disk, internal and external attributes
+                    .putInt(offset).put(name).array(),
+            )
+            offset += local.capacity() + data.size
         }
-        val centralOffset = out.size
-        out.bytes(central.toByteArray())
-        out.u32(END)
-        out.u16(0)
-        out.u16(0)
-        out.u16(files.size)
-        out.u16(files.size)
-        out.u32(central.size.toLong())
-        out.u32(centralOffset.toLong())
-        out.u16(0)
+        central.writeTo(sink)
+        sink.write(
+            littleEndian(END_RECORD).u32(END).u16(0).u16(0).u16(files.size).u16(files.size)
+                .putInt(central.size()).putInt(offset).u16(0).array(),
+        )
         sink.flush()
     }
+
+    private fun littleEndian(size: Int): ByteBuffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+    private fun ByteBuffer.u16(value: Int): ByteBuffer = putShort(value.toShort())
+    private fun ByteBuffer.u32(value: Long): ByteBuffer = putInt(value.toInt())
 
     /** The files of a stored zip, in archive order; `null` when it is not one, or compresses. */
     fun read(zip: ByteArray): List<Pair<String, ByteArray>>? = runCatching { readOrThrow(zip) }.getOrNull()
@@ -738,33 +707,4 @@ internal object StoredZip {
     fun u32(bytes: ByteArray, at: Int): Long = u16(bytes, at).toLong() or (u16(bytes, at + 2).toLong() shl 16)
 
     private const val BYTE = 0xFF
-
-    /** Little-endian writes into [sink], counting what went in: a zip's offsets are byte counts. */
-    private class LittleEndianBuffer(private val sink: OutputStream = ByteArrayOutputStream()) {
-        var size: Int = 0
-            private set
-
-        private fun write(value: Int) {
-            sink.write(value)
-            size++
-        }
-
-        fun u16(value: Int) {
-            write(value and BYTE)
-            write(value shr 8 and BYTE)
-        }
-
-        fun u32(value: Long) {
-            u16((value and 0xFFFF).toInt())
-            u16((value shr 16 and 0xFFFF).toInt())
-        }
-
-        fun bytes(value: ByteArray) {
-            sink.write(value)
-            size += value.size
-        }
-
-        /** What went in; only for a buffer written into memory, the default sink. */
-        fun toByteArray(): ByteArray = (sink as ByteArrayOutputStream).toByteArray()
-    }
 }

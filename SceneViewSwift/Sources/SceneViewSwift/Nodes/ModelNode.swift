@@ -615,8 +615,7 @@ public struct ModelNode: @unchecked Sendable {
         return self
     }
 
-    /// Aligns the AABB point selected by a **normalized** origin with the node origin —
-    /// Android `ModelNode.centerOrigin(Position)` parity.
+    /// Aligns the AABB point selected by a **normalized** origin with the node origin.
     ///
     /// Unlike the absolute ``centerOrigin(_:)`` above (whose argument is a model-space
     /// point in metres that the bounding-box **centre** is moved to), `origin` here is a
@@ -635,15 +634,14 @@ public struct ModelNode: @unchecked Sendable {
     /// `centerOrigin(SIMD3(0, bounds.extents.y / 2, 0))`. Apply after ``scaleToUnits(_:)``
     /// so the bounds reflect the final scale.
     ///
-    /// **Apply before positioning.** Unlike Android's `centerOrigin` (which composes additively —
-    /// `position += translation`, independent of the current position), this reads the entity's
-    /// **world** visual-bounds, so it does not compose with a previously-set position: call it on
+    /// **Apply before positioning.** On Android and the web, `centerOrigin` makes the chosen point
+    /// the origin of the node, whatever its position, rotation and scale. Here it moves the entity
+    /// once, from its **world** visual bounds: call it on
     /// an unpositioned, unparented entity (load → scaleToUnits → centerOrigin, before `.position(_:)`
     /// or anchoring), and a later `.position(_:)` replaces the grounding offset.
     ///
-    /// Mirrors Android's `ModelNode.centerOrigin(origin)` and its
-    /// `-(center + origin * halfExtent) * scale` translation (scale is already baked into the
-    /// RealityKit visual bounds here).
+    /// The translation is `-(center + origin * halfExtent)`, with the scale already in the
+    /// RealityKit visual bounds.
     ///
     /// - Parameter origin: AABB point in normalized coordinates (`-1...1` per axis, `0` = centre).
     /// - Returns: Self with the alignment offset applied.

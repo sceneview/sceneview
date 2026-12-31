@@ -112,12 +112,18 @@ internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float 
     )
 }
 
-internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float {
-    val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
+internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float = smoothstep(from, to, value)
 
 internal fun canyonMix(a: Float, b: Float, fraction: Float) = a + (b - a) * fraction
 
 /** A bump of height 1 at 0, and practically 0 two units away. */
 internal fun canyonPulse(value: Float) = exp(-value * value)
+
+/**
+ * Fades each canyon gate in well ahead of the drone and chase camera so a gate right in front
+ * of the lens never turns into a bright full-screen ring on frame 0 or in flight.
+ */
+internal fun canyonGateAlpha(lead: Float): Float =
+    canyonSmoothstep(0.08f, 0.24f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead))
+
+internal fun canyonGateFlare(lead: Float): Float = canyonPulse((lead - 0.22f) / 0.16f)

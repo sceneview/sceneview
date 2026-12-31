@@ -2,6 +2,9 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
+// Webpack reads the generated package.json to pin the lazy reader to this release.
+version = providers.gradleProperty("VERSION_NAME").get()
+
 kotlin {
     // TypeScript declarations: `sceneview-web.d.ts` stays HAND-WRITTEN,
     // guarded by `.claude/scripts/check-web-dts.sh` (quality-gate +
@@ -34,7 +37,7 @@ kotlin {
                 }
             }
         }
-        // Use executable() for a single webpack-bundled JS file usable via <script>
+        // The script entry is also usable without the optional mesh readers.
         // The @JsExport APIs are registered on globalThis.sceneview by the Kotlin/JS runtime
         binaries.executable()
     }
@@ -54,10 +57,15 @@ kotlin {
     }
 }
 
-// Task to copy the production webpack bundle to website-static
+// Build the sibling module for the npm package, the site and the browser tests.
+tasks.matching { it.name == "jsBrowserProductionWebpack" }.configureEach {
+    dependsOn(":sceneview-web:mesh:jsBrowserProductionWebpack")
+}
+
 tasks.register<Copy>("copyToWebsite") {
     dependsOn("jsBrowserProductionWebpack")
     from(layout.buildDirectory.dir("kotlin-webpack/js/productionExecutable"))
+    from("mesh/build/kotlin-webpack/js/productionExecutable")
     into("${rootProject.projectDir}/website-static/js")
-    include("*.js", "*.js.map")
+    include("*.js", "*.js.map", "*.mjs", "*.mjs.map")
 }

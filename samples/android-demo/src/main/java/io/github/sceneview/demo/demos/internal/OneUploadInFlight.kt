@@ -24,12 +24,6 @@ class OneUploadInFlight {
      */
     private var generation = 0
 
-    /** `true` while Filament still holds a buffer of the last upload. */
-    val isInFlight: Boolean get() = outstanding > 0
-
-    /** `true` while an upload asked for during the one in flight is still owed. */
-    val isDirty: Boolean get() = dirty
-
     /**
      * Asks to upload now. `true`: go ahead, then [begin]. `false`: one is in flight — the layer is
      * marked dirty and the latest state goes out once [release] says so.

@@ -12,13 +12,13 @@ import java.io.File
 class DepthMeshNodeUploadBufferFreshnessTest {
 
     @Test
-    fun `uploadGeometry allocates fresh native-order buffers`() {
-        val source = File("src/main/java/io/github/sceneview/ar/node/DepthMeshNode.kt")
+    fun `upload allocates fresh native-order buffers`() {
+        val source = File("src/main/java/io/github/sceneview/ar/node/GrowableMeshBuffers.kt")
             .readText()
             .replace(Regex("""/\*[\s\S]*?\*/|//[^\n]*"""), "")
             .replace(Regex("""\s+"""), "")
-        val upload = source.substringAfterLast("funuploadGeometry(", missingDelimiterValue = "")
-            .substringBefore("privatefun")
+        val upload = source.substringAfter("funupload(", missingDelimiterValue = "")
+            .substringBefore("fundestroy(")
 
         assertTrue(Regex("ByteBuffer\\.allocateDirect\\(").findAll(upload).count() == 2)
         assertTrue(Regex("\\.order\\(ByteOrder\\.nativeOrder\\(\\)\\)").findAll(upload).count() == 2)

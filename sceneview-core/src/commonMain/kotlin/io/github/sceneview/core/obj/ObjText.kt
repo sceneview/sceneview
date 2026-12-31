@@ -1,5 +1,7 @@
 package io.github.sceneview.core.obj
 
+import io.github.sceneview.core.splat.hasPrefix
+
 /** Decode one logical line at a time, never a whole multi-megabyte OBJ or an array of its lines. */
 internal inline fun objLines(bytes: ByteArray, consume: (ObjTokens, Int) -> Unit) {
     var at = objStart(bytes)
@@ -25,11 +27,8 @@ internal inline fun objLines(bytes: ByteArray, consume: (ObjTokens, Int) -> Unit
     if (continued != null) objError("OBJ line $line: unfinished line continuation")
 }
 
-internal fun objStart(bytes: ByteArray): Int {
-    val bom = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
-    val hasBom = bytes.size >= bom.size && bom.indices.all { bytes[it] == bom[it] }
-    return if (hasBom) bom.size else 0
-}
+/** The text starts after the UTF-8 BOM, when there is one. */
+internal fun objStart(bytes: ByteArray): Int = if (bytes.hasPrefix("\u00ef\u00bb\u00bf")) 3 else 0
 
 /** Whitespace tokens with inline comments; quoting is opt-in for library paths only. */
 internal class ObjTokens(private val line: String) {
@@ -58,17 +57,3 @@ internal class ObjTokens(private val line: String) {
 internal fun number(token: String?, line: Int): Float =
     token?.toFloatOrNull()?.takeIf { it.isFinite() }
         ?: objError("OBJ/MTL line $line: expected a finite number, got '$token'")
-
-/** Primitive storage with indexed reads for resolving relative indices without boxing floats. */
-internal class ObjFloats {
-    private var values = FloatArray(256)
-    var size = 0
-        private set
-
-    fun add(value: Float) {
-        if (size == values.size) values = values.copyOf(size * 2)
-        values[size++] = value
-    }
-
-    operator fun get(index: Int): Float = values[index]
-}

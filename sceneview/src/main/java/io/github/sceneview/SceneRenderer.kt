@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +12,9 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.annotation.MainThread
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.os.HandlerCompat
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
@@ -18,9 +22,31 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
+import io.github.sceneview.audio.SpatialAudioEngine
+import io.github.sceneview.managers.getTransform
+import io.github.sceneview.managers.setTransform
+import io.github.sceneview.math.toTransform
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.readUnscaledPose
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicReference
+
+private interface TextureInvalidationListener {
+    fun onTextureInvalidated()
+}
+
+/**
+ * TextureView's frame-available listener calls invalidate on the UI thread, even while
+ * the render loop is parked. Let Compose place the buttons in that same traversal.
+ */
+internal class SceneTextureView(context: Context) : TextureView(context) {
+    override fun invalidate() {
+        (surfaceTextureListener as? TextureInvalidationListener)?.onTextureInvalidated()
+        super.invalidate()
+    }
+}
 
 /**
  * Encapsulates the Filament surface lifecycle and render-frame pipeline.
@@ -38,7 +64,7 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * ### Usage from a composable
  * ```kotlin
- * val sceneRenderer = remember(engine, renderer) {
+ * val sceneRenderer = remember(engine, view, renderer) {
  *     SceneRenderer(engine, view, renderer)
  * }
  * DisposableEffect(sceneRenderer) { onDispose { sceneRenderer.destroy() } }
@@ -53,6 +79,8 @@ class SceneRenderer(
     val view: View,
     private val renderer: Renderer
 ) {
+    internal var spatialAudio: SpatialAudioEngine? = null
+
     // ── Surface / SwapChain state ────────────────────────────────────────────────────────────────
 
     /** Current swap chain — set when the surface is ready, cleared when destroyed. */
@@ -67,8 +95,10 @@ class SceneRenderer(
     /** Display used for frame pacing — captured during surface attachment. */
     private var display: Display? = null
 
-    /** Whether the renderer is currently attached to a surface. */
-    val isAttached: Boolean get() = swapChainRef.get() != null
+    private val attached = mutableStateOf(false)
+
+    /** Whether a swap chain exists. Observable so both Compose loops can wait for a surface. */
+    val isAttached: Boolean get() = attached.value
 
     /**
      * The SurfaceView's native window, kept for swap chain resizes and frame rate votes.
@@ -129,17 +159,19 @@ class SceneRenderer(
     /** The `SurfaceView` / `TextureView` this renderer is attached to — weak, the view owns us. */
     private var renderViewRef: WeakReference<android.view.View>? = null
 
-    /** The listener UiHelper installed, so teardown never notifies a replacement listener. */
+    /** Our wrapper around UiHelper's listener, so teardown never notifies a replacement. */
     private var textureViewListenerRef: WeakReference<TextureView.SurfaceTextureListener>? = null
 
     private val mirrorHost = object : SurfaceMirrorer.Host {
         override val renderView: android.view.View?
             get() = renderViewRef?.get()
 
-        // `View.getScene` is a cached Java field, no JNI.
-        override fun requestRender() {
-            view.scene?.let { SceneRenderInvalidators.requestRender(it) }
-        }
+        override fun requestRender() = this@SceneRenderer.requestRender()
+    }
+
+    // `View.getScene` is a cached Java field, no JNI.
+    internal fun requestRender() {
+        view.scene?.let { SceneRenderInvalidators.requestRender(it) }
     }
 
     // ── Resize callback ─────────────────────────────────────────────────────────────────────────
@@ -165,6 +197,18 @@ class SceneRenderer(
 
     // Read on DOWN so recomposition does not change ownership partway through a touch stream.
     internal var disallowParentIntercept: Boolean = false
+
+    internal var hotspots: HotspotLayer? = null
+        set(value) {
+            if (field !== value) field?.clear()
+            field = value
+        }
+
+    /**
+     * The number of the first image submitted with each model that has hotspots, then 0 once that
+     * image is on screen. Kept while a button or the camera is replaced, not when the surface goes.
+     */
+    internal val modelArrivals = WeakHashMap<ModelNode, Long>()
 
     // ── Surface attachment ───────────────────────────────────────────────────────────────────────
 
@@ -202,6 +246,7 @@ class SceneRenderer(
             makeRendererCallback(viewHeight = { surfaceView.height }, votable = true)
         uiHelper.attachTo(surfaceView)
         renderViewRef = WeakReference(surfaceView)
+        surfaceView.addOnLayoutChangeListener(SurfaceOnStillPage)
 
         onTouch?.let { dispatch ->
             surfaceView.setOnTouchListener(makeTouchListener(dispatch))
@@ -237,9 +282,33 @@ class SceneRenderer(
         val listenerBefore = textureView.surfaceTextureListener
         uiHelper.attachTo(textureView)
         // Only the listener UiHelper just installed: a no-op attach must not capture a foreign one.
-        textureViewListenerRef = textureView.surfaceTextureListener
-            ?.takeIf { it !== listenerBefore }
-            ?.let { WeakReference(it) }
+        val listener = textureView.surfaceTextureListener
+        if (listener != null && listener !== listenerBefore) {
+            val wrapper = object : TextureView.SurfaceTextureListener by listener, TextureInvalidationListener {
+                override fun onTextureInvalidated() {
+                    hotspots?.preview()
+                }
+
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                    listener.onSurfaceTextureUpdated(surface)
+                    val layer = hotspots?.takeIf { it.waiting } ?: return
+                    val chain = swapChainRef.get() ?: return
+                    // TextureView calls us during draw. Read the timestamp after traversal, once
+                    // RenderThread has updated the texture, even if this was the very last buffer.
+                    frameHandler.post {
+                        if (swapChainRef.get() === chain && hotspots === layer &&
+                            textureView.surfaceTexture === surface
+                        ) {
+                            layer.shown(surface.timestamp)
+                            // Another frame can invalidate the view between draw and this post.
+                            layer.previewIfDirty(textureView)
+                        }
+                    }
+                }
+            }
+            textureView.surfaceTextureListener = wrapper
+            textureViewListenerRef = WeakReference(wrapper)
+        }
         renderViewRef = WeakReference(textureView)
 
         onTouch?.let { dispatch ->
@@ -247,21 +316,41 @@ class SceneRenderer(
         }
     }
 
+    /** Keep the live texture and its touch stream. Only the swap chain needs new alpha flags. */
+    internal fun updateTextureOpacity(textureView: TextureView, isOpaque: Boolean) {
+        if (uiHelper.isOpaque == isOpaque) return
+        textureView.isOpaque = isOpaque
+        uiHelper.isOpaque = isOpaque
+        // As on a TextureView resize, rebuild on the same Surface. If it has yet to arrive,
+        // UiHelper will use the new flags when it does.
+        val surface = swapChainRef.get()?.nativeWindow as? Surface ?: return
+        uiHelper.renderCallback?.onNativeWindowChanged(surface)
+    }
+
+    private fun HotspotLayer.previewIfDirty(texture: TextureView) {
+        if (!waiting) return
+        val listener = textureViewListenerRef?.get() ?: return
+        if (texture.surfaceTextureListener === listener && texture.isDirty) preview()
+    }
+
     // ── Render frame ────────────────────────────────────────────────────────────────────────────
 
     /**
-     * How many frames this renderer has actually **presented** — incremented after `endFrame`,
-     * and never on a call that drew nothing because no swap chain was ready or because
-     * `Renderer.beginFrame` refused the frame for pacing.
+     * Frames submitted to the swap chain. `endFrame` hands the frame to the backend.
+     * The GPU and the display can still be working on earlier frames.
      *
-     * [SceneView]'s render loop needs to tell "I asked for a frame" apart from "a frame reached
-     * the surface" (#3109): a loop that is about to park must not clear its owed-frame debt on an
+     * [SceneView]'s render loop needs to tell "I asked for a frame" apart from "I submitted
+     * a frame" (#3109). A loop that is about to park must not clear its owed-frame debt on an
      * attempt that presented nothing, or a freshly created swap chain stays blank until something
      * unrelated wakes the loop. `internal` because it is a render-loop implementation detail, not
      * a metric — it adds no public surface and no `.api` entry.
      */
     internal var presentedFrameCount: Long = 0L
         private set
+
+    // The first button can arrive after the loop parked. Never project it onto a new blank surface.
+    private var countAtAttach = 0L
+    internal val submittedView: View? get() = view.takeIf { isAttached && presentedFrameCount > countAtAttach }
 
     /**
      * The identity this renderer reports its frames under to the engine's [EngineDestroyQueue],
@@ -275,17 +364,16 @@ class SceneRenderer(
     private val frameSource = Any()
 
     /**
-     * Presents a single frame if a swap chain is available.
+     * Submits a single frame if a swap chain is available.
      *
      * Call this from a `withFrameNanos` block. The [onBeforeRender] callback is invoked
      * after the swap chain check but before `beginFrame`, giving the caller a chance to
      * run per-frame logic (model loading, node updates, camera manipulator, AR frame, etc.).
      * Pending resource destroys advance even when no swap chain is available.
      *
-     * Returns `true` when a frame actually reached the surface, `false` when it did not: no swap
-     * chain yet, [shouldPresent] declined, or `Renderer.beginFrame` refused the frame for pacing.
-     * Callers use it to settle a frame debt only against a frame that really landed — settling on
-     * the attempt parks with a blank surface, which is the bug #3109 is about.
+     * Returns `true` after `Renderer.endFrame` submits the frame. The image may appear later.
+     * Returns `false` if there is no swap chain yet, [shouldPresent] declined, or
+     * `Renderer.beginFrame` refused the frame for pacing.
      *
      * @param frameTimeNanos The choreographer timestamp for this frame.
      * @param onBeforeRender Pre-render callback; skipped if no swap chain is ready.
@@ -309,6 +397,13 @@ class SceneRenderer(
         }
 
         onBeforeRender()
+        spatialAudio?.updateListener()
+
+        val layer = hotspots
+        val surface = if (layer != null) renderViewRef?.get() else null
+        // An app's own TextureView has no invalidate hook. Sample it before layout even on
+        // a skipped tick. Without another tick the posted timestamp still settles the buttons.
+        if (surface is TextureView && surface !is SceneTextureView) layer?.previewIfDirty(surface)
 
         if (shouldPresent?.invoke() == false) {
             // Still drain: the queue's grace periods are counted in frames of the engine, and a
@@ -318,11 +413,17 @@ class SceneRenderer(
             return false
         }
 
+        // Filament 1.77.3 consumes this at beginFrame and bypasses its normal pacing check
+        // when a timestamp is set. Keep the check, including the regular skip path when busy.
+        if (surface is TextureView && renderer.shouldRenderFrame()) renderer.setPresentationTime(frameTimeNanos)
         var presented = false
         if (renderer.beginFrame(sc, frameTimeNanos)) {
-            renderer.render(view)
+            renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
+            // Also while no button follows it: one that returns with its model waits for it again.
+            if (modelArrivals.isNotEmpty()) modelArrivals.keys.removeAll { !it.isDrawn }
+            layer?.submitted(frameTimeNanos, if (surface is SurfaceView) renderer else null)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never
             // touch the window swap chain's frame — `Renderer.copyFrame`, which ran between
@@ -405,7 +506,11 @@ class SceneRenderer(
     // Compose removes the view before onDispose, in the same main-thread message (#3799).
     // Keep its wait budget until the queue advances so destroy() cannot start a second one.
     private var surfaceDetachBudget: SurfaceDetachBudget? = null
-    private val surfaceDetachHandler = Handler(Looper.getMainLooper())
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Asynchronous: a view invalidated during the same draw would otherwise hold the frame's timestamp
+    // back until the next one, and the buttons with it.
+    private val frameHandler = HandlerCompat.createAsync(Looper.getMainLooper())
 
     /**
      * Detaches from the current surface and releases all native resources.
@@ -435,6 +540,7 @@ class SceneRenderer(
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
             uiHelper.detach()
+            attached.value = false
             swapChainRef.getAndSet(null)?.let {
                 runCatching { engine.destroySwapChain(it) }
                     .onFailure { e -> android.util.Log.w("SceneRenderer", "Failed to destroy SwapChain", e) }
@@ -487,6 +593,8 @@ class SceneRenderer(
         private var surfaceSize: Size? = null
 
         private fun replaceSwapChain(surface: Surface) {
+            // During a resize the last image, its buttons and any open note are still visible.
+            hotspots?.discardPending()
             // Destroy the old swap chain BEFORE creating the new one (#3944). This also runs
             // on a live surface: UiHelper answers every TextureView resize by handing back
             // the SAME Surface so the swap chain is rebuilt at the new buffer size. A window
@@ -501,6 +609,8 @@ class SceneRenderer(
             // main thread — can never pick up the destroyed swap chain.
             swapChainRef.getAndSet(null)?.let { engine.destroySwapChain(it) }
             swapChainRef.set(engine.createSwapChain(surface, uiHelper.swapChainFlags))
+            countAtAttach = presentedFrameCount
+            attached.value = true
         }
 
         override fun onNativeWindowChanged(surface: Surface) {
@@ -516,10 +626,13 @@ class SceneRenderer(
         }
 
         override fun onDetachedFromSurface() {
+            attached.value = false
             // Drop the vote target before the surface goes away: a vote on a destroyed surface
             // throws, and the next surface starts from no vote at all.
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
+            hotspots?.clear()
+            modelArrivals.clear()
             onSurfaceDestroyed?.invoke()
             // Surface teardown can trigger a refresh-rate change. Unregister the display listener
             // before destroying the swap chain and waiting for the engine, so the queued
@@ -545,7 +658,7 @@ class SceneRenderer(
             val budget = surfaceDetachBudget ?: SurfaceDetachBudget().also {
                 surfaceDetachBudget = it
             }
-            surfaceDetachHandler.post {
+            mainHandler.post {
                 if (surfaceDetachBudget === budget) surfaceDetachBudget = null
             }
             // Reserve 250 ms of the shared second for mirror destruction before onHostLost
@@ -590,6 +703,35 @@ class SceneRenderer(
 }
 
 /**
+ * Gets a [SurfaceView] its surface on a page where nothing else moves.
+ *
+ * A [SurfaceView] creates its surface before the window draws, once it has a size. In a parent of
+ * fixed size, Compose lays a new view out while the window is drawing: too late for that draw, and
+ * nothing asks for another one. The view stayed blank until a touch, a scroll or an animation.
+ * A modifier with a layer, such as the clip of [SceneView], happens to ask for that other draw.
+ *
+ * The check is posted, so it runs after the draw in progress. A view that has its surface by then,
+ * as on most pages, costs no redraw. Only a layout leads to a check, and a redraw is not one.
+ */
+private object SurfaceOnStillPage : android.view.View.OnLayoutChangeListener {
+
+    override fun onLayoutChange(
+        v: android.view.View, left: Int, top: Int, right: Int, bottom: Int,
+        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+    ) {
+        if (!lacksSurface(v)) return
+        // The root of the view's own window, which is a dialog's or a sheet's when it is in one.
+        // Compose does not pass on the `invalidate()` of a view it hosts.
+        v.post { if (lacksSurface(v)) v.rootView.invalidate() }
+    }
+
+    private fun lacksSurface(v: android.view.View): Boolean =
+        v is SurfaceView && v.isAttachedToWindow && v.width > 0 && v.height > 0 &&
+            v.windowVisibility == android.view.View.VISIBLE && v.isShown &&
+            v.holder.surface?.isValid != true
+}
+
+/**
  * Upper bound on the main-thread wait for the swap chain's destruction when the surface goes away.
  * The backend normally gets there in a frame or two; the bound only matters when it is still
  * compiling a new scene's shaders, and it keeps a detach — plus the resize and teardown that often
@@ -602,3 +744,29 @@ internal const val SURFACE_RESIZE_WAIT_NANOS = 250_000_000L
 
 /** Reserved within the shared second for mirror release before the recorder surface (#4860). */
 internal const val MIRROR_RELEASE_RESERVE_NANOS = 250_000_000L
+
+/** Where [renderUnscaled] reads the camera, at every frame of every scene. Main thread only. */
+private val cameraMatrix = DoubleArray(16)
+
+/**
+ * Renders [view] from where its camera stands, without the scale of the nodes that carry it.
+ *
+ * glTF leaves that scale out of the view ("View Matrix"). Filament asks for a rigid camera and takes the
+ * matrix as it is: under a scale of 0.01 the far plane comes a hundred times closer, and the scene can
+ * lose its point lights.
+ */
+@MainThread
+internal fun Renderer.renderUnscaled(view: View) {
+    val camera = view.camera ?: return render(view)
+    val pose = camera.readUnscaledPose(cameraMatrix) ?: return render(view)
+    val transforms = engine.transformManager
+    val instance = transforms.getInstance(camera.entity)
+    if (instance == 0) return render(view)
+    val local = transforms.getTransform(instance)
+    transforms.setTransform(instance, local * cameraMatrix.toTransform() * pose)
+    try {
+        render(view)
+    } finally {
+        transforms.setTransform(instance, local)
+    }
+}

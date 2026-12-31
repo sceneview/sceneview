@@ -30,8 +30,6 @@
     <string name="demo_ar_measure_hint_opening_first">Aim at one corner of the door or window, then Set corner</string>
     <string name="demo_ar_measure_hint_opening_second">Now aim at the opposite corner, on the same wall, then Set corner</string>
 
-    <string name="demo_ar_measure_label_live">Measuring</string>
-    <string name="demo_ar_measure_label_segment">Last segment</string>
     <string name="demo_ar_measure_label_width">Wall width</string>
     <string name="demo_ar_measure_label_height_live">Wall height, following your aim</string>
     <string name="demo_ar_measure_label_height">Wall height</string>
@@ -77,7 +75,6 @@
     <string name="demo_ar_measure_action_new">New measure</string>
     <string name="demo_ar_measure_action_done">Done</string>
     <string name="demo_ar_measure_action_undo">Undo</string>
-    <string name="demo_ar_measure_action_clear">Clear</string>
     <string name="demo_ar_measure_action_share">Share</string>
     <string name="demo_ar_measure_action_capture">Share the measured photo</string>
     <string name="demo_ar_measure_action_capture_short">Photo</string>
@@ -93,8 +90,4 @@
     <string name="demo_ar_measure_target_ready">Measurement target ready</string>
     <string name="demo_ar_measure_target_searching">Aim at a measurable surface</string>
 
-    <string name="demo_ar_measure_description">Measure a real space the way a tradesperson does. Distance chains points on any surface and closes shapes for their area. Wall takes the two ends of a wall on the floor, then raises it to your aim; Door or window then takes each opening off its area. Room traces the floor corner by corner, then raises every wall to the ceiling: floor area, perimeter, wall area and volume; Door or window takes each opening off the walls, and Plan draws the room to scale with its PDF. Share sends the numbers as text.</string>
-    <string name="demo_ar_measure_units">Units</string>
-    <string name="demo_ar_measure_units_metric">Metric</string>
-    <string name="demo_ar_measure_units_imperial">Imperial</string>
 </resources>

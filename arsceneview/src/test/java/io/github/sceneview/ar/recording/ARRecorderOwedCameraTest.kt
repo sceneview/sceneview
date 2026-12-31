@@ -159,6 +159,26 @@ class ARRecorderOwedCameraTest {
     }
 
     @Test
+    fun `refusals that block for a second each do not freeze the app for twenty`() {
+        assertTrue(recorder.start(session, outFile, recordingResolution = resolution))
+        native.openImages = 1
+        native.onRefusedResume = { nowNanos += 1_000_000_000L }
+        assertEquals("The take is not lost", outFile, recorder.stop())
+
+        val stopped = nowNanos
+        while (failures.isEmpty() && nowNanos - stopped < 60_000_000_000L) renderFor(millis = 16)
+        val seconds = (nowNanos - stopped) / 1e9
+        assertEquals("The host hears of it", 1, failures.size)
+        assertTrue("$seconds s before the host hears of it", seconds < 4)
+        assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
+
+        native.openImages = 0
+        arCore.retryARCoreAvailability()
+        assertTrue("Try again brings the picture back", session.isResumed)
+        assertNull(arCore.arCoreAvailability)
+    }
+
+    @Test
     fun `the camera stays off when the app leaves before the image is closed`() {
         assertTrue(recorder.start(session, outFile, recordingResolution = resolution))
         native.openImages = 1

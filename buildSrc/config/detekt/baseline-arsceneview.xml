@@ -13,7 +13,6 @@
     <ID>LongMethod:ARSessionFailureTest.kt:ARSessionFailureTest$@Test fun `from() maps every ARCore exception subclass to its typed ARSessionFailure subtype`</ID>
     <ID>LongMethod:DepthMeshGeometry.kt:internal fun buildDepthMeshGeometry: DepthMeshGeometry</ID>
     <ID>LongMethod:LightEstimator.kt:LightEstimator$fun update: Estimation?</ID>
-    <ID>LongMethod:LightEstimatorConcurrentDestroyTest.kt:LightEstimatorConcurrentDestroyTest$@Test fun `100 iterations of concurrent update + destroy at 50 percent — zero crashes`</ID>
     <ID>LoopWithTooManyJumpStatements:DepthMeshCollision.kt:while</ID>
     <ID>LoopWithTooManyJumpStatements:RerunBridge.kt:RerunBridge$while</ID>
     <ID>LoopWithTooManyJumpStatements:XrHandNode.kt:for</ID>

@@ -14,6 +14,21 @@ describe("served recipes carry their setup", () => {
     expect(out).toMatch(/\*\*Also needs:\*\*[\s\S]*minSdk 26/);
   });
 
+  it.each([
+    ["model-viewer", "4.88"],
+    ["ar-model-viewer", "4.88"],
+    ["multi-model-scene", "4.88"],
+    ["custom-geometry", "4.86"],
+    ["hotspots", "4.88"],
+    ["splat-preview", "4.85"],
+    ["two-d-in-three-d", "4.88"],
+    ["procedural-geometry", "4.88"],
+    ["autopilot-demo", "4.88"],
+  ])("%s states the SceneView version its node requires", async (scenario, version) => {
+    const out = text(await dispatchTool("get_sample", { scenario }));
+    expect(out).toContain(`SceneView ${version} or later`);
+  });
+
   it("a recipe importing Material 3 says SceneView does not bring it", () => {
     const withM3 = Object.values(SAMPLES).filter(
       (s) => s.compiledInCi && /import\s+androidx\.compose\.material3\./.test(s.code)

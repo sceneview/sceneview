@@ -21,12 +21,14 @@ object CustomGeometryFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(
         id = "custom-geometry",
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt",
+        recipe = "custom-geometry",
         titleRes = R.string.demo_custom_geometry_title,
         subtitleRes = R.string.demo_custom_geometry_subtitle,
         category = DemoCategory.CREATE,
         icon = Icons.Filled.Hexagon,
         order = 10,
         addedIn = "4.0.1",
+        updatedIn = "4.85.0",
         tags = setOf("geometry", "mesh", "procedural", "vertices", "wireframe", "knot"),
     )
 

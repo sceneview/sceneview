@@ -10,7 +10,8 @@
 #   version     the npm version to stamp in package.json
 #   out-dir     created if needed; receives the complete package
 #   bundle-dir  where `:sceneview-web:jsBrowserProductionWebpack` wrote
-#               sceneview-web.js (default: build/kotlin-webpack/js/productionExecutable)
+#               sceneview-web.js (default: build/kotlin-webpack/js/productionExecutable).
+#               For a pre-built pair, put sceneview-mesh.mjs in the same folder.
 # The matching Filament glue comes from the Kotlin/JS build's build/js/node_modules.
 #
 # It never publishes anything.
@@ -47,6 +48,11 @@ INSTALLED_VERSION="$(node -p 'require(process.argv[1]).version' "$FILAMENT_DIR/p
 
 mkdir -p "$OUT_DIR"
 cp "$BUNDLE_DIR/sceneview-web.js" "$OUT_DIR/sceneview-web.js"
+MESH_BUNDLE="$BUNDLE_DIR/sceneview-mesh.mjs"
+if [[ ! -f "$MESH_BUNDLE" ]]; then
+  MESH_BUNDLE="$MODULE_DIR/mesh/build/kotlin-webpack/js/productionExecutable/sceneview-mesh.mjs"
+fi
+cp "$MESH_BUNDLE" "$OUT_DIR/"
 if [[ -f "$BUNDLE_DIR/sceneview-web.js.map" ]]; then
   cp "$BUNDLE_DIR/sceneview-web.js.map" "$OUT_DIR/sceneview-web.js.map"
 fi
@@ -78,7 +84,7 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
   const manifest = {
     name: "sceneview-web",
     version: process.env.VERSION,
-    description: "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
+    description: "3D model viewer for web pages and React, drawn by Filament.js (WebGL2, WebAssembly). Opens GLB and glTF. The main entry also opens STL, OBJ, PLY, 3MF and Gaussian splats.",
     // `index.js` re-exports the API by name for `import` / `require`.
     main: "index.js",
     browser: {
@@ -125,7 +131,9 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
     jsdelivr: "sceneview-web.js",
     unpkg: "sceneview-web.js",
     dependencies: { filament: process.env.FILAMENT_VERSION },
-    keywords: ["3d", "webgl", "filament", "sceneview", "gltf", "wasm"],
+    keywords: [
+      "3d", "webgl", "filament", "sceneview", "gltf", "glb", "3mf", "stl", "obj", "ply", "gaussian-splatting", "model-viewer", "react", "wasm",
+    ],
     homepage: "https://github.com/sceneview/sceneview",
     repository: {
       type: "git",

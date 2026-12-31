@@ -66,7 +66,6 @@ internal object RerunMeshSimplifier {
      * it across its face, so the outline moves no further than the cap. A scan full of small holes
      * — the lace a phone's depth makes of a far or dark wall — otherwise locks most of its vertices.
      */
-    @Suppress("LongParameterList")
     fun simplify(
         mesh: RerunMesh,
         targetTriangles: Int = DEFAULT_TARGET_TRIANGLES,

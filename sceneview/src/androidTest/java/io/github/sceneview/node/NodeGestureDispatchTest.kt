@@ -219,7 +219,7 @@ class NodeGestureDispatchTest {
             val child = RecordingMoveNode(engine)
             parent.addChildNode(child)
             // Registering the parent (with the child already attached) propagates the
-            // CollisionSystem to the child too — see CollisionSystemIntegrationTest.
+            // CollisionSystem to the child too — see SceneNodeManagerTest.
             nodeManager.addNode(parent)
 
             child.isEditable = true

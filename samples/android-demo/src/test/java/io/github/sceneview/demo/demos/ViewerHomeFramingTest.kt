@@ -212,6 +212,12 @@ class ViewerHomeFramingTest {
     }
 
     @Test
+    fun `rotating with Lighting open keeps the column and drops the old sheet height`() {
+        val chrome = PaddingValues(top = 80.dp, end = 360.dp, bottom = 24.dp)
+        assertEquals(chrome, viewerSceneCover(chrome, lightingCover = 205.dp))
+    }
+
+    @Test
     fun `the Lighting sheet covers the scene where it is taller than the dock`() {
         val chrome = PaddingValues(top = 24.dp, bottom = 96.dp)
         val closed = viewerSceneCover(chrome, lightingCover = 0.dp)

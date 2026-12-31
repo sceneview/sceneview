@@ -9,6 +9,8 @@
 import { API_SURFACE } from "./generated/api-surface.js";
 import { SYMBOLS } from "./generated/symbols.js";
 import {
+  choiceForms,
+  choicesOf,
   didYouMean,
   isCurrent,
   isKnownTopLevelFunction,
@@ -137,7 +139,10 @@ export function otherLibrary(name: string): string | undefined {
 // ─── Names of the older APIs ─────────────────────────────────────────────────
 
 const PLACE_IN_AR =
-  'AutoPlacementScene { AutoPlacementModel(…) } finds the surface and places the model, and AnchorNode(anchor) { ModelNode(…) } uses an anchor of yours. Whole screens: get_sample("ar-model-viewer") and get_sample("ar-surface-cursor").';
+  'From 4.88 use AutoPlacementScene(path) for automatic placement or AnchorNode(anchor) { ModelNode(path) } for your own anchor. Whole screens: get_sample("ar-model-viewer") and get_sample("ar-surface-cursor").';
+
+const SHOW_MODEL =
+  "From 4.88 use ModelNode(path). For the instance use rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }.";
 
 /** SceneView 0.x to 2.x and Sceneform → what replaces it in 4.x. */
 const FORMER_NAMES: Record<string, string> = {
@@ -148,24 +153,33 @@ const FORMER_NAMES: Record<string, string> = {
   EditableTransform:
     "isEditable on ModelNode, with isPositionEditable, isRotationEditable and isScaleEditable in its apply block.",
   MaterialFactory:
-    "materialLoader.createColorInstance(color), with materialLoader = rememberMaterialLoader(engine).",
-  ModelRenderable: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
+    "SphereNode(color = Color.Red) for shapes from 4.88, or materialLoader.createColorInstance(color) for a custom material.",
+  ModelRenderable: SHOW_MODEL,
   PlacementMode: `automatic. ${PLACE_IN_AR}`,
   PlacementNode: PLACE_IN_AR,
-  Renderable: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
+  Renderable: SHOW_MODEL,
   ShapeFactory: "the CubeNode, SphereNode and CylinderNode composables.",
   TransformableNode: "ModelNode(isEditable = true): pinch scales, a two-finger twist rotates.",
   TransformationSystem: "isEditable = true on the node.",
-  ViewRenderable:
-    "ViewNode(windowManager = rememberViewNodeManager()) { … }, which holds Compose content.",
-  loadModelGlbAsync: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
-  onTapArPlane: `onSingleTapConfirmed in rememberOnGestureListener. ${PLACE_IN_AR}`,
+  ViewRenderable: "ViewNode { … }, which holds Compose content in 3D or AR from 4.87.",
+  loadModelGlbAsync: SHOW_MODEL,
+  onTapArPlane: `ARSceneView(onPlaneTap = { hit, plane -> … }) on Android 4.88. ${PLACE_IN_AR}`,
 };
 
 /** What replaces a name of an older API, or `undefined`. */
 export function formerName(name: string): string | undefined {
   if (!Object.hasOwn(FORMER_NAMES, name)) return undefined;
   return `// \`${name}\` belongs to an older API (SceneView 2.x or Sceneform) and does not compile on 4.x.\n// Now: ${FORMER_NAMES[name]}\n// \`migrate_code\` converts a whole file.`;
+}
+
+/** The names of an older API that `code` still uses, each with what replaces it. */
+export function formerNamesIn(code: string): string[] {
+  return Object.entries(FORMER_NAMES)
+    .filter(([name]) => new RegExp(`\\b${name}\\b`).test(code))
+    .map(
+      ([name, now]) =>
+        `\`${name}\` belongs to an older API (SceneView 2.x or Sceneform) and does not compile on 4.x. Now: ${now}`
+    );
 }
 
 // ─── Members ─────────────────────────────────────────────────────────────────
@@ -248,11 +262,53 @@ function memberOf(owner: string, name: string): string | undefined {
   return found.length ? [...new Set(found)].join("\n") : undefined;
 }
 
+/** A callback parameter or a guessed spelling has no top-level declaration to look up. */
+export function callExample({ owner, name }: AskedName): string | undefined {
+  if (name === "onTap" && (!owner || owner === "SceneView" || owner === "ARSceneView")) {
+    return [
+      "// Android 4.88. A confirmed single tap, including a miss. x and y are pixels at finger down.",
+      "SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })",
+      "ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })",
+      "// A touchable node blocks a plane behind it. hit.plane?.type tells a floor from a wall. For no wall at all: planeFindingMode = Config.PlaneFindingMode.HORIZONTAL.",
+    ].join("\n");
+  }
+  // The Swift name is the one a model remembers.
+  if ((name === "onPlaneTap" || name === "onTapOnPlane") && (!owner || owner === "ARSceneView")) {
+    return [
+      "// Android 4.88. A tracked plane inside its polygon within five meters, on a confirmed tap beside a node.",
+      "import com.google.ar.core.Plane",
+      "import io.github.sceneview.ar.arcore.createAnchorOrNull",
+      "ARSceneView(onPlaneTap = { hit, plane ->",
+      "    if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let { anchors.add(it) }",
+      "})",
+    ].join("\n");
+  }
+  if (name === "planeDetection" && (!owner || owner === "ARSceneView")) {
+    return "// Android detects both orientations by default. For horizontal surfaces use ARSceneView(planeFindingMode = Config.PlaneFindingMode.HORIZONTAL).";
+  }
+  if (
+    ["variantCount", "getVariantName", "applyVariant"].includes(name) &&
+    (!owner || ["ModelInstance", "FilamentInstance", "FilamentAsset"].includes(owner))
+  ) {
+    return "// On the loaded ModelInstance use instance.materialVariantNames.size, instance.materialVariantNames[index] and instance.applyMaterialVariant(index).";
+  }
+  if (owner === "ModelNode" && name === "apply") {
+    return "// In the scene block ModelNode returns Unit. From 4.88 use ModelNode(path, isEditable = true, apply = { isScaleEditable = false }).";
+  }
+  return undefined;
+}
+
 /** The answer for `ModelNode.playAnimation`, `Frame.hitTest`…, or `undefined`. */
 export function memberAnswer({ owner, name }: AskedName): string | undefined {
   if (!owner) return undefined;
   const member = memberOf(owner, name);
   if (member) return member;
+  // An enum entry is no member: `ModelFormat.STL` exists, and the reference answers for it.
+  const choices = choicesOf(owner);
+  if (choices.includes(name)) return undefined;
+  if (choices.length) {
+    return `// ${owner} has no \`${name}\`.${didYouMean(name, choices)} It has ${choiceForms(owner).join(", ")}.`;
+  }
   const foreign = otherLibrary(owner);
   if (foreign) return `// \`${owner}.${name}\`: see ${owner}.\n${foreign}`;
   const members = importsOfOwn(owner)

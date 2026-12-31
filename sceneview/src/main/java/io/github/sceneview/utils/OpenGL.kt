@@ -15,6 +15,13 @@ object OpenGL {
 
     private const val EGL_OPENGL_ES3_BIT = 0x40
 
+    // Every context made here: ES 3, on a 1×1 pbuffer. EGL only reads these arrays.
+    private val configAttribs =
+        intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL14.EGL_NONE)
+    private val contextAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
+    private val pbufferAttribs =
+        intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+
     /**
      * The 1×1 pbuffer each context handed to an engine was made current on, destroyed with that
      * context by [destroyEglContext]. [createEglContext] used to return the context alone and drop
@@ -61,9 +68,7 @@ object OpenGL {
         EGL14.eglInitialize(display, null, 0, null, 0)
         val configs = arrayOfNulls<EGLConfig>(1)
         val numConfig = intArrayOf(0)
-        val attribs = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL14.EGL_NONE)
-        EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, numConfig, 0)
-        val contextAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
+        EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfig, 0)
         val context = EGL14.eglCreateContext(
             display,
             configs[0], shareContext, contextAttribs, 0
@@ -71,15 +76,7 @@ object OpenGL {
         if (context == null || context == EGL14.EGL_NO_CONTEXT) {
             failEgl("eglCreateContext", EGL14.eglGetError())
         }
-        val surfaceAttribs = intArrayOf(
-            EGL14.EGL_WIDTH, 1,
-            EGL14.EGL_HEIGHT, 1,
-            EGL14.EGL_NONE
-        )
-        val surface = EGL14.eglCreatePbufferSurface(
-            display,
-            configs[0], surfaceAttribs, 0
-        )
+        val surface = EGL14.eglCreatePbufferSurface(display, configs[0], pbufferAttribs, 0)
         if (surface == null || surface == EGL14.EGL_NO_SURFACE) {
             val eglError = EGL14.eglGetError()
             EGL14.eglDestroyContext(display, context)
@@ -163,20 +160,14 @@ object OpenGL {
         return try {
             val configs = arrayOfNulls<EGLConfig>(1)
             val numConfig = intArrayOf(0)
-            val attribs = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL14.EGL_NONE)
-            val hasConfig = EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, numConfig, 0) &&
-                numConfig[0] > 0
+            val hasConfig =
+                EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfig, 0) &&
+                    numConfig[0] > 0
             if (hasConfig) {
-                val contextAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
                 context = EGL14.eglCreateContext(
                     display, configs[0], EGL14.EGL_NO_CONTEXT, contextAttribs, 0
                 ) ?: EGL14.EGL_NO_CONTEXT
-                val surfaceAttribs = intArrayOf(
-                    EGL14.EGL_WIDTH, 1,
-                    EGL14.EGL_HEIGHT, 1,
-                    EGL14.EGL_NONE
-                )
-                surface = EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttribs, 0)
+                surface = EGL14.eglCreatePbufferSurface(display, configs[0], pbufferAttribs, 0)
                     ?: EGL14.EGL_NO_SURFACE
             }
             val current = context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE &&

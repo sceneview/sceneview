@@ -6,10 +6,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -46,8 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,13 +59,11 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.Radius
 import io.github.sceneview.demo.theme.SceneViewTokens.Space
 import io.github.sceneview.ExperimentalSceneViewApi
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.snapshot.ModelSnapshot
 import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -83,11 +81,8 @@ private val THUMBNAIL_MODELS = CATALOGUE_MODELS_WITHOUT_CAR.map { requireNotNull
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */
 private val FROM_BEHIND = ModelSnapshotOptions(yawDegrees = 210f)
 
-/** Thumbnail size: rendered at the card's size on a phone, so the pixels are the screen's. */
-private val THUMBNAIL_SIZE = 160.dp
-
 /**
- * Model thumbnails: a library grid whose pictures come from [ModelSnapshot], rendered off screen
+ * Model thumbnails: a library grid whose pictures come from [ModelThumbnail], rendered off screen
  * one after the other on the screen's engine — no `SceneView` on this screen at all.
  *
  * Every cell asks at once; the snapshot queues them and renders one model at a time. Each
@@ -104,14 +99,12 @@ fun ModelThumbnailsDemo(onBack: () -> Unit) {
         themedStage = true,
         hasScene = false,
     ) {
-        val engine = rememberEngine()
-        val snapshot = rememberModelSnapshot(engine)
-        ThumbnailLibrary(snapshot)
+        ThumbnailLibrary()
     }
 }
 
 @Composable
-private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
+private fun ThumbnailLibrary() {
     val total = THUMBNAIL_MODELS.size * 2
     val start = remember { SystemClock.elapsedRealtime() }
     var done by remember { mutableIntStateOf(0) }
@@ -170,11 +163,11 @@ private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
             Text(
                 text = when {
                     !finished -> stringResource(R.string.demo_model_thumbnails_progress, done + failed, total)
-                    failed > 0 -> stringResource(R.string.demo_model_thumbnails_failed, failed, total)
+                    failed > 0 -> pluralStringResource(R.plurals.demo_model_thumbnails_failed, failed, failed, total)
                     else -> stringResource(
                         R.string.demo_model_thumbnails_done,
                         done,
-                        String.format(Locale.ROOT, "%.1f s", elapsedMs / 1000f),
+                        "%.1f\u00a0s".format(LocalLocale.current.platformLocale, elapsedMs / 1000f),
                         elapsedMs / total,
                         longestFrameMs,
                     )
@@ -184,14 +177,12 @@ private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
             )
             ThumbnailSection(
                 title = stringResource(R.string.demo_model_thumbnails_front),
-                snapshot = snapshot,
                 options = ModelSnapshotOptions(),
                 variant = "front",
                 onResult = onResult,
             )
             ThumbnailSection(
                 title = stringResource(R.string.demo_model_thumbnails_back),
-                snapshot = snapshot,
                 options = FROM_BEHIND,
                 variant = "back",
                 onResult = onResult,
@@ -203,7 +194,6 @@ private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
 @Composable
 private fun ThumbnailSection(
     title: String,
-    snapshot: ModelSnapshot,
     options: ModelSnapshotOptions,
     variant: String,
     onResult: (Boolean) -> Unit,
@@ -215,7 +205,6 @@ private fun ThumbnailSection(
         Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             row.forEach { (path, name) ->
                 ThumbnailCard(
-                    snapshot = snapshot,
                     path = path,
                     name = name,
                     options = options,
@@ -231,7 +220,6 @@ private fun ThumbnailSection(
 
 @Composable
 private fun ThumbnailCard(
-    snapshot: ModelSnapshot,
     path: String,
     name: String,
     options: ModelSnapshotOptions,
@@ -240,48 +228,41 @@ private fun ThumbnailCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val thumbnail = rememberModelThumbnail(snapshot, path, size = THUMBNAIL_SIZE, options = options)
-    // Loading, then Ready or Failed for good: each card reports its one result.
-    LaunchedEffect(thumbnail) {
-        when (thumbnail) {
-            is ModelThumbnailState.Ready -> {
-                onResult(true)
-                if (BuildConfig.DEBUG) saveForInspection(context, thumbnail.bitmap, name, variant)
-            }
-            is ModelThumbnailState.Failed -> onResult(false)
-            ModelThumbnailState.Loading -> Unit
-        }
-    }
+    val scope = rememberCoroutineScope()
+    // A window resize can render the same card again. Count its first result only.
+    var reported by remember(path, variant) { mutableStateOf(false) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(Radius.md),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(modifier = Modifier.padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Box(
+            ModelThumbnail(
+                path, contentDescription = name,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(Radius.sm))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                when (thumbnail) {
-                    is ModelThumbnailState.Ready -> Image(
-                        bitmap = thumbnail.bitmap,
-                        contentDescription = name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    is ModelThumbnailState.Failed -> Icon(
+                options = options,
+                onState = { state ->
+                    if (!reported && state != ModelThumbnailState.Loading) {
+                        reported = true
+                        onResult(state is ModelThumbnailState.Ready)
+                    }
+                    if (BuildConfig.DEBUG && state is ModelThumbnailState.Ready) {
+                        scope.launch { saveForInspection(context, state.bitmap, name, variant) }
+                    }
+                },
+                loading = { CircularProgressIndicator(modifier = Modifier.size(Space.lg), strokeWidth = 2.dp) },
+                error = {
+                    Icon(
                         imageVector = Icons.Filled.BrokenImage,
                         contentDescription = stringResource(R.string.demo_model_thumbnails_cell_failed, name),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    ModelThumbnailState.Loading ->
-                        CircularProgressIndicator(modifier = Modifier.size(Space.lg), strokeWidth = 2.dp)
-                }
-            }
+                },
+            )
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelLarge,

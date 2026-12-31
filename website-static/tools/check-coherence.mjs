@@ -121,7 +121,7 @@ function checkPage(file) {
   }
   if (sheets !== 1) report(file, source, 0, 'public pages must load only /assets/v2.css');
   if (!base) report(file, source, 0, 'missing /assets/v2.css stylesheet');
-  for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
+  for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=(?!\s*&quot;)/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
     // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
     // equal): they name the checked third-party app build, not a SceneView version.
@@ -131,11 +131,13 @@ function checkPage(file) {
     // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
     // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
     // - SceneView 2.3.5 (last 2.x release, the free 16 KB upgrade from 2.0.1–2.2.1; never the current version)
+    // - "4.83.1 and later" (the release a feature came out in: it keeps its number when the site moves to the next one)
     .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
     .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
     .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
     .replace(/\b(?:SceneView|to)\b[^.\n]{0,25}\b2\.3\.5\b/g, blank)
     .replace(/\b2\.0\.(?:0|1[–-]2\.2\.1|1)\b/g, blank)
+    .replace(/\b4\.83\.1 and later\b/g, blank)
     .replace(/<[^>]*>/g, blank);
   // No other manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');

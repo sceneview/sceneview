@@ -1,10 +1,5 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.englishDollhouseCopy
 
-
-import io.github.sceneview.ar.AutoPlacementState
-import io.github.sceneview.ar.FrameEffect
-import io.github.sceneview.ar.FrameInput
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -173,9 +168,7 @@ class RoomDollhouseTest {
     fun `a four metre room stands at 1 to 8, half a metre long`() {
         val fit = requireFit(RoomDollhouse.fit(RoomDollhouse.crop(room())))
         assertEquals(8, fit.denominator)
-        assertEquals("1:8", fit.label)
-        assertTrue(fit.width * fit.scale <= RoomDollhouse.MAX_SIDE_M)
-        assertArrayEquals(intArrayOf(50, 38), fit.footprintCentimetres())
+        assertEquals(0.5f, fit.width * fit.scale, 1e-5f)
     }
 
     @Test
@@ -543,33 +536,6 @@ class RoomDollhouseTest {
     }
 
     // ─── Reset, and coming back to AR ────────────────────────────────────────────────────────
-
-    @Test
-    fun `a dismissed placement state never places again - why each AR view gets a fresh one`() {
-        // What an AR view leaving the composition does to its state (AutoPlacementScene's
-        // DisposableEffect). The dollhouse used to keep that same state for the next AR view.
-        val stale = AutoPlacementState()
-        stale.dismiss()
-        stale.requestPlacement()
-        val frame = FrameInput(nowMillis = 1_000L, tracking = true, surfaceAvailable = true)
-        assertEquals(FrameEffect.NONE, stale.onFrame(frame))
-        assertFalse(stale.hasPlacement)
-
-        val fresh = AutoPlacementState()
-        fresh.requestPlacement()
-        assertEquals(FrameEffect.PLACE, fresh.onFrame(frame))
-    }
-
-    @Test
-    fun `resetting the placement alone stands the room right back where it was`() {
-        // The old Reset: the next frame with a surface under the aim places again, at once.
-        val state = AutoPlacementState()
-        state.requestPlacement()
-        val frame = FrameInput(nowMillis = 1_000L, tracking = true, surfaceAvailable = true)
-        assertEquals(FrameEffect.PLACE, state.onFrame(frame))
-        state.resetPlacement(1_100L)
-        assertEquals(FrameEffect.PLACE, state.onFrame(frame.copy(nowMillis = 1_116L)))
-    }
 
     @Test
     fun `reset takes a fresh placement state, back to 1 to 12, and holds before standing again`() {

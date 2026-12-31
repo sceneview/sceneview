@@ -4,8 +4,7 @@
  * stdio entrypoint for the rerun-3d-mcp package.
  *
  * Tool metadata and handlers live in `./tools.ts`. This file is a thin
- * adapter that wires them into the MCP stdio server. Runtime behaviour is
- * identical to the other vertical MCP packages (automotive, gaming, etc.).
+ * adapter that wires them into the MCP stdio server.
  */
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";

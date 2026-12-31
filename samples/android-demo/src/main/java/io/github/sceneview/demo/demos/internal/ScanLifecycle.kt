@@ -101,8 +101,6 @@ class ScanClock(private val startedNanos: Long) {
     private var stoppedTotal = 0L
     private var stoppedAt: Long? = null
 
-    val isStopped: Boolean get() = stoppedAt != null
-
     fun stop(nowNanos: Long) {
         if (stoppedAt == null) stoppedAt = nowNanos
     }

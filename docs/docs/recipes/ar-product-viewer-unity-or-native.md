@@ -12,6 +12,9 @@ Existing tap-to-place flows can still use the legacy `PlacementScene`. See the [
 If all you need is a **“View in your space” button**, Google's Scene Viewer intent used to open a hosted GLB with no AR code to write, but since late October 2026 it closes as soon as it opens ([why, and what still works](../web-ar-android.md)); place the product with SceneView instead.
 Choose **Unity + AR Foundation** when the same AR project must ship on Android and iOS, or when the experience needs game mechanics.
 
+![SceneView for a product viewer in a Compose app or a View in your space button, Unity with AR Foundation for the same project on Android and iOS or for game mechanics](../assets/images/recipes/diagram-ar-product-viewer-unity-or-native-light.svg){ .sv-theme-light width=460 height=327 loading=lazy }![SceneView for a product viewer in a Compose app or a View in your space button, Unity with AR Foundation for the same project on Android and iOS or for game mechanics](../assets/images/recipes/diagram-ar-product-viewer-unity-or-native-dark.svg){ .sv-theme-dark width=460 height=327 loading=lazy }
+{ .sv-diagram }
+
 !!! note "Upgrading from SceneView 2.x?"
     SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares nodes inside the composable content block. See the [Migration guide](../migration.md).
 

@@ -883,6 +883,11 @@ def brief(summary, limit=200):
     return shorter if len(shorter) < len(summary) and len(clause.split()) >= 3 else summary
 
 
+# An old page is read on its own, by search engines and by AI assistants: it names the current version.
+OLD_VERSION = ("**SceneView {minor} is an old version.** The current version is {{{{ sceneview_version }}}}: "
+               "`io.github.sceneview:sceneview:{{{{ sceneview_version }}}}`, or `io.github.sceneview:arsceneview:{{{{ sceneview_version }}}}` for AR.\n\n")
+
+
 def changelog_pages(source, warn=None):
     """Group the release history by minor version as public highlights; the full notes stay in CHANGELOG.md."""
     for heading, release in RELABELED.items():
@@ -926,6 +931,7 @@ def changelog_pages(source, warn=None):
         used.add(chosen[minor])
     intro = (f"[All versions](../changelog.md) · [GitHub Releases]({GITHUB_RELEASES})\n\n"
              "Highlights of each release. Where a release has notes on GitHub, its version number links to them.\n\n")
+    current = max(groups, key=lambda minor: tuple(int(n) for n in minor.split(".")), default=None)
     entries, pages = [], {}
     for minor, sections in groups.items():
         latest = sections[0]
@@ -942,7 +948,7 @@ def changelog_pages(source, warn=None):
         if len(described) > 160 or re.search(r'["<>&]', described):
             described = f"SceneView {minor}.x release highlights" + (f" ({date})" if date else "") + "."
         pages[f"changelog/{minor}.md"] = (front_matter(f"SceneView {minor}.x release notes", described)
-                                          + f"# SceneView {minor}.x\n\n" + intro
+                                          + f"# SceneView {minor}.x\n\n" + ("" if minor == current else OLD_VERSION.format(minor=minor)) + intro
                                           + (f"!!! note\n    {MINOR_NOTICES[minor]}\n\n" if minor in MINOR_NOTICES else "")
                                           + (f"!!! note\n    {EXTERNAL_PATCHES[minor][1]}\n\n" if minor in EXTERNAL_PATCHES else "")
                                           + (f"{HISTORICAL_DEMO_NAMES}\n\n"

@@ -53,6 +53,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.CameraImageRotation
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.trackingFailureMessage
 import io.github.sceneview.demo.demos.internal.CAMERA_IMAGE_MAPPING_TAG
 import io.github.sceneview.demo.demos.internal.CameraImageCentreSample
@@ -67,7 +68,6 @@ import io.github.sceneview.demo.demos.internal.WorldRay
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -115,10 +115,6 @@ fun ARMLObjectLabelDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>`. `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // ML Kit detector — bundled (offline) model. Configure once and reuse across frames.
     //   • STREAM_MODE: latency-optimised for live camera frames.
@@ -285,13 +281,12 @@ fun ARMLObjectLabelDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it }) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { arSessionFailed = true },
+                onSessionFailure = onBlockingArFailure { arSessionFailed = true },
                 onARCoreAvailability = { arSessionUnavailable = it != null },
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session: Session, config: Config ->
                     // Plane finding stays on so frame.hitTest has something to anchor to
@@ -537,7 +532,6 @@ private class PendingDetection(
  * be found for returns `null`: the tracker counts that pass toward expiry too, so an object
  * moved to where nothing is known does not keep its label at the old place.
  */
-@Suppress("LongParameterList")
 private fun updateAnchorsFromDetections(
     frame: Frame,
     results: List<DetectedObject>,

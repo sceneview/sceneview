@@ -5,7 +5,6 @@ import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.DenseFusion
 import io.github.sceneview.demo.demos.internal.DepthBackProjection
 import io.github.sceneview.demo.demos.internal.DepthFrame
-import io.github.sceneview.demo.demos.internal.RerunImageCodec
 import io.github.sceneview.demo.demos.internal.ReplayLens
 import io.github.sceneview.demo.demos.internal.RerunSyntheticRoom
 import io.github.sceneview.demo.demos.internal.ScanBox
@@ -13,10 +12,7 @@ import io.github.sceneview.demo.demos.internal.ScanObjects
 import io.github.sceneview.demo.demos.internal.SyntheticScene
 import io.github.sceneview.demo.demos.internal.SyntheticShape
 import io.github.sceneview.demo.demos.internal.Vec3
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.io.OutputStream
+import io.github.sceneview.demo.demos.internal.model.JvmImages
 import java.util.IdentityHashMap
 import kotlin.math.abs
 import kotlin.math.max
@@ -25,69 +21,28 @@ import kotlin.math.roundToInt
 /**
  * What the recognition tests share, in plain JVM: photos through `ImageIO` instead of
  * `BitmapFactory`, a detector that knows the synthetic room, and the annotated pictures the corpus
- * run writes. Pictures are [SceneImage]s throughout; [Awt] does the decoding, encoding and drawing.
+ * run writes. Pictures are [SceneImage]s throughout: [JvmImages] reads and writes them, [Awt] draws.
  */
 internal object SceneTestKit {
-    /** [bytes] (a JPEG or a PNG) as a [SceneImage], its longer side at most [maxSide]; `null` if unreadable. */
-    fun sceneImage(bytes: ByteArray, maxSide: Int = SCENE_IMAGE_MAX_SIDE): SceneImage? =
-        Awt.decode(bytes)?.let { scaled(it, maxSide) }
-
-    private fun scaled(image: SceneImage, maxSide: Int): SceneImage {
+    /** [bytes] (a JPEG or a PNG) as a [SceneImage], as large as the replay decodes one; `null` if unreadable. */
+    fun sceneImage(bytes: ByteArray): SceneImage? {
+        val image = runCatching { JvmImages.decode(bytes) }.getOrNull()?.let { SceneImage(it.width, it.height, it.argb) }
+            ?: return null
         val side = max(image.width, image.height)
-        if (side <= maxSide) return image
-        val w = (image.width.toLong() * maxSide / side).toInt().coerceAtLeast(1)
-        val h = (image.height.toLong() * maxSide / side).toInt().coerceAtLeast(1)
+        if (side <= SCENE_IMAGE_MAX_SIDE) return image
+        val w = (image.width.toLong() * SCENE_IMAGE_MAX_SIDE / side).toInt().coerceAtLeast(1)
+        val h = (image.height.toLong() * SCENE_IMAGE_MAX_SIDE / side).toInt().coerceAtLeast(1)
         return Awt.Canvas(w, h).apply { draw(image, 0, 0, w, h) }.picture()
     }
 
     /** A synthetic depth frame's colours as the JPEG a phone would have stored next to it. */
-    fun jpeg(frame: DepthFrame): ByteArray = Awt.encode(SceneImage(frame.width, frame.height, frame.colors), "jpg")
+    fun jpeg(frame: DepthFrame): ByteArray = JvmImages.jpeg(frame.colors, frame.width, frame.height)
 
-    fun png(image: SceneImage): ByteArray = Awt.encode(image, "png")
+    fun png(image: SceneImage): ByteArray = JvmImages.png(image.argb, image.width, image.height)
 
     /** The lens of a synthetic frame. */
     fun lensOf(frame: DepthFrame): ReplayLens =
         ReplayLens(frame.width / 2f / frame.fx, frame.height / 2f / frame.fy)
-
-    /** A detector-free [RerunImageCodec] for reading `.rrd` files on the JVM. */
-    object ImageIoCodec : RerunImageCodec {
-        override fun photo(encoded: ByteArray): RerunImageCodec.Photo? {
-            val type = when {
-                RerunImageCodec.isJpeg(encoded) -> RerunImageCodec.JPEG
-                RerunImageCodec.isPng(encoded) -> RerunImageCodec.PNG
-                else -> return null
-            }
-            val image = Awt.decode(encoded) ?: return null
-            return RerunImageCodec.Photo(encoded, type, image.width, image.height)
-        }
-
-        override fun rgbPixels(encoded: ByteArray, maxDimension: Int): RerunImageCodec.Pixels? {
-            val image = sceneImage(encoded, maxDimension) ?: return null
-            val data = ByteArray(image.width * image.height * RerunImageCodec.RGB)
-            for (i in 0 until image.width * image.height) {
-                val argb = image.argb[i]
-                data[i * 3] = (argb shr 16).toByte()
-                data[i * 3 + 1] = (argb shr 8).toByte()
-                data[i * 3 + 2] = argb.toByte()
-            }
-            return RerunImageCodec.Pixels(image.width, image.height, data)
-        }
-
-        override fun encodePng(pixels: RerunImageCodec.Pixels): ByteArray? {
-            val argb = IntArray(pixels.width * pixels.height) { i ->
-                val at = i * pixels.channels
-                OPAQUE or (pixels.data[at].toInt() and 0xFF shl 16) or
-                    (pixels.data[at + 1].toInt() and 0xFF shl 8) or (pixels.data[at + 2].toInt() and 0xFF)
-            }
-            return png(SceneImage(pixels.width, pixels.height, argb))
-        }
-
-        override fun transcode(encoded: ByteArray): RerunImageCodec.Transcoded? = when {
-            RerunImageCodec.isJpeg(encoded) -> RerunImageCodec.Transcoded(encoded, RerunImageCodec.JPEG, false)
-            RerunImageCodec.isPng(encoded) -> RerunImageCodec.Transcoded(encoded, RerunImageCodec.PNG, false)
-            else -> null
-        }
-    }
 
     /**
      * [image] with [detections] outlined (yellow, the detector's own name and score) and the
@@ -151,7 +106,6 @@ internal object SceneTestKit {
     private const val FONT_MIN = 9
     private const val PERCENT = 100f
     private const val CONTACT_CELL = 480
-    private const val OPAQUE = 0xFF shl 24
 
     // Annotation colours on a test's output picture, not UI.
     private const val YELLOW = 0xFFFFD400.toInt()
@@ -159,48 +113,20 @@ internal object SceneTestKit {
 }
 
 /**
- * `java.awt` and `javax.imageio`, reached by reflection: an Android module's unit tests compile
- * against `android.jar`, which has neither, though the JVM they run on does.
+ * Drawing with `java.awt`, reached by reflection: an Android module's unit tests compile against
+ * `android.jar`, which has none, though the JVM they run on does.
  */
 internal object Awt {
     private val bufferedImage = Class.forName("java.awt.image.BufferedImage")
-    private val imageIo = Class.forName("javax.imageio.ImageIO")
     private val graphics = Class.forName("java.awt.Graphics2D")
     private val fontMetrics = Class.forName("java.awt.FontMetrics")
     private val color = Class.forName("java.awt.Color")
     private val hints = Class.forName("java.awt.RenderingHints")
-    private const val TYPE_INT_RGB = 1
     private const val LABEL_BACKDROP = 0xAA000000.toInt()
 
-    /** [bytes] decoded, `null` when ImageIO cannot read them. */
-    fun decode(bytes: ByteArray): SceneImage? {
-        val image = runCatching { static(imageIo, "read", ByteArrayInputStream(bytes) as InputStream) }.getOrNull()
-            ?: return null
-        return pictureOf(image)
-    }
-
-    /** [image] as a [format] (`png`, `jpg`) file's bytes. */
-    fun encode(image: SceneImage, format: String): ByteArray {
-        val out = ByteArrayOutputStream()
-        static(imageIo, "write", bufferedOf(image), format, out as OutputStream)
-        return out.toByteArray()
-    }
-
-    private fun bufferedOf(picture: SceneImage): Any =
-        bufferedImage.getConstructor(Int::class.java, Int::class.java, Int::class.java)
-            .newInstance(picture.width, picture.height, TYPE_INT_RGB)
-            .also { call(bufferedImage, it, "setRGB", 0, 0, picture.width, picture.height, picture.argb, 0, picture.width) }
-
-    private fun pictureOf(image: Any): SceneImage {
-        val w = call(bufferedImage, image, "getWidth") as Int
-        val h = call(bufferedImage, image, "getHeight") as Int
-        return SceneImage(w, h, call(bufferedImage, image, "getRGB", 0, 0, w, h, null, 0, w) as IntArray)
-    }
-
     /** A picture being drawn on. */
-    class Canvas(width: Int, height: Int) {
-        private val image = bufferedImage.getConstructor(Int::class.java, Int::class.java, Int::class.java)
-            .newInstance(width, height, TYPE_INT_RGB)
+    class Canvas(private val width: Int, private val height: Int) {
+        private val image = JvmImages.bufferedImage(IntArray(width * height), width, height)
         private val g = call(bufferedImage, image, "createGraphics")!!
 
         init {
@@ -226,7 +152,7 @@ internal object Awt {
         }
 
         fun draw(picture: SceneImage, x: Int, y: Int, w: Int, h: Int) {
-            call(graphics, g, "drawImage", bufferedOf(picture), x, y, w, h, null)
+            call(graphics, g, "drawImage", JvmImages.bufferedImage(picture.argb, picture.width, picture.height), x, y, w, h, null)
         }
 
         fun rect(x: Int, y: Int, w: Int, h: Int, argb: Int) {
@@ -252,13 +178,12 @@ internal object Awt {
             call(graphics, g, "drawString", text, x + 2, top + ascent)
         }
 
-        fun picture(): SceneImage = pictureOf(image)
+        fun picture(): SceneImage =
+            SceneImage(width, height, call(bufferedImage, image, "getRGB", 0, 0, width, height, null, 0, width) as IntArray)
     }
 
-    private fun static(type: Class<*>, name: String, vararg args: Any?): Any? = call(type, null, name, *args)
-
-    /** [type]'s public method [name] that takes [args], invoked on [target] (`null`: a static one). */
-    private fun call(type: Class<*>, target: Any?, name: String, vararg args: Any?): Any? {
+    /** [type]'s public method [name] that takes [args], invoked on [target]. */
+    private fun call(type: Class<*>, target: Any, name: String, vararg args: Any?): Any? {
         val method = type.methods.first { m ->
             m.name == name && m.parameterCount == args.size &&
                 m.parameterTypes.withIndex().all { (i, p) -> accepts(p, args[i]) }
@@ -321,7 +246,6 @@ internal class TruthDetector(
         }
 
     /** The fraction of the frame's pixels inside ([l], [t], [r], [b]) whose depth lands in [box]. */
-    @Suppress("LongParameterList")
     private fun visible(frame: DepthFrame, box: ScanBox, l: Float, t: Float, r: Float, b: Float): Float {
         var inside = 0
         var all = 0
@@ -334,13 +258,11 @@ internal class TruthDetector(
                 if (mm == 0) continue
                 val z = mm / MM_PER_M
                 val p = frame.pose.transform((px - frame.cx) / frame.fx * z, -(py - frame.cy) / frame.fy * z, -z)
-                if (p.y in grown.baseY..grown.baseY + grown.height && SceneFusion.inside(grown, p.x, p.z)) inside++
+                if (p.y in grown.baseY..grown.baseY + grown.height && SceneFusion.distanceToFootprint(grown, p.x, p.z) == 0f) inside++
             }
         }
         return if (all == 0) 0f else inside.toFloat() / all
     }
-
-    override fun close() = Unit
 
     companion object {
         const val MIN_VISIBLE = 0.3f
@@ -363,9 +285,6 @@ internal class TruthDetector(
             ScanBox((x0 + x1) / 2, (z0 + z1) / 2, baseY, 0f, x1 - x0, z1 - z0, height)
     }
 }
-
-/** A pose as a [DebugPose] is written: for messages. */
-internal fun DebugPose.describe() = "(%.2f, %.2f, %.2f)".format(x, y, z)
 
 /** A box as a message reads it: centre, base, yaw in degrees, sizes. */
 internal fun ScanBox.describe() = "[c (%.2f, %.2f) base %.2f yaw %.0f° %.2f × %.2f × %.2f]".format(

@@ -49,16 +49,6 @@ class ModelViewerAvailabilityTest {
     }
 
     @Test
-    fun `a legacy Park launch opens Multi without a client key`() {
-        DemoSettings.initialTab = DeepLinkRouter.resolveInitialTab("multi-model", null)
-        assertEquals(
-            ModelViewerMode.Multi,
-            initialDemoMode(ModelViewerMode.available(), ModelViewerMode.Single),
-        )
-        assertNull(DemoSettings.initialTab)
-    }
-
-    @Test
     fun `catalogue launches and invalid tabs open a single model`() {
         for (tab in listOf(null, 0, 2, -1)) {
             DemoSettings.initialTab = tab

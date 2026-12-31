@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,33 +45,7 @@ class PointCloudFeedbackTest {
     }
 
     @Test
-    fun `not stuck before the threshold elapses`() {
-        assertFalse(
-            PointCloudFeedback.zeroPointsStuck(
-                isTracking = true,
-                pointCount = 0,
-                zeroPointsSinceMs = 9_000L,
-                nowMs = 10_000L,
-                stuckAfterMs = 2_000L,
-            )
-        )
-    }
-
-    @Test
-    fun `stuck once the threshold has elapsed while tracking with zero points`() {
-        assertTrue(
-            PointCloudFeedback.zeroPointsStuck(
-                isTracking = true,
-                pointCount = 0,
-                zeroPointsSinceMs = 0L,
-                nowMs = 2_001L,
-                stuckAfterMs = 2_000L,
-            )
-        )
-    }
-
-    @Test
-    fun `default threshold matches STUCK_AFTER_MS`() {
+    fun `stuck once the threshold has elapsed, not before`() {
         assertTrue(
             PointCloudFeedback.zeroPointsStuck(
                 isTracking = true,
@@ -87,5 +62,12 @@ class PointCloudFeedbackTest {
                 nowMs = PointCloudFeedback.STUCK_AFTER_MS,
             )
         )
+    }
+
+    @Test
+    fun `status pill reads empty, sparse, then built`() {
+        assertEquals(PointCloudFeedback.Status.Empty, PointCloudFeedback.status(0))
+        assertEquals(PointCloudFeedback.Status.Sparse, PointCloudFeedback.status(35))
+        assertEquals(PointCloudFeedback.Status.Built, PointCloudFeedback.status(PointCloudFeedback.SPARSE_BELOW))
     }
 }

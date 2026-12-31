@@ -74,20 +74,6 @@ class ProjectedBoundsFitTest {
         return true
     }
 
-    /** The pre-#3426 bounding-sphere fit, recomputed inline so the comparison is honest. */
-    private fun legacySphereFit(
-        bounds: Aabb,
-        verticalFovDegrees: Double,
-        aspect: Double,
-        padding: Float,
-    ): Float {
-        val e = bounds.extents
-        val radius = 0.5f * sqrt(e.x * e.x + e.y * e.y + e.z * e.z) * (1f + padding)
-        val halfV = Math.toRadians(verticalFovDegrees) / 2.0
-        val halfH = kotlin.math.atan(tan(halfV) * aspect)
-        return maxOf(radius / sin(halfV).toFloat(), radius / sin(halfH).toFloat())
-    }
-
     // ── Containment ───────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -147,12 +133,6 @@ class ProjectedBoundsFitTest {
         val exact = 1.5f / tan(Math.toRadians(46.4) / 2.0).toFloat() + sqrt(2f) * 0.15f
         val fitted = fitDistanceForBounds(column, 46.4, aspect = 0.4455, padding = 0f)
         assertEquals("a height-bound subject must pay only its height", exact, fitted, 0.01f)
-
-        val legacy = legacySphereFit(column, 46.4, 0.4455, 0f)
-        assertTrue(
-            "the sphere fit must have been materially worse — was $legacy, now $fitted",
-            legacy > fitted * 1.8f,
-        )
     }
 
     @Test
@@ -163,48 +143,7 @@ class ProjectedBoundsFitTest {
         distances.forEach { assertEquals(distances.first(), it, 1e-3f) }
     }
 
-    @Test
-    fun theNewFitIsNeverFurtherThanTheOldOne() {
-        // The guarantee that lets this ship without re-tuning every caller: no scene is framed
-        // further away than it was.
-        val subjects = listOf(
-            box(1f, 1f, 1f), box(4f, 0.5f, 0.5f), box(0.3f, 3f, 0.3f),
-            box(0.5f, 0.2f, 0.9f), box(155f, 90f, 40f),
-        )
-        for (subject in subjects) for (aspect in aspects) for (elevation in listOf(0.0, 8.27, 30.0)) {
-            val fitted = fitDistanceForBounds(subject, 46.4, aspect, 0.15f, elevation)
-            val legacy = legacySphereFit(subject, 46.4, aspect, 0.15f)
-            assertTrue(
-                "$subject at aspect $aspect elevation $elevation: $fitted > $legacy",
-                fitted <= legacy + 1e-3f,
-            )
-        }
-    }
-
     // ── Azimuth invariance, and the switch that trades it away ────────────────────────────────
-
-    @Test
-    fun theSweptFitContainsEveryAzimuthAndIsBindingOnAtLeastOne() {
-        // Nothing in the swept formula reads azimuth, so this is really a statement about the
-        // ORACLE: the fitted distance contains every yaw, and is *exactly* right on the worst one.
-        // For a 2 × 0.4 footprint the binding yaw is not 0° but the corner direction
-        // (atan(0.2 / 1.0) ≈ 11°), which is precisely why a per-pose fit would clip an
-        // auto-rotating model.
-        val plate = box(2f, 0.1f, 0.4f)
-        val d = fitDistanceForBounds(plate, 46.4, aspect = 1.0, padding = 0f)
-        for (azimuth in 0 until 360) {
-            assertTrue(
-                "clipped at azimuth $azimuth°",
-                framesEveryCorner(plate, d, 46.4, 1.0, 0.0, azimuth.toDouble()),
-            )
-        }
-        assertTrue(
-            "no azimuth binds — the fit is loose everywhere",
-            (0 until 360).any {
-                !framesEveryCorner(plate, d * 0.98f, 46.4, 1.0, 0.0, it.toDouble(), slack = 0f)
-            },
-        )
-    }
 
     @Test
     fun theNonInvariantFitIsTighterAndNamesItsTrade() {

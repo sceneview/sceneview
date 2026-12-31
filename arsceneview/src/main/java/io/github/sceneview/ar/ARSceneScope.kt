@@ -95,7 +95,7 @@ import io.github.sceneview.math.Position
  * etc.) are used internally to disambiguate. The composable is the primary API surface.
  *
  * @param engine            The Filament [Engine] shared with the parent [ARSceneView].
- * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
+ * @param modelLoader       [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR environments.
  * @param _nodes            Internal SnapshotStateList backing the scene's root node list.
@@ -254,6 +254,7 @@ class ARSceneScope internal constructor(
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
         val instantPlacement = LocalInstantPlacement.current?.takeIf { it.anchor == anchor }
+        val ownNodePlacement = LocalOwnNodePlacement.current?.takeIf { it.result.anchor == anchor }
         val current = remember(engine) { arrayOfNulls<AnchorNodeImpl>(1) }
         val node = remember(engine, anchor) {
             // A drag gives the node a new anchor, and `onAnchorChanged` brings it back here: that
@@ -266,6 +267,7 @@ class ARSceneScope internal constructor(
                 onUpdated = onUpdated
             ).declared().apply {
                 this.instantPlacement = instantPlacement
+                this.ownNodePlacement = ownNodePlacement
                 this.updateAnchorPose = updateAnchorPose
                 this.visibleTrackingStates = visibleTrackingStates
                 apply()
@@ -978,6 +980,7 @@ class ARSceneScope internal constructor(
         apply: CloudAnchorNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val ownNodePlacement = LocalOwnNodePlacement.current?.takeIf { it.result.anchor == anchor }
         val node = remember(engine, anchor) {
             CloudAnchorNodeImpl(
                 engine = engine,
@@ -986,7 +989,7 @@ class ARSceneScope internal constructor(
                 onTrackingStateChanged = onTrackingStateChanged,
                 onUpdated = onUpdated,
                 onHosted = onHosted
-            ).declared().apply(apply)
+            ).declared().also { it.ownNodePlacement = ownNodePlacement }.apply(apply)
         }
         SideEffect {
             node.onTrackingStateChanged = onTrackingStateChanged

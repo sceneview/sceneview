@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.room.RoomLevels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -145,7 +146,6 @@ class RoomSurveyTest {
         }
 
         /** The four walls, floor and ceiling of a [length] × [width] room, each optional. */
-        @Suppress("LongParameterList")
         fun box(
             length: Float = 5f,
             width: Float = 4f,
@@ -180,6 +180,8 @@ class RoomSurveyTest {
         assertNotNull(actual)
         assertEquals(expected, actual!!, tolerance)
     }
+
+    private val SurveyWall.horizontal: Boolean get() = abs(by - ay) < abs(bx - ax)
 
     @Test
     fun `a rectangular room reads its four walls, area, perimeter and height`() {
@@ -259,7 +261,7 @@ class RoomSurveyTest {
     }
 
     @Test
-    fun `the survey stays on the walls when planes and stray surfaces overflow them`() {
+    fun `the survey stays on the walls when stray surfaces overflow them`() {
         // A terrace seen through a doorway in the east wall, and a far façade beyond it.
         val room = Room()
             .slab(0f, 5f, 0f, 4f, 0f)
@@ -277,15 +279,6 @@ class RoomSurveyTest {
         assertNear(20f, survey.area?.value, AREA)
         assertNear(5f, survey.length?.value)
         assertNear(4f, survey.width?.value)
-
-        // The same room as ARCore's planes give it: the floor plane runs out onto the terrace.
-        val floor = DebugPlane(
-            1,
-            DebugPlaneKind.Floor,
-            floatArrayOf(0.37f, 0f, -1.23f, 8.87f, 0f, -1.23f, 8.87f, 0f, 2.77f, 0.37f, 0f, 2.77f),
-        )
-        val rectangle = RoomMeasure.of(listOf(floor), 0f)!!
-        assertEquals(1.7f, rectangle.area / survey.area!!.value, 0.05f)
     }
 
     @Test
@@ -496,7 +489,7 @@ class RoomSurveyTest {
         assertNear(2.5f, survey.ceilingHeight?.value, 0.03f)
         assertTrue(survey.gaps.isEmpty())
         val spread = survey.length!!.plusMinus
-        assertTrue("± $spread", spread >= 2 * RoomSurveyor.MIN_SPREAD_M && spread <= 0.1f)
+        assertTrue("± $spread", spread >= 2 * RoomLevels.MIN_SPREAD_M && spread <= 0.1f)
         assertFalse(survey.ceilingHeight!!.estimate)
     }
 
@@ -618,7 +611,6 @@ class RoomSurveyTest {
         val survey = room.survey()
 
         // 20 m² less the cut corner's 1.125 m², the oblique wall 2.12 m long.
-        assertFalse(SurveyGap.ObliqueWall in survey.gaps)
         assertTrue(survey.gaps.isEmpty())
         assertTrue(survey.hasPlan)
         assertEquals(5, survey.walls.size)

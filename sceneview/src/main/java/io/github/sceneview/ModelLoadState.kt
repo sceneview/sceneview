@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 /**
  * Where a model load started by [rememberModelLoadState] stands: what a progress bar, an error
  * message and the model itself need, in one value.
+ *
+ * This state owns the instance and waits for its textures. [AssetLoadState] only follows the file
+ * a node asked for by path, as in `ModelNode("chair.glb", onState = { … })`.
  */
 sealed interface ModelLoadState {
 
@@ -34,7 +37,8 @@ sealed interface ModelLoadState {
     /**
      * The load failed: [error] is an [UnsupportedGltfExtensionException] for a model that requires
      * a glTF extension SceneView's Android loader cannot honour (the other loads log it and load
-     * the model anyway), an `IllegalArgumentException` for a file that cannot be read or parsed,
+     * the model anyway), the main file's read exception (such as `IOException` or `SecurityException`),
+     * an `IllegalArgumentException` if parsing fails or an external buffer is missing,
      * or an [OutOfMemoryError] for a model too large for the Java heap.
      */
     data class Failed(val error: Throwable) : ModelLoadState
@@ -43,9 +47,9 @@ sealed interface ModelLoadState {
 /**
  * Loads a model with [ModelLoader.awaitModelInstance] and remembers where it stands, for any UI that
  * must tell loading from failure: it shows the progress of a large model (a generated one: tens of
- * MB, 4K textures) and says why one did not load, where [rememberModelInstance] only gives `null`
- * while loading or after a failure. `Ready` arrives once the textures are in, and a glTF that
- * requires an unsupported extension ends in `Failed`.
+ * MB, 4K textures) and says why one did not load. [rememberModelInstance] gives only the last
+ * successful model or `null` before the first success. `Ready` arrives once the textures are in.
+ * A glTF that requires an unsupported extension ends in `Failed`.
  *
  * ```kotlin
  * when (val state = rememberModelLoadState(modelLoader, "https://example.com/generated.glb")) {
@@ -59,9 +63,9 @@ sealed interface ModelLoadState {
  * show untextured first. The exception is a stall: if no texture made progress for 10 s, the state
  * is [ModelLoadState.Ready] with a texture possibly still decoding, and the stall is logged. A
  * texture that cannot be read at all is skipped (logged). It goes back to [ModelLoadState.Loading] when [fileLocation] or [modelLoader]
- * changes. The model is owned here, as with [rememberModelInstance]: it is destroyed when
- * [fileLocation] changes and when this leaves the composition, and a load cancelled before it is
- * ready destroys what it created.
+ * changes. This call releases its model when the location changes or it leaves composition.
+ * A canceled load destroys what it created. For a picker that keeps the previous model on
+ * screen through a location change, use [rememberModelInstance].
  *
  * @param fileLocation an asset path (`models/helmet.glb`), a `file://`, `content://` or
  * `android.resource://` URI, or an `http(s)` URL.
@@ -90,7 +94,7 @@ fun rememberModelLoadState(
     }
     val scope = rememberCoroutineScope()
     // One effect both runs the load and owns its result. With `produceState` plus a
-    // `DisposableEffect` keyed on the produced instance (as in `rememberModelInstance`), a model that
+    // `DisposableEffect` keyed on the produced instance, a model that
     // became ready just before this left the composition was never seen by the effect, and leaked.
     // Everything here runs on the main thread, so the dispose below either finds the model ready
     // and destroys it, or cancels a load that has not returned, which destroys what it created.

@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-/** The scan result's one camera, rule by rule (`camera.md`, 2026-11-13). */
+/** The scan result's one camera, rule by rule. */
 class ScanResultCameraTest {
     // A 4 × 3 m room, 1.2 m drawn, turned 20° off the world's axes, its front on +b.
     private val room = ScanResultFrame(

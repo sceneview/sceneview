@@ -7,7 +7,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /** Which of a model's external resources are buffers, the ones a load cannot go on without. */
 @RunWith(RobolectricTestRunner::class) // org.json is an Android API
@@ -104,23 +103,5 @@ class GltfBufferUrisTest {
         assertEquals("plain/a.png", GltfBufferUris.decodedUri("plain/a.png"))
         // Not a valid JSON string body (a dangling escape): kept as it is.
         assertEquals("dangling\\", GltfBufferUris.decodedUri("dangling\\"))
-    }
-
-    private fun glb(json: String): ByteBuffer {
-        val padded = json.toByteArray().let { it + ByteArray((4 - it.size % 4) % 4) { ' '.code.toByte() } }
-        return ByteBuffer.allocate(GLB_HEADER + CHUNK_HEADER + padded.size).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putInt(0x46546C67)
-            putInt(2)
-            putInt(capacity())
-            putInt(padded.size)
-            putInt(0x4E4F534A)
-            put(padded)
-            flip()
-        }
-    }
-
-    private companion object {
-        const val GLB_HEADER = 12
-        const val CHUNK_HEADER = 8
     }
 }

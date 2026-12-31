@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.83.0)
+  Source of truth: /llms.txt  (SceneView 4.88.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.83.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.88.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -156,9 +156,7 @@ ARSceneView(
             }
         }
     },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true }
-    ),
+    onTap = { if (ready) captureRequested = true },
 )
 answer?.let { Text(it) }
 ```
@@ -182,82 +180,53 @@ per emission for a live "typing" card. The reference demo streams, and its
 question is a free-form user field (blank falls back to the default prompt).
 
 World-anchored variant: pin each answer where the user tapped instead of
-stacking them in a screen overlay. Hit-test the tap against the latest frame,
-anchor the hit, and render the card on a `ViewNode` under an `AnchorNode`:
+stacking them in a screen overlay. From 4.88 use `onTap` to anchor the card on an upward-facing
+plane. Other taps keep the screen card.
 
 ```kotlin
-val viewNodeManager = rememberViewNodeManager()
+class AnswerPanel(val id: Int, val anchor: Anchor) {
+    var text by mutableStateOf("")
+}
 
-// One card per tap: the anchor ARCore refines each frame, plus the streamed text.
-class AnswerPanel(val id: Int, val anchor: Anchor) { var text by mutableStateOf("") }
+@Composable
+fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
+    val panels = remember { mutableStateListOf<AnswerPanel>() }
+    var nextId by remember { mutableIntStateOf(0) }
 
-val panels = remember { mutableStateListOf<AnswerPanel>() }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
-var isTracking by remember { mutableStateOf(false) }
-var nextId by remember { mutableIntStateOf(0) }
-
-ARSceneView(
-    planeRenderer = true,  // show where a tap will pin
-    onSessionUpdated = { _, frame ->
-        latestFrame = frame
-        // Feed the gate below — without this, isTracking stays false and
-        // every tap silently hit-tests nothing.
-        isTracking = frame.camera.trackingState == TrackingState.TRACKING
-    },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { e, _ ->
-            // Gate on camera tracking, not just the trackable's own state.
-            // HORIZONTAL_UPWARD_FACING only: on a horizontal plane (and on a
-            // Point) the hit pose's Z+ really does point back toward the
-            // device, which is what lets the card below skip any rotation. A
-            // VERTICAL plane's Z+ lies IN the wall, so the same code would pin
-            // the card edge-on — handle walls with `wallFacingRotation(...)`
-            // instead, or let them fall through to the screen-space card.
-            val hit = latestFrame?.takeIf { isTracking }?.hitTest(e)?.firstOrNull { result ->
-                val t = result.trackable
-                t.trackingState == TrackingState.TRACKING &&
-                    (t is Point || (t is Plane &&
-                        t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                        t.isPoseInPolygon(result.hitPose)))
+    ARSceneView(
+        onSessionFailure = { panels.clear() },
+        onTap = { hit ->
+            // The local Y axis lifts a card above a floor or table.
+            val plane = hit.planeHit?.trackable as? Plane
+            val panel = if (plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+            } else null
+            if (panel != null) {
+                if (panels.size == 4) panels.removeAt(0)
+                panels += panel
             }
-            val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
-            if (panel != null) panels += panel
-            // …then run the ask, streaming its deltas into `panel` when non-null,
-            // and into the screen-space card when the tap hit nothing trackable.
-        }
-    ),
-) {
-    panels.forEach { panel ->
-        key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose, and detaches it on leaving
-                ViewNode(
-                    windowManager = viewNodeManager,
-                    unlit = true,                        // UI card: ignore scene lighting
-                    position = Position(y = 0.12f),      // float above the surface
-                    // No rotation — valid because the hit is horizontal/Point.
-                    scale = Scale(0.15f),                // ViewNode renders at 250 px/m
-                    // No parent to measure against — size the content explicitly.
-                ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
+            // Stream into panel.text, or show the answer on screen on a miss.
+            onAsk(panel)
+        },
+    ) {
+        panels.forEach { panel ->
+            key(panel.id) {
+                AnchorNode(anchor = panel.anchor) {
+                    ViewNode(
+                        position = Position(y = 0.12f),
+                        scale = Scale(0.75f), // Scale the 320 dp card to 40 cm in AR.
+                    ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
+                }
             }
         }
     }
 }
 ```
 
-Gotchas: give the `ViewNode`'s content an explicit width (it has no parent to
-measure against); **do not add a facing rotation for horizontal-plane or Point
-hits** — there the ARCore hit pose is already oriented "Z+ … roughly toward the
-user's device" and a `ViewNode`'s quad faces its own +Z, so identity faces the
-user and any extra yaw turns the card away. **This does not hold on a VERTICAL
-plane**: its Y+ is the wall normal and its Z+ lies in the wall surface, so
-reusing the hit pose pins the card edge-on. Either filter the hit to
-`Plane.Type.HORIZONTAL_UPWARD_FACING` (above) and let wall taps fall through to
-the screen-space card, or orient walls explicitly with `wallFacingRotation()`
-from `arsceneview`. Also: `createAnchorOrNull()` returns `null` once too many anchors
-exist, so cap the panels; a tap that hits nothing trackable must fall back
-to the screen-space card; and with the composited capture above, hide the
-anchored cards during the capture (`isVisible = false`) or the model reads
-its own earlier answers back as part of the next question.
+From 4.87 the card turns to face the camera as you walk around it. Cap the panels because
+`createAnchorOrNull()` can return `null` when too many anchors exist. Use the screen-space
+card when the tap hits nothing trackable. Hide anchored cards during the composited capture
+(`isVisible = false`) so the model cannot read its own earlier answers.
 
 Working demo: `point-and-ask` (`PointAndAskDemo.kt` + `AskEngine.kt`). Full
 recipe (one-shot + composited + streamed + world-anchored variants):
@@ -268,16 +237,10 @@ recipe (one-shot + composited + streamed + world-anchored variants):
 ```kotlin
 @Composable
 fun ProceduralScene() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.4f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        CubeNode(size = Size(0.5f), materialInstance = material)
-        SphereNode(radius = 0.3f, materialInstance = material, position = Position(x = 1f))
-        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = material, position = Position(x = -1f))
+    SceneView {
+        CubeNode(size = Size(0.5f), color = Color.Gray)
+        SphereNode(radius = 0.3f, color = Color.Red, position = Position(x = 1f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Blue, position = Position(x = -1f))
     }
 }
 ```
@@ -287,53 +250,32 @@ fun ProceduralScene() {
 ```kotlin
 @Composable
 fun ComposeIn3D() {
-    val engine = rememberEngine()
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        viewNodeWindowManager = windowManager
-    ) {
-        ViewNode(windowManager = windowManager) {
-            Card { Text("Hello from 3D!") }
-        }
+    SceneView {
+        ViewNode { Card { Text("Hello from 3D!") } }
     }
 }
 ```
 
-### Billboard a `ViewNode` card at the camera
+### Face a `ViewNode` card toward the camera
 
-Pass `cameraPositionProvider`, the same parameter `BillboardNode` and `TextNode` take. The card
-then faces the camera — yaw and pitch, no roll — and follows an orbiting camera, a moving card
-and a rotating parent by itself. No `onFrame`, no state, no trigonometry.
+From 4.87 the card faces the active camera automatically. For a card that turns only
+about the vertical axis, report the camera at the same height as the card.
 
 ```kotlin
-val windowManager = rememberViewNodeManager()
+val engine = rememberEngine()
 val cameraNode = rememberCameraNode(engine)
-
-SceneView(
-    engine = engine,
-    cameraNode = cameraNode,
-    viewNodeWindowManager = windowManager,
-) {
+SceneView(engine = engine, cameraNode = cameraNode) {
     ViewNode(
-        windowManager = windowManager,
-        position = Position(0f, 0.4f, 0f),
-        scale = Scale(0.12f),
-        cameraPositionProvider = { cameraNode.worldPosition },
+        position = Position(y = 0.4f),
+        scale = Scale(0.35f),
+        cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) },
     ) { Card(Modifier.size(300.dp, 156.dp)) { Text("Visor") } }
 }
 ```
 
-Yaw only — an upright card that never leans back under a camera looking down: report the camera
-leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
-To stop facing, pass `null`: `rotation` applies again.
-
-Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
-the screen and reads as a parallelogram. To keep it a rectangle, report a point offset from the
-card the way the camera is offset from its orbit target (`card` is the node kept from `apply`):
-`cameraPositionProvider = { card.worldPosition + (cameraNode.worldPosition - target) }`.
+For a screen-parallel card beside the model, use
+`cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
+To stop turning, set `rotation`, for example `rotation = Rotation(y = 30f)`.
 
 ### Draw a `ViewNode` on top of everything
 
@@ -348,7 +290,9 @@ keyed on both. It costs two JNI calls per *change* and no per-frame hook: a node
 `onFrame` is a standing request to keep rendering, so it would stop an idle scene from parking.
 
 ```kotlin
-val windowManager = rememberViewNodeManager()
+import io.github.sceneview.components.PRIORITY_DEFAULT
+import io.github.sceneview.components.PRIORITY_LAST
+
 var alwaysOnTop by remember { mutableStateOf(true) }
 var card by remember { mutableStateOf<ViewNode?>(null) }
 
@@ -360,26 +304,22 @@ LaunchedEffect(card, alwaysOnTop) {
     }
 }
 
-ViewNode(
-    windowManager = windowManager,
-    apply = { card = this },
-) { Card { Text("Always readable") } }
+ViewNode(apply = { card = this }) { Card { Text("Always readable") } }
 ```
 
 Drawing last is visual only: picking still returns the nearest collider, so an interactive
 card drawn over the model has to be looked up in `collisionSystem.hitTest(event)` before the
 geometry behind it.
 
-Both recipes are live in `TwoDInThreeDDemo.kt` (demo id `two-d-in-three-d`, Inspect mode), each
-behind a switch: "Always on top", and "Face camera", which passes the provider — the
-parallel-to-the-screen one, the card sits beside the rocket — or `null`. With it off the card
-keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
-the rocket.
+Both techniques are live in `TwoDInThreeDDemo.kt` (demo id `two-d-in-three-d`), each behind a
+switch: "Always on top", and "Face camera", which passes `rotation = null` while on: the card
+follows the screen-parallel provider beside the stand mixer. With it off a fixed `rotation` keeps
+the card's resting world orientation and it turns away as you orbit.
 
 ### Animated model with pause and resume
 
-Select one looping clip at speed 1. This is the Android `animated-model` recipe.
-Fox is hosted by SceneView (CC BY 4.0; PixelMannen, tomkranis, AsoboStudio and scurest).
+From 4.88, keep the same clip name and change its speed. This is the Android `animated-model` recipe.
+Fox is hosted by SceneView (CC BY 4.0, PixelMannen, tomkranis, AsoboStudio and scurest).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -396,7 +336,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -407,10 +346,7 @@ fun AnimatedModelViewer() {
     val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")
-    val clip = 1 // Walk (Survey = 0, Run = 2)
-    val nodeRef = remember(model) { arrayOfNulls<ModelNodeImpl>(1) }
     var isPlaying by remember(model) { mutableStateOf(true) }
-    var pausedSeconds by remember(model) { mutableStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
@@ -418,46 +354,19 @@ fun AnimatedModelViewer() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.0f,
-                    autoAnimate = false,
-                    apply = {
-                        nodeRef[0] = this
-                        playAnimation(clip)
-                    },
+                    animationName = "Walk",
+                    animationSpeed = if (isPlaying) 1f else 0f,
                 )
             }
         }
         Button(
             enabled = model != null,
-            onClick = {
-                val node = nodeRef[0]?.takeIf { !it.isModelDestroyed } ?: return@Button
-                if (isPlaying) {
-                    val playing = node.playingAnimations[clip] ?: return@Button
-                    pausedSeconds = (System.nanoTime() - playing.startTime) / 1_000_000_000f
-                    pauseAt(node, clip, pausedSeconds)
-                } else {
-                    resumeFrom(node, clip, pausedSeconds)
-                }
-                isPlaying = !isPlaying
-            },
+            onClick = { isPlaying = !isPlaying },
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) {
             Text(if (isPlaying) "Pause" else "Play")
         }
     }
-}
-
-// Single looping clip at normal speed. Call on the main thread.
-private fun pauseAt(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    node.playingAnimations.clear()
-    node.animator.applyAnimation(clip, seconds)
-    node.animator.updateBoneMatrices()
-    node.requestRender()
-}
-
-private fun resumeFrom(node: ModelNodeImpl, clip: Int, seconds: Float) {
-    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
-    node.playingAnimations[clip] = ModelNodeImpl.PlayingAnimation(startTime = start)
-    node.requestRender()
 }
 ```
 
@@ -480,29 +389,39 @@ fun MultiModelScene() {
 
 ### Render a model thumbnail to a Bitmap (no visible view)
 
+On Android 4.88, import `io.github.sceneview.snapshot.ModelThumbnail`. Use it anywhere in Compose,
+outside the scene block. In a grid, each cell can call it directly.
+
 ```kotlin
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import io.github.sceneview.snapshot.ModelSnapshot
 import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
-// A library grid: every cell asks at once, the snapshot renders them one after the other.
-val paths = listOf("models/helmet.glb", "models/chair.glb", "models/lamp.glb")
-val engine = rememberEngine()
-val snapshot = rememberModelSnapshot(engine)          // one per screen: one queue, one cache
-LazyVerticalGrid(columns = GridCells.Adaptive(96.dp)) {
-    items(paths) { path ->
-        when (val thumbnail = rememberModelThumbnail(snapshot, path, size = 96.dp)) {
-            is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, contentDescription = null)
-            is ModelThumbnailState.Failed -> Text("No preview")   // reason: thumbnail.reason
-            ModelThumbnailState.Loading -> CircularProgressIndicator()
-        }
-    }
-}
+@Composable fun ModelThumbnail(
+    fileLocation: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    options: ModelSnapshotOptions = ModelSnapshotOptions(),
+    snapshot: ModelSnapshot? = null,
+    onState: ((ModelThumbnailState) -> Unit)? = null,
+    loading: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+)
+```
+
+```kotlin
+import androidx.compose.foundation.layout.size
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
+import io.github.sceneview.snapshot.rememberModelSnapshot
+
+ModelThumbnail("models/chair.glb", contentDescription = "Chair", Modifier.size(120.dp))
+
+// Optional, above the grid, when the screen already has an engine and loader.
+val shots = rememberModelSnapshot(engine, modelLoader = modelLoader)
+ModelThumbnail("models/lamp.glb", "Lamp", snapshot = shots,
+    loading = { CircularProgressIndicator() }, error = { Text("No preview") })
 
 // Without Compose: a suspend call, from any coroutine (a ViewModel's, a worker's).
 suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
@@ -515,7 +434,9 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 ```
 
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
-- **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
+- **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
+- **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
+- **Framing is automatic.** The thumbnail fits static mesh shapes when available and falls back to the rest box. It fits only the requested angle (`yawDegrees` and `pitchDegrees`, default 30° and 20°), with `padding` on each side (default 8%) and a 40 mm lens by default.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
 - **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
@@ -538,13 +459,10 @@ fun InteractiveModel() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, node -> selectedNode = node?.name }
-        )
+        onTap = { hit -> selectedNode = hit.node?.name },
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, isEditable = true, apply = {
-                scaleGestureSensitivity = 0.3f
                 editableScaleRange = 0.2f..2.0f
             })
         }
@@ -631,20 +549,22 @@ Draw strokes with `TubeNode`, not `LineNode` / `PathNode`: those use `PrimitiveT
 every mobile backend rasterizes at one device pixel with no width control — invisible on a phone.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.catmullRomSpline
+import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun LinesAndPaths() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // IBL, so the strokes are lit rather than flat silhouettes.
-    rememberEnvironmentLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(r = 0.64f, g = 0.76f, b = 1f))
-    }
-
+    val blue = Color(0.64f, 0.76f, 1f)
     // Control points — a closed ring lifted out of plane.
     val controls = remember {
         List(8) { i ->
@@ -659,10 +579,14 @@ fun LinesAndPaths() {
         catmullRomSpline(padded, segments = 24).dropLast(1)
     }
 
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        TubeNode(points = route, radius = 0.008f, closed = true, materialInstance = material)
-        // The point set itself — lit spheres, not GL points.
-        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = material) }
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        TubeNode(points = route, radius = 0.008f, closed = true, color = blue)
+        // For long lists, share a single fixed material. Declare cleanup before its nodes.
+        val paint = remember(materialLoader) { materialLoader.createColorInstance(blue) }
+        DisposableEffect(paint) {
+            onDispose { materialLoader.destroyMaterialInstance(paint) }
+        }
+        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = paint) }
     }
 }
 ```
@@ -759,9 +683,24 @@ Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nos
 bones; +Y goes to the top of the head and +Z out of the nose, in meters.
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.google.ar.core.AugmentedFace
+import com.google.ar.core.Config
 import com.google.ar.core.Pose
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.rotation
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARGlasses() {
@@ -852,6 +791,19 @@ A tenant keeps how the room looked on the day they moved in. `ARRecorder` writes
 today or next year. The file is the record: keep it, and pass it again on any later launch.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
@@ -892,6 +844,17 @@ grows as the user walks, furniture hides floor, and two patches that overlap cou
 ARCore merges them. Never present it as a surveyed figure.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -948,9 +911,22 @@ meters: draw it, or hand the corners to whatever makes the listing. No plan file
 is exported by the SDK or the demo — the demo exports `.rrd`, `.glb` and `.ply`.
 
 ```kotlin
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -1029,18 +1005,19 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Chase a drone through a canyon along a keyframed spline.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
-- `picking-collision` — Select objects. Tap objects to select and inspect them.
+- `picking-collision` — Select objects. Tap a sculpted piece to light it up, or drag it into a neighbor.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
+- `product-configurator` — Configurator. Tap any part to change its color or finish.
 
 ### Scenes
 
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
-- `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
+- `contact-shadow-preview` — Contact shadows. Ground objects with soft contact shadows.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
 - `geometry` — Built-in shapes. Show, hide and restyle the seven built-in shapes.
-- `lines-paths` — Lines & curves. Follow animated curves and paths.
+- `lines-paths` — Lines & curves. Curves, arc-length paths and 3D labels.
 - `spatial-audio` — Spatial audio. Positional sound that pans as you orbit.
-- `two-d-in-three-d` — Panels & media. Live UI, text, images and video in a 3D scene.
+- `two-d-in-three-d` — Panels & media. Live UI, images and video in a 3D scene.
 
 ### Play & feel
 
@@ -1063,21 +1040,20 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `ar-rerun` — 3D Scan. Move around a space and watch it take shape in 3D.
 - `ar-splat-room` — Room model. The room you recorded, standing on your table as a miniature.
+- `ar-plane-node` — Room surfaces. See floors, tables, and walls trace live with a lantern anchored on them.
 - `ar-measure` — Measure your space. Distances, walls rising to their height, whole rooms.
 - `ar-depth-occlusion` — Objects hide objects. Real surfaces hide virtual content.
 - `ar-people-occlusion` — People hide objects. A person walking in front hides the model.
 - `ar-face` — Face effects. Face mesh tracking with 3D overlays.
 - `ar-body-tracker` — Squat coach. Counts your squats out loud and tells you when to go lower.
 - `point-and-ask` — Point & Ask. On-device Gemini Nano explains the AR scene.
-- `ar-scene-semantics` — Recognise outdoor surfaces. Recognize parts of the outdoor scene.
+- `ar-scene-semantics` — Recognize outdoor surfaces. Recognize parts of the outdoor scene.
 - `ar-depth-of-field` — Portrait focus. Keep the desktop fan sharp, blur the room behind it.
 
 ### Developer tools
 
 - `model-thumbnails` — Model thumbnails. A model library drawn off screen, with no 3D view.
 - `debug-overlay` — Performance test. Find the node budget for smooth 3D rendering on your device.
-- `ar-plane-node` — Surface lifecycle. Watch surfaces appear and update.
-- `ar-surfaces` — Surface rendering. Dots on floors, dashes on walls, rings on ceilings.
 - `ar-depth-visualization` — Depth map. False-color depth map blended with camera.
 - `ar-point-cloud` — Feature points. See the points your camera tracks.
 - `ar-raw-depth-point-cloud` — Depth points. Explore the shape of your surroundings.
@@ -1135,13 +1111,9 @@ fun MyDemo() {
 }
 ```
 
-**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface). Always show the `slug.author` byline in a Credits sheet — that's the CC-BY 4.0 contract. Never ship a build that depends on the network to render the first frame — the resolver's per-slug fallback path keeps the demo working when `SketchfabConfig.apiKey == null`.
-
-**LRU cache.** `Context.cacheDir/sketchfab/` (250 MB samples-side cap, evicted oldest-first by `lastModified`). `prefetchAll(category)` fans every slug in the category out in parallel.
-
-**Bounds sanity check.** The resolver verifies the `glTF` magic header + file size ≥ 12 B before returning a streamed file; truncated downloads / wrong-format payloads fall back to the bundled asset.
-
-Full recipe + add-a-slug checklist: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with the `DemoScaffold` v2 modal bottom-sheet pattern below.
+**Hard rules.** Never open a Sketchfab WebView / external link (Sketchfab is an invisible CDN, not a UX surface), show `slug.author` in Credits (CC-BY 4.0), and keep the bundled fallback path for offline first-frame rendering.
+**LRU cache & check.** `Context.cacheDir/sketchfab/` (250 MB cap, oldest-first); `prefetchAll(category)` runs in parallel. Verifies `glTF` magic and size ≥ 12 B before returning a file.
+Full recipe: `docs/docs/recipes/sketchfab-streaming.md`. Pairs with `DemoScaffold` v2 below.
 
 ---
 
@@ -1164,34 +1136,25 @@ fun DemoScaffold(
 - `controls != null` → FAB + peek chip + sheet. Controls render inside a vertically-scrolling `Column` so v1 side-panel `controls = { ... }` blocks port unchanged.
 - `bottomOverlay != null` → a floating bottom banner / status pill / answer card, laid out **by the scaffold** so it can never be masked by the bottom-end Settings FAB.
 
-**Gestures:** tap FAB or peek chip → opens sheet; long-press peek chip → toggles `DemoSettings.qaMode` (deterministic screenshot mode); drag handle / outside tap / back → dismiss. AR sessions keep tracking underneath while the sheet is open.
+**Gestures:** tap FAB or peek chip to open sheet; long-press peek chip to toggle `DemoSettings.qaMode`. AR keeps tracking while open.
 
-**Bottom overlays go in the slot, never in `scene` at a bare `Alignment.BottomCenter` ([#2779](https://github.com/sceneview/sceneview/issues/2779)).** The FAB is scaffold chrome and its very existence depends on `controls`, so a demo placing its own bottom-center overlay cannot know whether — or by how much — it must get out of the way. Pixel 9 device QA found demos rendering status text straight under the FAB, words masked. The slot's receiver carries the one number that fixes it:
+**Bottom overlays belong in `bottomOverlay`, never at a bare `Alignment.BottomCenter` (#2779):** `settingsFabReservedSpace` gives the measured width of the Settings cluster (`0.dp` when `controls == null`, floored at `SETTINGS_FAB_RESERVED_SPACE` = 104 dp otherwise), so end-padding stays clear of the FAB regardless of font scale or locale without shrinking centered pills:
 
 ```kotlin notest the demo app's own scaffold, not a library API
 DemoScaffold(
     title = stringResource(R.string.demo_my_title),
     onBack = onBack,
-    controls = { /* … */ },              // ← decides whether a FAB exists at all
+    controls = { /* … */ },
     bottomOverlay = {
-        // Full-width card / banner: only its end edge can reach the FAB.
         Surface(modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace)) { /* … */ }
-
-        // Centred content-width pill: STILL end-only, centred inside what is left.
-        // A symmetric inset spends the reserve twice to protect one corner and
-        // starves the pill (73 dp vs 242 dp on a 411 dp screen, #3229).
         Box(
             modifier = Modifier.fillMaxWidth().padding(end = settingsFabReservedSpace),
             contentAlignment = Alignment.Center,
         ) { Text(text = status) }
-
-        // Or just use the shared one, which is exactly this idiom:
         DemoStatusBanner(text = status, tone = DemoStatusTone.Progress)
     },
 ) { /* scene */ }
 ```
-
-`settingsFabReservedSpace` resolves to the **measured** width of the Settings cluster, floored at `SETTINGS_FAB_RESERVED_SPACE` (104 dp), when the demo passes `controls`, and to `0.dp` when it does not. It is measured rather than assumed because the widest thing in that corner is the peek chip, and a chip is text — its width follows the font scale, the locale and the demo's own `peekHeader` — computed once, scaffold-side, from the same condition that composes the FAB. A demo whose `controls` is itself conditional (`controls = if (DemoSettings.qaMode) { … } else null`) therefore gets the correct inset with no duplicated condition to drift.
 
 **Picker pattern.** The horizontal-scroll FilterChip row in the controls sheet picks between bundled / streamed assets. Used in `OrbitalARDemo`, `ModelViewerDemo`, `AnimationPhysicsDemo`:
 

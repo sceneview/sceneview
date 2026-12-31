@@ -102,8 +102,8 @@ public interface SceneViewHaptic {
      *
      * Maps to [VibrationEffect.createWaveform] on API 26+ (event amplitudes
      * scaled from per-event [HapticEvent.intensity]) and to the legacy
-     * [Vibrator.vibrate] long[] overload on older API levels (intensity
-     * ignored).
+     * [Vibrator.vibrate] long[] overload on older API levels (zero is silent,
+     * all positive intensities vibrate at the same strength).
      */
     public fun pattern(events: List<HapticEvent>)
 
@@ -196,12 +196,12 @@ public fun SceneViewHaptic.play(event: ARHapticEvent) {
 
 internal const val SCENEVIEW_HAPTIC_TAG: String = "SceneViewHaptic"
 
-internal fun hasVibratePermission(context: Context): Boolean =
+private fun hasVibratePermission(context: Context): Boolean =
     context.checkSelfPermission(android.Manifest.permission.VIBRATE) ==
         PackageManager.PERMISSION_GRANTED
 
 @Suppress("DEPRECATION")
-internal fun resolveVibrator(context: Context): Vibrator? = try {
+private fun resolveVibrator(context: Context): Vibrator? = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val manager = context.getSystemService(VibratorManager::class.java)
         manager?.defaultVibrator?.takeIf { it.hasVibrator() }

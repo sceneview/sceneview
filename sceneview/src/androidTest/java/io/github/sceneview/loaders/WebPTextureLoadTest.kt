@@ -126,7 +126,7 @@ class WebPTextureLoadTest {
 
     @Test
     fun the_buffer_handed_to_filament_no_longer_mentions_webp() {
-        val (json, _) = parseGlb(WebPTextureTranscoder.transcode(fixture()))
+        val (json, _) = parseGlb(WebPTextureTranscoder.transcodeModel(fixture()).buffer)
 
         assertFalse(json.toString().contains("webp", ignoreCase = true))
         assertEquals("image/png", json.getJSONArray("images").getJSONObject(0).getString("mimeType"))

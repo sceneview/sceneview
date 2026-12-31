@@ -1,7 +1,6 @@
 package io.github.sceneview.web.splat
 
 import io.github.sceneview.web.bindings.Engine
-import io.github.sceneview.web.bindings.Entity
 import io.github.sceneview.web.bindings.IndexBufferBuilder
 import io.github.sceneview.web.bindings.RenderableManagerBuilder
 import io.github.sceneview.web.bindings.TextureBuilder
@@ -38,10 +37,6 @@ internal fun indexBufferBuilder(): IndexBufferBuilder =
 /** `Filament.RenderableManager.Builder(1)` — one primitive (the shared unit quad). */
 internal fun renderableManagerBuilder(): RenderableManagerBuilder =
     js("Filament.RenderableManager.Builder(1)").unsafeCast<RenderableManagerBuilder>()
-
-/** A fresh entity from the runtime global (see `SceneView.newEntity` for the rationale). */
-internal fun newSplatEntity(): Entity =
-    js("Filament.EntityManager.get().create()").unsafeCast<Entity>()
 
 internal fun sampler2d(): dynamic = js("Filament.Texture\$Sampler.SAMPLER_2D")
 internal fun formatRgba16f(): dynamic = js("Filament.Texture\$InternalFormat.RGBA16F")
@@ -91,12 +86,8 @@ internal fun pixelBufferUbyte(data: Uint8Array): dynamic {
  */
 internal fun filamentBox(box: FloatArray): dynamic {
     val b = js("{}")
-    val center = js("[]")
-    center.push(box[0], box[1], box[2])
-    val halfExtent = js("[]")
-    halfExtent.push(box[3], box[4], box[5])
-    b["center"] = center
-    b["halfExtent"] = halfExtent
+    b["center"] = arrayOf(box[0], box[1], box[2])
+    b["halfExtent"] = arrayOf(box[3], box[4], box[5])
     return b
 }
 
@@ -104,7 +95,6 @@ internal fun filamentBox(box: FloatArray): dynamic {
  * Decodes the base64 material blob into the `Uint8Array` VIEW
  * `Engine.createMaterial` expects (a bare ArrayBuffer throws an embind
  * BindingError — the same rule as gltfio's `createAsset`, see `loadModel`).
- * Runs once per engine, 22 KB — `window.atob` is plenty.
  */
 internal fun base64ToUint8Array(base64: String): Uint8Array {
     // Call `atob` as a resolved function so `base64` is a real Kotlin argument

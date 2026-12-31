@@ -11,6 +11,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.Skybox
 import com.google.android.filament.View
 import io.github.sceneview.demo.SceneViewColors
+import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.themedStageChrome
 import io.github.sceneview.math.colorOf
@@ -22,10 +23,9 @@ import io.github.sceneview.safeDestroySkybox
  * an open floor, and the floor itself.
  *
  * A floor plane on an empty clear colour ends in a hard horizon with nothing above it: the black
- * half-screen the Camera & Gestures demo showed in every low view. The home hero solved the same
- * problem with a sky whose horizon colour is also its fog colour, so the far ground dissolves into
- * it. A camera you can orbit cannot use the hero's Compose gradient — the horizon moves up and
- * down the screen with the elevation — so here the sky is drawn *in* the scene, by two things:
+ * half-screen the Camera & Gestures demo showed in every low view. A gradient behind the scene
+ * cannot hide it under a camera you can orbit, because the horizon moves up and down the screen
+ * with the elevation. So the sky is drawn *in* the scene, by two things:
  *
  * - a flat [zenith] skybox;
  * - height fog in [horizon]. Filament fogs the skybox too, and a ray that leaves the camera level
@@ -37,8 +37,9 @@ import io.github.sceneview.safeDestroySkybox
  * find.
  *
  * Every colour is an existing token: the zenith is the themed stage's ground, the horizon is
- * `surface-container`, the floor is `surface-container-highest` in light and the dark
- * `surface-dim` grounding plane in dark. In both themes the horizon is the brightest band.
+ * `surface-container`, the floor is the gray of the white studio in light (lit, a paler one is as
+ * white as the screen gets and its shadows fade out) and the dark `surface-dim` grounding plane in
+ * dark. In both themes the horizon is the brightest band.
  */
 @Immutable
 class StageSky(
@@ -59,11 +60,12 @@ class StageSky(
 @Composable
 fun themedStageSky(): StageSky {
     val chrome = themedStageChrome()
-    val light = chrome === StageChrome.Light
+    // The light chrome is built from the scheme each time: only the dark one can be compared.
+    val light = chrome !== StageChrome.Media
     return StageSky(
         zenith = chrome.ground,
         horizon = MaterialTheme.colorScheme.surfaceContainer,
-        floor = if (light) SceneViewColors.SurfaceLight else SceneViewColors.SurfaceDim,
+        floor = if (light) SceneViewTokens.Showroom.Light.top else SceneViewColors.SurfaceDim,
         grid = if (light) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
     )
 }

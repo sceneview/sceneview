@@ -27,9 +27,9 @@ class AskIncrementalHandwritingTest {
         assertTrue(final.strokes.any { it.kind == InkKind.Doodle })
     }
 
-    @Test fun `left aligned, wrapping coordinates stroke identities and timing never change on append`() {
+    @Test fun `wrapping, stroke identities and timing never change on append`() {
         val style = HandwritingStyle(blockWidth = 0.45f)
-        val ink = IncrementalHandwriting(style, centred = false)
+        val ink = IncrementalHandwriting(style)
         val first = ink.append("Warm pasta ")
         val later = ink.append("is always a good idea. ", elapsedSeconds = 10f)
         val done = ink.finish(Doodle.Underline, "good idea")
@@ -42,8 +42,10 @@ class AskIncrementalHandwritingTest {
         assertEquals(first.bounds, first.textBounds)
         assertEquals(first.textBounds, done.textBounds)
         first.strokes.indices.forEach { index ->
-            assertSame(first.strokes[index], later.strokes[index])
-            assertSame(first.strokes[index], done.strokes[index])
+            for (now in listOf(later, done)) {
+                assertEquals(first.strokes[index].id, now.strokes[index].id)
+                assertSame(first.strokes[index].times, now.strokes[index].times)
+            }
             assertEquals(first.starts[index], done.starts[index], 0f)
         }
         assertTrue(later.starts[first.strokes.size] >= 10f)
@@ -59,15 +61,13 @@ class AskIncrementalHandwritingTest {
         assertTrue(replacement.starts.first() >= 1.1f)
     }
 
-    @Test fun `left aligned, punctuation arriving later never moves its word`() {
-        val ink = IncrementalHandwriting(centred = false)
-        val first = ink.append("Hello!")
-        val second = ink.append("! Next ")
-        assertEquals(listOf("Hello!!", "Next"), second.lines.flatten())
-        assertSame(first.strokes.first(), second.strokes.first())
+    @Test fun `punctuation arriving later joins its word`() {
+        val ink = IncrementalHandwriting()
+        ink.append("Hello!")
+        assertEquals(listOf("Hello!!", "Next"), ink.append("! Next ").lines.flatten())
     }
 
-    @Test fun `centred, every line stays centred on the aimed point as words land`() {
+    @Test fun `every line stays centred on the aimed point as words land`() {
         val style = HandwritingStyle(blockWidth = 0.45f)
         val ink = IncrementalHandwriting(style)
         fun assertCentred(writing: Handwriting) {

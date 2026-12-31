@@ -803,6 +803,7 @@ public final class io/github/sceneview/core/model/ModelFormat : java/lang/Enum {
 	public static final field OBJ Lio/github/sceneview/core/model/ModelFormat;
 	public static final field PLY_MESH Lio/github/sceneview/core/model/ModelFormat;
 	public static final field PLY_SPLAT Lio/github/sceneview/core/model/ModelFormat;
+	public static final field SPLAT Lio/github/sceneview/core/model/ModelFormat;
 	public static final field SPZ Lio/github/sceneview/core/model/ModelFormat;
 	public static final field STL Lio/github/sceneview/core/model/ModelFormat;
 	public static final field THREE_MF Lio/github/sceneview/core/model/ModelFormat;
@@ -912,10 +913,14 @@ public final class io/github/sceneview/core/splat/SplatParseException : java/lan
 public final class io/github/sceneview/core/splat/SplatParser {
 	public static final field INSTANCE Lio/github/sceneview/core/splat/SplatParser;
 	public final fun fromPly ([B)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun fromSplat ([B)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun fromSplat ([BJ)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun fromSpz ([B)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun fromSpz ([BJ)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun parse ([B)Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun parse ([BJ)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun parse ([BLjava/lang/String;)Lio/github/sceneview/core/splat/SplatCloud;
+	public final fun parse ([BLjava/lang/String;J)Lio/github/sceneview/core/splat/SplatCloud;
 }
 
 public final class io/github/sceneview/core/stl/StlLoader {

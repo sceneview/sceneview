@@ -14,58 +14,31 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/**
- * A hole in a wall: a door down to the floor or a window above it. [box] stands in the wall's
- * plane, as long as the hole is wide; [sill] is how high above the floor the hole starts.
- */
-class WallOpening(
-    val label: SceneLabel,
-    val box: ScanBox,
-    val width: Float,
-    val height: Float,
-    val sill: Float,
-    val confidence: Float,
-)
-
-/**
- * Where a scan's walls have holes. The room survey of the plan (`internal/room/`) will know its
- * walls better than a cloud does: an adapter of it to this interface replaces [CloudWallOpenings]
- * the day it lands, and nothing else changes.
- */
+/** Where a scan's walls have holes; `surfaceOf` says what each of the cloud's surfels is. */
 fun interface WallOpenings {
-    /** The openings in the walls of [cloud], whose surfels [surfaceOf] sorts. */
-    fun find(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface): List<WallOpening>
-
-    /** [find], with what it was found on — or why nothing was — for the log. */
-    fun survey(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface): WallSurvey {
-        val found = find(cloud, surfaceOf)
-        return WallSurvey(found, "${found.size} openings")
-    }
+    fun survey(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface): WallSurvey
 }
 
 /**
- * What a look for the walls' openings came to: the [openings], and a [note] that says what they
+ * What a look for the walls' openings came to: the [openings] — each a door or a window whose box
+ * stands in the wall's plane, as long as the hole is wide —, and a [note] that says what they
  * were found on, or why there are none — no wall in the scan, a wall seen too low, gaps that ran
  * off the edge of what was scanned — so that a scan with none is never just "0 parts".
  */
-class WallSurvey(val openings: List<WallOpening>, val note: String)
+class WallSurvey(val openings: List<RecognizedItem>, val note: String)
 
 /**
  * Openings found from the cloud alone. The room is squared up (its walls' direction, from where
  * their surfels stack up), its walls — up to four, as many as the scan saw — placed where the most
  * upright surfels are, and each is laid out flat, as far as its own surfels go, as a grid of
- * [cell]-sized cells: those with a surfel on the wall's plane are wall, and
+ * [CELL_M]-sized cells: those with a surfel on the wall's plane are wall, and
  * an empty patch walled in on three or four sides, as rectangular as a frame, is a hole. What
  * stands in front of a wall hides it rather than opens it: a patch behind furniture is no hole.
  * A patch down to the floor and of a door's size is a door; one higher up, a window.
  */
-class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
+class CloudWallOpenings : WallOpenings {
     private class Wall(val alongB: Boolean, val plane: Float, val inward: Float, val from: Float, val to: Float)
 
-    override fun find(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface): List<WallOpening> =
-        survey(cloud, surfaceOf).openings
-
-    @Suppress("ReturnCount", "LongMethod")
     override fun survey(cloud: DenseCloud, surfaceOf: (Int) -> ScanSurface): WallSurvey {
         val n = cloud.count
         // Every upright surfel, not just those sorted as wall: the sorting takes the first heavy
@@ -140,21 +113,18 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
         val to: Float,
         val bottom: Float,
         val top: Float,
-        val floorY: Float,
         val confidence: Float,
     ) {
-        fun placed(wall: Wall, c: Float, s: Float): WallOpening {
+        fun placed(wall: Wall, c: Float, s: Float): RecognizedItem {
             val along = (from + to) / 2
             val ra = if (wall.alongB) wall.plane else along
             val rb = if (wall.alongB) along else wall.plane
             val yaw = if (wall.alongB) atan2(s, c) + (PI / 2).toFloat() else atan2(s, c)
-            val width = to - from
-            val box = ScanBox(ra * c - rb * s, ra * s + rb * c, bottom, yaw, width, OPENING_DEPTH_M, top - bottom)
-            return WallOpening(label, box, width, top - bottom, bottom - floorY, confidence)
+            val box = ScanBox(ra * c - rb * s, ra * s + rb * c, bottom, yaw, to - from, OPENING_DEPTH_M, top - bottom)
+            return RecognizedItem(label, box, confidence, views = 0, surfels = IntArray(0))
         }
     }
 
-    @Suppress("LongParameterList", "CyclomaticComplexMethod", "NestedBlockDepth")
     private fun holes(
         wall: Wall,
         cloud: DenseCloud,
@@ -165,9 +135,9 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
         topY: Float,
         tally: Tally,
     ): List<Hole> {
-        val t0 = min(wall.from, wall.to)
-        val cols = ceil((max(wall.from, wall.to) - t0) / cell).toInt()
-        val rows = ceil((topY - floorY) / cell).toInt()
+        val t0 = wall.from
+        val cols = ceil((wall.to - t0) / CELL_M).toInt()
+        val rows = ceil((topY - floorY) / CELL_M).toInt()
         if (cols < 3 || rows < 3) return emptyList()
         val seen = BooleanArray(cols * rows)
         val beyond = BooleanArray(cols * rows)
@@ -175,8 +145,8 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
         for (i in 0 until cloud.count) {
             val across = if (wall.alongB) a[i] else b[i]
             val along = if (wall.alongB) b[i] else a[i]
-            val col = ((along - t0) / cell).toInt()
-            val row = ((cloud.positions[i * 3 + 1] - floorY) / cell).toInt()
+            val col = ((along - t0) / CELL_M).toInt()
+            val row = ((cloud.positions[i * 3 + 1] - floorY) / CELL_M).toInt()
             if (col !in 0 until cols || row !in 0 until rows) continue
             val d = (across - wall.plane) * wall.inward
             val at = row * cols + col
@@ -277,10 +247,10 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
                 continue
             }
             // The closing above took a cell off each side of the hole: given back.
-            val from = t0 + (c0 - 1) * cell
-            val to = t0 + (c1 + 2) * cell
-            val bottom = if (r0 <= 2) floorY else floorY + (r0 - 1) * cell
-            val top = floorY + (r1 + 2) * cell
+            val from = t0 + (c0 - 1) * CELL_M
+            val to = t0 + (c1 + 2) * CELL_M
+            val bottom = if (r0 <= 2) floorY else floorY + (r0 - 1) * CELL_M
+            val top = floorY + (r1 + 2) * CELL_M
             val width = to - from
             val height = top - bottom
             val sill = bottom - floorY
@@ -297,7 +267,7 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
             }
             val confidence = (BASE_CONFIDENCE + ENCLOSED_WEIGHT * enclosed + THROUGH_WEIGHT * throughShare)
                 .coerceAtMost(MAX_CONFIDENCE)
-            found += Hole(label, from, to, bottom, top, floorY, confidence)
+            found += Hole(label, from, to, bottom, top, confidence)
         }
         return found
     }
@@ -310,8 +280,8 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
         // About the walls' own middle, as [FootprintFit]: no turned surfel falls off the histograms.
         val mx = xs.average().toFloat()
         val mz = zs.average().toFloat()
-        val reach = xs.indices.maxOf { hypot(xs[it] - mx, zs[it] - mz) } + cell
-        val bins = ceil(2 * reach / cell).toInt() + 1
+        val reach = xs.indices.maxOf { hypot(xs[it] - mx, zs[it] - mz) } + CELL_M
+        val bins = ceil(2 * reach / CELL_M).toInt() + 1
         val ha = IntArray(bins)
         val hb = IntArray(bins)
         var best = 0f
@@ -325,8 +295,8 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
             for (k in xs.indices) {
                 val x = xs[k] - mx
                 val z = zs[k] - mz
-                ha[((x * c + z * s + reach) / cell).toInt().coerceIn(0, bins - 1)]++
-                hb[((-x * s + z * c + reach) / cell).toInt().coerceIn(0, bins - 1)]++
+                ha[((x * c + z * s + reach) / CELL_M).toInt().coerceIn(0, bins - 1)]++
+                hb[((-x * s + z * c + reach) / CELL_M).toInt().coerceIn(0, bins - 1)]++
             }
             var score = 0L
             for (i in 0 until bins) score += ha[i].toLong() * ha[i] + hb[i].toLong() * hb[i]
@@ -367,7 +337,7 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
     private fun peak(values: List<Float>, inward: Int = 0): Float? {
         if (values.isEmpty()) return null
         val counts = HashMap<Int, Int>()
-        values.forEach { counts.merge(floor(it / cell).toInt(), 1, Int::plus) }
+        values.forEach { counts.merge(floor(it / CELL_M).toInt(), 1, Int::plus) }
         // A wall a little off the grid falls in two bins: each counted with its neighbours.
         val stacks = counts.keys.associateWith { k -> (k - 1..k + 1).sumOf { counts[it] ?: 0 } }
         val tallest = stacks.values.max()
@@ -376,7 +346,7 @@ class CloudWallOpenings(private val cell: Float = CELL_M) : WallOpenings {
         } else {
             stacks.filter { it.value >= tallest * NEAR_PEAK_SHARE }.keys.maxBy { it * inward }
         }
-        val centre = (bin + 0.5f) * cell
+        val centre = (bin + 0.5f) * CELL_M
         return values.filter { abs(it - centre) <= ON_WALL_M }.median()
     }
 

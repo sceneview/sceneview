@@ -4,6 +4,8 @@ import io.github.sceneview.demo.demos.internal.RerunMarchingCubes
 import io.github.sceneview.demo.demos.internal.RerunMesh
 import io.github.sceneview.demo.demos.internal.RerunMeshGlb
 import io.github.sceneview.demo.demos.internal.RerunMeshSimplifier
+import io.github.sceneview.demo.demos.internal.RerunMeshSimplifier.DEFAULT_TARGET_TRIANGLES
+import io.github.sceneview.demo.demos.internal.RerunTsdf
 import kotlin.math.floor
 
 /** What the finished model's build did and how long each stage took, for the log, tests and corpus. */
@@ -13,36 +15,36 @@ internal data class CleanModelStats(
     val cleanInputTriangles: Int,
     val geometry: CleanGeometryStats,
     /** The budget the simplification aimed at; it may stop under it (flat walls) or over it (colour edges). */
-    val simplifyTarget: Int,
-    val simplifiedTriangles: Int,
+    val simplifyTarget: Int = 0,
+    val simplifiedTriangles: Int = 0,
     val finalTriangles: Int,
     val finalVertices: Int,
-    val texture: PhotoTextureStats?,
+    val texture: PhotoTextureStats? = null,
     /** The textured share of a texture dropped for covering too little of the model, `null` if none was. */
-    val droppedTextureShare: Float?,
-    val atlasWidth: Int,
-    val atlasHeight: Int,
+    val droppedTextureShare: Float? = null,
+    val atlasWidth: Int = 0,
+    val atlasHeight: Int = 0,
     val glbBytes: Int,
     /** The most the finished `.glb` weighs, [CleanModel.MAX_GLB_BYTES]. */
     val glbLimitBytes: Int,
     /** How many times the atlas was halved to keep the `.glb` within [glbLimitBytes]. */
-    val atlasHalvings: Int,
+    val atlasHalvings: Int = 0,
     /** Whether the texture was dropped, then the budget lowered, to keep within [glbLimitBytes]. */
-    val glbGuarded: Boolean,
+    val glbGuarded: Boolean = false,
     /**
      * The stage the heap ran out in, `null` if none did: the result is then the raw surface's own
      * `.glb` ([rawKept]), and the stats stop at that stage.
      */
-    val outOfMemoryIn: CleanModel.Stage?,
+    val outOfMemoryIn: CleanModel.Stage? = null,
     val prepareMs: Long,
     val cleanMs: Long,
     val simplifyMs: Long,
     val textureMs: Long,
     val writeMs: Long,
     /** The [TextureBudget] the texture was made within: the heap's, or [TextureBudget.BASE] after a fallback. */
-    val textureBudget: TextureBudget = TextureBudget.BASE,
+    val textureBudget: TextureBudget,
     /** Whether texturing within the heap's larger budget ran out of memory and fell back to [TextureBudget.BASE]. */
-    val textureBudgetFellBack: Boolean = false,
+    val textureBudgetFellBack: Boolean,
 ) {
     val totalMs: Long get() = prepareMs + cleanMs + simplifyMs + textureMs + writeMs
 
@@ -85,9 +87,8 @@ internal class RawSurface(mesh: RerunMesh) {
  * dropped and the budget halved down to [MIN_GUARD_TRIANGLES]. A finish the heap cannot
  * hold gives the raw surface back — its own `.glb`, no [CleanModelResult.model] — and says in
  * which [Stage] it ran out ([CleanModelStats.outOfMemoryIn]): a phone too small for the scan still
- * keeps it as scanned. With `consume`, the raw surface's arrays are worked in instead of copied —
- * for a caller that already wrote its `.glb`, passed as `rawGlb`, and is done with them. Handed
- * over as a [RawSurface], they are also let go once prepared.
+ * keeps it as scanned. Handed over as a [RawSurface], its `.glb` already written, the raw
+ * surface's arrays are worked in, not copied, and let go once prepared.
  *
  * The texture is made within the heap's [TextureBudget] ([heapBudget]): sharp photos kept whole
  * and a 4096 atlas on a phone with the memory for it, the small budget elsewhere. Texturing
@@ -101,22 +102,14 @@ internal object CleanModel {
     /** The finish's stages, in order: what [CleanModelStats.outOfMemoryIn] names. */
     enum class Stage { Prepare, Clean, Simplify, Texture, Write }
 
-    @Suppress("LongParameterList")
     fun build(
         raw: RerunMesh,
         photos: ModelPhotos?,
         encoder: AtlasEncoder?,
-        targetTriangles: Int = RerunMeshSimplifier.DEFAULT_TARGET_TRIANGLES,
-        consume: Boolean = false,
-        rawGlb: ByteArray? = null,
         budget: TextureBudget = heapBudget(),
         progress: (Float) -> Unit = {},
-    ): CleanModelResult {
-        require(!consume || rawGlb != null) { "a consumed raw surface needs its .glb written first" }
-        return finishOrRaw(RawSurface(raw), photos, encoder, targetTriangles, consume, budget, progress) {
-            rawGlb ?: RerunMeshGlb.write(raw)
-        }
-    }
+    ): CleanModelResult =
+        finishOrRaw(RawSurface(raw), photos, encoder, consume = false, budget, progress) { RerunMeshGlb.write(raw) }
 
     /**
      * [raw] finished in its own arrays, which it lets go once prepared: the caller holds nothing
@@ -127,10 +120,9 @@ internal object CleanModel {
         rawGlb: ByteArray,
         photos: ModelPhotos?,
         encoder: AtlasEncoder?,
-        targetTriangles: Int = RerunMeshSimplifier.DEFAULT_TARGET_TRIANGLES,
         budget: TextureBudget = heapBudget(),
         progress: (Float) -> Unit = {},
-    ): CleanModelResult = finishOrRaw(raw, photos, encoder, targetTriangles, consume = true, budget, progress) { rawGlb }
+    ): CleanModelResult = finishOrRaw(raw, photos, encoder, consume = true, budget, progress) { rawGlb }
 
     /** The [TextureBudget] this process's heap affords ([TextureBudget.forHeap]). */
     fun heapBudget(): TextureBudget = TextureBudget.forHeap(Runtime.getRuntime().maxMemory())
@@ -146,52 +138,46 @@ internal object CleanModel {
         ((heapBytes - HELD_BYTES) / BYTES_PER_RAW_TRIANGLE)
             .coerceIn(MIN_RAW_TRIANGLES.toLong(), RerunMarchingCubes.MAX_TRIANGLES.toLong()).toInt()
 
-    @Suppress("LongParameterList")
     private fun finishOrRaw(
         raw: RawSurface,
         photos: ModelPhotos?,
         encoder: AtlasEncoder?,
-        targetTriangles: Int,
         consume: Boolean,
         budget: TextureBudget,
         progress: (Float) -> Unit,
         rawGlb: () -> ByteArray,
     ): CleanModelResult {
         require(raw.triangleCount > 0) { "a model needs triangles" }
-        val rawTriangles = raw.triangleCount
-        val rawVertices = raw.vertexCount
         val reached = Reached(budget)
         // Out of memory, what the finish held goes with its frame: the raw surface's .glb fits again.
-        val finished = runCatching { finish(raw, photos, encoder, targetTriangles, consume, reached, progress) }
-        val failure = finished.exceptionOrNull()
-        if (failure != null && failure !is OutOfMemoryError) throw failure
-        return finished.getOrNull() ?: rawSurface(rawGlb(), rawTriangles, rawVertices, reached)
+        val finished = try {
+            finish(raw, photos, encoder, consume, reached, progress)
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+        return finished ?: rawSurface(rawGlb(), raw, reached)
     }
 
     /**
      * No local here holds what a later stage no longer needs — the raw surface, the cleaning's
      * input, a texture dropped — so the heap's peak stays that of the stage at work.
      */
-    @Suppress("LongMethod", "LongParameterList")
     private fun finish(
         raw: RawSurface,
         photos: ModelPhotos?,
         encoder: AtlasEncoder?,
-        targetTriangles: Int,
         consume: Boolean,
         reached: Reached,
         progress: (Float) -> Unit,
     ): CleanModelResult {
-        val rawTriangles = raw.triangleCount
         val (clean, geometry) = CleanGeometry.clean(prepared(raw, consume, reached, progress)) {
             progress(PREPARE_SHARE + it * CLEAN_SHARE)
         }
         reached.geometry = geometry
         reached.lap(Stage.Simplify)
         val textured = photos != null && photos.photos.isNotEmpty() && encoder != null
-        val simplifyTarget = if (textured) minOf(targetTriangles, TEXTURED_TARGET_TRIANGLES) else targetTriangles
         val ceiling = errorCeiling(geometry)
-        val shape = simplify(clean, textured, simplifyTarget, ceiling) { progress(BEFORE_SIMPLIFY + it * SIMPLIFY_SHARE) }
+        val shape = simplify(clean, textured, target(textured), ceiling) { progress(BEFORE_SIMPLIFY + it * SIMPLIFY_SHARE) }
         reached.lap(Stage.Texture)
         // A shape simplified for a texture keeps only coarse colours where the photos did not
         // reach: the photos texture what they saw, the vertex colours the rest. Photos that
@@ -202,11 +188,11 @@ internal object CleanModel {
         val covered = out.texture != null
         if (textured && !covered) {
             reached.lap(Stage.Simplify)
-            out.simplified = simplify(clean, textured = false, targetTriangles, ceiling) { progress(BEFORE_TEXTURE + it * TEXTURE_SHARE) }
+            out.simplified = simplify(clean, textured = false, DEFAULT_TARGET_TRIANGLES, ceiling) { progress(BEFORE_TEXTURE + it * TEXTURE_SHARE) }
             reached.lap(Stage.Texture)
         }
         try {
-            write(out, clean, ceiling, targetTriangles, photos, encoder, reached, progress)
+            write(out, clean, ceiling, photos, encoder, reached, progress)
         } catch (outOfMemory: OutOfMemoryError) {
             // A texture within the heap's larger budget is the finish's largest allocation: out of
             // memory with one — written, its shape cut, its atlas halved — the model is textured
@@ -223,50 +209,29 @@ internal object CleanModel {
             out.simplified = if (again.covering != null) {
                 shape
             } else {
-                simplify(clean, textured = false, targetTriangles, ceiling) { progress(BEFORE_WRITE) }
+                simplify(clean, textured = false, DEFAULT_TARGET_TRIANGLES, ceiling) { progress(BEFORE_WRITE) }
             }
-            write(out, clean, ceiling, targetTriangles, photos, encoder, reached, progress)
+            write(out, clean, ceiling, photos, encoder, reached, progress)
         }
-        val model = out.model
-        val glb = out.glb
-        val simplified = out.simplified
-        val texture = out.texture
-        val textures = out.textures
-        val halvings = out.halvings
-        val guarded = out.guarded
         reached.lap(Stage.Write)
         progress(1f)
-        val finished = checkNotNull(model)
-        return CleanModelResult(
-            glb,
-            finished,
-            CleanModelStats(
-                rawTriangles = rawTriangles,
-                cleanInputTriangles = reached.cleanInputTriangles,
-                geometry = geometry,
-                simplifyTarget = if (texture != null) simplifyTarget else targetTriangles,
-                simplifiedTriangles = simplified.triangleCount,
-                finalTriangles = finished.triangleCount,
-                finalVertices = finished.vertexCount,
-                texture = texture?.stats,
-                droppedTextureShare = textures?.share?.takeIf { texture == null },
-                atlasWidth = finished.texture?.width ?: 0,
-                atlasHeight = finished.texture?.height ?: 0,
-                glbBytes = glb.size,
-                glbLimitBytes = MAX_GLB_BYTES,
-                atlasHalvings = halvings,
-                glbGuarded = guarded,
-                outOfMemoryIn = null,
-                prepareMs = reached.ms(Stage.Prepare),
-                cleanMs = reached.ms(Stage.Clean),
-                simplifyMs = reached.ms(Stage.Simplify),
-                textureMs = reached.ms(Stage.Texture),
-                writeMs = reached.ms(Stage.Write),
-                textureBudget = reached.budget,
-                textureBudgetFellBack = reached.fellBack,
-            ),
+        val model = checkNotNull(out.model)
+        val texture = out.texture
+        val stats = reached.stats(raw, model.triangleCount, model.vertexCount, out.glb).copy(
+            simplifyTarget = target(textured = texture != null),
+            simplifiedTriangles = out.simplified.triangleCount,
+            texture = texture?.stats,
+            droppedTextureShare = out.textures?.share?.takeIf { texture == null },
+            atlasWidth = model.texture?.width ?: 0,
+            atlasHeight = model.texture?.height ?: 0,
+            atlasHalvings = out.halvings,
+            glbGuarded = out.guarded,
         )
+        return CleanModelResult(out.glb, model, stats)
     }
+
+    /** The triangles a model is simplified to, [textured] or in its vertex colours. */
+    fun target(textured: Boolean): Int = if (textured) TEXTURED_TARGET_TRIANGLES else DEFAULT_TARGET_TRIANGLES
 
     /** [raw] prepared for cleaning, the stage's figures noted: the frame that took it is gone by the cleaning. */
     private fun prepared(raw: RawSurface, consume: Boolean, reached: Reached, progress: (Float) -> Unit): WorkMesh {
@@ -302,12 +267,10 @@ internal object CleanModel {
      * colours, its faces halved as they must. Each step reports, so a finish left meanwhile stops
      * there, and lets go of the model and file it replaces before making the next.
      */
-    @Suppress("LongParameterList")
     private fun write(
         out: Output,
         clean: WorkMesh,
         ceiling: Float,
-        targetTriangles: Int,
         photos: ModelPhotos?,
         encoder: AtlasEncoder?,
         reached: Reached,
@@ -341,7 +304,7 @@ internal object CleanModel {
             out.glb = ModelGlb.write(checkNotNull(out.model), encoder)
             out.halvings++
         }
-        var guardTarget = minOf(targetTriangles, out.simplified.triangleCount)
+        var guardTarget = minOf(DEFAULT_TARGET_TRIANGLES, out.simplified.triangleCount)
         while (out.glb.size > MAX_GLB_BYTES && (out.texture != null || guardTarget >= MIN_GUARD_TRIANGLES)) {
             progress(BEFORE_WRITE)
             if (out.texture == null) guardTarget /= 2
@@ -375,38 +338,10 @@ internal object CleanModel {
     }
 
     /** The raw surface as the result, its [glb] written before the finish ran out of memory. */
-    private fun rawSurface(glb: ByteArray, triangles: Int, vertices: Int, reached: Reached): CleanModelResult {
+    private fun rawSurface(glb: ByteArray, raw: RawSurface, reached: Reached): CleanModelResult {
         val stage = reached.stage
         reached.lap(stage)
-        return CleanModelResult(
-            glb,
-            null,
-            CleanModelStats(
-                rawTriangles = triangles,
-                cleanInputTriangles = reached.cleanInputTriangles,
-                geometry = reached.geometry ?: CleanGeometryStats(0, 0, 0, 0, 0, 0, 0, 0f, 0),
-                simplifyTarget = 0,
-                simplifiedTriangles = 0,
-                finalTriangles = triangles,
-                finalVertices = vertices,
-                texture = null,
-                droppedTextureShare = null,
-                atlasWidth = 0,
-                atlasHeight = 0,
-                glbBytes = glb.size,
-                glbLimitBytes = MAX_GLB_BYTES,
-                atlasHalvings = 0,
-                glbGuarded = false,
-                outOfMemoryIn = stage,
-                prepareMs = reached.ms(Stage.Prepare),
-                cleanMs = reached.ms(Stage.Clean),
-                simplifyMs = reached.ms(Stage.Simplify),
-                textureMs = reached.ms(Stage.Texture),
-                writeMs = reached.ms(Stage.Write),
-                textureBudget = reached.budget,
-                textureBudgetFellBack = reached.fellBack,
-            ),
-        )
+        return CleanModelResult(glb, null, reached.stats(raw, raw.triangleCount, raw.vertexCount, glb).copy(outOfMemoryIn = stage))
     }
 
     /** How far a finish got — its stage, what it measured so far, each stage's time — for when it runs out of memory. */
@@ -438,7 +373,23 @@ internal object CleanModel {
             stage = next
         }
 
-        fun ms(stage: Stage): Long = times[stage.ordinal]
+        /** What was measured, for a result of [triangles] and [vertices] in [glb]. */
+        fun stats(raw: RawSurface, triangles: Int, vertices: Int, glb: ByteArray) = CleanModelStats(
+            rawTriangles = raw.triangleCount,
+            cleanInputTriangles = cleanInputTriangles,
+            geometry = geometry ?: CleanGeometryStats(0, 0, 0, 0, 0, 0, 0, 0f, 0),
+            finalTriangles = triangles,
+            finalVertices = vertices,
+            glbBytes = glb.size,
+            glbLimitBytes = MAX_GLB_BYTES,
+            prepareMs = times[Stage.Prepare.ordinal],
+            cleanMs = times[Stage.Clean.ordinal],
+            simplifyMs = times[Stage.Simplify.ordinal],
+            textureMs = times[Stage.Texture.ordinal],
+            writeMs = times[Stage.Write.ordinal],
+            textureBudget = budget,
+            textureBudgetFellBack = fellBack,
+        )
     }
 
     /**
@@ -447,7 +398,7 @@ internal object CleanModel {
      * within [MAX_TEXTURED_ERROR_CEILING_M]. A scan whose walls wander by a centimetre loses
      * nothing real to a collapse of two; a clean synthetic one stays at the cap.
      */
-    private fun errorCeiling(geometry: CleanGeometryStats): Float =
+    fun errorCeiling(geometry: CleanGeometryStats): Float =
         if (geometry.planes == 0) {
             MAX_TEXTURED_ERROR_CEILING_M
         } else {
@@ -463,7 +414,7 @@ internal object CleanModel {
      * simplifier's workspace ([RerunMeshSimplifier.workspaceBytes]) is the smaller peak, and the
      * raw normals, which it does not read, are let go before it.
      */
-    private fun prepare(raw: RawSurface, consume: Boolean, progress: (Float) -> Unit): WorkMesh {
+    fun prepare(raw: RawSurface, consume: Boolean, progress: (Float) -> Unit): WorkMesh {
         if (raw.triangleCount <= CLEAN_INPUT_TRIANGLES) return if (consume) CleanGeometry.consuming(raw.take()) else CleanGeometry.of(raw.take())
         val source = arraysOf(raw)
         val grey = IntArray(source.colors.size) { FLAT_COLOR }
@@ -491,11 +442,11 @@ internal object CleanModel {
      * mean colour of the cleaned vertices around them, for the faces no photo covers.
      * Without photos, colour edges are kept, as the vertex colours are all there is.
      */
-    private fun simplify(clean: WorkMesh, textured: Boolean, target: Int, ceiling: Float, progress: (Float) -> Unit): WorkMesh {
-        val normals = vertexNormals(clean.positions, clean.indices)
+    fun simplify(clean: WorkMesh, textured: Boolean, target: Int, ceiling: Float, progress: (Float) -> Unit): WorkMesh {
+        // The simplifier reads no normals: the positions stand in for them, as in [prepare].
         if (!textured) {
             val out = RerunMeshSimplifier.simplify(
-                RerunMesh(clean.positions, normals, clean.colors, clean.indices),
+                RerunMesh(clean.positions, clean.positions, clean.colors, clean.indices),
                 target,
                 collapseBorders = true,
                 progress = progress,
@@ -504,7 +455,7 @@ internal object CleanModel {
         }
         val grey = IntArray(clean.vertexCount) { FLAT_COLOR }
         val out = RerunMeshSimplifier.simplify(
-            RerunMesh(clean.positions, normals, grey, clean.indices),
+            RerunMesh(clean.positions, clean.positions, grey, clean.indices),
             target,
             maxEdgeM = MAX_TEXTURED_EDGE_M,
             maxErrorM = MAX_TEXTURED_ERROR_M,
@@ -532,9 +483,9 @@ internal object CleanModel {
             val x = positions[i * 3]
             val y = positions[i * 3 + 1]
             val z = positions[i * 3 + 2]
-            val cx = floor(x / CELL_M).toLong()
-            val cy = floor(y / CELL_M).toLong()
-            val cz = floor(z / CELL_M).toLong()
+            val cx = floor(x / CELL_M).toInt()
+            val cy = floor(y / CELL_M).toInt()
+            val cz = floor(z / CELL_M).toInt()
             var nearest = -1
             var nearestD = Float.MAX_VALUE
             var r = 0
@@ -542,7 +493,7 @@ internal object CleanModel {
             var b = 0
             var count = 0
             for (dz in -1..1) for (dy in -1..1) for (dx in -1..1) {
-                val list = cells[key(cx + dx, cy + dy, cz + dz)] ?: continue
+                val list = cells[RerunTsdf.blockKey(cx + dx, cy + dy, cz + dz)] ?: continue
                 for (j in 0 until list.size) {
                     val v = list[j]
                     val ex = p[v * 3] - x
@@ -571,10 +522,7 @@ internal object CleanModel {
     }
 
     private fun cell(x: Float, y: Float, z: Float): Long =
-        key(floor(x / CELL_M).toLong(), floor(y / CELL_M).toLong(), floor(z / CELL_M).toLong())
-
-    private fun key(x: Long, y: Long, z: Long): Long =
-        ((x and KEY_MASK) shl (2 * KEY_BITS)) or ((y and KEY_MASK) shl KEY_BITS) or (z and KEY_MASK)
+        RerunTsdf.blockKey(floor(x / CELL_M).toInt(), floor(y / CELL_M).toInt(), floor(z / CELL_M).toInt())
 
     /** A face this long still fits in a photo taken a metre and a half away. */
     const val MAX_TEXTURED_EDGE_M = 0.45f
@@ -650,8 +598,6 @@ internal object CleanModel {
     const val MIN_TEXTURED_SHARE = 0.2f
     private const val FLAT_COLOR = 0xFFB4AFA5.toInt()
     private const val CELL_M = 0.04f
-    private const val KEY_BITS = 21
-    private const val KEY_MASK = (1L shl KEY_BITS) - 1
     private const val PREPARE_RADIUS_M = 0.02f
     private const val PREPARE_SHARE = 0.1f
     private const val CLEAN_SHARE = 0.3f

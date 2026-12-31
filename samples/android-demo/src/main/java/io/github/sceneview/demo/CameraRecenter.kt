@@ -11,12 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 
 /**
- * "Put the camera back where the screen started" — one control, the same on every 3D screen
- * whose camera the user can orbit, pan or zoom away from its subject.
- *
- * A Filament orbit manipulator has no "go home" call: it carries the whole camera pose. Every
- * screen therefore recenters the same way — by building its camera again at its home framing —
- * and [generation] is what it keys that build on. Neither half moves the camera at once:
+ * For a stage or a regular orbit, use [io.github.sceneview.rememberSceneCameraState] and
+ * `recenterDockItem(camera::recenter)`. This counter is for screens that rebuild a camera
+ * source at its home framing, keyed on [generation]:
  *
  * - a plain manipulator handed to `SceneView` (`rememberCameraManipulator(key = generation)`,
  *   `remember(generation) { … }`) is a new instance, which `SceneView` glides to from the pose on

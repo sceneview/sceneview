@@ -5,14 +5,14 @@ description: "Move an Android app from SceneView 2.x or 3.x to 4.x: API changes 
 
 # Upgrading from SceneView 2.x or 3.x to 4.x
 
-Target **SceneView 4.83.0**. Replace your old dependency with the 3D or AR artifact.
+Target **SceneView 4.88.0**. Replace your old dependency with the 3D or AR artifact.
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.83.0") // 3D
+    implementation("io.github.sceneview:sceneview:4.88.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.83.0")
+    // implementation("io.github.sceneview:arsceneview:4.88.0")
 }
 ```
 
@@ -55,7 +55,7 @@ To stay on 2.x, see [Step 1](#step-1-230-231-to-235).
     2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:
 
     - change the version to **2.3.5** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);
-    - move to **SceneView 4.83.0**, the only line that gets new features: [Step 2](#step-2-235-to-4x). See the
+    - move to **SceneView 4.88.0**, the only line that gets new features: [Step 2](#step-2-235-to-4x). See the
       [Quickstart](quickstart.md#requirements) for older toolchains.
 
     From 2.0.0 or older, go straight to 4.x.
@@ -69,7 +69,7 @@ Use the right column for new code. [Step 2](#step-2-235-to-4x) shows before and 
 
 | SceneView 2.x | SceneView 4.x |
 |---|---|
-| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.83.0** (see [older toolchains](quickstart.md#requirements)) |
+| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.88.0** (see [older toolchains](quickstart.md#requirements)) |
 | `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
@@ -111,7 +111,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.5** | 1.68.2 | 1.52.0 | 2.2.21 | Crash fixes when a screen or an `ImageNode` closes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| **SceneView 4.83.0** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
+| **SceneView 4.88.0** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -382,7 +382,7 @@ crash is fixed since **4.52.0** ([#4285](https://github.com/sceneview/sceneview/
 
 ### 2.1 Build requirements
 
-Check these requirements before upgrading to **SceneView 4.83.0**.
+Check these requirements before upgrading to **SceneView 4.88.0**.
 
 | Setting | Value |
 |---|---|
@@ -402,8 +402,8 @@ implementation("io.github.sceneview:sceneview:2.3.5")
 implementation("io.github.sceneview:arsceneview:2.3.5")
 
 // After
-implementation("io.github.sceneview:sceneview:4.83.0")
-implementation("io.github.sceneview:arsceneview:4.83.0")
+implementation("io.github.sceneview:sceneview:4.88.0")
+implementation("io.github.sceneview:arsceneview:4.88.0")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0
@@ -546,8 +546,10 @@ The fetcher runs on `Dispatchers.IO` on cache misses. The second argument is an 
 callback that accepts fractions from 0 to 1. This example skips progress. `FileCache` keys entries
 by URL, so clear the cache when switching accounts if the same URL can return private content.
 
-`FileLoader.loadFileBuffer` throws on HTTP errors. Catch `IOException` for the default client.
-`rememberModelInstance` still returns `null` on failure.
+`FileLoader.loadFileBuffer` and `ModelLoader.awaitModelInstance` throw `IOException` on HTTP
+errors with the default client. From 4.84, check `loadModel` and `loadModelInstance` for
+`null`, or `loadInstancedModel` for an empty list. `rememberModelInstance` still returns `null`
+on failure.
 
 ### 2.7 Keep-screen-on
 
@@ -580,7 +582,7 @@ section 1.8). Nothing to change in your code.
 | 2.3.5 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
 | 2.3.5 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
 | 2.3.5 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
-| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |
+| 2.3.5 | Use `FileLoader.httpFetcher` for custom clients. On HTTP errors, `FileLoader.loadFileBuffer` and `awaitModelInstance` throw `IOException`. From 4.84, `loadModel` and `loadModelInstance` return `null` and `loadInstancedModel` returns an empty list. | 2.6 |
 
 ## Help with the upgrade
 

@@ -106,7 +106,7 @@ object Earcut {
     }
 
     fun triangulate(path: List<Float2>, holeIndices: List<Int> = listOf()) = triangulate(
-        path.flatMap { listOf(it.x.toDouble(), it.y.toDouble()) }.toDoubleArray(),
+        DoubleArray(path.size * 2) { i -> path[i / 2].let { if (i % 2 == 0) it.x else it.y }.toDouble() },
         holeIndices.toIntArray()
     )
 
@@ -228,12 +228,8 @@ object Earcut {
         return last
     }
 
-    private fun filterPoints(start: VertexIndex?, _end: VertexIndex?): VertexIndex? {
-        var end: VertexIndex? = _end
-
-        if (start == null) return start
-        if (end == null) end = start
-
+    private fun filterPoints(start: VertexIndex, _end: VertexIndex = start): VertexIndex {
+        var end: VertexIndex = _end
         var p: VertexIndex = start
         var again: Boolean
 
@@ -276,9 +272,9 @@ object Earcut {
             next = ear.next
 
             if (if (invSize != 0.0) isEarHashed(ear, minX, minY, invSize) else isEar(ear)) {
-                triangles.add(prev.i / dim or 0)
-                triangles.add(ear.i / dim or 0)
-                triangles.add(next.i / dim or 0)
+                triangles.add(prev.i / dim)
+                triangles.add(ear.i / dim)
+                triangles.add(next.i / dim)
 
                 removeNode(ear)
 
@@ -293,10 +289,10 @@ object Earcut {
             if (ear === stop) {
                 when (pass) {
                     0 -> {
-                        earcutLinked(filterPoints(ear, null), triangles, dim, minX, minY, invSize, 1)
+                        earcutLinked(filterPoints(ear), triangles, dim, minX, minY, invSize, 1)
                     }
                     1 -> {
-                        ear = cureLocalIntersections(filterPoints(ear, null)!!, triangles, dim)!!
+                        ear = cureLocalIntersections(filterPoints(ear), triangles, dim)
                         earcutLinked(ear, triangles, dim, minX, minY, invSize, 2)
                     }
                     2 -> {
@@ -400,7 +396,7 @@ object Earcut {
 
     private fun cureLocalIntersections(
         _start: VertexIndex, triangles: MutableList<Int>, dim: Int
-    ): VertexIndex? {
+    ): VertexIndex {
         var start: VertexIndex = _start
         var p: VertexIndex = start
 
@@ -409,9 +405,9 @@ object Earcut {
             val b: VertexIndex = p.next.next
 
             if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
-                triangles.add(a.i / dim or 0)
-                triangles.add(p.i / dim or 0)
-                triangles.add(b.i / dim or 0)
+                triangles.add(a.i / dim)
+                triangles.add(p.i / dim)
+                triangles.add(b.i / dim)
 
                 removeNode(p)
                 removeNode(p.next)
@@ -422,22 +418,22 @@ object Earcut {
             p = p.next
         } while (p !== start)
 
-        return filterPoints(p, null)
+        return filterPoints(p)
     }
 
     private fun splitEarcut(
         start: VertexIndex, triangles: MutableList<Int>, dim: Int,
         minX: Double, minY: Double, invSize: Double
     ) {
-        var a: VertexIndex? = start
+        var a: VertexIndex = start
         do {
-            var b: VertexIndex? = a!!.next.next
-            while (b !== a!!.prev) {
-                if (a!!.i != b!!.i && isValidDiagonal(a, b)) {
-                    var c: VertexIndex? = splitPolygon(a, b)
+            var b: VertexIndex = a.next.next
+            while (b !== a.prev) {
+                if (a.i != b.i && isValidDiagonal(a, b)) {
+                    var c: VertexIndex = splitPolygon(a, b)
 
                     a = filterPoints(a, a.next)
-                    c = filterPoints(c!!, c.next)
+                    c = filterPoints(c, c.next)
 
                     earcutLinked(a, triangles, dim, minX, minY, invSize, 0)
                     earcutLinked(c, triangles, dim, minX, minY, invSize, 0)
@@ -445,14 +441,14 @@ object Earcut {
                 }
                 b = b.next
             }
-            a = a!!.next
+            a = a.next
         } while (a !== start)
     }
 
     private fun eliminateHoles(
         data: DoubleArray, holeIndices: IntArray, _outerVertexIndex: VertexIndex, dim: Int
-    ): VertexIndex? {
-        var outerVertexIndex: VertexIndex? = _outerVertexIndex
+    ): VertexIndex {
+        var outerVertexIndex: VertexIndex = _outerVertexIndex
 
         val queue: MutableList<VertexIndex> = mutableListOf()
 
@@ -473,7 +469,7 @@ object Earcut {
         queue.sortWith(xComparator)
 
         for (ii in 0 until queue.size) {
-            outerVertexIndex = eliminateHole(queue[ii], outerVertexIndex!!)
+            outerVertexIndex = eliminateHole(queue[ii], outerVertexIndex)
         }
 
         return outerVertexIndex
@@ -488,7 +484,7 @@ object Earcut {
         val bridgeReverse = splitPolygon(bridge, hole)
 
         filterPoints(bridgeReverse, bridgeReverse.next)
-        return filterPoints(bridge, bridge.next)!!
+        return filterPoints(bridge, bridge.next)
     }
 
     private fun findHoleBridge(hole: VertexIndex, outerVertexIndex: VertexIndex): VertexIndex? {
@@ -621,8 +617,8 @@ object Earcut {
     private fun zOrder(
         x0: Double, y0: Double, minX: Double, minY: Double, invSize: Double
     ): Double {
-        var x = ((x0 - minX) * invSize).toInt() or 0
-        var y = ((y0 - minY) * invSize).toInt() or 0
+        var x = ((x0 - minX) * invSize).toInt()
+        var y = ((y0 - minY) * invSize).toInt()
 
         x = (x or (x shl 8)) and 0x00FF00FF
         x = (x or (x shl 4)) and 0x0F0F0F0F
@@ -669,11 +665,7 @@ object Earcut {
         return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y)
     }
 
-    private fun equals(p1: VertexIndex?, p2: VertexIndex?): Boolean {
-        if (p1 == null && p2 == null) return true
-        if (p1 == null || p2 == null) return false
-        return p1.x == p2.x && p1.y == p2.y
-    }
+    private fun equals(p1: VertexIndex, p2: VertexIndex): Boolean = p1.x == p2.x && p1.y == p2.y
 
     private fun intersects(p1: VertexIndex, q1: VertexIndex, p2: VertexIndex, q2: VertexIndex): Boolean {
         val o1 = sign(area(p1, q1, p2))

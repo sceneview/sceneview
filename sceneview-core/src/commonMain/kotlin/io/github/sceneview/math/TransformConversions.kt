@@ -80,8 +80,8 @@ fun localToWorldDirection(localDirection: Direction, worldTransform: Transform):
  * A rotation-only conversion never needs a 4×4 matrix: the local rotation is simply
  * `inverse(parentWorldRotation) * worldRotation`. This overload therefore skips the
  * Mat4 polar decomposition that the [worldToLocal: Transform][worldToLocalQuaternion]
- * overload pays on every call (#2267). Prefer it whenever the parent's world
- * quaternion is already known — e.g. it is cached on the node post-#2264.
+ * overload pays on every call. Prefer it whenever the parent's world quaternion is
+ * already known.
  *
  * @param parentWorldQuaternion The parent node's world-space quaternion (cached).
  * @param worldQuaternion Quaternion in world space.
@@ -96,8 +96,8 @@ fun worldToLocalQuaternion(
  * quaternion — the **direct, allocation-light** path.
  *
  * The world rotation is `parentWorldRotation * localRotation`, so no 4×4 matrix or
- * polar decomposition is required (#2267). Prefer it whenever the parent's world
- * quaternion is already known — e.g. it is cached on the node post-#2264.
+ * polar decomposition is required. Prefer it whenever the parent's world quaternion is
+ * already known.
  *
  * @param parentWorldQuaternion The parent node's world-space quaternion (cached).
  * @param localQuaternion Quaternion in this node's local space.
@@ -112,7 +112,7 @@ fun localToWorldQuaternion(
  *
  * Runs a Mat4 polar decomposition (`worldToLocal.quaternion`) on every call. Prefer
  * the [worldToLocalQuaternion] overload taking the parent's cached world quaternion,
- * which skips the decomposition (#2267).
+ * which skips the decomposition.
  *
  * @param worldQuaternion Quaternion in world space.
  * @param worldToLocal Inverse of the node's world transform.
@@ -132,7 +132,7 @@ fun worldToLocalQuaternion(
  *
  * Runs a Mat4 polar decomposition (`worldTransform.quaternion`) on every call. Prefer
  * the [localToWorldQuaternion] overload taking the parent's cached world quaternion,
- * which skips the decomposition (#2267).
+ * which skips the decomposition.
  *
  * @param localQuaternion Quaternion in this node's local space.
  * @param worldTransform The node's world transform matrix.
@@ -151,7 +151,7 @@ fun localToWorldQuaternion(
 
 /**
  * Convert a world-space rotation (Euler angles) to this node's local space using the
- * parent's cached world quaternion — skips the Mat4 polar decomposition (#2267).
+ * parent's cached world quaternion — skips the Mat4 polar decomposition.
  *
  * @param parentWorldQuaternion The parent node's world-space quaternion (cached).
  * @param worldRotation Rotation in degrees (world space).
@@ -161,7 +161,7 @@ fun worldToLocalRotation(parentWorldQuaternion: Quaternion, worldRotation: Rotat
 
 /**
  * Convert a local-space rotation (Euler angles) to world space using the parent's
- * cached world quaternion — skips the Mat4 polar decomposition (#2267).
+ * cached world quaternion — skips the Mat4 polar decomposition.
  *
  * @param parentWorldQuaternion The parent node's world-space quaternion (cached).
  * @param localRotation Rotation in degrees (local space).
@@ -173,7 +173,7 @@ fun localToWorldRotation(parentWorldQuaternion: Quaternion, localRotation: Rotat
  * Convert a world-space rotation (Euler angles) to this node's local space.
  *
  * Decomposes a Mat4 on every call. Prefer the [worldToLocalRotation] overload taking
- * the parent's cached world quaternion (#2267).
+ * the parent's cached world quaternion.
  *
  * @param worldRotation Rotation in degrees (world space).
  * @param worldToLocal Inverse of the node's world transform.
@@ -191,7 +191,7 @@ fun worldToLocalRotation(worldRotation: Rotation, worldToLocal: Transform): Rota
  * Convert a local-space rotation (Euler angles) to world space.
  *
  * Decomposes a Mat4 on every call. Prefer the [localToWorldRotation] overload taking
- * the parent's cached world quaternion (#2267).
+ * the parent's cached world quaternion.
  *
  * @param localRotation Rotation in degrees (local space).
  * @param worldTransform The node's world transform matrix.

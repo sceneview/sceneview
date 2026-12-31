@@ -75,8 +75,9 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
             return
         }
         val config = session.config
-        val nextMode = session.readableDepthMode(config).takeIf { shouldOccludePlanes(it, enabled) }
-            ?: Config.DepthMode.DISABLED
+        // Read, never set: hiding marks must not change the session's depth mode, nor the camera
+        // stream's occlusion of the app's models.
+        val nextMode = session.readableDepthMode(config)
         if (mode != nextMode) {
             reset()
             mode = nextMode

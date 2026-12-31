@@ -19,10 +19,12 @@ automatically by an installed extension):
 | [`agents/cursor/sceneview.mdc`](cursor/sceneview.mdc) | Cursor | Copy to `.cursor/rules/sceneview.mdc` (`globs: **/*.kt, **/*.kts`, `alwaysApply: false`). Root `.cursorrules` remains for contributors working in this repo. |
 | [`agents/AGENTS-snippet.md`](AGENTS-snippet.md) | Any `AGENTS.md` tool (Junie, Cline, Copilot, Windsurf, …) and Gemini CLI | Drop-in block (< 60 lines) to paste into a project's `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`. Also loaded by [`gemini-extension.json`](../gemini-extension.json) via `contextFileName` when installed with `gemini extensions install https://github.com/sceneview/sceneview`. |
 
-The Kotlin snippets in `agents/sceneview/SKILL.md`, `agents/cursor/sceneview.mdc`,
-and `agents/AGENTS-snippet.md` are extracted by `tools/extract-doc-snippets.js`
-and compiled in CI by `:snippets-check`. Their Maven coordinates are kept in sync
-with `gradle.properties` by `.claude/scripts/sync-versions.sh`.
+`tools/extract-doc-snippets.js` picks up Kotlin examples in `agents/sceneview/SKILL.md`,
+all Markdown files under `agents/sceneview/references/`, `agents/cursor/sceneview.mdc`
+and `agents/AGENTS-snippet.md`. CI compiles them in `:snippets-check`. Complete files
+supply their own imports. Skill fragments get Android and Compose imports and only the
+packages listed in `SKILL.md`. Keep that table in the entry file.
+`.claude/scripts/sync-versions.sh` keeps Maven coordinates in sync with `gradle.properties`.
 
 ## Skills in this directory
 
@@ -30,29 +32,19 @@ with `gradle.properties` by `.claude/scripts/sync-versions.sh`.
 |---|---|---|
 | [`sceneview`](sceneview/SKILL.md) | Android — Jetpack Compose + Filament + ARCore | `.claude/scripts/install-sceneview-skill.sh` |
 | [`sceneview-ios`](sceneview-ios/SKILL.md) | Apple — end of life at 4.68.0; retained SwiftUI + RealityKit reference | `.claude/scripts/install-sceneview-ios-skill.sh` |
-| [`sceneview-web`](sceneview-web/SKILL.md) | Web — Filament.js (WebGL2/WASM) + WebXR | `.claude/scripts/install-sceneview-web-skill.sh` |
+| [`sceneview-web`](sceneview-web/SKILL.md) | Web — Filament.js (WebGL2/WASM), 3D viewers | `.claude/scripts/install-sceneview-web-skill.sh` |
 
 All three are Apache-2.0 (see each `SKILL.md` frontmatter `license` field) and
 available in this repository; the Apple skill documents the end-of-life 4.68.0 package ([DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md)). Android and web skills are maintained by the [`sceneview`](https://github.com/sceneview) org.
 
-## Local install (primary distribution)
+## Local install
 
-The primary, supported way to use these skills is the **local install** — each
-script copies the skill into the Android CLI skill registry at
-`~/.android/cli/skills/xr/<skill>/`:
+Each script of the table copies its skill to `~/.android/cli/skills/xr/<skill>/`, the registry of
+the Android CLI (`bash .claude/scripts/install-sceneview-skill.sh`). `android skills list` then
+shows it. Run the script again after a pull.
 
-```bash
-bash .claude/scripts/install-sceneview-skill.sh         # sceneview (Android)
-bash .claude/scripts/install-sceneview-ios-skill.sh     # sceneview-ios
-bash .claude/scripts/install-sceneview-web-skill.sh     # sceneview-web
-```
-
-After install, `android skills list` shows each skill under the `xr` category.
-Re-run a script after pulling new commits to refresh the installed copy.
-
-`bash .claude/scripts/check-sceneview-skill.sh` validates all three skills
-against the live library source (frontmatter, API identifiers, demo refs) and
-runs manually; the CI workflows that used to invoke it have been removed.
+`bash .claude/scripts/check-sceneview-skill.sh` checks the three skills against the library source
+(frontmatter, API identifiers, demo files). Run it by hand: no CI job does.
 
 ## OpenAI Plugins Directory (ChatGPT + Codex)
 
@@ -66,22 +58,30 @@ cases and the owner gestures for the submission portal live in
 
 ## Antigravity plugin
 
-The Android and web skills and the `sceneview-mcp` server ship as one Antigravity
-plugin in [`plugins/antigravity/sceneview/`](../plugins/antigravity/sceneview).
-Antigravity loads a plugin from its own folder only, so that folder is generated
-from `agents/sceneview`, `agents/sceneview-web` and `.claude-plugin/plugin.json` by
-`tools/sync-antigravity-plugin.sh`; CI fails when it is out of date. Install:
+The [Antigravity plugin](../plugins/antigravity/sceneview/README.md) includes the Android
+and web skills and the local `sceneview-mcp` server. Install it from GitHub with the CLI.
 
-```
+```sh
 agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview
+```
+
+Edit the shared skills in `agents/sceneview` and `agents/sceneview-web`. The generator reads
+`.claude-plugin/plugin.json` and its MCP configuration, adds the Marketplace listing and
+copies everything into the plugin folder. CI rejects stale copies and skill bodies over
+24,000 UTF-8 bytes. Move specialized details to `references/` and link them from `SKILL.md`.
+To regenerate and [validate the package](https://antigravity.google/docs/build-plugins/), run
+
+```sh
+bash tools/sync-antigravity-plugin.sh
+agy plugin validate --strict ./plugins/antigravity/sceneview
 ```
 
 ## Claude Code plugin
 
 The Android and web skills ship in the `sceneview` plugin of the
 [`sceneview/claude-marketplace`](https://github.com/sceneview/claude-marketplace)
-repository. The plugin carries skills only and starts no server; add the MCP
-server separately (`claude mcp add sceneview -- npx -y sceneview-mcp`):
+repository. The plugin also connects Claude to the hosted MCP server
+(`https://mcp.sceneview.dev/mcp`) and starts nothing on the computer:
 
 ```
 /plugin marketplace add sceneview/claude-marketplace
@@ -118,56 +118,8 @@ Listing it in the official Cursor Marketplace is an owner gesture: the form at
 <https://cursor.com/marketplace/publish> (reviewed by hand; a listed plugin is
 pinned to a commit and does not follow `main` on its own).
 
-## Google `android-cli` registry submission (#1082)
+## Google `android-cli` registry
 
-Getting the skills into Google's **hosted** `android-cli` skill registry would
-make `android skills add sceneview` Just Work for every agent-tool user, with
-no repo clone. This is a **parallel track** — the local install stays primary
-and is never blocked on the registry outcome.
-
-### Submission packet
-
-The submission packet for the `sceneview` Android skill (the first candidate —
-iOS and web follow once the Android one is accepted):
-
-- **Skill name:** `sceneview`
-- **Category:** `xr`
-- **Content:** [`agents/sceneview/SKILL.md`](sceneview/SKILL.md) + everything
-  under [`agents/sceneview/references/`](sceneview/references/).
-- **License:** Apache-2.0 (declared in the `SKILL.md` frontmatter).
-- **Source of truth:** <https://github.com/sceneview/sceneview> — `llms.txt`
-  and the demos under `samples/android-demo/`.
-- **Maintenance contact:** the `sceneview` org
-  (<https://github.com/sceneview>); issues at
-  <https://github.com/sceneview/sceneview/issues>.
-- **Drift check:** `check-sceneview-skill.sh` validates the skill against the
-  library source; maintainers run it by hand before each plugin release.
-
-### Submission steps
-
-The `android-cli` docs at
-<https://developer.android.com/tools/agents/android-cli> do **not** yet
-describe a public skill-submission flow (verified for CLI v0.7). Until Google
-publishes one, the submission proceeds through Google's issue tracker:
-
-1. Confirm no public flow has appeared — re-check the `android-cli` docs page
-   and `android skills --help` for an `add`/`publish`/`submit` verb.
-2. File a feature request on Google's Issue Tracker under the Android Studio /
-   developer-tools component (start at
-   <https://issuetracker.google.com/issues/new?component=2091212>), titled
-   e.g. *"Add `sceneview` 3D/AR skill to the android-cli hosted skill
-   registry"*, attaching the submission packet above.
-3. Link this `REGISTRY.md` and the repo so reviewers can inspect the skill,
-   its references, and the CI drift guard.
-4. Once accepted, repeat for `sceneview-ios` and `sceneview-web`.
-
-### Status
-
-| Skill | Registry status |
-|---|---|
-| `sceneview` | Pending — submission filed via Issue Tracker; awaiting a public `android-cli` registry flow |
-| `sceneview-ios` | Retained reference — package end of life at 4.68.0 |
-| `sceneview-web` | Not yet submitted — follows `sceneview` acceptance |
-
-Update this table and [issue #1082](https://github.com/sceneview/sceneview/issues/1082)
-as the submission progresses (accepted / pending / declined).
+`android skills add sceneview` would need the skill in Google's hosted registry, which had no public
+submission flow in CLI v0.7. A request was filed in Google's Issue Tracker
+([#1082](https://github.com/sceneview/sceneview/issues/1082), closed).

@@ -23,7 +23,7 @@
  * The site pages generated from them (`recipe:` in the front matter) are the same
  * code, held to it by generate-recipes-index.mjs --check: they are left out.
  * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
- * a complete file: a `package` line, or an import of `Composable`.
+ * a complete file.
  * On the site's HTML pages, compile every Kotlin block and every Copy button's text as a
  * complete file.
  * For other sources, classify every Kotlin block:
@@ -48,7 +48,8 @@
  *                  left alone (bodyless members are their legal form).
  *                  Leading `import` lines are hoisted above the wrapper and
  *                  evict a same-simple-name explicit preamble import.
- *                  Complete files use only their own imports.
+ *                  A complete file (a `package` line, or imports followed by a
+ *                  declaration that has its body) uses only its own imports.
  *   - `notest`   — explicitly opted out in the doc with ```kotlin notest
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
@@ -116,10 +117,9 @@ const SOURCES = [
   { slug: "samples", path: "samples/README.md" },
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
-  { slug: "skill", path: "agents/sceneview/SKILL.md" },
-  { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },
-  { slug: "migration", path: "agents/sceneview/references/migration.md" },
-  { slug: "recipes", path: "agents/sceneview/references/recipes.md" },
+  // An assistant may have the skill and nothing else: its table of packages is all it knows.
+  { slug: "skill", path: "agents/sceneview/SKILL.md", importTable: true },
+  ...markdownPages("agents/sceneview/references", "skill_", { importTable: true }),
   { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
   { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
@@ -132,7 +132,13 @@ for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true
 // The site's own pages. What a visitor copies there is a whole file, whatever it looks like:
 // a bare `SceneView { … }` after the imports does not compile once pasted. The home page and
 // the playground rewrite the model name in these same blocks, so theirs is covered too.
-for (const name of ["index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html"]) {
+for (const name of [
+  "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
+  // The answer pages: an assistant quotes their code as it is.
+  "android-stl-3mf-viewer.html", "product-configurator.html", "gaussian-splats.html",
+  "claude-3d-builds/index.html",
+]) {
+
   SOURCES.push({
     slug: `site_${name.slice(0, -5).replace(/[^a-zA-Z0-9]/g, "_")}`,
     path: `website-static/${name}`,
@@ -141,12 +147,22 @@ for (const name of ["index.html", "playground.html", "ai-3d.html", "use-cases.ht
   });
 }
 
-// A block that brings its imports, so they have to be complete.
-const COMPLETE_FILE_RE = /^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m;
+// A block with imports and a declaration is pasted as a file, by a reader or by an assistant:
+// it compiles with the imports it shows and nothing else, so a forgotten one fails here first.
+// A block without imports, one that is only statements, and a list of signatures are excerpts.
+function isCompleteFile(code) {
+  if (/^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m.test(code)) return true;
+  if (!/^import\s/m.test(code)) return false;
+  const body = code.split("\n").filter((line) => !/^import\s/.test(line));
+  const firstCode = body.find((line) => line.trim() !== "" && !/^\s*(?:\/\/|\/\*|\*)/.test(line));
+  return firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()) &&
+    stubUninitializedProps(stubBodylessFuns(body)).join("\n") === body.join("\n");
+}
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
 // Documentation fragments omit imports, so the harness supplies the SDK
-// surface wholesale. Complete files use only their own imports.
+// surface wholesale. Complete files use only their own imports, and the skill the ones of its
+// own table (skillPreamble).
 // Wildcards keep this list short; a snippet's own explicit imports are hoisted
 // AFTER these and win any ambiguity.
 const PREAMBLE_IMPORTS = [
@@ -213,10 +229,10 @@ const PREAMBLE_IMPORTS = [
   "java.nio.ByteBuffer",
   "java.nio.FloatBuffer",
   "java.util.UUID",
-  // The module's own BuildConfig — llms.txt debug-gating snippets read .DEBUG.
-  "io.github.sceneview.docsnippets.BuildConfig",
   "io.github.sceneview.*",
   "io.github.sceneview.gesture.*",
+  // A parameter of SceneView since 4.88.
+  "io.github.sceneview.camera.CameraPathPlayer",
   "io.github.sceneview.animation.*",
   "io.github.sceneview.ar.*",
   "io.github.sceneview.ar.arcore.*",
@@ -227,6 +243,8 @@ const PREAMBLE_IMPORTS = [
   "io.github.sceneview.ar.postprocessing.*",
   "io.github.sceneview.ar.recording.*",
   "io.github.sceneview.ar.rerun.*",
+  // ARFallbackSceneView and its state (no ARCore): every simple name starts with Room.
+  "io.github.sceneview.ar.fallback.*",
   "io.github.sceneview.ar.scene.*",
   "io.github.sceneview.audio.*",
   "io.github.sceneview.core.splat.*",
@@ -257,6 +275,21 @@ const PREAMBLE_IMPORTS = [
   "kotlinx.coroutines.flow.*",
 ];
 
+/**
+ * The imports that the "Packages" table of the skill gives, with Compose and Android, which any
+ * assistant knows. A name missing from the table, or in the wrong row, does not compile.
+ */
+function skillPreamble() {
+  const table = readFileSync(join(repoRoot, "agents/sceneview/SKILL.md"), "utf8");
+  const imports = [...table.matchAll(/^\| `([a-z][\w.]*)` \|(.*)\|$/gm)].flatMap(([, pkg, names]) =>
+    [...names.matchAll(/`([A-Za-z]\w*)`/g)].map(([, name]) => `${pkg}.${name}`)
+  );
+  if (!imports.includes("io.github.sceneview.SceneView")) {
+    throw new Error("agents/sceneview/SKILL.md: no table of packages found");
+  }
+  return [...PREAMBLE_IMPORTS.filter((name) => /^(android|androidx|java)\./.test(name)), ...imports];
+}
+
 // Suppressed diagnostics: snippets illustrate one API each — unused locals,
 // shadowed names and missing usages are inherent, not defects.
 const FILE_SUPPRESS =
@@ -273,7 +306,7 @@ const FILE_SUPPRESS =
 // statements compile there too, and most fragments use remember*/Composable
 // APIs that REQUIRE it).
 const TOP_LEVEL_RE =
-  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias)\b|@Composable\b)/;
+  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias|const\s+val)\b|@Composable\b)/;
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
@@ -495,11 +528,11 @@ const CONTEXT_PRELUDE = [
   ["modelLoader", "val modelLoader = rememberModelLoader(engine)"],
   ["materialLoader", "val materialLoader = rememberMaterialLoader(engine)"],
   ["environmentLoader", "val environmentLoader = rememberEnvironmentLoader(engine)"],
-  ["node", "val node = Node(engine)"],
+  ["node", "val node = io.github.sceneview.node.Node(engine)"],
   // Type-pinned placeholders, never executed (compile-only module).
-  ["cameraNode", "val cameraNode: CameraNode = placeholder()"],
-  ["modelNode", "val modelNode: ModelNode = placeholder()"],
-  ["modelInstance", "val modelInstance: ModelInstance = placeholder()"],
+  ["cameraNode", "val cameraNode: io.github.sceneview.node.CameraNode = placeholder()"],
+  ["modelNode", "val modelNode: io.github.sceneview.node.ModelNode = placeholder()"],
+  ["modelInstance", "val modelInstance: io.github.sceneview.model.ModelInstance = placeholder()"],
   ["context", "val context = LocalContext.current"],
   ["view", "val view = rememberView(engine)"],
   // The parameter of `onSessionUpdated`.
@@ -532,7 +565,7 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false, wholeFile = false }, index) {
+function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false, wholeFile = false, importTable = false }, index) {
   const suffix = String(index).padStart(3, "0");
   const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
   // Distinct filenames also keep Kotlin's generated JVM file classes unique.
@@ -543,7 +576,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // fragment's first lines, before any code; comments are not code).
   const hoisted = [];
   const body = [];
-  const completeFile = sampleRecipe || wholeFile || ownImports || COMPLETE_FILE_RE.test(block.code);
+  const completeFile = sampleRecipe || wholeFile || ownImports || isCompleteFile(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -573,7 +606,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   );
   // Complete files must supply every import themselves, so missing imports
   // fail compilation just as they would when copied from the documentation.
-  const preambleImports = completeFile ? [] : PREAMBLE_IMPORTS.filter(
+  const preambleImports = completeFile ? [] : (importTable ? skillPreamble() : PREAMBLE_IMPORTS).filter(
     (imp) => imp.endsWith("*") || !hoistedSimple.has(imp.split(".").pop())
   );
 
@@ -603,7 +636,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
         "",
         "@Composable",
         `private fun Snippet_${slug}_${index}() {`,
-        "    val arSceneScope: ARSceneScope = placeholder()",
+        "    val arSceneScope: io.github.sceneview.ar.ARSceneScope = placeholder()",
         ...prelude.map((l) => `    ${l}`),
         "    with(arSceneScope) {",
         ...stubbed.map((l) => (l === "" ? l : `        ${l}`)),
@@ -658,9 +691,9 @@ function main() {
       if (!sample?.code.trim()) {
         throw new Error(`${src.path}: expected a Kotlin example under ## Android`);
       }
-      blocks = blocks.filter((block) => block === sample || COMPLETE_FILE_RE.test(block.code));
+      blocks = blocks.filter((block) => block === sample || isCompleteFile(block.code));
     }
-    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => COMPLETE_FILE_RE.test(code));
+    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => isCompleteFile(code));
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };
 
     blocks.forEach((block, i) => {

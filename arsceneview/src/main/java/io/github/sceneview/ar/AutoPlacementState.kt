@@ -231,9 +231,9 @@ class AutoPlacementState {
     internal var scaleToggleAction: (() -> Unit)? = null
 
     /**
-     * Draw the selection ring — a thin white footprint ring on the surface around the placed
-     * [AutoPlacementModel] — while the object is being adjusted. On by
-     * default; set `false` to draw your own selection chrome from [isSelected].
+     * Show the footprint ring during adjustment. For a wall-mounted [AutoPlacementModel]
+     * this includes the live angle and scale badges. On by default. Set `false` to draw
+     * your own feedback from [isSelected].
      */
     var showsSelectionRing: Boolean by mutableStateOf(true)
 
@@ -599,6 +599,18 @@ class AutoPlacementState {
      */
     fun acceptsAsset(ticket: AssetTicket): Boolean =
         !dismissed && ticket == this.ticket
+
+    /**
+     * The scene shows again with this state, which [dismiss] closed when the scene last left: a
+     * state kept above `if (showAr)`, in a ViewModel, or across `key(model) { … }`. Frames are
+     * acted on again. What was issued before the dismiss stays refused: its generation is over.
+     * So is a failure the previous session reported after the scene left.
+     */
+    internal fun reopen() {
+        if (!dismissed) return
+        dismissed = false
+        phase = PlacementPhase.INITIALIZING
+    }
 
     /**
      * Leave the camera: nothing issued before this may ever populate the scene again, and

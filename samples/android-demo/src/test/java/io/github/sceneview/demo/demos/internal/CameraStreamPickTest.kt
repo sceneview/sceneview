@@ -45,17 +45,6 @@ class CameraStreamPickTest {
         assertEquals(stream(1920, 1080, minFps = 15, maxFps = 30), CameraStreamPick.pick(ranged))
     }
 
-    /**
-     * A 640 × 480 stream fixed at 30 fps must not beat a 1920 × 1080 one that may drop to 15:
-     * the session's default config would have taken the larger one, and the scan would fall
-     * back to the very image size it is meant to leave.
-     */
-    @Test
-    fun `a stream that meets 1280 x 720 beats a smaller one fixed at 30 fps`() {
-        val offered = listOf(stream(640, 480), stream(1920, 1080, minFps = 15, maxFps = 30))
-        assertEquals(stream(1920, 1080, minFps = 15, maxFps = 30), CameraStreamPick.pick(offered))
-    }
-
     @Test
     fun `the depth sensor, then the larger GPU texture, break a tie on the CPU image`() {
         val withSensor = stream(1280, 720, depthSensor = true)

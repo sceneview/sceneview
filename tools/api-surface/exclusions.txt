@@ -14,6 +14,10 @@ animation.Transition.animateRotation/4
 animation.Transition.animateScale/5
 animation.Transition.animateScale/4
 
+# AutoPlacementScene's two positional bridges add no named argument to the full overload.
+ar.AutoPlacementSceneKt.AutoPlacementScene/16
+ar.AutoPlacementSceneKt.AutoPlacementScene/17
+
 # Optional AR overlays, guidance and higher-level placement flows exceed the context budget.
 ar.ARCameraPermissionOverlayKt.ARCameraPermissionOverlay/4
 ar.ARCoachingOverlayKt.ARCoachingOverlay/7
@@ -22,8 +26,6 @@ ar.ARCoreAvailabilityOverlayKt.ARCoreAvailabilityOverlay/4
 ar.ARHapticFeedbackKt.ARHapticFeedback/3
 ar.ArGuidanceKt.rememberArGuidanceState/3
 ar.ArGuidanceKt.rememberArGuidanceState/5
-ar.AutoPlacementSceneKt.AutoPlacementNode/7
-ar.AutoPlacementSceneKt.AutoPlacementNode/6
 ar.HostLifecycleKt.rememberHostLifecycle/0
 ar.PlacementReticleVisualKt.PlacementReticleVisual/6
 ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuide/13
@@ -55,13 +57,15 @@ ar.recording.ARRecordInterpreterKt.rememberARRecordInterpreter/0
 ar.recording.ARRecorderKt.rememberARPlaybackStatus/1
 ar.recording.ARRecorderKt.rememberARRecorder/0
 ar.rerun.RememberRerunBridgeKt.rememberRerunBridge/4
+ar.fallback.ARFallbackOverlayKt.ARFallbackOverlay/3
+ar.fallback.ARFallbackSceneViewKt.ARFallbackSceneView/11
+ar.fallback.ARFallbackSceneViewKt.rememberARFallbackState/1
 ar.xr.XrFaceNodeKt.XrFaceNode/6
 ar.xr.XrHandNodeKt.XrHandNode/6
 
-# Specialized geometry, splats, reflection probes and physics give way to loader calls.
+# Specialized geometry, reflection probes and physics give way to loader calls.
 SceneScope.TubeNode/13
 SceneScope.MeshNode/7
-SceneScope.SplatNode/9
 SceneScope.ReflectionProbeNode/6
 SceneScope.PhysicsNode/5
 
@@ -71,13 +75,11 @@ CinematicHeroKt.CinematicHero/8
 CinematicHeroKt.CinematicHero/8
 DimensionMarksKt.DimensionMarks/13
 MediaPlayerStateKt.rememberMediaPlayer/3
-SplatKt.rememberSplatCloud/1
-SplatKt.rememberSplatCloud/2
 SurfaceMirroringKt.rememberSurfaceMirrorer/1
 animation.AnimationStateKt.rememberModelAnimationState/1
 audio.AudioSourceKt.rememberAudioSource/1
 audio.SpatialAudioNodeKt.AudioListener/2
-audio.SpatialAudioNodeKt.SpatialAudioNode/10
+audio.SpatialAudioNodeKt.SpatialAudioNode/12
 camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
 camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
 capture.SceneRecorderKt.rememberSceneRecorder/1
@@ -90,5 +92,3 @@ node.PhysicsNodeKt.PhysicsNode/7
 node.ReflectionProbeNodeKt.ReflectionProbeNode/6
 snapshot.ModelSnapshotKt.rememberModelSnapshot/3
 snapshot.ModelSnapshotKt.rememberModelThumbnail/4
-utils.DebugOverlayKt.DebugOverlay/2
-utils.DebugOverlayKt.rememberDebugStats/0

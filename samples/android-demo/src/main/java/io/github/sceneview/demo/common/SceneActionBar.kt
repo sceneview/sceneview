@@ -1,13 +1,9 @@
 package io.github.sceneview.demo.common
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -47,19 +43,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  *
  * The slot is a bottom-aligned Column, so the banner and the bar **stack**.
  *
- * This KDoc used to say the opposite — that status pills "continue to live in the
- * demo and never collide with this bottom-start bar" — and 23 demo files followed
- * it, hand-placing a banner in the scene lambda. The claim was false. Both this
- * bar and a hand-placed `align(BottomCenter).padding(bottom = 24.dp)` banner
- * resolve into the same ~40…96 dp band above the system bars, so on
- * `ARGeospatialAnchorsDemo` the first-launch banner ran under the "Drop here" button
- * *and* under the Settings FAB — visible to anyone who cloned the repo without an
- * ARCore Cloud key. Nothing about the old shape made that avoidable: a banner's
- * height follows its string, its wrap and the font scale, so no clearance
- * constant survives contact with a longer sentence.
- *
- * The [BoxScope] overload below is the pre-existing shape, kept so the scene
- * lambda still compiles. It is what `check-demo-overlay-anchors.py` refuses.
+ * A banner placed by hand in the scene lambda would share this bar's ~40…96 dp band above
+ * the system bars, and no clearance constant keeps them apart: a banner's height follows
+ * its string, its wrap and the font scale.
  */
 @Composable
 fun ColumnScope.SceneActionBar(
@@ -82,27 +68,6 @@ fun ColumnScope.SceneActionBar(
                 horizontal = SceneViewTokens.Space.md,
                 vertical = SceneViewTokens.Space.xs,
             ),
-    )
-}
-
-/**
- * Scene-lambda placement — pins itself bottom-centre of the scene `Box`.
- *
- * Prefer the [ColumnScope] overload in `DemoScaffold(bottomOverlay = …)`: this one
- * shares the bottom band with anything else anchored there, and cannot be told
- * about it. See that overload's KDoc for what that cost.
- */
-@Composable
-fun BoxScope.SceneActionBar(
-    vararg actions: SceneAction,
-    modifier: Modifier = Modifier,
-) {
-    SceneActionBarRow(
-        actions = actions,
-        modifier = modifier
-            .align(Alignment.BottomCenter)
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(SceneViewTokens.Space.md),
     )
 }
 

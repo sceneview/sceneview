@@ -64,30 +64,18 @@ internal object LearnedFill {
     private const val OPAQUE = 0xFF shl 24
 
     /**
-     * [cloud] with what [depth] adds to it from [photos]; `null` when no photo agrees with the scan
-     * or there is nothing to add. [progress] hears the photos read, of how many, before each, and
-     * may throw to stop. The scan is read in up to [MAX_PHOTOS] runs of photos, the sharpest of
-     * each, runs far apart first: when [goOn] says to stop early the whole scan has been seen,
-     * more coarsely.
-     */
-    fun complete(
-        cloud: DenseCloud,
-        photos: ModelPhotos,
-        depth: PhotoDepth,
-        goOn: () -> Boolean = { true },
-        progress: (read: Int, of: Int) -> Unit = { _, _ -> },
-    ): DenseCloud? = fused(cloud, photos, depth, goOn, progress)?.let { added(cloud, it) }
-
-    /**
-     * What [complete] reads: [photos]' depths, fitted on [cloud], fused. [depth] is not used after
-     * it, so a network can be let go before [added] works.
+     * What [depth] sees in [photos], fitted on [cloud] and fused; `null` when no photo agrees with
+     * the scan. [progress] hears the photos read, of how many, before each, and may throw to stop.
+     * The scan is read in up to [MAX_PHOTOS] runs of photos, the sharpest of each, runs far apart
+     * first: when [goOn] says to stop early the whole scan has been seen, more coarsely. [depth] is
+     * not used after it, so a network can be let go before [added] works.
      */
     fun fused(
         cloud: DenseCloud,
         photos: ModelPhotos,
         depth: PhotoDepth,
-        goOn: () -> Boolean = { true },
-        progress: (read: Int, of: Int) -> Unit = { _, _ -> },
+        goOn: () -> Boolean,
+        progress: (read: Int, of: Int) -> Unit,
     ): Learned? {
         if (cloud.normals == null || cloud.count == 0) return null
         val runs = runs(photos.photos.size)
@@ -125,10 +113,6 @@ internal object LearnedFill {
             of(toCamera.rotate(0f, 0f, 1f)),
         )
     }
-
-    /** [cloud] with what [learned] holds away from it; `null` when that is nothing. [step] is called along the way, and may throw to stop. */
-    fun added(cloud: DenseCloud, learned: Learned, step: () -> Unit = {}): DenseCloud? =
-        joined(cloud, RerunMarchingCubes.extractWhole(learned.tsdf, MIN_WEIGHT).mesh, learned, step)
 
     /**
      * Whether too many photos see past ([x], [y], [z]) for something to be there ([RATIO]). The fusion only looks
@@ -258,19 +242,24 @@ internal object LearnedFill {
         return out
     }
 
-    /** [cloud] and the vertices of [learned] farther than [GAP_M] or so from all its surfels. */
-    private fun joined(cloud: DenseCloud, learned: RerunMesh, by: Learned, step: () -> Unit): DenseCloud? {
+    /**
+     * [cloud] and the points of [learned] farther than [GAP_M] or so from all its surfels; `null`
+     * when they are too few. [step] is called along the way, and may throw to stop.
+     */
+    fun added(cloud: DenseCloud, learned: Learned, step: () -> Unit): DenseCloud? {
+        val mesh = RerunMarchingCubes.extractWhole(learned.tsdf, MIN_WEIGHT).mesh
         val near = LongIntMap()
         for (i in 0 until cloud.count) {
-            near.put(key(cell(cloud.positions[i * 3]), cell(cloud.positions[i * 3 + 1]), cell(cloud.positions[i * 3 + 2])), 1)
+            val p = cloud.positions
+            near.put(RerunTsdf.blockKey(cell(p[i * 3]), cell(p[i * 3 + 1]), cell(p[i * 3 + 2])), 1)
         }
-        val keep = IntArray(learned.vertexCount)
+        val keep = IntArray(mesh.vertexCount)
         var added = 0
-        for (v in 0 until learned.vertexCount) {
+        for (v in 0 until mesh.vertexCount) {
             if (v % STEP_VERTICES == 0) step()
-            val p = learned.positions
+            val p = mesh.positions
             if (touches(near, cell(p[v * 3]), cell(p[v * 3 + 1]), cell(p[v * 3 + 2]))) continue
-            if (!seenThrough(by, p[v * 3], p[v * 3 + 1], p[v * 3 + 2])) keep[added++] = v
+            if (!seenThrough(learned, p[v * 3], p[v * 3 + 1], p[v * 3 + 2])) keep[added++] = v
         }
         if (added < MIN_ADDED) return null
         val n = cloud.count
@@ -279,29 +268,24 @@ internal object LearnedFill {
         val colors = cloud.colors.copyOf(n + added)
         for (k in 0 until added) {
             for (a in 0 until 3) {
-                positions[(n + k) * 3 + a] = learned.positions[keep[k] * 3 + a]
-                normals[(n + k) * 3 + a] = learned.normals[keep[k] * 3 + a]
+                positions[(n + k) * 3 + a] = mesh.positions[keep[k] * 3 + a]
+                normals[(n + k) * 3 + a] = mesh.normals[keep[k] * 3 + a]
             }
-            colors[n + k] = learned.colors[keep[k]]
+            colors[n + k] = mesh.colors[keep[k]]
         }
         return DenseCloud(positions, colors, normals, levels = cloud.levels?.copyOf(n + added))
     }
 
     private fun touches(cells: LongIntMap, x: Int, y: Int, z: Int): Boolean {
         for (dx in -1..1) for (dy in -1..1) for (dz in -1..1) {
-            if (cells.get(key(x + dx, y + dy, z + dz)) >= 0) return true
+            if (cells.get(RerunTsdf.blockKey(x + dx, y + dy, z + dz)) >= 0) return true
         }
         return false
     }
 
     private fun cell(v: Float): Int = floor(v / GAP_M).toInt()
 
-    /** Three 21-bit cell indices. */
-    private fun key(x: Int, y: Int, z: Int): Long =
-        ((x + BIAS).toLong() shl 42) or ((y + BIAS).toLong() shl 21) or (z + BIAS).toLong()
-
     private const val STEP_VERTICES = 4096
-    private const val BIAS = 1 shl 20
     private const val HALF = 0.5f
     private const val SHARP_W = 90
     private const val SHARP_H = 160
@@ -354,7 +338,6 @@ internal class InverseDepthFit private constructor(
          * anchors the most others agree with, then least squares over those. `null` when too few
          * agree, or it is off by more than [MAX_ERROR]. The same input gives the same fit.
          */
-        @Suppress("ReturnCount") // one early return per way there is no fit
         fun of(inverse: FloatArray, anchors: FloatArray): InverseDepthFit? {
             val all = anchors.indices.filter { anchors[it] > 0f }
             if (all.size < MIN_ANCHORS) return null

@@ -12,6 +12,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.Viewport
 import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.createCamera
@@ -68,16 +69,22 @@ internal object ContactShadowCapture {
             }
         }.distinctBy { it.nativeObject }
         withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
+            awaitCallback(engine) { handler, callback ->
                 materials.forEach { it.compile(Material.CompilerPriorityQueue.LOW, UNLIT, null, null) }
                 // Same queue, last in: it answers once the others are compiled too.
-                decoder.compile(Material.CompilerPriorityQueue.LOW, UNLIT, Handler(Looper.getMainLooper())) {
-                    if (continuation.isActive) continuation.resume(Unit)
-                }
-                engine.flush()
+                decoder.compile(Material.CompilerPriorityQueue.LOW, UNLIT, handler, callback)
             }
         }
     }
+
+    /** Queues [submit]'s work, then suspends until the backend calls back, on the main thread. */
+    suspend fun awaitCallback(engine: Engine, submit: (Handler, Runnable) -> Unit): Unit =
+        suspendCancellableCoroutine { continuation ->
+            submit(Handler(Looper.getMainLooper()), Runnable {
+                if (continuation.isActive) continuation.resume(Unit)
+            })
+            engine.flush()
+        }
 
     /** No light, no shadow, no fog, no skinning: the only variant the capture draws. */
     private const val UNLIT = 0
@@ -95,9 +102,11 @@ internal object ContactShadowCapture {
         val frame = parent.worldTransform
         val scale = length(frame.y.xyz)
         if (!scale.isFinite() || scale < 0.001f) return unavailable("scale $scale")
+        // Where `centerOrigin` moved the model inside its node: `position` places the node's origin.
+        val boxCenter = model.originShift?.let { model.center + it } ?: model.center
         val corners = buildList {
             for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) for (z in listOf(-1f, 1f)) {
-                val corner = model.center + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
+                val corner = boxCenter + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
                 add(model.quaternion * (corner * model.scale) + model.position)
             }
         }
@@ -108,12 +117,28 @@ internal object ContactShadowCapture {
         val maxX = corners.maxOf { it.x }
         val minZ = corners.minOf { it.z }
         val maxZ = corners.maxOf { it.z }
+        return captureRegion(
+            engine, model.modelInstance.renderableEntities, frame, scale, minX, maxX, minZ, maxZ,
+            corners.minOf { it.y }, corners.maxOf { it.y }, loader, decoder, requireContact = true,
+        )
+    }
+
+    /**
+     * The lowest surfaces of [candidates] over the rectangle `minX..maxX` by `minZ..maxZ`, between
+     * [groundY] and [topY], all in the units of [frame], whose uniform scale is [scale]. Without
+     * [requireContact], a capture that holds a surface is kept even when none of it is near the
+     * ground: a wire, a floating object.
+     */
+    suspend fun captureRegion(
+        engine: Engine, candidates: List<Int>, frame: Mat4, scale: Float,
+        minX: Float, maxX: Float, minZ: Float, maxZ: Float, groundY: Float, topY: Float,
+        loader: MaterialLoader, decoder: Material, requireContact: Boolean,
+    ): ContactShadowHeightMap? {
         val width = maxOf(maxX - minX, 0.02f)
         val depth = maxOf(maxZ - minZ, 0.02f)
-        val groundY = corners.minOf { it.y }
         val eyeY = groundY - 0.02f
         val near = 0.01f
-        val far = maxOf(near + 0.02f, corners.maxOf { it.y } - eyeY + 0.02f)
+        val far = maxOf(near + 0.02f, topY - eyeY + 0.02f)
         if (!(width * scale).isFinite() || !(depth * scale).isFinite() || !(far * scale).isFinite()) {
             return unavailable("the model is too large")
         }
@@ -126,7 +151,7 @@ internal object ContactShadowCapture {
         val renderables = engine.renderableManager
         // Ordinary glTF BLEND primitives do not write depth. Keep opaque and masked
         // primitives even when the same renderable contains a transparent primitive.
-        val entities = model.modelInstance.renderableEntities.filter { entity ->
+        val entities = candidates.filter { entity ->
             val instance = renderables.getInstance(entity)
             if (instance == 0 || renderables.getLayerMask(instance) == 0) return@filter false
             if (renderables.getMorphTargetCount(instance) > 0) return unavailable("the model has morph targets")
@@ -225,21 +250,18 @@ internal object ContactShadowCapture {
             }
             releaseFront()
             val pixels = ByteBuffer.allocateDirect(SIZE * SIZE * 4)
-            val success = withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
-                suspendCancellableCoroutine { continuation ->
+            withTimeoutOrNull(BACKEND_TIMEOUT_MS) {
+                awaitCallback(engine) { handler, callback ->
                     renderer.readPixels(readTarget, 0, 0, SIZE, SIZE, Texture.PixelBufferDescriptor(
-                        pixels, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0,
-                        Handler(Looper.getMainLooper()), Runnable {
-                            if (continuation.isActive) continuation.resume(true)
-                        }
-                    ))
-                    engine.flush()
+                        pixels, Texture.Format.RGBA, Texture.Type.UBYTE, handler, callback))
                 }
-            } ?: false
-            return if (success) withContext(Dispatchers.Default) {
-                ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY)
+            } ?: return unavailable("the readback timed out")
+            return withContext(Dispatchers.Default) {
+                ContactShadowHeightMap.decode(
+                    pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY, requireContact,
+                )
                     ?: unavailable("the capture holds no contact (${summary(pixels)})")
-            } else unavailable("the readback timed out")
+            }
         } finally {
             // GPU commands and the readback may still be in flight on cancellation. The engine's
             // teardown drains this queue even if the visible scene closes before another frame.

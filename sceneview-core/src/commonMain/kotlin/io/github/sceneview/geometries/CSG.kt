@@ -1,10 +1,5 @@
 package io.github.sceneview.geometries
 
-import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.dot
-import dev.romainguy.kotlin.math.normalize
-import io.github.sceneview.rendering.Vertex
-
 /**
  * Basic Constructive Solid Geometry (CSG) operations on meshes.
  *
@@ -18,13 +13,6 @@ import io.github.sceneview.rendering.Vertex
 object CSG {
 
     /**
-     * A plane defined by a normal and distance from origin.
-     */
-    private data class Plane(val normal: Float3, val d: Float) {
-        fun classify(point: Float3): Float = dot(normal, point) - d
-    }
-
-    /**
      * Union of two meshes: combines both geometries, keeping the outer surfaces.
      *
      * This is a simplified union that merges vertices and indices,
@@ -35,22 +23,8 @@ object CSG {
      * @param b Second geometry.
      * @return Combined geometry.
      */
-    fun union(a: GeometryData, b: GeometryData): GeometryData {
-        val bbA = a.boundingBox()
-        val bbB = b.boundingBox()
-
-        // Keep triangles from A that are not inside B
-        val aFiltered = filterTriangles(a) { centroid ->
-            !isInsideBoundingBox(centroid, bbB)
-        }
-
-        // Keep triangles from B that are not inside A
-        val bFiltered = filterTriangles(b) { centroid ->
-            !isInsideBoundingBox(centroid, bbA)
-        }
-
-        return merge(aFiltered, bFiltered)
-    }
+    fun union(a: GeometryData, b: GeometryData): GeometryData =
+        merge(trianglesOf(a, inside = false, b), trianglesOf(b, inside = false, a))
 
     /**
      * Intersection of two meshes: keeps only the region where both overlap.
@@ -59,22 +33,8 @@ object CSG {
      * @param b Second geometry.
      * @return Geometry of the overlapping region.
      */
-    fun intersection(a: GeometryData, b: GeometryData): GeometryData {
-        val bbA = a.boundingBox()
-        val bbB = b.boundingBox()
-
-        // Keep triangles from A that are inside B
-        val aFiltered = filterTriangles(a) { centroid ->
-            isInsideBoundingBox(centroid, bbB)
-        }
-
-        // Keep triangles from B that are inside A
-        val bFiltered = filterTriangles(b) { centroid ->
-            isInsideBoundingBox(centroid, bbA)
-        }
-
-        return merge(aFiltered, bFiltered)
-    }
+    fun intersection(a: GeometryData, b: GeometryData): GeometryData =
+        merge(trianglesOf(a, inside = true, b), trianglesOf(b, inside = true, a))
 
     /**
      * Subtraction: removes geometry B from geometry A.
@@ -86,23 +46,8 @@ object CSG {
      * @param b Geometry to subtract.
      * @return A with B carved out.
      */
-    fun subtract(a: GeometryData, b: GeometryData): GeometryData {
-        val bbA = a.boundingBox()
-        val bbB = b.boundingBox()
-
-        // Keep triangles from A that are not inside B
-        val aFiltered = filterTriangles(a) { centroid ->
-            !isInsideBoundingBox(centroid, bbB)
-        }
-
-        // Invert and keep triangles from B that are inside A
-        val bInside = filterTriangles(b) { centroid ->
-            isInsideBoundingBox(centroid, bbA)
-        }
-        val bInverted = invertNormals(bInside)
-
-        return merge(aFiltered, bInverted)
-    }
+    fun subtract(a: GeometryData, b: GeometryData): GeometryData =
+        merge(trianglesOf(a, inside = false, b), invertNormals(trianglesOf(b, inside = true, a)))
 
     /**
      * Simple mesh merge: concatenates vertices and adjusts indices.
@@ -119,7 +64,7 @@ object CSG {
      */
     fun invertNormals(geometry: GeometryData): GeometryData {
         val vertices = geometry.vertices.map { v ->
-            v.copy(normal = v.normal?.let { Float3(-it.x, -it.y, -it.z) })
+            v.copy(normal = v.normal?.let { -it })
         }
         // Reverse triangle winding
         val indices = geometry.indices.chunked(3).flatMap { tri ->
@@ -128,49 +73,26 @@ object CSG {
         return GeometryData(vertices, indices)
     }
 
-    // --- Internal helpers ---
+    /**
+     * The triangles of [geometry] whose centroid is inside the bounding box of [other], or outside
+     * it when [inside] is `false`, with only the vertices they use.
+     */
+    private fun trianglesOf(geometry: GeometryData, inside: Boolean, other: GeometryData): GeometryData {
+        val box = other.boundingBox()
+        val min = box.min
+        val max = box.max
+        val kept = geometry.indices.chunked(3).filter { triangle ->
+            if (triangle.size < 3) return@filter false
+            val (a, b, c) = triangle.map { geometry.vertices[it].position }
+            val centroid = (a + b + c) / 3f
+            val isInside = centroid.x >= min.x && centroid.x <= max.x &&
+                centroid.y >= min.y && centroid.y <= max.y &&
+                centroid.z >= min.z && centroid.z <= max.z
+            isInside == inside
+        }.flatten()
 
-    private fun filterTriangles(
-        geometry: GeometryData,
-        predicate: (Float3) -> Boolean
-    ): GeometryData {
-        val keptVertexIndices = mutableSetOf<Int>()
-        val keptTriangles = mutableListOf<List<Int>>()
-
-        for (i in geometry.indices.indices step 3) {
-            if (i + 2 >= geometry.indices.size) break
-            val i0 = geometry.indices[i]
-            val i1 = geometry.indices[i + 1]
-            val i2 = geometry.indices[i + 2]
-
-            val v0 = geometry.vertices[i0].position
-            val v1 = geometry.vertices[i1].position
-            val v2 = geometry.vertices[i2].position
-            val centroid = Float3(
-                (v0.x + v1.x + v2.x) / 3f,
-                (v0.y + v1.y + v2.y) / 3f,
-                (v0.z + v1.z + v2.z) / 3f
-            )
-
-            if (predicate(centroid)) {
-                keptVertexIndices.addAll(listOf(i0, i1, i2))
-                keptTriangles.add(listOf(i0, i1, i2))
-            }
-        }
-
-        if (keptTriangles.isEmpty()) return GeometryData(emptyList(), emptyList())
-
-        // Remap indices to compact vertex array
-        val sortedIndices = keptVertexIndices.sorted()
-        val indexMap = sortedIndices.withIndex().associate { (newIdx, oldIdx) -> oldIdx to newIdx }
-        val vertices = sortedIndices.map { geometry.vertices[it] }
-        val indices = keptTriangles.flatMap { tri -> tri.map { indexMap[it]!! } }
-
-        return GeometryData(vertices, indices)
+        val used = kept.distinct().sorted()
+        val newIndices = used.withIndex().associate { (new, old) -> old to new }
+        return GeometryData(used.map { geometry.vertices[it] }, kept.map { newIndices.getValue(it) })
     }
-
-    private fun isInsideBoundingBox(point: Float3, bb: BoundingBox): Boolean =
-        point.x >= bb.min.x && point.x <= bb.max.x &&
-                point.y >= bb.min.y && point.y <= bb.max.y &&
-                point.z >= bb.min.z && point.z <= bb.max.z
 }

@@ -48,6 +48,7 @@ apiValidation {
         // hand-written sceneview-web.d.ts — no automated JS ABI gate exists
         // yet (shortlist #2642 item 12), so web API drift is NOT caught here.
         "sceneview-web",
+        "mesh", // On-demand Kotlin/JS readers shipped inside sceneview-web.
         // Doc-snippet compile guard (#2759) — generated sources, never
         // published, no API contract of its own.
         "snippets-check",
@@ -94,6 +95,11 @@ subprojects {
         mavenPublishing {
             publishToMavenCentral()
             signAllPublications()
+        }
+        // Whoever opens the AAR or its sources, often an AI agent, finds the API reference of that
+        // version. No app ships it: AGP packages only the parts of an AAR it knows.
+        tasks.withType(Zip).configureEach { task ->
+            if (task.name in ["bundleReleaseAar", "sourceReleaseJar"]) task.from(rootProject.file("llms.txt"))
         }
     }
 

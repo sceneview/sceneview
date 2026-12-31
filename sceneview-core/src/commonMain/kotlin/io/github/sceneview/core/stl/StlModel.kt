@@ -21,7 +21,7 @@ class StlParseException(message: String) : RuntimeException(message)
  * @property positions Three floats (x, y, z) per welded vertex, in [unit].
  * @property indices Three position indices per triangle, in the file's winding order.
  * @property normals Three normal components per **index** (nine floats per triangle), normalized.
- * @property unit Caller-supplied length unit; reused from 3MF without changing that public enum.
+ * @property unit Caller-supplied length unit.
  */
 class StlModel internal constructor(
     val positions: FloatArray,

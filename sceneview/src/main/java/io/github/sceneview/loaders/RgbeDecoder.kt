@@ -31,9 +31,6 @@ internal object RgbeDecoder {
     /** Filament HDRDecoder's per-side limit. */
     const val MAX_DIMENSION = 65_536L
 
-    /** Filament HDRDecoder's total pixel limit. */
-    const val MAX_PIXELS = 16_384L * 16_384L
-
     /**
      * Largest image decoded on the JVM side (4k × 2k, 96 MiB of RGB floats). Above it the float
      * buffer would sit next to the file bytes in the app heap budget, so the caller hands the
@@ -61,8 +58,6 @@ internal object RgbeDecoder {
     /** Scanlines buffered in a `FloatArray` between two bulk copies into the direct buffer. */
     private const val ROWS_PER_PUT = 16
 
-    private val EMPTY_BYTES = ByteArray(0)
-
     /**
      * Every RGBE channel value, indexed by `exponent shl 8 or mantissa`: Filament's
      * `(mantissa + 0.5) * 2^(e - 136)` in float, computed with the same operations, and 0 for
@@ -82,22 +77,15 @@ internal object RgbeDecoder {
      *
      * @param checkCancelled Called every few scanlines; throw from it to abort the decode.
      */
-    fun decode(buffer: ByteBuffer, checkCancelled: () -> Unit = {}): RgbeImage? =
-        if (buffer.hasArray()) {
-            decode(buffer.array(), buffer.arrayOffset() + buffer.position(), buffer.remaining(), checkCancelled)
-        } else {
-            val bytes = ByteArray(buffer.remaining())
-            buffer.duplicate().get(bytes)
-            decode(bytes, 0, bytes.size, checkCancelled)
-        }
-
-    /** Decodes [bytes]; `null` when they are not a Radiance file this decoder supports. */
-    fun decode(bytes: ByteArray, checkCancelled: () -> Unit = {}): RgbeImage? =
-        decode(bytes, 0, bytes.size, checkCancelled)
-
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
-    private fun decode(bytes: ByteArray, offset: Int, length: Int, checkCancelled: () -> Unit): RgbeImage? {
-        val end = offset + length
+    fun decode(buffer: ByteBuffer, checkCancelled: () -> Unit = {}): RgbeImage? {
+        if (!buffer.hasArray()) {
+            val copy = ByteArray(buffer.remaining()).also { buffer.duplicate().get(it) }
+            return decode(ByteBuffer.wrap(copy), checkCancelled)
+        }
+        val bytes = buffer.array()
+        val offset = buffer.arrayOffset() + buffer.position()
+        val end = offset + buffer.remaining()
         val reader = HeaderReader(bytes, offset, end)
         if (!reader.readLine().orEmpty().startsWith("#?")) return null
         var resolution: String
@@ -109,7 +97,7 @@ internal object RgbeDecoder {
         val height = parts[1].toLongOrNull()?.takeIf { it in 1..MAX_DIMENSION } ?: return null
         val width = parts[3].toLongOrNull()?.takeIf { it in 1..MAX_DIMENSION } ?: return null
         val pixelCount = width * height
-        if (pixelCount > MAX_PIXELS || pixelCount > MAX_DECODE_PIXELS) return null
+        if (pixelCount > MAX_DECODE_PIXELS) return null
         val w = width.toInt()
         val h = height.toInt()
 
@@ -127,7 +115,7 @@ internal object RgbeDecoder {
             .asFloatBuffer()
         // Planar RLE scanline: all R bytes, then G, then B, then E — so every run is one bulk
         // `fill` or `arraycopy` instead of a per-byte loop.
-        val scanline = if (rle) ByteArray(w * CHANNELS) else EMPTY_BYTES
+        val scanline = ByteArray(if (rle) w * CHANNELS else 0)
         val rows = FloatArray(w * RGB * minOf(ROWS_PER_PUT, h))
         var rowsInBatch = 0
         for (y in 0 until h) {
@@ -140,10 +128,10 @@ internal object RgbeDecoder {
                     pos = readRleChannel(bytes, pos, end, w, channel * w, scanline)
                     if (pos < 0) return null
                 }
-                unpackPlanar(scanline, w, rows, out)
+                unpack(scanline, 0, step = 1, plane = w, w, rows, out)
             } else {
                 if (pos + w * CHANNELS > end) return null
-                unpackInterleaved(bytes, pos, w, rows, out)
+                unpack(bytes, pos, step = CHANNELS, plane = 1, w, rows, out)
                 pos += w * CHANNELS
             }
             if (++rowsInBatch == ROWS_PER_PUT || y == h - 1) {
@@ -198,37 +186,25 @@ internal object RgbeDecoder {
     }
 
     /**
-     * Converts one planar RGBE [scanline] (R plane, G, B, E) to linear RGB floats in [rows]
-     * from [out], through [CHANNEL_VALUES].
+     * Converts one RGBE scanline of [src] to linear RGB floats in [rows] from [out], through
+     * [CHANNEL_VALUES]. Pixels are [step] bytes apart from [start], the channels of one [plane] apart.
      */
-    private fun unpackPlanar(scanline: ByteArray, width: Int, rows: FloatArray, out: Int) {
+    private fun unpack(src: ByteArray, start: Int, step: Int, plane: Int, width: Int, rows: FloatArray, out: Int) {
         val values = CHANNEL_VALUES
-        var r = 0
-        var g = width
-        var b = 2 * width
-        var e = 3 * width
+        var r = start
+        var g = r + plane
+        var b = g + plane
+        var e = b + plane
         var o = out
-        val rEnd = width
-        while (r < rEnd) {
-            val row = (scanline[e++].toInt() and BYTE_MASK) shl BYTE_BITS
-            rows[o++] = values[row or (scanline[r++].toInt() and BYTE_MASK)]
-            rows[o++] = values[row or (scanline[g++].toInt() and BYTE_MASK)]
-            rows[o++] = values[row or (scanline[b++].toInt() and BYTE_MASK)]
-        }
-    }
-
-    /** [unpackPlanar] for a flat file: interleaved RGBE pixels straight from [bytes] at [start]. */
-    private fun unpackInterleaved(bytes: ByteArray, start: Int, width: Int, rows: FloatArray, out: Int) {
-        val values = CHANNEL_VALUES
-        var i = start
-        var o = out
-        val iEnd = start + width * CHANNELS
-        while (i < iEnd) {
-            val row = (bytes[i + 3].toInt() and BYTE_MASK) shl BYTE_BITS
-            rows[o++] = values[row or (bytes[i].toInt() and BYTE_MASK)]
-            rows[o++] = values[row or (bytes[i + 1].toInt() and BYTE_MASK)]
-            rows[o++] = values[row or (bytes[i + 2].toInt() and BYTE_MASK)]
-            i += CHANNELS
+        repeat(width) {
+            val row = (src[e].toInt() and BYTE_MASK) shl BYTE_BITS
+            rows[o++] = values[row or (src[r].toInt() and BYTE_MASK)]
+            rows[o++] = values[row or (src[g].toInt() and BYTE_MASK)]
+            rows[o++] = values[row or (src[b].toInt() and BYTE_MASK)]
+            r += step
+            g += step
+            b += step
+            e += step
         }
     }
 

@@ -38,7 +38,7 @@ class AskLiveUploadTest {
     } }
 
     private fun slowUpload(response: Flow<AnswerChunk>) = object : StreamingAnswerProvider {
-        override fun stream(question: String, context: AskContext): Flow<AnswerChunk> = error("Use upload path")
+        override fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk> = error("Use upload path")
         override fun streamAfterUpload(question: String, context: AskLiveContext, onBodyWritten: () -> Unit) = flow {
             delay(4_000)
             onBodyWritten()
@@ -103,7 +103,7 @@ class AskLiveUploadTest {
                 cameraHeightMeters = 1.6f, localTime = "2026-11-25T12:34:56+01:00", locale = "fr-FR",
                 image = AskLiveImage("/9j/2Q=="),
             )
-            val proxy = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client", client)
+            val proxy = ProxyStreamingAnswerProvider(server.url("/").toString(), client)
             val chunks = proxy.streamAfterUpload("What is visible?", context) {
                 bytesAtSignal.add(bytesWritten.get())
             }.toList()

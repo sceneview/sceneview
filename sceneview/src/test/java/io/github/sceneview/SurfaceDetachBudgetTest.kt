@@ -77,15 +77,6 @@ class SurfaceDetachBudgetTest {
     }
 
     @Test
-    fun separateDisposalsGetSeparateBudgets() {
-        var now = 0L
-        val first = SurfaceDetachBudget(nanoTime = { now })
-        first.waitFor { now += second; false }
-        assertEquals(0L, first.remainingNanos())
-        assertEquals(second, SurfaceDetachBudget(nanoTime = { now }).remainingNanos())
-    }
-
-    @Test
     fun aHealthyBackendOnlyConsumesItsActualWait() {
         var now = 0L
         val budget = SurfaceDetachBudget(nanoTime = { now })

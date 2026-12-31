@@ -8,20 +8,24 @@ import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.model.Model
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.LoopbackServer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.respond
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,9 +39,9 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import java.io.File
 import java.nio.Buffer
+import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * What a load does with the external resources of a `.gltf` (its `.bin` buffers, its textures),
@@ -81,9 +85,62 @@ class ModelLoaderResourceFailureTest {
         loader = ModelLoader(engine, RuntimeEnvironment.getApplication())
     }
 
-    @After
-    fun tearDown() {
-        destroyedAssets.clear()
+    @Test
+    fun `retry after HTTP 200 with HTML downloads the repaired model and caches it`() {
+        resourceUris = emptyArray()
+        for (extension in listOf("glb", "stl")) {
+            val reads = AtomicInteger()
+            LoopbackServer {
+                val body = if (reads.incrementAndGet() == 1) {
+                    "<html>Unavailable</html>"
+                } else {
+                    """{"asset":{"version":"2.0"}}"""
+                }
+                respond("200 OK", body.encodeToByteArray())
+            }.use { server ->
+                val location = "${server.baseUrl}/model.$extension?v=2#mesh"
+                assertNull(awaitSuspend { loader.loadModelInstance(location) }.getOrThrow())
+                repeat(2) { assertNotNull(location, awaitSuspend { loader.loadModel(location) }.getOrThrow()) }
+                assertEquals(2, reads.get())
+            }
+        }
+    }
+
+    @Test
+    fun `a model over the joint limit stays cached`() {
+        val reads = AtomicInteger()
+        val joints = (0..256).joinToString(",")
+        val body = """{"asset":{"version":"2.0"},"meshes":[{"primitives":[]}],""" +
+            """"nodes":[{"mesh":0,"skin":0}],"skins":[{"joints":[$joints]}]}"""
+        LoopbackServer {
+            reads.incrementAndGet()
+            respond("200 OK", body.encodeToByteArray())
+        }.use { server ->
+            val location = "${server.baseUrl}/rig.gltf"
+            repeat(2) { assertNull(awaitSuspend { loader.loadModel(location) }.getOrThrow()) }
+            assertEquals(1, reads.get())
+        }
+    }
+
+    @Test
+    fun `a native parse rejection evicts only the unreadable file`() {
+        val reads = AtomicInteger()
+        resourceUris = emptyArray()
+        LoopbackServer {
+            reads.incrementAndGet()
+            respond("200 OK", """{"asset":{"version":"2.0"}}""".encodeToByteArray())
+        }.use { server ->
+            val path = "${server.baseUrl}/chair.gltf"
+            fun load(version: Int) = awaitSuspend { loader.loadModel("$path?v=$version") }.getOrThrow()
+            assertNotNull(load(1))
+            assetHandle = 0L
+            assertNull(load(2))
+            assetHandle = ASSET
+            assertNotNull(load(2))
+            assertEquals(3, reads.get())
+            assertNotNull(load(1))
+            assertEquals(3, reads.get())
+        }
     }
 
     @Test
@@ -99,7 +156,7 @@ class ModelLoaderResourceFailureTest {
     @Test
     fun `a missing texture loads the model without it, and says so`() {
         // TEXTURE resolves next to the model file, where it does not exist.
-        val result = await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        val result = await { loader.loadModelAsync(modelFile().uri, onResult = it) }
 
         assertTrue("onResult must be called", result.called)
         assertNotNull("A missing texture must not fail the whole load", result.value)
@@ -111,7 +168,7 @@ class ModelLoaderResourceFailureTest {
     fun `a missing buffer fails the load and destroys the model`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val result = await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        val result = await { loader.loadModelAsync(modelFile().uri, onResult = it) }
 
         assertTrue("onResult must be called", result.called)
         assertNull("A model without its geometry buffer must not be handed out", result.value)
@@ -120,14 +177,75 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
+    fun `a missing external buffer keeps both URL suffixes out of every warning`() {
+        val buffer = "$BUFFER?session=DEMO#mesh"
+        resourceUris = arrayOf(buffer)
+        val location = modelFile(buffer = buffer).uri + "#scene"
+
+        assertNull(await { loader.loadModelAsync(location, onResult = it) }.value)
+        assertWarned(BUFFER, "model.gltf", "the model was destroyed")
+        warnings().forEach {
+            assertTrue(it.msg, '?' !in it.msg && '#' !in it.msg)
+            assertNull(it.throwable)
+        }
+    }
+
+    @Test
     fun `a present buffer loads, even when a texture is missing`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val result = await { loader.loadModelAsync(modelFileUri(withBuffer = true), onResult = it) }
+        val result = await { loader.loadModelAsync(modelFile(withBuffer = true).uri, onResult = it) }
 
         assertTrue("onResult must be called", result.called)
         assertNotNull(result.value)
         assertEquals(emptyList<Long>(), destroyedAssets.toList())
+    }
+
+    @Test
+    fun `a legacy bare model path still resolves its external buffer`() {
+        resourceUris = arrayOf(BUFFER)
+        val source = modelFile(withBuffer = true)
+        val model = source.copyTo(File(source.parentFile, "My Model.gltf")).apply { deleteOnExit() }
+        val location = model.absolutePath.replace("My Model", "My%20Model") + "?v=2"
+        val result = await { loader.loadModelAsync(location, onResult = it) }
+        assertNotNull(result.value)
+        assertEquals(listOf(BUFFER), fedResources.toList())
+    }
+
+    @Test
+    fun `a bare path strips buffer queries and fragments before decoding the file name`() {
+        val references = mapOf(
+            "mesh.bin?v=2" to "mesh.bin",
+            "mesh.bin#part" to "mesh.bin",
+            "mesh%3Fv%232.bin?version=1#part" to "mesh?v#2.bin",
+            "my%20mesh%2520.bin" to "my mesh%20.bin",
+            "mesh%253F%2523.bin" to "mesh%3F%23.bin",
+        )
+        resourceUris = references.keys.toTypedArray()
+        val buffers = references.keys.joinToString(",") { """{"uri":"$it","byteLength":4}""" }
+        val source = gltfIn("""{"asset":{"version":"2.0"},"buffers":[$buffers]}""", emptyMap())
+        val folder = File(source.parentFile, "room%20#1?").apply { mkdir(); deleteOnExit() }
+        val model = source.copyTo(File(folder, source.name)).apply { deleteOnExit() }
+        references.values.toSet().forEach { name ->
+            File(folder, name).apply { writeBytes(ByteArray(4)); deleteOnExit() }
+        }
+
+        val result = await { loader.loadModelAsync(model.absolutePath, onResult = it) }
+
+        assertNotNull(result.value)
+        assertTrue(fedResources.containsAll(references.keys))
+    }
+
+    @Test
+    fun `an android asset buffer is decoded by the asset reader`() {
+        val reference = "webp%2Dtexture.gltf?v=2#part"
+        val path = ModelLoader.getFolderPath("/android_asset/models/scene.gltf", reference)
+        assertEquals("/android_asset/models/$reference", path)
+        val context = RuntimeEnvironment.getApplication()
+        assertEquals(
+            FileLoader.readFileBuffer(context, "models/webp-texture.gltf"),
+            FileLoader.readFileBuffer(context, path),
+        )
     }
 
     @Test
@@ -137,19 +255,19 @@ class ModelLoaderResourceFailureTest {
         resourceUris = arrayOf(encoded)
 
         // A `file://` location is a URL: its resolver reads `my model.bin`, a `File` resolver the name as it is.
-        val fileUrl = modelFileUri(withBuffer = true, buffer = encoded, bufferFile = "my model.bin")
+        val fileUrl = modelFile(withBuffer = true, buffer = encoded, bufferFile = "my model.bin").uri
         val result = await { loader.loadModelAsync(fileUrl, onResult = it) }
 
         assertNotNull(result.value)
         assertEquals(listOf(encoded, "my model.bin"), fedResources.toList())
 
         fedResources.clear()
-        loader.createModel(File(java.net.URI(modelFileUri(withBuffer = true, buffer = encoded))))
+        loader.createModel(modelFile(withBuffer = true, buffer = encoded))
         assertEquals("the synchronous load too", listOf(encoded, "my model.bin"), fedResources.toList())
 
         fedResources.clear()
         resourceUris = arrayOf(BUFFER)
-        loader.createModel(File(java.net.URI(modelFileUri(withBuffer = true))))
+        loader.createModel(modelFile(withBuffer = true))
         assertEquals("a plain name is fed once", listOf(BUFFER), fedResources.toList())
     }
 
@@ -177,7 +295,7 @@ class ModelLoaderResourceFailureTest {
             val buffers = order.joinToString(",") { """{"uri":"$it","byteLength":${if (it == "a b.bin") 12 else 4}}""" }
             val model = gltfIn("""{"asset":{"version":"2.0"},"buffers":[$buffers]}""", mapOf("a b.bin" to 12))
 
-            val result = await { loader.loadModelAsync("file://${model.absolutePath}", onResult = it) }
+            val result = await { loader.loadModelAsync(model.uri, onResult = it) }
 
             assertNotNull(result.value)
             assertEquals("each fed once, under its own name", order, fedResources.toList())
@@ -199,9 +317,8 @@ class ModelLoaderResourceFailureTest {
             fedResources.clear()
             val read = """{"asset":{"version":"2.0"},"bufferViews":[{"buffer":${order.indexOf("a%20b.bin")},""" +
                 """"byteLength":100}],"buffers":[$buffers]}"""
-            val failure = runCatching { loader.createModel(gltfIn(read, files)) }.exceptionOrNull()
-            assertTrue("Expected IllegalArgumentException, got $failure", failure is IllegalArgumentException)
-            assertTrue(failure!!.message, "decodes to a b.bin, as another buffer uri does" in failure.message.orEmpty())
+            val failure = assertThrows(IllegalArgumentException::class.java) { loader.createModel(gltfIn(read, files)) }
+            assertTrue(failure.message, "decodes to a b.bin, as another buffer uri does" in failure.message.orEmpty())
             assertTrue("a b.bin" !in fedResources)
         }
     }
@@ -225,7 +342,7 @@ class ModelLoaderResourceFailureTest {
         resourceUris = emptyArray()
         refuseBeginBeforeQueuingTextures()
 
-        val result = await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        val result = await { loader.loadModelAsync(modelFile().uri, onResult = it) }
 
         assertTrue("onResult must be called", result.called)
         assertNull(result.value)
@@ -238,9 +355,8 @@ class ModelLoaderResourceFailureTest {
     fun `createModel throws on a missing buffer and destroys the model`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val failure = runCatching { loader.createModel(File(java.net.URI(modelFileUri()))) }.exceptionOrNull()
+        assertThrows(IllegalArgumentException::class.java) { loader.createModel(modelFile()) }
 
-        assertTrue("Expected IllegalArgumentException, got $failure", failure is IllegalArgumentException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertWarned(BUFFER, "the model was destroyed")
     }
@@ -249,7 +365,7 @@ class ModelLoaderResourceFailureTest {
     fun `createModel skips a missing texture and keeps the model`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val model = loader.createModel(File(java.net.URI(modelFileUri(withBuffer = true))))
+        val model = loader.createModel(modelFile(withBuffer = true))
 
         assertNotNull(model)
         assertEquals(emptyList<Long>(), destroyedAssets.toList())
@@ -261,9 +377,8 @@ class ModelLoaderResourceFailureTest {
         resourceUris = emptyArray()
         refuseBeginBeforeQueuingTextures()
 
-        val failure = runCatching { loader.createModel(File(java.net.URI(modelFileUri()))) }.exceptionOrNull()
+        assertThrows(IllegalArgumentException::class.java) { loader.createModel(modelFile()) }
 
-        assertTrue("Expected IllegalArgumentException, got $failure", failure is IllegalArgumentException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertWarned("refused", "meshopt")
         assertNoBlockingCancel()
@@ -275,13 +390,13 @@ class ModelLoaderResourceFailureTest {
         // Model A begins its load and still has textures decoding.
         assetHandle = DECODING_ASSET
         loadProgress = 0.5f
-        val decoding = await { loader.loadModelAsync(modelFileUri(), onResult = it) }.value
+        val decoding = await { loader.loadModelAsync(modelFile().uri, onResult = it) }.value
         assertNotNull(decoding)
 
         // Model B is refused: gltfio returned before draining A's decoders.
         assetHandle = REFUSED_ASSET
         beginAccepted = false
-        val refused = await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        val refused = await { loader.loadModelAsync(modelFile().uri, onResult = it) }
 
         assertNull(refused.value)
         assertEquals("The refused model is freed at once", listOf(REFUSED_ASSET), destroyedAssets.toList())
@@ -305,14 +420,11 @@ class ModelLoaderResourceFailureTest {
         resourceUris = arrayOf(BUFFER, TEXTURE)
         val unreadable = java.io.IOException("disk gone")
 
-        val failure = runCatching {
-            loader.createModel(File(java.net.URI(modelFileUri()))) { uri ->
-                if (uri == BUFFER) throw unreadable else null
-            }
-        }.exceptionOrNull()
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            loader.createModel(modelFile()) { uri -> if (uri == BUFFER) throw unreadable else null }
+        }
 
-        assertTrue("Expected IllegalArgumentException, got $failure", failure is IllegalArgumentException)
-        assertSame("The resolver's IOException must be the cause", unreadable, failure?.cause)
+        assertSame("The resolver's IOException must be the cause", unreadable, failure.cause)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals(
             "The buffer miss must be logged exactly once",
@@ -327,16 +439,18 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
-    fun `createModel logs a texture IOException once, with the error`() {
+    fun `createModel logs the type of a texture IOException once`() {
         resourceUris = arrayOf(TEXTURE)
-        val unreadable = java.io.IOException("disk gone")
+        val unreadable = java.io.IOException("failed at https://example.invalid/$TEXTURE?session=DEMO")
 
-        val model = loader.createModel(File(java.net.URI(modelFileUri()))) { throw unreadable }
+        val model = loader.createModel(modelFile()) { throw unreadable }
 
         assertNotNull(model)
         val textureWarnings = warnings().filter { TEXTURE in it.msg }
         assertEquals(1, textureWarnings.size)
-        assertSame(unreadable, textureWarnings.single().throwable)
+        assertNull(textureWarnings.single().throwable)
+        assertTrue("IOException" in textureWarnings.single().msg)
+        assertTrue("DEMO" !in textureWarnings.single().msg)
         assertTrue(textureWarnings.single().msg.contains("loading the model without it"))
     }
 
@@ -344,11 +458,10 @@ class ModelLoaderResourceFailureTest {
     fun `createModel destroys the model and rethrows when the resolver throws`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val failure = runCatching {
-            loader.createModel(File(java.net.URI(modelFileUri()))) { throw SecurityException("denied") }
-        }.exceptionOrNull()
+        assertThrows(SecurityException::class.java) {
+            loader.createModel(modelFile()) { throw SecurityException("denied") }
+        }
 
-        assertTrue("Expected the resolver's SecurityException, got $failure", failure is SecurityException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
     }
 
@@ -357,12 +470,11 @@ class ModelLoaderResourceFailureTest {
         resourceUris = arrayOf(BUFFER, TEXTURE)
         val asked = mutableListOf<String>()
 
-        val failure = runCatching {
-            loader.createModelInstance(File(java.net.URI(modelFileUri()))) { asked += it; loader.clear(); null }
-        }.exceptionOrNull()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            loader.createModelInstance(modelFile()) { asked += it; loader.clear(); null }
+        }
 
-        assertTrue("Expected IllegalStateException, got $failure", failure is IllegalStateException)
-        assertTrue(failure!!.message!!, "resource resolver destroyed" in failure.message!!)
+        assertTrue(failure.message, "resource resolver destroyed" in failure.message!!)
         assertEquals("the resolver is not asked again once the model is gone", listOf(BUFFER), asked)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals("no asyncBeginLoad on the freed asset", emptyList<Long>(), begunAssets.toList())
@@ -370,11 +482,10 @@ class ModelLoaderResourceFailureTest {
 
     @Test
     fun `createModel throws when its resolver destroys the loader`() {
-        val failure = runCatching {
-            loader.createModel(File(java.net.URI(modelFileUri()))) { loader.destroy(); null }
-        }.exceptionOrNull()
+        assertThrows(IllegalStateException::class.java) {
+            loader.createModel(modelFile()) { loader.destroy(); null }
+        }
 
-        assertTrue("Expected IllegalStateException, got $failure", failure is IllegalStateException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals("no asyncBeginLoad on a freed loader", emptyList<Long>(), begunAssets.toList())
     }
@@ -383,11 +494,10 @@ class ModelLoaderResourceFailureTest {
     fun `createInstancedModel throws on a missing buffer and destroys the model`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
-        val failure = runCatching {
-            loader.createInstancedModel(File(java.net.URI(modelFileUri())).readBuffer(), count = 2)
-        }.exceptionOrNull()
+        assertThrows(IllegalArgumentException::class.java) {
+            loader.createInstancedModel(modelFile().readBuffer(), count = 2)
+        }
 
-        assertTrue("Expected IllegalArgumentException, got $failure", failure is IllegalArgumentException)
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertWarned(BUFFER, "the model was destroyed")
     }
@@ -398,24 +508,31 @@ class ModelLoaderResourceFailureTest {
         resourceUris = arrayOf(dataUri, TEXTURE)
         val asked = mutableListOf<String>()
 
-        val model = loader.createModel(File(java.net.URI(modelFileUri()))) { asked += it; null }
+        val model = loader.createModel(modelFile()) { asked += it; null }
 
         assertNotNull(model)
         assertEquals(listOf(TEXTURE), asked)
     }
 
     @Test
-    fun `a load failing after the model was created destroys that model`() {
+    fun `a resolver failure destroys the model and logs the call site without the message or cause`() {
+        val location = modelFile().uri
+        val url = "https://example.invalid/$TEXTURE?signature=DEMO#mesh"
         val result = await {
             loader.loadModelAsync(
-                modelFileUri(),
-                resourceResolver = { error("No location for $it") },
+                "$location?signature=DEMO#scene",
+                resourceResolver = { throw IllegalStateException("No location for $url", java.io.IOException(url)) },
                 onResult = it,
             )
         }
 
         assertTrue("onResult must be called", result.called)
         assertNull(result.value)
+        val warning = warnings().single()
+        assertEquals("Could not load $location: IllegalStateException", warning.msg)
+        val trace = warning.throwable.stackTraceToString()
+        assertTrue(trace, "ModelLoaderResourceFailureTest.kt:" in trace)
+        assertTrue(trace, "No location" !in trace && "example.invalid" !in trace && "DEMO" !in trace)
         assertEquals(
             "The model created before the failure must not stay registered (a leak per retry)",
             listOf(ASSET),
@@ -442,42 +559,87 @@ class ModelLoaderResourceFailureTest {
 
     @Test
     fun `createModel refuses an external buffer shorter than it declares, and destroys the model`() {
-        resourceUris = arrayOf(BUFFER)
+        val buffer = "$BUFFER#DEMO"
+        resourceUris = arrayOf(buffer)
 
-        val failure = runCatching {
-            loader.createModel(File(java.net.URI(modelFileUri(withBuffer = true, bufferBytes = 2))))
-        }.exceptionOrNull()
+        val failure = assertThrows(GltfLimitException::class.java) {
+            loader.createModel(modelFile(withBuffer = true, bufferBytes = 2, buffer = buffer))
+        }
 
-        assertTrue("Expected GltfLimitException, got $failure", failure is GltfLimitException)
-        assertTrue(failure!!.message!!.contains("shorter than the 4 it declares"))
+        assertTrue(failure.message!!.contains("shorter than the 4 it declares"))
+        assertWarned("($BUFFER) is 2 bytes, shorter than the 4 it declares", "the model was destroyed")
+        assertTrue(warnings().none { "DEMO" in it.msg })
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals("gltfio must never begin reading past the buffer", emptyList<Long>(), begunAssets.toList())
     }
 
     @Test
     fun `loadModel refuses an external buffer shorter than it declares, and destroys the model`() {
-        resourceUris = arrayOf(BUFFER)
+        val buffer = "$BUFFER?signature=DEMO#mesh"
+        resourceUris = arrayOf(buffer)
+        val file = modelFile(withBuffer = true, bufferBytes = 2, buffer = buffer, bufferFile = BUFFER)
 
-        val result = await { loader.loadModelAsync(modelFileUri(withBuffer = true, bufferBytes = 2), onResult = it) }
+        val result = await { loader.loadModelAsync(file.uri, onResult = it) }
 
         assertTrue(result.called)
         assertNull(result.value)
+        assertWarned("($BUFFER) is 2 bytes, shorter than the 4 it declares", "the model was destroyed")
+        assertTrue(warnings().none { "DEMO" in it.msg })
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals(emptyList<Long>(), begunAssets.toList())
     }
 
     @Test
-    fun `createModel refuses an accessor at a negative offset with an IllegalArgumentException`() {
-        val failure = runCatching { loader.createModel(File(java.net.URI(negativeOffsetGlbUri()))) }.exceptionOrNull()
+    fun `a number outside Double range in extras cannot bypass the glTF checks`() {
+        val json = """{"extras":{"value":1e309},"asset":{"version":"2.0"}}"""
+        for (source in listOf(glb(json), ByteBuffer.wrap(json.toByteArray()))) {
+            assertThrows(GltfLimitException::class.java) { GltfLimits.check(source, 0) }
+            val failure = assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+            assertTrue(failure.message!!, "JSON" in failure.message!!)
+        }
+        assertFalse(loader.hasGltfLoaders)
+    }
 
-        assertTrue("Expected GltfLimitException, got $failure", failure is GltfLimitException)
-        assertTrue(failure!!.message!!.contains("accessor 1 has a negative byteOffset"))
+    @Test
+    fun `a glTF identified only by extension must also pass the checks`() {
+        val file = gltfIn("""{"extras":{"value":1e309}}""", emptyMap())
+        assertThrows(GltfLimitException::class.java) { loader.createModel(file) }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a number Android can read in an array but cannot write fails a required repair`() {
+        val source = glb("""{"asset":{"version":"2.0"},"extras":[1e309],
+            "materials":[{"extensions":{"KHR_materials_specular":{}}}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+    }
+
+    @Test
+    fun `a failed reparse of an embedded URI cannot undo a required repair`() {
+        val uri = "data:" + "x".repeat(1024) + "\\uZZZZ" // Beyond the header kept by reducedJson.
+        val source = glb("""{"extras":"$uri","materials":[{"extensions":{"KHR_materials_specular":{}}}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a repeated attribute is caught before JSONObject hides it`() {
+        val source = glb("""{"meshes":[{"primitives":[{"attributes" : {"POSITION":0,"POSITION":1}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `createModel refuses an accessor at a negative offset with an IllegalArgumentException`() {
+        val failure = assertThrows(GltfLimitException::class.java) { loader.createModel(negativeOffsetGlb()) }
+
+        assertTrue(failure.message!!.contains("accessor 1 has a negative byteOffset"))
         assertEquals("gltfio never sees it", emptyList<Long>(), destroyedAssets.toList())
     }
 
     @Test
     fun `awaitModelInstance relays the refusal of an accessor at a negative offset to its caller`() {
-        val failure = awaitFailure { loader.awaitModelInstance(negativeOffsetGlbUri()) }
+        val failure = awaitSuspend { loader.awaitModelInstance(negativeOffsetGlb().uri) }.exceptionOrNull()
 
         assertTrue("Expected GltfLimitException, got $failure", failure is GltfLimitException)
         assertTrue(failure!!.message!!.contains("accessor 1 has a negative byteOffset"))
@@ -488,7 +650,9 @@ class ModelLoaderResourceFailureTest {
     fun `awaitModelInstance relays the refusal of a short external buffer, and destroys the model`() {
         resourceUris = arrayOf(BUFFER)
 
-        val failure = awaitFailure { loader.awaitModelInstance(modelFileUri(withBuffer = true, bufferBytes = 2)) }
+        val failure = awaitSuspend {
+            loader.awaitModelInstance(modelFile(withBuffer = true, bufferBytes = 2).uri)
+        }.exceptionOrNull()
 
         assertTrue("Expected GltfLimitException, got $failure", failure is GltfLimitException)
         assertTrue(failure!!.message!!.contains("shorter than the 4 it declares"))
@@ -498,7 +662,7 @@ class ModelLoaderResourceFailureTest {
 
     @Test
     fun `loadModel answers null for an accessor at a negative offset, rather than throwing`() {
-        val result = await { loader.loadModelAsync(negativeOffsetGlbUri(), onResult = it) }
+        val result = await { loader.loadModelAsync(negativeOffsetGlb().uri, onResult = it) }
 
         assertTrue(result.called)
         assertNull(result.value)
@@ -512,7 +676,7 @@ class ModelLoaderResourceFailureTest {
     @Test
     fun `createInstance takes a live model of another loader, as it always did`() {
         resourceUris = emptyArray()
-        val model = loader.createModel(File(java.net.URI(modelFileUri())), releaseSourceData = false)
+        val model = loader.createModel(modelFile(), releaseSourceData = false)
         val other = ModelLoader(engine, RuntimeEnvironment.getApplication())
 
         // The shadow answers no instance; what matters is that SceneView lets the call through.
@@ -524,38 +688,32 @@ class ModelLoaderResourceFailureTest {
     fun `createInstance refuses a destroyed model rather than reading its freed handle`() {
         resourceUris = emptyArray()
         loadProgress = 1f
-        val model = loader.createModel(File(java.net.URI(modelFileUri())), releaseSourceData = false)
+        val model = loader.createModel(modelFile(), releaseSourceData = false)
         loader.destroyModel(model)
 
-        try {
+        val failure = assertThrows(IllegalStateException::class.java) {
             ModelLoader(engine, RuntimeEnvironment.getApplication()).createInstance(model)
-            fail("expected an IllegalStateException")
-        } catch (expected: IllegalStateException) {
-            assertTrue(expected.message!!.contains("destroyed model"))
         }
+        assertTrue(failure.message!!.contains("destroyed model"))
     }
 
     @Test
     fun `createInstance refuses a model whose destroy waits for its textures`() {
         resourceUris = emptyArray()
         loadProgress = 0.5f
-        val model = await { loader.loadModelAsync(modelFileUri(), onResult = it) }.value!!
+        val model = await { loader.loadModelAsync(modelFile().uri, onResult = it) }.value!!
         loader.destroyModel(model)
         assertTrue("still decoding: the destroy is deferred", ASSET !in destroyedAssets)
 
-        try {
-            loader.createInstance(model)
-            fail("expected an IllegalStateException")
-        } catch (expected: IllegalStateException) {
-            assertTrue(expected.message!!.contains("destroyed model"))
-        }
+        val failure = assertThrows(IllegalStateException::class.java) { loader.createInstance(model) }
+        assertTrue(failure.message!!.contains("destroyed model"))
     }
 
     @Test
     fun `destroyModel after the engine is gone calls into no native`() {
         resourceUris = emptyArray()
         loadProgress = 0.5f
-        val model = await { loader.loadModelAsync(modelFileUri(), onResult = it) }.value!!
+        val model = await { loader.loadModelAsync(modelFile().uri, onResult = it) }.value!!
         // Its textures are done: an engine still alive would see the model detached and freed at once.
         loadProgress = 1f
         Engine::class.java.getDeclaredField("mNativeObject").apply { isAccessible = true }.setLong(engine, 0L)
@@ -575,7 +733,7 @@ class ModelLoaderResourceFailureTest {
     fun `progress read off the main thread is the main thread's last read, not a native call`() {
         resourceUris = emptyArray()
         loadProgress = 0.5f
-        await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        await { loader.loadModelAsync(modelFile().uri, onResult = it) }
         loader.updateLoad()
         loadProgress = 0.9f
 
@@ -599,7 +757,7 @@ class ModelLoaderResourceFailureTest {
 
         resourceUris = emptyArray()
         loadProgress = 0.5f
-        await { loader.loadModelAsync(modelFileUri(), onResult = it) }
+        await { loader.loadModelAsync(modelFile().uri, onResult = it) }
         progressCalls.set(0)
         loader.updateLoad()
         assertEquals("loading: read each frame", 1, progressCalls.get())
@@ -727,65 +885,22 @@ class ModelLoaderResourceFailureTest {
         )
     }
 
-    private class Result(var called: Boolean = false, var value: Model? = null)
-
-    /** Starts a load and pumps the main looper (where `onResult` is delivered) for up to 5 s. */
-    private fun await(start: ((Model?) -> Unit) -> Unit): Result {
-        val result = Result()
-        start { value ->
-            result.called = true
-            result.value = value
-        }
-        val deadline = System.currentTimeMillis() + 5_000
-        while (!result.called && System.currentTimeMillis() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        return result
-    }
-
-    /** Runs [block] off the main thread, pumping the main looper for up to 5 s; what it threw. */
-    private fun awaitFailure(block: suspend () -> Unit): Throwable? {
-        val failure = AtomicReference<Throwable?>()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val job = scope.launch { failure.set(runCatching { block() }.exceptionOrNull()) }
-        val deadline = System.currentTimeMillis() + 5_000
-        while (!job.isCompleted && System.currentTimeMillis() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        shadowOf(Looper.getMainLooper()).idle()
-        scope.cancel()
-        assertTrue("the load never finished", job.isCompleted)
-        return failure.get()
-    }
+    private fun await(start: ((Model?) -> Unit) -> Job) = awaitLoad(start)
 
     /**
      * A `model.gltf` that declares [BUFFER] as its buffer and [TEXTURE] as its image. Alone in its
      * folder, so neither resource exists next to it — except [BUFFER] when [withBuffer], of
      * [bufferBytes] bytes against the 4 it declares.
      */
-    private fun modelFileUri(
+    private fun modelFile(
         withBuffer: Boolean = false,
         bufferBytes: Int = 4,
         buffer: String = BUFFER,
         bufferFile: String = buffer,
-    ): String {
-        val folder = File.createTempFile("model", "").apply {
-            delete()
-            mkdirs()
-            deleteOnExit()
-        }
-        val file = File(folder, "model.gltf").apply {
-            writeText(
-                """{"asset":{"version":"2.0"},"buffers":[{"uri":"$buffer","byteLength":4}],""" +
-                    """"images":[{"uri":"$TEXTURE"}]}""",
-            )
-            deleteOnExit()
-        }
-        if (withBuffer) File(folder, bufferFile).apply { writeBytes(ByteArray(bufferBytes)) }.deleteOnExit()
-        return "file://${file.absolutePath}"
-    }
+    ): File = gltfIn(
+        """{"asset":{"version":"2.0"},"buffers":[{"uri":"$buffer","byteLength":4}],"images":[{"uri":"$TEXTURE"}]}""",
+        if (withBuffer) mapOf(bufferFile to bufferBytes) else emptyMap(),
+    )
 
     /** A `model.gltf` of [json], alone in its folder with [files] of the given sizes. */
     private fun gltfIn(json: String, files: Map<String, Int>): File {
@@ -802,23 +917,12 @@ class ModelLoaderResourceFailureTest {
     }
 
     /** A GLB whose index accessor starts 4 bytes before its buffer view. */
-    private fun negativeOffsetGlbUri(): String {
+    private fun negativeOffsetGlb(): File {
         val json = """{"asset":{"version":"2.0"},"accessors":[{"componentType":5126,"type":"VEC3","count":3},""" +
             """{"bufferView":0,"byteOffset":-4,"componentType":5123,"type":"SCALAR","count":3}],""" +
             """"bufferViews":[{"buffer":0,"byteLength":8}],"buffers":[{"byteLength":8}],""" +
             """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
-        val jsonBytes = json.toByteArray().let { it + ByteArray((4 - it.size % 4) % 4) { ' '.code.toByte() } }
-        val total = 12 + 8 + jsonBytes.size + 8 + 8
-        val glb = java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
-            putInt(0x46546C67).putInt(2).putInt(total)
-            putInt(jsonBytes.size).putInt(0x4E4F534A).put(jsonBytes)
-            putInt(8).putInt(0x004E4942).put(ByteArray(8))
-        }.array()
-        val file = File.createTempFile("negative-offset", ".glb").apply {
-            writeBytes(glb)
-            deleteOnExit()
-        }
-        return "file://${file.absolutePath}"
+        return tempFile(".glb", glb(json, ByteArray(8)).array())
     }
 
     private companion object {

@@ -3,11 +3,13 @@ package io.github.sceneview.demo.fragments
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudCircle
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoMode
 import io.github.sceneview.demo.DemoModeHost
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.ArDemoPermissionGate
 import io.github.sceneview.demo.demos.ARCloudAnchorDemo
 import io.github.sceneview.demo.demos.ARCollaborativeDemo
 
@@ -53,7 +55,10 @@ object ArCloudAnchorFragment : DemoFragment {
         ) { mode ->
             when (mode) {
                 1 -> ARCollaborativeDemo(onBack)
-                else -> ARCloudAnchorDemo(onBack)
+                else -> ArDemoPermissionGate(
+                    title = stringResource(entry.titleRes),
+                    onBack = onBack,
+                ) { ARCloudAnchorDemo(onBack) }
             }
         }
     }

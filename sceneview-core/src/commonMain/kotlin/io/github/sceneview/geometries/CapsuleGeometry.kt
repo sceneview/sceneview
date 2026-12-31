@@ -34,148 +34,80 @@ fun generateCapsule(
     val halfCylHeight = cylinderHeight / 2f
 
     val vertices = mutableListOf<Vertex>()
-    val indices = mutableListOf<Int>()
 
-    // --- Top hemisphere ---
-    for (stack in 0..hemisphereStacks) {
-        val phi = PI / 2f * stack.toFloat() / hemisphereStacks // 0 to PI/2
+    /** One ring of vertices at height [y], narrowed by [cosPhi] towards a pole. */
+    fun addRing(y: Float, cosPhi: Float, sinPhi: Float) {
         for (slice in 0..slices) {
             val theta = TWO_PI * slice.toFloat() / slices
-            val x = radius * cos(phi) * cos(theta)
-            val y = radius * sin(phi) + halfCylHeight
-            val z = radius * cos(phi) * sin(theta)
-            val nx = cos(phi) * cos(theta)
-            val ny = sin(phi)
-            val nz = cos(phi) * sin(theta)
-            val u = slice.toFloat() / slices
-            val v = 0.5f - (y / height)
-
-            vertices.add(Vertex(
-                position = Float3(x, y, z) + center,
-                normal = normalize(Float3(nx, ny, nz)),
-                uvCoordinate = Float2(u, v)
-            ))
+            vertices.add(
+                Vertex(
+                    position = Float3(radius * cosPhi * cos(theta), y, radius * cosPhi * sin(theta)) + center,
+                    normal = normalize(Float3(cosPhi * cos(theta), sinPhi, cosPhi * sin(theta))),
+                    uvCoordinate = Float2(slice.toFloat() / slices, 0.5f - (y / height))
+                )
+            )
         }
     }
 
-    // --- Cylinder body ---
+    /** Rings from the equator to the pole, upwards for a [direction] of 1 and downwards for -1. */
+    fun addHemisphere(direction: Float) {
+        for (stack in 0..hemisphereStacks) {
+            val phi = PI / 2f * stack.toFloat() / hemisphereStacks
+            addRing(direction * (radius * sin(phi) + halfCylHeight), cos(phi), direction * sin(phi))
+        }
+    }
+
+    addHemisphere(1f)
     for (stack in 0..cylinderStacks) {
-        val y = halfCylHeight - cylinderHeight * stack.toFloat() / cylinderStacks
-        for (slice in 0..slices) {
-            val theta = TWO_PI * slice.toFloat() / slices
-            val x = radius * cos(theta)
-            val z = radius * sin(theta)
-            val u = slice.toFloat() / slices
-            val v = 0.5f - (y / height)
-
-            vertices.add(Vertex(
-                position = Float3(x, y, z) + center,
-                normal = normalize(Float3(cos(theta), 0f, sin(theta))),
-                uvCoordinate = Float2(u, v)
-            ))
-        }
+        addRing(halfCylHeight - cylinderHeight * stack.toFloat() / cylinderStacks, 1f, 0f)
     }
+    addHemisphere(-1f)
 
-    // --- Bottom hemisphere ---
-    for (stack in 0..hemisphereStacks) {
-        val phi = PI / 2f * stack.toFloat() / hemisphereStacks // 0 to PI/2
-        for (slice in 0..slices) {
-            val theta = TWO_PI * slice.toFloat() / slices
-            val x = radius * cos(phi) * cos(theta)
-            val y = -radius * sin(phi) - halfCylHeight
-            val z = radius * cos(phi) * sin(theta)
-            val nx = cos(phi) * cos(theta)
-            val ny = -sin(phi)
-            val nz = cos(phi) * sin(theta)
-            val u = slice.toFloat() / slices
-            val v = 0.5f - (y / height)
-
-            vertices.add(Vertex(
-                position = Float3(x, y, z) + center,
-                normal = normalize(Float3(nx, ny, nz)),
-                uvCoordinate = Float2(u, v)
-            ))
-        }
-    }
-
-    // --- Generate indices ---
-    //
-    // The three vertex blocks above are NOT a single monotonic top→bottom sweep, so
-    // they must be stitched independently — a single continuous grid loop over all rows
-    // would bridge across the block boundaries and produce a malformed mesh (an inverted
-    // cap funnel from the north pole onto the cylinder rim, plus a degenerate zero-area
-    // band where the cylinder bottom and the bottom-hemisphere equator coincide).
-    //
-    // Winding also differs per block. For the shared (a,b,d)/(a,d,c) quad pattern, whether a
-    // face points outward depends on the Y direction the rows sweep: cross(rowDir, colDir)
-    // points outward only where the rows climb. The top hemisphere sweeps equator→pole going
-    // *up* in Y, so it winds outward as-is; the cylinder (top→bottom) and the bottom
-    // hemisphere (equator→pole going *down*) both descend, so cross(rowDir, colDir) points
-    // *inward* and their quads are emitted with reversed winding to keep every face outward.
-    //
-    // Each hemisphere's pole row collapses all (slices + 1) vertices onto a single apex,
-    // so a quad touching the pole has a zero-length edge. There it degenerates to a single
-    // triangle (apex + the base edge) — the same cap handling as generateSphere — instead
-    // of two triangles, one of which would be a zero-area sliver.
-    val verticesPerRow = slices + 1
-    val topRows = hemisphereStacks + 1
-    val cylRows = cylinderStacks + 1
-    val botRows = hemisphereStacks + 1
-
-    // A hemisphere's pole ring does not collapse to *exactly* one point — cos(PI/2) is a
-    // tiny non-zero float, so the apex vertices differ by ~1e-8 — hence a tolerance test
-    // rather than an exact position compare. The tolerance scales with the radius and stays
-    // far below the spacing of any genuine (non-pole) ring.
+    // The vertices of a pole ring are not exactly equal, because cos(PI / 2) is a tiny non-zero
+    // float. The tolerance stays far below the spacing of any other ring.
     val collapseEps2 = (radius * 1e-4f).let { it * it } + 1e-12f
     fun collapsed(i: Int, j: Int): Boolean {
         val d = vertices[i].position - vertices[j].position
         return dot(d, d) <= collapseEps2
     }
 
-    fun stitch(startRow: Int, rowCount: Int, reverseWinding: Boolean) {
+    // The three blocks of rings above are stitched separately: their ends coincide, and joining them
+    // would add a band of zero area. The quad pattern faces outward only where the rows climb, so
+    // the two blocks that go down are [flipped].
+    val indices = mutableListOf<Int>()
+    fun stitch(startRow: Int, rowCount: Int, flipped: Boolean) {
+        fun triangle(i: Int, j: Int, k: Int) {
+            indices.add(i)
+            indices.add(if (flipped) k else j)
+            indices.add(if (flipped) j else k)
+        }
         for (row in startRow until startRow + rowCount - 1) {
             for (col in 0 until slices) {
-                val a = row * verticesPerRow + col
-                val b = a + verticesPerRow
+                val a = row * (slices + 1) + col
+                val b = a + slices + 1
                 val c = a + 1
                 val d = b + 1
 
-                // Whole quad collapsed (the two rows coincide). Happens for the cylinder
-                // body when height == 2 * radius — a sphere — so the cylinder has zero
-                // length: emit nothing, the two hemispheres already meet at the equator.
+                // The two rows coincide: the cylinder body of a sphere (height == 2 * radius)
                 if (collapsed(a, b) && collapsed(c, d)) continue
-
-                // Far edge (row + 1) collapsed to a pole apex → single triangle, base a→c.
-                val farPole = collapsed(b, d)
-                // Near edge (row) collapsed to a pole apex → single triangle, base b→d.
-                val nearPole = collapsed(a, c)
-
-                if (reverseWinding) {
-                    when {
-                        farPole -> { indices.add(a); indices.add(c); indices.add(b) }
-                        nearPole -> { indices.add(a); indices.add(d); indices.add(b) }
-                        else -> {
-                            indices.add(a); indices.add(d); indices.add(b)
-                            indices.add(a); indices.add(c); indices.add(d)
-                        }
-                    }
-                } else {
-                    when {
-                        farPole -> { indices.add(a); indices.add(b); indices.add(c) }
-                        nearPole -> { indices.add(a); indices.add(b); indices.add(d) }
-                        else -> {
-                            indices.add(a); indices.add(b); indices.add(d)
-                            indices.add(a); indices.add(d); indices.add(c)
-                        }
+                when {
+                    // A pole ring gives one triangle per quad: the other one would have no area
+                    collapsed(b, d) -> triangle(a, b, c)
+                    collapsed(a, c) -> triangle(a, b, d)
+                    else -> {
+                        triangle(a, b, d)
+                        triangle(a, d, c)
                     }
                 }
             }
         }
     }
 
-    stitch(0, topRows, reverseWinding = false)                  // top hemisphere: equator → pole (up)
-    stitch(topRows, cylRows, reverseWinding = true)             // cylinder body: top → bottom (down)
-    stitch(topRows + cylRows, botRows, reverseWinding = true)   // bottom hemisphere: equator → pole (down)
+    val hemisphereRows = hemisphereStacks + 1
+    val cylinderRows = cylinderStacks + 1
+    stitch(0, hemisphereRows, flipped = false)
+    stitch(hemisphereRows, cylinderRows, flipped = true)
+    stitch(hemisphereRows + cylinderRows, hemisphereRows, flipped = true)
 
     return GeometryData(vertices, indices)
 }

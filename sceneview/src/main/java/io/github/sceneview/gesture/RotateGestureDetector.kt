@@ -41,11 +41,6 @@ open class RotateGestureDetector(
     private var previousEvent: MotionEvent? = null
     private var currentEvent: MotionEvent? = null
 
-    private var previousFingerDiffX = 0f
-    private var previousFingerDiffY = 0f
-    private var currentFingerDiffX = 0f
-    private var currentFingerDiffY = 0f
-
     private var previousPressure = 0f
     private var currentPressure = 0f
 
@@ -111,7 +106,7 @@ open class RotateGestureDetector(
     /**
      * The rotation factor in degrees from the previous rotation event to the current event.
      *
-     * This value is defined as ([currentAngle] / [previousAngle]).
+     * The shortest signed turn from [previousAngle] to [currentAngle].
      */
     var rotation = 0f
         private set
@@ -143,6 +138,16 @@ open class RotateGestureDetector(
      */
     fun onTouchEvent(event: MotionEvent): Boolean {
         val actionCode = event.action and MotionEvent.ACTION_MASK
+        // A DOWN always starts a new gesture: end the twist whose stream never delivered its
+        // POINTER_UP or CANCEL, and drop the two-finger event it would be measured against. A
+        // twist left open reads a second pointer the new one-finger stream does not have.
+        if (actionCode == MotionEvent.ACTION_DOWN) {
+            if (isGestureInProgress) {
+                lastAngle = 0f
+                listener.onRotateEnd(this, event)
+            }
+            reset()
+        }
         if (!isGestureInProgress) {
             when (actionCode) {
                 MotionEvent.ACTION_MOVE -> {
@@ -185,7 +190,8 @@ open class RotateGestureDetector(
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 2) {
+                    // One finger too when the app consumed the POINTER_UP: no second one to read.
+                    if (event.pointerCount != 2) {
                         lastAngle = 0f
                         listener.onRotateEnd(this, event)
                         reset()
@@ -217,12 +223,12 @@ open class RotateGestureDetector(
         currentEvent = MotionEvent.obtain(event)
 
         // Previous
-        previousFingerDiffX = previousEvent.getX(1) - previousEvent.getX(0)
-        previousFingerDiffY = previousEvent.getY(1) - previousEvent.getY(0)
+        val previousFingerDiffX = previousEvent.getX(1) - previousEvent.getX(0)
+        val previousFingerDiffY = previousEvent.getY(1) - previousEvent.getY(0)
 
         // Current
-        currentFingerDiffX = event.getX(1) - event.getX(0)
-        currentFingerDiffY = event.getY(1) - event.getY(0)
+        val currentFingerDiffX = event.getX(1) - event.getX(0)
+        val currentFingerDiffY = event.getY(1) - event.getY(0)
 
         focusX = event.getX(0) + currentFingerDiffX * 0.5f
         focusY = event.getY(0) + currentFingerDiffY * 0.5f
@@ -230,11 +236,11 @@ open class RotateGestureDetector(
         currentSpan =
             sqrt(currentFingerDiffX * currentFingerDiffX + currentFingerDiffY * currentFingerDiffY)
         previousSpan =
-            sqrt(previousFingerDiffX * previousFingerDiffX + currentFingerDiffY * currentFingerDiffY)
+            sqrt(previousFingerDiffX * previousFingerDiffX + previousFingerDiffY * previousFingerDiffY)
 
-        previousAngle = atan2(previousFingerDiffY, currentFingerDiffX)
+        previousAngle = atan2(previousFingerDiffY, previousFingerDiffX)
         currentAngle = atan2(currentFingerDiffY, currentFingerDiffX)
-        rotation = degrees(currentAngle - previousAngle)
+        rotation = degrees(NodeEditingInertia.wrapRadians(currentAngle - previousAngle))
 
         // Pressure
         currentPressure = event.getPressure(event.actionIndex)

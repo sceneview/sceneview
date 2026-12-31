@@ -16,7 +16,7 @@ internal object ObjGlb {
                 trianglesByMaterial.getOrPut(group.triangleMaterials[triangle]) { IntArrayBuilder() }.add(triangle)
             }
             val primitives = trianglesByMaterial.map { (name, triangles) ->
-                val color = model.materials[name]?.baseColorFactor ?: defaultObjColor()
+                val color = model.materials[name]?.baseColorFactor ?: ThreeMfGlb.defaultBaseColor()
                 if (color.size != 4 || color.any { !it.isFinite() || it !in 0f..1f }) {
                     objError("OBJ material '$name': expected four finite RGBA factors in [0, 1]")
                 }

@@ -7,36 +7,46 @@ import kotlin.math.sign
 
 
 /**
- * Maps a two-finger pinch gesture's pointer-separation delta into a
- * non-linear "zoom delta" suitable for translating the camera along its
- * forward axis or shrinking a perspective FOV.
+ * Maps a step of a two-finger pinch to a "zoom delta": the natural log of the ratio the
+ * camera-to-target distance is multiplied by (see [zoomedDistance]).
  *
- * Pinch-out (fingers spreading) returns a negative number and pinch-in a
- * positive one — the convention the orbit / dolly camera manipulators
- * consume in [CameraGestureDetector]. A power curve flattens the response
- * once `|delta| > 1 px` so a fast pinch doesn't teleport across the scene,
- * while small movements stay linear (1:1 px-to-zoom mapping under 1 px).
+ * The step is the **ratio** of the finger separations, not their difference in pixels:
+ * `sensitivity · ln(prev / curr)`. Ratios multiply, so a whole pinch only depends on where the fingers
+ * started and where they ended: the same gesture gives the same zoom on a 360 px and on a 1440 px
+ * screen, at 30 or 120 touch events a second. At `sensitivity = 1` the subject follows the fingers,
+ * as a photo or a map does: fingers spread by 1.4, camera 1.4 times closer.
  *
- * @param prevSeparation pointer separation, in pixels, on the previous frame.
- * @param currSeparation pointer separation, in pixels, on the current frame.
- * @param speed multiplicative gain applied at the end. Higher = faster zoom.
- * @param damping exponent (typically `0.6f .. 0.9f`) applied to large
- *   separation deltas — `1.0` is linear, `<1.0` compresses fast pinches.
+ * Until 4.84 the step was `|Δpx|^damping · speed` per event, which made a pinch 1.6 to 10 times
+ * stronger from one phone to the next.
+ *
+ * Pinch-out (fingers spreading) returns a negative number and pinch-in a positive one — the
+ * convention the orbit / dolly camera manipulators consume in [CameraGestureDetector].
+ *
+ * @param prevSeparation pointer separation, in pixels, on the previous event.
+ * @param currSeparation pointer separation, in pixels, on the current event.
+ * @param sensitivity how far the camera travels for a given spread of the fingers, as an exponent
+ *   on their ratio: `1` follows the fingers, `2` zooms by 4 when they spread by 2.
  */
 internal fun pinchZoomDelta(
     prevSeparation: Float,
     currSeparation: Float,
-    speed: Float,
-    damping: Float,
+    sensitivity: Float = 1f,
 ): Float {
+    if (!(prevSeparation > 0f) || !(currSeparation > 0f)) return 0f
+    val delta = ln(prevSeparation / currSeparation) * sensitivity
+    return if (delta.isFinite()) delta else 0f
+}
+
+/**
+ * The step a pinch had until 4.84, in pixels: `|Δ|^0.7 / 60`. Kept for the calls that have no
+ * ratio to give — a separation of `0`, as in the zoom button `scrollUpdate(0, 0, 0f, 100f)`.
+ */
+internal fun pixelPinchZoomDelta(prevSeparation: Float, currSeparation: Float): Float {
     val delta = prevSeparation - currSeparation
     val absDelta = abs(delta)
-    val damped = if (absDelta > 1f) {
-        sign(delta) * exp(ln(absDelta) * damping)
-    } else {
-        delta
-    }
-    return damped * speed
+    val damped = if (absDelta > 1f) sign(delta) * exp(ln(absDelta) * 0.7f) else delta
+    val step = damped / 60f
+    return if (step.isFinite()) step else 0f
 }
 
 /**
@@ -119,16 +129,38 @@ internal const val MIN_ORBIT_DISTANCE: Float = 1e-3f
  * }
  * ```
  *
+ * The camera follows the fingers: spread by 1.4, [distance] is divided by 1.4, on every screen.
+ *
  * @param distance       Current camera-to-target distance.
- * @param prevSeparation Pointer separation, in pixels, on the previous frame.
- * @param currSeparation Pointer separation, in pixels, on the current frame.
+ * @param prevSeparation Pointer separation, in pixels, on the previous event.
+ * @param currSeparation Pointer separation, in pixels, on the current event.
  * @param minDistance    Closest the camera may get. Must be `> 0`.
  * @param maxDistance    Furthest the camera may get.
- * @param speed          Pinch gain — see
- *                       [CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED].
- * @param damping        Damping exponent — see
- *                       [CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING].
  */
+fun zoomedDistanceForPinch(
+    distance: Float,
+    prevSeparation: Float,
+    currSeparation: Float,
+    minDistance: Float,
+    maxDistance: Float,
+): Float = zoomedDistance(
+    distance = distance,
+    zoomDelta = pinchZoomDelta(prevSeparation, currSeparation),
+    minDistance = minDistance,
+    maxDistance = maxDistance,
+)
+
+/**
+ * The form of 4.84 and earlier. [speed] and [damping] are ignored: the pinch no longer counts
+ * pixels, it follows the ratio of the finger separations.
+ */
+@Deprecated(
+    "speed and damping are ignored since 4.85: the pinch follows the fingers. Remove them.",
+    ReplaceWith(
+        "zoomedDistanceForPinch(distance, prevSeparation, currSeparation, minDistance, maxDistance)",
+    ),
+)
+@Suppress("UNUSED_PARAMETER", "DEPRECATION")
 @JvmOverloads
 fun zoomedDistanceForPinch(
     distance: Float,
@@ -136,14 +168,9 @@ fun zoomedDistanceForPinch(
     currSeparation: Float,
     minDistance: Float,
     maxDistance: Float,
-    speed: Float = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED,
+    speed: Float,
     damping: Float = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING,
-): Float = zoomedDistance(
-    distance = distance,
-    zoomDelta = pinchZoomDelta(prevSeparation, currSeparation, speed, damping),
-    minDistance = minDistance,
-    maxDistance = maxDistance,
-)
+): Float = zoomedDistanceForPinch(distance, prevSeparation, currSeparation, minDistance, maxDistance)
 
 /**
  * Same pinch-delta math as [pinchZoomDelta] but interpreted as a
@@ -312,37 +339,3 @@ fun animatedZoomDistance(start: Float, target: Float, progress: Float): Float {
     val interpolated = start * exp(ln(target / start) * eased)
     return if (interpolated.isFinite() && interpolated > 0f) interpolated else target
 }
-
-/**
- * How many `ACTION_MOVE` events a one-finger stream must have produced before it can be an orbit.
- *
- * Kept from Filament's original detector: two events are not yet a direction.
- */
-internal const val ORBIT_CONFIDENCE_MOVE_COUNT = 2
-
-/**
- * Whether a one-finger stream has become an orbit drag, or is still — possibly forever — a tap.
- *
- * ### Why this exists (#3641)
- *
- * The detector used to answer with the event count alone: three `ACTION_MOVE`s and the orbit
- * began, even if the finger had not left its pixel. A fingertip is not a stylus — pressing and
- * lifting shifts the contact centroid, so a plain tap on a device reports a handful of moves a
- * pixel or two apart. Each of those taps therefore called `grabBegin`, which is every
- * manipulator's "the user took over" signal:
- *
- * - the **second tap of a double-tap** cancelled the zoom animation its own `ACTION_DOWN` had just
- *   started, so double-tap-to-zoom never visibly moved on hardware — while `adb shell input tap`,
- *   which emits no move at all, kept passing;
- * - a manipulator that plays an idle animation until the user grabs the camera (a turntable, a
- *   fly-in) froze on a mere touch.
- *
- * Pan and zoom already needed a confidence **distance**; this gives the orbit the same one.
- *
- * @param moveCount how many `ACTION_MOVE` events the stream has produced so far.
- * @param travel    distance, in pixels, between the first and the latest of those events.
- * @param touchSlop distance, in pixels, under which a touch is still a tap. `0f` disables the
- *   guard: the count alone decides, as it did before.
- */
-internal fun isOrbitDrag(moveCount: Int, travel: Float, touchSlop: Float): Boolean =
-    moveCount > ORBIT_CONFIDENCE_MOVE_COUNT && travel >= touchSlop

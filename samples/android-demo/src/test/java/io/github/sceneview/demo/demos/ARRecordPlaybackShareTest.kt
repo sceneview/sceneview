@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import androidx.test.core.app.ApplicationProvider
-import io.github.sceneview.demo.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -22,31 +21,15 @@ import org.robolectric.RobolectricTestRunner
  * 1. `<provider android:authorities="${applicationId}.fileprovider">` in
  *    `AndroidManifest.xml` — verified via `PackageManager.getProviderInfo`.
  * 2. The provider points at `@xml/file_paths` — verified via the metadata
- *    on the registered ProviderInfo. The actual content of file_paths.xml
- *    (the `external-files-path` entry covering `ar-recordings/`) cannot be
- *    sanely tested under Robolectric — its filesystem mock layout doesn't
- *    match the real `getExternalFilesDir(null)` prefix the runtime
- *    FileProvider expects, so we instead exercise the URI generation in an
- *    instrumented `androidTest` once a device is connected.
+ *    on the registered ProviderInfo.
+ *
+ * Not tested anywhere: the `external-files-path` entry for `ar-recordings/` in that file, without which
+ * `getUriForFile` throws too. Robolectric's storage paths differ from a device's: check Share by hand.
  */
 @RunWith(RobolectricTestRunner::class)
 class ARRecordPlaybackShareTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-
-    @Test
-    fun `share authority is the package id plus fileprovider suffix`() {
-        // Mirror of the runtime assembly in `shareRecording(...)`.
-        val authority = "${context.packageName}.fileprovider"
-        // Debug builds carry `applicationIdSuffix ".qa"` (they install next to the Play
-        // Store app), so the id is the build's own, never a literal: a hardcoded
-        // `io.github.sceneview.demo.fileprovider` would collide between the two installs.
-        assertEquals("${BuildConfig.APPLICATION_ID}.fileprovider", authority)
-        assertTrue(
-            "Application id should be the demo's, got '${context.packageName}'",
-            context.packageName.startsWith("io.github.sceneview.demo"),
-        )
-    }
 
     @Test
     fun `FileProvider is registered in the merged manifest under the expected authority`() {

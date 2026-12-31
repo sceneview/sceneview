@@ -7,7 +7,6 @@ import kotlin.math.sqrt
 /** Immutable rest mesh. Tangent frames are packed XYZW quaternions, as required by Filament. */
 internal class MatterGeometry(
     val positions: FloatArray,
-    val normals: FloatArray,
     val tangents: FloatArray,
     val uv0: FloatArray,
     val indices: ShortArray,
@@ -23,7 +22,6 @@ internal object MatterMeshes {
 
     fun slab(rigid: Boolean = false): MatterGeometry {
         val positions = ArrayList<Float>()
-        val normals = ArrayList<Float>()
         val tangents = ArrayList<Float>()
         val uv = ArrayList<Float>()
         val indices = ArrayList<Short>()
@@ -49,7 +47,6 @@ internal object MatterMeshes {
                 val rounded = FloatArray(3) { core[it] + BEVEL * n[it] }
                 rounded[1] -= half[1] // Top at zero; supported bottom at -thickness.
                 positions.addAll(rounded.toList())
-                normals.addAll(n.toList())
                 val t = normalize(FloatArray(3) { (if (it == uAxis) 1f else 0f) - n[it] * n[uAxis] })
                 tangents.addAll(packFrame(t, n).toList())
                 uv.add(chart.u((u / half[uAxis] + 1f) / 2f))
@@ -75,8 +72,7 @@ internal object MatterMeshes {
             face(MatterDetailAtlas.charts[i], if (i % 2 == 0) columns else rows, 4)
         }
         check(positions.size / 3 < 65536)
-        return MatterGeometry(positions.toFloatArray(), normals.toFloatArray(), tangents.toFloatArray(),
-            uv.toFloatArray(), indices.toShortArray())
+        return MatterGeometry(positions.toFloatArray(), tangents.toFloatArray(), uv.toFloatArray(), indices.toShortArray())
     }
 
     /** Rounded-box signed distance; same core/radius as slab() and the shaders' rest normal. */

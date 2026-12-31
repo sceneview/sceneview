@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.ui.platform.LocalLocale
+import io.github.sceneview.demo.demoChromeEndInset
+import io.github.sceneview.demo.demoSceneFrame
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -35,14 +38,12 @@ import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
-import io.github.sceneview.demo.demoContentPadding
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
 import io.github.sceneview.demo.demos.internal.ArDebugStyle
 import io.github.sceneview.demo.demos.internal.CameraRig
 import io.github.sceneview.demo.demos.internal.DebugLayer
 import io.github.sceneview.demo.demos.internal.DebugMesh
-import io.github.sceneview.demo.demos.internal.DenseSurfels
 import io.github.sceneview.demo.demos.internal.DollhouseFraming
 import io.github.sceneview.demo.demos.internal.DollhouseOpening
 import io.github.sceneview.demo.demos.internal.DollhouseRoom
@@ -98,12 +99,7 @@ internal class DollhouseBuild(val media: RerunReplayMedia, val room: DollhouseRo
             val dense = when {
                 source == null || cut == null -> null
                 cut.count == source.cloud.count -> source
-                else -> ReplayDenseLayer(
-                    cloud = cut,
-                    voxelM = source.voxelM,
-                    mesh = DenseSurfels.mesh(cut, source.voxelM),
-                    atlas = DenseSurfels.atlas(cut, fallback = ReplayDenseLayer.DENSE_FALLBACK_COLOR),
-                )
+                else -> ReplayDenseLayer.of(cut, source.voxelM)
             }
             return DollhouseBuild(media, room, dense)
         }
@@ -236,7 +232,7 @@ internal class DollhouseLayers(
         // camera saw them in — the replay's, not the live view's one-colour markers.
         replay.sync(
             frame, style, room.fit.floorY,
-            ReplayVisibility(planes = !hasDense, points = true, anchors = false, trail = false),
+            ReplayVisibility(planes = !hasDense, points = true, anchors = false, cameras = false),
             locale = locale,
         )
         val meshes = flat.keys.associateWith { DebugMesh() }
@@ -437,24 +433,13 @@ internal fun DollhousePreview(
         onDispose { }
     }
     BoxWithConstraints(modifier.background(chrome.ground)) {
-        // What the chrome leaves of this view at rest — under the recording's chip, above the dock
-        // and the sheet's peek, between the window's safe sides — less a gutter: the room opens
-        // whole in there (#4492). The camera is aimed for it; the surface keeps the whole view, so
-        // the stage's ground still runs under the glass and a drag pans at the speed it always did.
-        //
-        // A phone held sideways has no such band: the chip and the dock stack up the middle of a
-        // view barely taller than they are. There the chip stands in the top end corner and the
-        // room is framed in the band beside the chrome, at the start (#4527). In full screen
-        // nothing covers the view: the room takes the window's safe area.
+        // A narrow split window can still need the old corner beside the bottom dock (#4527).
+        // The side column already holds the recording picker and the entire dock.
         val direction = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val cover = when {
-            !isDemoCompactHeight() -> demoContentPadding(
-                cover = LocalDemoSceneRestingCover.current,
-                sceneHeight = maxHeight,
-                left = safe.calculateLeftPadding(direction),
-                right = safe.calculateRightPadding(direction),
-            )
+            !isDemoCompactHeight() || demoChromeEndInset() > 0.dp ->
+                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             LocalDemoFullScreen.current -> safe
             else -> dollhouseSideBand(
                 width = maxWidth,

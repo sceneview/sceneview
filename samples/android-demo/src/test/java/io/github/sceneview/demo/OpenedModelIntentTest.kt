@@ -3,15 +3,25 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.PatternMatcher
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.composable
+import androidx.navigation.createGraph
+import io.github.sceneview.core.model.ModelFormat
+import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.demos.ModelUnitSaver
 import io.github.sceneview.demo.demos.OpenedModelSaver
 import io.github.sceneview.demo.demos.ViewerStreamSaver
+import io.github.sceneview.loadSplatCloud
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -126,6 +136,123 @@ class OpenedModelIntentTest {
     }
 
     @Test
+    fun `a shared raw capture keeps its format through staging publication and restore`() {
+        val context = RuntimeEnvironment.getApplication()
+        val point = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putFloat(-1f).putFloat(2f).putFloat(3f)
+            putFloat(0.25f).putFloat(0.5f).putFloat(1f)
+            putInt(0xff0000ff.toInt()).putInt(0x808080ff.toInt())
+        }.array()
+        val source = temporary("desk.SPLAT").apply { writeBytes(point) }
+        val uri = Uri.fromFile(source)
+        val stage = OpenedModelIntent.stage(context, uri, "application/octet-stream")!!
+        val opened = OpenedModelIntent.publish(context, stage)!!
+        assertEquals("splat-preview", opened.demoId)
+        assertEquals("desk.SPLAT", opened.displayName)
+        assertNull(OpenedModelIntent.unitLessFormat(opened.displayName))
+        val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
+        val restored = OpenedModelSaver.restore(saved)!!
+        assertEquals(opened, restored)
+        val cloud = runBlocking { loadSplatCloud(context, restored.location) }
+        assertArrayEquals(floatArrayOf(-1f, 2f, 3f), cloud.positions, 0f)
+        assertTrue(OpenedModelIntent.looksLikeModel("desk.SPLAT", null))
+        assertTrue(OpenedModelIntent.looksLikeModel(null, "application/x-splat"))
+        assertTrue(OpenedModelIntent.looksLikeModel(null, "application/x-spz"))
+        OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `a decoded hash in the shared name survives staging`() {
+        val source = temporary("scan #1.splat").apply { writeBytes(ByteArray(32)) }
+        val opened = openFile(source)
+        assertEquals("splat-preview", opened.demoId)
+        assertEquals("scan #1.splat", opened.displayName)
+        assertTrue(opened.location.endsWith(".splat"))
+        OpenedModelIntent.sweep(RuntimeEnvironment.getApplication(), keep = null)
+    }
+
+    @Test
+    fun `a new capture replaces the previous viewer and its AR placement`() {
+        val nav = NavHostController(RuntimeEnvironment.getApplication())
+        nav.navigatorProvider.addNavigator(ComposeNavigator())
+        nav.graph = nav.createGraph(startDestination = "list") {
+            composable("list") {}
+            composable("demo/{id}") {}
+        }
+        nav.navigate("demo/model-viewer")
+        nav.navigate("demo/ar-placement")
+        nav.navigateToOpenedModel(OpenedModel("file:///cache/opened-model.splat", "scan.splat", ModelFormat.SPLAT))
+        assertEquals("splat-preview", nav.currentBackStackEntry?.arguments?.getString("id"))
+        assertTrue(nav.popBackStack())
+        assertEquals("list", nav.currentDestination?.route)
+    }
+
+    @Test
+    fun `a misleading splat extension cannot flip a detected SPZ after restore`() {
+        val source = temporary("capture.splat").apply { writeText("NGSP") }
+        val opened = openFile(source)
+        assertEquals("capture.splat", opened.displayName)
+        assertFalse(opened.location.endsWith(".splat"))
+        val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
+        assertEquals(ModelFormat.SPZ, OpenedModelSaver.restore(saved)?.format)
+        OpenedModelIntent.sweep(RuntimeEnvironment.getApplication(), keep = null)
+    }
+
+    @Test
+    fun `a long PLY comment does not hide the Gaussian properties`() {
+        val context = RuntimeEnvironment.getApplication()
+        val file = temporary("room.ply").apply {
+            val properties = listOf(
+                "x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
+                "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3",
+            )
+            writeText(
+                "ply\r\nformat binary_little_endian 1.0\r\ncomment end_header ${"x".repeat(4200)}\r\n" +
+                    "element vertex 1\r\n" + properties.joinToString("") { "property float $it\r\n" } +
+                    "end_header\r\n"
+            )
+            appendBytes(ByteBuffer.allocate(56).order(ByteOrder.LITTLE_ENDIAN).putFloat(40, 1f).array())
+        }
+        val opened = openFile(file)
+        assertEquals("splat-preview", opened.demoId)
+        assertEquals(ModelFormat.PLY_SPLAT, opened.format)
+        assertEquals(1, runBlocking { loadSplatCloud(context, opened.location) }.count)
+        OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `a truncated or empty splat reaches the scan error path and never the mesh loader`() {
+        val context = RuntimeEnvironment.getApplication()
+        for (size in listOf(0, 31, 32, 33)) {
+            val file = temporary("bad-$size.splat").apply { writeBytes(ByteArray(size)) }
+            val opened = openFile(file)
+            assertEquals("splat-preview", opened.demoId)
+            val error = assertThrows(SplatParseException::class.java) {
+                runBlocking { loadSplatCloud(context, opened.location) }
+            }
+            assertTrue(error.message.orEmpty().contains("SPLAT"))
+        }
+        OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `the header routes nameless SPZ and Gaussian PLY while mesh PLY stays in the model viewer`() {
+        val scan = temporary("shared file").apply { writeText("NGSP") }
+        val ply = temporary("capture.ply").apply {
+            writeText(
+                "ply\nformat binary_little_endian 1.0\nelement vertex 1\n" +
+                    "property float f_dc_0\nproperty float opacity\nproperty float scale_0\n" +
+                    "property float rot_0\nend_header\n"
+            )
+        }
+        val mesh = temporary("surface.ply").apply { writeText("ply\nformat ascii 1.0\nend_header\n") }
+        assertEquals("splat-preview", openFile(scan).demoId)
+        assertEquals("splat-preview", openFile(ply).demoId)
+        assertEquals("model-viewer", openFile(mesh).demoId)
+        OpenedModelIntent.sweep(RuntimeEnvironment.getApplication(), keep = null)
+    }
+
+    @Test
     fun `anything else is refused`() {
         // The manifest's octet-stream filter is broad by necessity; this is the layer that
         // keeps a PDF or a ZIP from reaching the loader and failing with no explanation.
@@ -145,7 +272,7 @@ class OpenedModelIntentTest {
         val file = temporary("no-name-no-type")
         file.writeBytes(threeMfBytes())
 
-        assertEquals("3mf", OpenedModelIntent.detectFormat(file))
+        assertEquals(ModelFormat.THREE_MF, OpenedModelIntent.detectFormat(file))
         // The pair that arrives from a share sheet, which metadata alone would refuse.
         assertFalse(OpenedModelIntent.looksLikeModel(null, "application/octet-stream"))
     }
@@ -164,11 +291,11 @@ class OpenedModelIntentTest {
     fun `glTF is recognised binary and text`() {
         val glb = temporary("binary")
         glb.writeBytes("glTF".toByteArray() + byteArrayOf(2, 0, 0, 0, 32, 0, 0, 0))
-        assertEquals("glb", OpenedModelIntent.detectFormat(glb))
+        assertEquals(ModelFormat.GLB, OpenedModelIntent.detectFormat(glb))
 
         val gltf = temporary("text")
         gltf.writeText("""{ "asset": { "version": "2.0" }, "scenes": [] }""")
-        assertEquals("gltf", OpenedModelIntent.detectFormat(gltf))
+        assertEquals(ModelFormat.GLTF, OpenedModelIntent.detectFormat(gltf))
     }
 
     // STL, OBJ and PLY are the formats a share sheet most often hands over as a nameless
@@ -178,13 +305,13 @@ class OpenedModelIntentTest {
     fun `a binary STL is recognised from its bytes alone, past the sniffed header too`() {
         val small = temporary("one-facet")
         small.writeBytes(binaryStl(facets = 1))
-        assertEquals("stl", OpenedModelIntent.detectFormat(small))
+        assertEquals(ModelFormat.STL, OpenedModelIntent.detectFormat(small))
 
         // 84 + 50 × 200 bytes: the facet count only matches the file's length, which the 4 KiB
         // header alone cannot show.
         val large = temporary("two-hundred-facets")
         large.writeBytes(binaryStl(facets = 200))
-        assertEquals("stl", OpenedModelIntent.detectFormat(large))
+        assertEquals(ModelFormat.STL, OpenedModelIntent.detectFormat(large))
     }
 
     @Test
@@ -203,14 +330,14 @@ class OpenedModelIntentTest {
             endsolid part
             """.trimIndent()
         )
-        assertEquals("stl", OpenedModelIntent.detectFormat(file))
+        assertEquals(ModelFormat.STL, OpenedModelIntent.detectFormat(file))
     }
 
     @Test
     fun `an OBJ is recognised from its bytes alone`() {
         val file = temporary("obj")
         file.writeText("# exported\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
-        assertEquals("obj", OpenedModelIntent.detectFormat(file))
+        assertEquals(ModelFormat.OBJ, OpenedModelIntent.detectFormat(file))
     }
 
     @Test
@@ -221,7 +348,7 @@ class OpenedModelIntentTest {
                 "property float z\nelement face 1\nproperty list uchar int vertex_indices\n" +
                 "end_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n"
         )
-        assertEquals("ply", OpenedModelIntent.detectFormat(file))
+        assertEquals(ModelFormat.PLY_MESH, OpenedModelIntent.detectFormat(file))
     }
 
     @Test
@@ -344,6 +471,20 @@ class OpenedModelIntentTest {
         assertNull(OpenedModelIntent.detectFormat(json))
 
         assertNull(OpenedModelIntent.detectFormat(temporary("empty")))
+    }
+
+    @Test
+    fun `manifest matches multi-dot scan names without matching a different extension`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val paths = Regex("""android:path(Pattern|Suffix)="([^"]+)"""")
+            .findAll(manifest).groupBy({ it.groupValues[1] }, { it.groupValues[2].replace("\\\\", "\\") })
+        val legacy = paths.getValue("Pattern").map { PatternMatcher(it, PatternMatcher.PATTERN_SIMPLE_GLOB) }
+        for (path in listOf("/room.v2.splat", "/scans.2026/room.v2.SPLAT")) {
+            assertTrue(path, legacy.any { it.match(path) })
+        }
+        assertFalse(legacy.any { it.match("/room.v2.splat.zip") })
+        val suffixes = paths.getValue("Suffix")
+        assertTrue(suffixes.containsAll(listOf(".splat", ".SPLAT")))
     }
 
     @Test

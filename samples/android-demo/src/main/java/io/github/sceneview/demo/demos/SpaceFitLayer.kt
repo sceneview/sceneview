@@ -7,7 +7,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
@@ -17,7 +16,6 @@ import io.github.sceneview.demo.demos.internal.SpaceFit
 import io.github.sceneview.demo.demos.internal.SpaceFitDrawing
 import io.github.sceneview.demo.demos.internal.SpaceFitMeshes
 import io.github.sceneview.demo.theme.LocalStageChrome
-import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
@@ -33,17 +31,13 @@ internal data class SpaceFitColors(val inside: Color, val obstacle: Color, val b
     companion object {
         /** The colours on [stage], the chrome of the ground the model stands on. */
         fun of(stage: StageChrome): SpaceFitColors {
-            // As the part of a floor still to scan: `warning-strong` on a light stage, `warning` on a dark one.
-            val caution = if (stage.ground.luminance() > HALF) ScanGroundColors.TO_SCAN_STRONG else SceneViewTokens.ArOverlay.accentGuidance
             return SpaceFitColors(
                 inside = stage.debug.otherOutline,
-                obstacle = caution,
+                obstacle = ZoneInk.frame(stage),
                 box = stage.accent,
                 boxFill = stage.accent.copy(alpha = FILL_ALPHA),
             )
         }
-
-        private const val HALF = 0.5f
 
         /** The box's faces let the model show through them: it stands inside it. */
         private const val FILL_ALPHA = 0.28f

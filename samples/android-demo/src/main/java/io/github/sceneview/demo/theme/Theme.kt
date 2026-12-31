@@ -17,6 +17,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.sample.ui.LocalStudioSliderColors
+import io.github.sceneview.sample.ui.StudioSliderDefaults
 
 /**
  * SceneView Demo Theme — Material 3 Expressive
@@ -251,7 +253,14 @@ fun SceneViewDemoTheme(
             typography = SceneViewTypography,
             shapes = SceneViewShapes,
             motionScheme = MotionScheme.expressive(),
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                LocalStudioSliderColors provides StudioSliderDefaults.colors(
+                    thumbColor = colorScheme.secondary,
+                    disabledInactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.10f),
+                ),
+                content = content,
+            )
+        }
     }
 }

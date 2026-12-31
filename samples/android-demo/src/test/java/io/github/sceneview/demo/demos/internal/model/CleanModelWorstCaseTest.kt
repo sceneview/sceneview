@@ -4,7 +4,6 @@ import io.github.sceneview.demo.demos.internal.RerunMarchingCubes
 import io.github.sceneview.demo.demos.internal.RerunMesh
 import io.github.sceneview.demo.demos.internal.RerunMeshSimplifier
 import kotlin.math.floor
-import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,7 +136,7 @@ class CleanModelWorstCaseTest {
         face(2, CELLS_Z, 1, 0)
         assertEquals(vertexCount, vertices)
         assertEquals(indices.size, corners)
-        return RerunMesh(positions, normals(positions, indices), colors, indices)
+        return RerunMesh(positions, vertexNormals(positions, indices), colors, indices)
     }
 
     private fun paint(at: IntArray, x: Float, key: Long): Int {
@@ -153,35 +152,6 @@ class CleanModelWorstCaseTest {
             ((base shr 8 and 0xFF) + jitter).coerceIn(0, 255),
             ((base and 0xFF) + jitter).coerceIn(0, 255),
         )
-    }
-
-    private fun normals(positions: FloatArray, indices: IntArray): FloatArray {
-        val normals = FloatArray(positions.size)
-        for (t in 0 until indices.size / 3) {
-            val a = indices[t * 3] * 3
-            val b = indices[t * 3 + 1] * 3
-            val c = indices[t * 3 + 2] * 3
-            val ux = positions[b] - positions[a]
-            val uy = positions[b + 1] - positions[a + 1]
-            val uz = positions[b + 2] - positions[a + 2]
-            val vx = positions[c] - positions[a]
-            val vy = positions[c + 1] - positions[a + 1]
-            val vz = positions[c + 2] - positions[a + 2]
-            val nx = uy * vz - uz * vy
-            val ny = uz * vx - ux * vz
-            val nz = ux * vy - uy * vx
-            for (o in intArrayOf(a, b, c)) {
-                normals[o] += nx
-                normals[o + 1] += ny
-                normals[o + 2] += nz
-            }
-        }
-        for (v in 0 until normals.size / 3) {
-            val o = v * 3
-            val length = sqrt(normals[o] * normals[o] + normals[o + 1] * normals[o + 1] + normals[o + 2] * normals[o + 2])
-            if (length > 0f) for (i in 0 until 3) normals[o + i] /= length
-        }
-        return normals
     }
 
     /** A deterministic value in [-1, 1) for ([key], [axis]): splitmix64. */

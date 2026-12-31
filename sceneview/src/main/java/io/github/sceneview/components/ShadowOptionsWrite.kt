@@ -118,39 +118,8 @@ internal fun initialShadowOptions(
     return current.apply { shadowBulbRadius = DIRECTIONAL_SHADOW_SOFTNESS }
 }
 
-/** A field-by-field copy, so a write never mutates the caller's object. */
-internal fun ShadowOptions.copy(): ShadowOptions {
-    val source = this
-    return ShadowOptions().apply {
-        mapSize = source.mapSize
-        shadowCascades = source.shadowCascades
-        setCascadeSplitPositions(
-            source.cascadeSplitPositions0, source.cascadeSplitPositions1, source.cascadeSplitPositions2
-        )
-        constantBias = source.constantBias
-        normalBias = source.normalBias
-        shadowFar = source.shadowFar
-        shadowNearHint = source.shadowNearHint
-        shadowFarHint = source.shadowFarHint
-        stable = source.stable
-        lispsm = source.lispsm
-        polygonOffsetConstant = source.polygonOffsetConstant
-        polygonOffsetSlope = source.polygonOffsetSlope
-        screenSpaceContactShadows = source.screenSpaceContactShadows
-        stepCount = source.stepCount
-        maxShadowDistance = source.maxShadowDistance
-        vsm = ShadowOptions.Vsm().apply {
-            elvsm = source.vsm.elvsm
-            blurWidth = source.vsm.blurWidth
-        }
-        shadowBulbRadius = source.shadowBulbRadius
-        setTransform(source.getTransform())
-        penumbraScale = source.penumbraScale
-        penumbraRatioScale = source.penumbraRatioScale
-        maxPenumbraRatio = source.maxPenumbraRatio
-        maxSearchRadius = source.maxSearchRadius
-    }
-}
+/** A copy, so a write never mutates the caller's object: merged with itself, no field changes. */
+internal fun ShadowOptions.copy(): ShadowOptions = mergeWithNativeDefaults(requested = this, native = this)
 
 /**
  * The [LightManager.Builder] every `LightNode(type) { … }` block runs on.

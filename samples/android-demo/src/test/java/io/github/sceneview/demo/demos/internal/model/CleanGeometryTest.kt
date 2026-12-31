@@ -111,27 +111,9 @@ class CleanGeometryTest {
     @Test
     fun `small holes close, a doorway stays open`() {
         // A floor patch, 2 m square, with a 6 cm pin-hole and a 60 cm opening.
-        val step = 0.02f
-        val cells = 100
-        val positions = FloatArray((cells + 1) * (cells + 1) * 3)
-        for (j in 0..cells) for (i in 0..cells) {
-            val v = j * (cells + 1) + i
-            positions[v * 3] = i * step
-            positions[v * 3 + 2] = j * step
+        val mesh = floorSheets(1) { _, x, z ->
+            (abs(x - 0.5f) < 0.03f && abs(z - 0.5f) < 0.03f) || (abs(x - 1.4f) < 0.3f && abs(z - 1.4f) < 0.3f)
         }
-        val indices = ArrayList<Int>()
-        for (j in 0 until cells) for (i in 0 until cells) {
-            val x = (i + 0.5f) * step
-            val z = (j + 0.5f) * step
-            if (abs(x - 0.5f) < 0.03f && abs(z - 0.5f) < 0.03f) continue
-            if (abs(x - 1.4f) < 0.3f && abs(z - 1.4f) < 0.3f) continue
-            val a = j * (cells + 1) + i
-            val b = a + 1
-            val c = a + cells + 1
-            val d = c + 1
-            indices += listOf(a, c, b, b, c, d) // facing +Y
-        }
-        val mesh = WorkMesh(positions, IntArray(positions.size / 3) { CleanScenes.GREY }, indices.toIntArray())
         val before = openEdges(mesh)
         val (filled, holes) = MeshCleanup.fillSmallHoles(mesh)
         println("holes: closed $holes, open edges $before -> ${openEdges(filled)}")
@@ -171,22 +153,24 @@ class CleanGeometryTest {
     }
 
     /** A 2 m floor facing up at y = 0 with a square hole of half-side [holeHalfM] at its centre, over a whole one at y = -4 cm. */
-    private fun twoFloorSheets(holeHalfM: Float): WorkMesh {
+    private fun twoFloorSheets(holeHalfM: Float): WorkMesh =
+        floorSheets(2) { sheet, x, z -> sheet == 0 && abs(x - 1f) < holeHalfM && abs(z - 1f) < holeHalfM }
+
+    /** [sheets] floors facing up, 2 m square in 2 cm cells, each 4 cm under the one before, less the cells [open] at their centre. */
+    private fun floorSheets(sheets: Int, open: (sheet: Int, x: Float, z: Float) -> Boolean): WorkMesh {
         val step = 0.02f
         val cells = 100
         val row = cells + 1
-        val positions = FloatArray(row * row * 3 * 2)
-        for (sheet in 0..1) for (j in 0..cells) for (i in 0..cells) {
+        val positions = FloatArray(row * row * 3 * sheets)
+        for (sheet in 0 until sheets) for (j in 0..cells) for (i in 0..cells) {
             val v = sheet * row * row + j * row + i
             positions[v * 3] = i * step
             positions[v * 3 + 1] = -0.04f * sheet
             positions[v * 3 + 2] = j * step
         }
         val indices = ArrayList<Int>()
-        for (sheet in 0..1) for (j in 0 until cells) for (i in 0 until cells) {
-            val x = (i + 0.5f) * step
-            val z = (j + 0.5f) * step
-            if (sheet == 0 && abs(x - 1f) < holeHalfM && abs(z - 1f) < holeHalfM) continue
+        for (sheet in 0 until sheets) for (j in 0 until cells) for (i in 0 until cells) {
+            if (open(sheet, (i + 0.5f) * step, (j + 0.5f) * step)) continue
             val a = sheet * row * row + j * row + i
             val b = a + 1
             val c = a + row

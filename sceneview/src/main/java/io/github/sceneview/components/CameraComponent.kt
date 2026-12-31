@@ -8,6 +8,7 @@ import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.node.Node
 import io.github.sceneview.utils.cullingProjectionTransform
 import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.leftDirection
@@ -222,6 +223,15 @@ interface CameraComponent : Component {
      */
     fun lookAt(eye: Position, center: Position, up: Direction) {
         camera.lookAt(eye, center, up)
+        onCameraTransformChanged()
+    }
+
+    // Only the two pose writers bypass Node. Changing exposure or projection leaves its TRS intact.
+    private fun onCameraTransformChanged() {
+        if (this is Node) {
+            invalidateTransformCache()
+            onWorldTransformChanged()
+        }
         onComponentChanged()
     }
 
@@ -290,13 +300,11 @@ interface CameraComponent : Component {
         get() = camera.modelTransform
         set(value) {
             camera.modelTransform = value
-            onComponentChanged()
+            onCameraTransformChanged()
         }
 
     /**
-     * Retrieves the camera's view matrix. The view matrix is the inverse of the model matrix.
-     *
-     * Transform containing the camera's column-major view matrix.
+     * The view SceneView draws, with the camera's world position and rotation and no scale.
      */
     val viewTransform: Transform get() = camera.viewTransform
 
@@ -397,6 +405,11 @@ interface CameraComponent : Component {
      * Sets this camera's exposure directly. Calling this method will set the aperture to 1.0, the
      * shutter speed to 1.2 and the sensitivity will be computed to match the requested exposure
      * (for a desired exposure of 1.0, the sensitivity will be set to 100 ISO).
+     *
+     * The sensitivity is 100 / [exposure], held between 10 and 204,800 ISO: a larger value is *less*
+     * bright, and none comes near the default exposure of SceneView's cameras, at least 1,700 times
+     * darker. To brighten or darken a scene by some stops, call the overload with an aperture, a
+     * shutter speed and a sensitivity: twice the sensitivity is one stop brighter.
      *
      * This method is useful when trying to match the lighting of other engines or tools.
      * Many engines/tools use unit-less light intensities, which can be matched by setting the

@@ -5,11 +5,9 @@ import io.github.sceneview.demo.demos.internal.room.RoomGap
 import io.github.sceneview.demo.demos.internal.room.RoomLevels
 import io.github.sceneview.demo.demos.internal.room.RoomPlane
 import io.github.sceneview.demo.demos.internal.room.RoomPlaneKind
-import io.github.sceneview.demo.demos.internal.room.RoomReader
 import io.github.sceneview.demo.demos.internal.room.RoomScan
 import io.github.sceneview.demo.demos.internal.room.RoomStructure
 import io.github.sceneview.demo.demos.internal.room.WallLines
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -58,9 +56,7 @@ class SurveyWall(
     val seen: Boolean,
     val unseen: List<ClosedFloatingPointRange<Float>>,
     val sized: Boolean = true,
-) {
-    val horizontal: Boolean get() = abs(by - ay) < abs(bx - ax)
-}
+)
 
 /** What a scan lacks for a full survey, each a thing its owner can go and scan. */
 enum class SurveyGap {
@@ -76,7 +72,7 @@ enum class SurveyGap {
     /** A wall was not seen: it is deduced from its neighbours and the figures that hang on it are estimates. */
     MissingWall,
 
-    /** A wall stands square to no other. No longer reported: the plan draws oblique walls as they are. */
+    /** A wall stands square to no other. Never reported: the plan draws oblique walls as they are. */
     ObliqueWall,
 
     /** Too little ceiling seen for a height. */
@@ -117,10 +113,19 @@ class RoomSurvey(
         get() = walls.any { it.sized && it.length.estimate } || area?.estimate == true || length?.estimate == true ||
             width?.estimate == true || perimeter?.estimate == true || ceilingHeight?.estimate == true
 
-    /** `true` when any figure is measured, and so carries a ±: the exports then say what the ± is. */
+    /** Only the floor area can carry a ± in the DXF. Wall dimensions omit the scatter. */
     val hasSpread: Boolean
-        get() = (walls.filter { it.sized }.map { it.length } + listOfNotNull(area, length, width, perimeter, ceilingHeight))
-            .any { !it.estimate }
+        get() = area != null && !area.estimate && area.plusMinus > 0f
+
+    /** Tests a point in plan coordinates by counting wall crossings to its right. */
+    internal fun contains(x: Float, y: Float): Boolean {
+        var crossings = 0
+        for (wall in walls) {
+            if ((wall.ay > y) == (wall.by > y)) continue
+            if (wall.ax + (y - wall.ay) * (wall.bx - wall.ax) / (wall.by - wall.ay) > x) crossings++
+        }
+        return crossings % 2 == 1
+    }
 
     companion object {
         fun empty(gap: SurveyGap) = RoomSurvey(
@@ -136,9 +141,6 @@ class RoomSurvey(
  * Kotlin; a few hundred thousand surfels take well under a second.
  */
 object RoomSurveyor {
-    /** The grid the cloud is read on. */
-    const val CELL_M = RoomReader.CELL_M
-
     /** A wall seen on less than this share of its length is drawn dashed and its length is an estimate. */
     const val MIN_SEEN_SHARE = RoomStructure.MIN_SEEN_SHARE
 
@@ -148,26 +150,11 @@ object RoomSurveyor {
     /** A wall is a line seen on at least this much of its length. */
     const val MIN_WALL_SEEN_M = WallLines.MIN_WALL_SEEN_M
 
-    /** Layers of one wall are one wall within this: a scan that drifted draws a wall twice. */
-    const val WALL_MERGE_M = WallLines.WALL_MERGE_M
-
-    /** A ceiling is a height only once this much of it was seen. */
-    const val MIN_CEILING_AREA_M2 = RoomLevels.MIN_CEILING_AREA_M2
-
     /** The lowest a ceiling is looked for above the floor. */
     const val MIN_CEILING_M = RoomLevels.MIN_CEILING_M
 
-    /** The lowest horizontal layer holding this share of the densest one's surfels is the floor. */
-    const val FLOOR_RIVAL_SHARE = RoomLevels.FLOOR_RIVAL_SHARE
-
     /** A vertical face is furniture when the same wall is seen this much higher behind it. */
     const val FURNITURE_UNDER_M = WallLines.FURNITURE_UNDER_M
-
-    /** Ceiling seen this far from the height that is given, over [MIN_CEILING_AREA_M2], is a second level. */
-    const val CEILING_LEVEL_M = RoomLevels.CEILING_LEVEL_M
-
-    /** No figure is given tighter than this, however thin the layer read. */
-    const val MIN_SPREAD_M = RoomLevels.MIN_SPREAD_M
 
     private const val SAME_ROW_M = 0.01f
     private const val LETTERS = 26
@@ -192,7 +179,6 @@ object RoomSurveyor {
      * [structure] laid on the page: the room's longer side along x, y down the page, the outline
      * walked clockwise from its top-left corner. The figures are the structure's.
      */
-    @Suppress("LongMethod")
     fun of(structure: RoomStructure): RoomSurvey {
         val gaps = structure.gaps.map { gapOf(it) }
         val n = structure.walls.size

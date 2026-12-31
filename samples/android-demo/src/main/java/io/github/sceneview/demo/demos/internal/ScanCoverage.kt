@@ -9,8 +9,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * What a scan has covered, on the floor: the points binned into [cellMetres] squares of the XZ
- * plane (#4631). A cell with [minPoints] or more is **covered** — there is surface there; a
+ * What a scan has covered, on the floor: the points binned into [CELL_METRES] squares of the XZ
+ * plane. A cell with [MIN_POINTS] or more is **covered** — there is surface there; a
  * covered cell with an empty neighbour is the **frontier** — the edge of what the scan has,
  * where to walk next. This is the "what is scanned and what is not" of the live mini-map and
  * the `Floor NN % covered` figure. What is not covered yet is the rest of [floorExtent]: the room's
@@ -20,10 +20,9 @@ import kotlin.math.sqrt
  * the last [update] are binned, so a frame costs its new points, not the whole cloud. A shorter
  * array (a replay scrubbed back) starts the grid again.
  */
-internal class CoverageGrid(
-    val cellMetres: Float = CELL_METRES,
-    private val minPoints: Int = MIN_POINTS,
-) {
+internal class CoverageGrid {
+    val cellMetres = CELL_METRES
+
     class KeyScratch {
         private var keys = LongArray(0)
         val storageBytes: Long get() = keys.size * 8L
@@ -53,16 +52,7 @@ internal class CoverageGrid(
         private set
 
     /** The floor covered, in m² ([ScanFloorArea.squareMetres] of [covered]). */
-    val squareMetres: Float get() = ScanFloorArea.squareMetres(covered, cellMetres)
-
-    var minCx = 0
-        private set
-    var maxCx = -1
-        private set
-    var minCz = 0
-        private set
-    var maxCz = -1
-        private set
+    val squareMetres: Float get() = ScanFloorArea.squareMetres(covered)
 
     /**
      * Bins the first [count] points of [mapPoints] (xyz triples) not seen yet — all of them by
@@ -74,14 +64,11 @@ internal class CoverageGrid(
         if (total < consumed) reset()
         var grew = false
         for (i in consumed until total) {
-            val cx = cellOf(mapPoints[i * 3])
-            val cz = cellOf(mapPoints[i * 3 + 2])
-            val key = key(cx, cz)
+            val key = key(cellOf(mapPoints[i * 3]), cellOf(mapPoints[i * 3 + 2]))
             val count = (counts[key] ?: 0) + 1
             counts[key] = count
-            if (count == minPoints) {
+            if (count == MIN_POINTS) {
                 coveredCells += key
-                include(cx, cz)
                 grew = true
             }
         }
@@ -91,20 +78,13 @@ internal class CoverageGrid(
     }
 
     /**
-     * Covers the cells [keys] ([key]-packed) names, a live depth snapshot's covered cells found
-     * off the main thread ([coveredKeys]): the live dense cloud is a whole new snapshot each time,
-     * not a prefix of the last, so [update]'s prefix would bin the wrong points (#4540 live walls —
-     * the live figure froze at the feature map's 12,000-point cap while the dense cloud still
-     * grew). A cell once covered stays covered. Returns `true` when a cell became covered.
+     * Covers the cells [keys] ([key]-packed): those a live depth snapshot covers, found off the
+     * main thread ([coveredKeys]). Each snapshot's cloud is a whole new one, not a prefix of the
+     * last, so [update] cannot bin it. A cell once covered stays covered. Returns `true` when a
+     * cell became covered.
      */
     fun addCells(keys: LongArray): Boolean {
-        var grew = false
-        for (key in keys) {
-            if (coveredCells.add(key)) {
-                include(cxOf(key), czOf(key))
-                grew = true
-            }
-        }
+        val grew = coveredCells.addAll(keys.asList())
         if (grew) version++
         return grew
     }
@@ -117,13 +97,7 @@ internal class CoverageGrid(
     fun updateRecorded(trace: ArDebugTrace, count: Int): Boolean {
         if (count < cellsConsumed) reset()
         var grew = false
-        for (i in cellsConsumed until count) {
-            val key = trace.floorCell(i)
-            if (coveredCells.add(key)) {
-                include(cxOf(key), czOf(key))
-                grew = true
-            }
-        }
+        for (i in cellsConsumed until count) if (coveredCells.add(trace.floorCell(i))) grew = true
         cellsConsumed = maxOf(cellsConsumed, count)
         if (grew) version++
         return grew
@@ -153,10 +127,6 @@ internal class CoverageGrid(
         consumed = 0
         cellsConsumed = 0
         resets++
-        minCx = 0
-        maxCx = -1
-        minCz = 0
-        maxCz = -1
         version++
     }
 
@@ -172,20 +142,7 @@ internal class CoverageGrid(
         for (key in keys()) block(cxOf(key), czOf(key))
     }
 
-    @PublishedApi
     internal fun keys(): Iterable<Long> = coveredCells
-
-    /**
-     * The covered share of the scan's own footprint, `0..1`: covered cells over the cells of the
-     * box around them. A room swept wall to wall reads near 1; a single wall reads low, which is
-     * right — most of the floor between the walls is not there yet.
-     */
-    val coveredShare: Float
-        get() {
-            if (coveredCells.isEmpty()) return 0f
-            val box = (maxCx - minCx + 1).toLong() * (maxCz - minCz + 1).toLong()
-            return (coveredCells.size.toFloat() / box).coerceIn(0f, 1f)
-        }
 
     /**
      * The room's floor as far as the scan can tell, (x, z) counter-clockwise: the convex hull of
@@ -237,20 +194,6 @@ internal class CoverageGrid(
     /** The cell index of a world coordinate. */
     fun cellOf(metres: Float): Int = kotlin.math.floor(metres / cellMetres).toInt()
 
-    private fun include(cx: Int, cz: Int) {
-        if (maxCx < minCx) {
-            minCx = cx
-            maxCx = cx
-            minCz = cz
-            maxCz = cz
-            return
-        }
-        if (cx < minCx) minCx = cx
-        if (cx > maxCx) maxCx = cx
-        if (cz < minCz) minCz = cz
-        if (cz > maxCz) maxCz = cz
-    }
-
     companion object {
         /** A quarter of a metre: a chair's seat is a cell, a room is a few hundred. */
         const val CELL_METRES = 0.25f
@@ -266,14 +209,13 @@ internal class CoverageGrid(
         fun coveredKeys(
             points: FloatArray,
             count: Int = points.size / 3,
-            cellMetres: Float = CELL_METRES,
             minPoints: Int = MIN_POINTS,
             scratch: KeyScratch? = null,
         ): LongArray {
             val total = count.coerceIn(0, points.size / 3)
             val keys = scratch?.forPoints(total) ?: LongArray(total)
             for (i in 0 until total) {
-                keys[i] = key(floor(points[i * 3] / cellMetres).toInt(), floor(points[i * 3 + 2] / cellMetres).toInt())
+                keys[i] = key(floor(points[i * 3] / CELL_METRES).toInt(), floor(points[i * 3 + 2] / CELL_METRES).toInt())
             }
             keys.sort(0, total)
             var n = 0
@@ -287,13 +229,10 @@ internal class CoverageGrid(
             return keys.copyOf(n)
         }
 
-        @PublishedApi
         internal fun key(cx: Int, cz: Int): Long = (cx.toLong() shl 32) or (cz.toLong() and 0xffffffffL)
 
-        @PublishedApi
         internal fun cxOf(key: Long): Int = (key shr 32).toInt()
 
-        @PublishedApi
         internal fun czOf(key: Long): Int = key.toInt()
 
         private const val HALF = 0.5f
@@ -318,8 +257,8 @@ internal class CoverageGrid(
  * with the scan fell as the scan went on.
  */
 object ScanFloorArea {
-    fun squareMetres(cells: Int, cellMetres: Float = CoverageGrid.CELL_METRES): Float =
-        (cells * cellMetres * cellMetres * TENTHS).roundToInt() / TENTHS
+    fun squareMetres(cells: Int): Float =
+        (cells * CoverageGrid.CELL_METRES * CoverageGrid.CELL_METRES * TENTHS).roundToInt() / TENTHS
 
     /** A saved scan's floor covered at its end: what its replay reaches, what its result says. */
     fun ofSaved(trace: ArDebugTrace, dense: FloatArray?, denseCount: Int): Float {
@@ -333,8 +272,8 @@ object ScanFloorArea {
 }
 
 /**
- * One coach line at a time while scanning, RoomPlan's way (#4631): short, imperative, and silent
- * by default. Two things it says, from the phone's own movement and whether the grid still grows:
+ * One coach line at a time while scanning, RoomPlan's way: short, imperative, and silent by
+ * default. Three things it says, from the phone's own movement and whether the grid still grows:
  *
  * - [Line.Slower] — the phone moves faster than [MAX_SPEED_M_PER_S] or turns faster than
  *   [MAX_TURN_DEGREES_PER_S]: depth and photos smear, and turning is what smears them most. It
@@ -342,15 +281,11 @@ object ScanFloorArea {
  * - [Line.NothingNew] — moving or turning, yet no cell became covered for [STALL_SECONDS]: the
  *   surfaces are too close, too far, too plain, or it is pointed at nothing.
  * - [Line.Still] — standing still, not turning, and nothing new for [STILL_SECONDS]: the scan waits for the
- *   phone to move (#4540 — "0 points" sat frozen for a minute with nothing said).
+ *   phone to move.
  *
- * A line holds [holdSeconds] once shown so it can be read, and goes when its cause has gone.
+ * A line holds [HOLD_SECONDS] once shown so it can be read, and goes when its cause has gone.
  */
-class ScanCoach(
-    private val holdSeconds: Float = HOLD_SECONDS,
-    private val maxSpeed: Float = MAX_SPEED_M_PER_S,
-    private val maxTurn: Float = MAX_TURN_DEGREES_PER_S,
-) {
+class ScanCoach {
 
     enum class Line { Slower, NothingNew, Still }
 
@@ -417,13 +352,13 @@ class ScanCoach(
         // banner and buzz every time the line's hold runs out.
         val cap = if (line == Line.Slower) EXIT_SHARE else 1f
         val wanted = when {
-            speed > maxSpeed * cap || turnRate > maxTurn * cap -> Line.Slower
+            speed > MAX_SPEED_M_PER_S * cap || turnRate > MAX_TURN_DEGREES_PER_S * cap -> Line.Slower
             (speed > MOVING_M_PER_S || turnRate > TURNING_DEGREES_PER_S) && time - grewAt > STALL_SECONDS ->
                 Line.NothingNew
             time - grewAt > STILL_SECONDS -> Line.Still
             else -> null
         }
-        val held = line != null && !shownAt.isNaN() && time - shownAt < holdSeconds
+        val held = line != null && !shownAt.isNaN() && time - shownAt < HOLD_SECONDS
         if (wanted != line && !held) {
             line = wanted
             shownAt = if (wanted == null) Float.NaN else time
@@ -470,12 +405,7 @@ class ScanCoach(
         /** `duration-long` of DESIGN.md three times over: a line is read, not glimpsed. */
         const val HOLD_SECONDS = 2.1f
 
-        /**
-         * The capture's warning threshold, not the photo-selection limit. The old 0.6 m/s
-         * warned through a normal slow walk. 1.5 m/s leaves headroom above a ~1 m/s scan walk;
-         * the existing 0.5 s smoothing rejects hand tremor and the 80% exit threshold prevents
-         * flicker. Sharp-photo selection keeps its own stricter policy unchanged.
-         */
+        /** The capture's warning threshold, above a ~1 m/s scan walk; photo selection has its own, stricter limit. */
         const val MAX_SPEED_M_PER_S = 1.5f
 
         /**

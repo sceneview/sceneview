@@ -3,6 +3,7 @@ package io.github.sceneview.demo.common.placement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,20 +23,11 @@ import org.robolectric.annotation.GraphicsMode
 import org.junit.runner.RunWith
 
 /**
- * The pinch read-out's tap-to-reset affordance
- * ([#3830](https://github.com/sceneview/sceneview/issues/3830)).
- *
- * Before this, the read-out was pure display: it vanished the instant the fingers lifted
- * (`onScaleEnd` nulled `scalePercent` unconditionally), so a model pinched to 303 % had
- * *nothing* on screen to bring it back to 100 % short of pinching back through the ±6 %
- * detent by hand. `TapToPlaceStatusOverlays` now owns a short post-pinch lifetime for the
- * read-out instead — long enough to tap it, per [PLACEMENT_SCALE_RESET_WINDOW_MS] — and the
- * read-out itself is clickable, wired to `AutoPlacementState.scaleTo(1f)` via `onResetScale`.
- *
- * `AutoPlacementState.scaleTo`'s actual effect on a Filament node needs a real ARCore
- * session and is out of reach on the JVM — see the PR's `needs-device` note. What is pinned
- * here is everything above that: the read-out's own lifetime, and that a tap invokes the
- * callback exactly when there is something to reset.
+ * The pinch read-out outlives the pinch ([#3830](https://github.com/sceneview/sceneview/issues/3830)):
+ * long enough to tap it back to 100 % ([PLACEMENT_SCALE_RESET_WINDOW_MS]), or a brief confirmation
+ * when the model is already there ([PLACEMENT_SCALE_CONFIRM_MS]). A tap calls `onResetScale` only
+ * when there is something to reset. What `AutoPlacementState.scaleTo` then does to the node needs an
+ * ARCore session.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -74,10 +66,23 @@ class PlacementScaleResetTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rGB-w411dp-h891dp-xhdpi")
+    fun `the reset action names the preview size unless the model was measured`() {
+        state.scalePercent = 150
+        state.isRealWorldSize = false
+        state.sizeIsMeasured = false
+        settle(500)
+        fun label() = composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT)
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals("Reset to preview size", label())
+        state.sizeIsMeasured = true
+        assertEquals("Reset to real-world size", label())
+    }
+
+    @Test
     fun `tapping the read-out while off real-world size invokes the reset callback`() {
         state.scalePercent = 303
         state.isRealWorldSize = false
-        state.scaleLabel = ScaleLabelMode.PREVIEW
         settle(500)
 
         composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT)
@@ -126,19 +131,8 @@ class PlacementScaleResetTest {
     fun `a live pinch never gets timed out from under the user's fingers`() {
         state.scalePercent = 303
         state.isRealWorldSize = false
-        state.activeGesture = PlacementGesture.SCALING
+        state.phase = PlacementPhase.ADJUSTING
         // Comfortably past both windows — the gesture is still live, so nothing hides it.
-        settle(PLACEMENT_SCALE_RESET_WINDOW_MS + 1_000)
-
-        composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT).assertIsDisplayed()
-    }
-
-    @Test
-    fun `the read-out stays visible while the SDK reports an adjustment`() {
-        state.scalePercent = 100
-        state.isRealWorldSize = true
-        // TapToPlaceArSession mirrors the SDK's ADJUSTING phase as MOVING even for a pinch.
-        state.activeGesture = PlacementGesture.MOVING
         settle(PLACEMENT_SCALE_RESET_WINDOW_MS + 1_000)
 
         composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT).assertIsDisplayed()

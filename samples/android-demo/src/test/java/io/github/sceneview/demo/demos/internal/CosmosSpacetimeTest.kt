@@ -361,7 +361,7 @@ class CosmosSpacetimeTest {
                 k++
             }
             val soft = CosmosSpacetime.HORIZON_SOFTNESS
-            return 1f - CosmosSpacetime.smoothstep(te - soft, te + soft, steepest)
+            return 1f - smoothstep(te - soft, te + soft, steepest)
         }
         var worst = 0f
         for (j in 0 until CosmosSpacetime.HORIZON_MAP_SIZE step 3) {

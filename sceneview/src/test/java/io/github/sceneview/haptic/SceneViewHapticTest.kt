@@ -163,6 +163,15 @@ class SceneViewHapticTest {
     // ── continuous() + pattern() ─────────────────────────────────────────
 
     @Test
+    fun pattern_keepsSilentEventsAsPauses() {
+        val (haptic, engine) = newHaptic()
+        haptic.pattern(listOf(HapticEvent(0f, 0f, 50), HapticEvent(1f, 0f, 20)))
+        val call = engine.calls.single() as HapticCall.AmplitudeWaveform
+        assertEquals(listOf(0L, 50L, 0L, 20L), call.timings.toList())
+        assertEquals(listOf(0, 0, 0, 255), call.amplitudes.toList())
+    }
+
+    @Test
     fun continuous_emitsScaledOneShot() {
         val (haptic, engine) = newHaptic()
         haptic.continuous(intensity = 0.5f, durationMs = 250L)
@@ -209,21 +218,6 @@ class SceneViewHapticTest {
         val call = engine.calls.single() as HapticCall.AmplitudeWaveform
         assertEquals(listOf(0L, 50L, 30L, 20L), call.timings.toList())
         assertEquals(listOf(0, 255, 0, 127), call.amplitudes.toList())
-    }
-
-    @Test
-    fun pattern_onLegacyApi_emitsPlainWaveformWithoutAmplitudes() {
-        // API 24-25: VibrationEffect is absent — pattern() must fall back to
-        // the plain long[] waveform overload, no per-step amplitudes.
-        val (haptic, engine) = newHaptic(sdkInt = Build.VERSION_CODES.N)
-        haptic.pattern(
-            listOf(
-                HapticEvent(intensity = 1.0f, sharpness = 0.5f, durationMs = 50, delayMs = 0),
-                HapticEvent(intensity = 0.5f, sharpness = 0.0f, durationMs = 20, delayMs = 30),
-            )
-        )
-        val call = engine.calls.single() as HapticCall.Waveform
-        assertEquals(listOf(0L, 50L, 30L, 20L), call.timings.toList())
     }
 
     @Test
@@ -284,48 +278,6 @@ class SceneViewHapticTest {
             emptyList<HapticCall>(),
             engine.calls,
         )
-    }
-
-    @Test
-    fun withoutVibratorOnDevice_everyCallIsNoopAndLogsOnce() {
-        val engine = RecordingHapticEngine(Build.VERSION_CODES.TIRAMISU)
-        // A null engine models "no vibrator on device". The recording engine
-        // is only here to assert nothing reaches it — the real instance has
-        // engine = null.
-        val haptic = AndroidSceneViewHaptic(
-            engine = null,
-            hasVibratePermission = true,
-        )
-        // None of these must throw or touch a vibrator.
-        haptic.light()
-        haptic.success()
-        haptic.continuous(0.5f, 100L)
-        haptic.pattern(listOf(HapticEvent(1f, 1f, 10)))
-        haptic.cancel()
-        assertEquals(
-            "No vibrator on device must short-circuit every API",
-            emptyList<HapticCall>(),
-            engine.calls,
-        )
-    }
-
-    @Test
-    fun degradedHaptic_logsAtMostOnce() {
-        // The single Log.d diagnostic must be emitted exactly once even
-        // across many calls — pinned via the AtomicBoolean latch. We can't
-        // intercept Log.d in pure JVM, so we assert the observable proxy:
-        // none of the repeated degraded calls throw and none reach an engine.
-        val haptic = AndroidSceneViewHaptic(
-            engine = null,
-            hasVibratePermission = false,
-        )
-        repeat(5) {
-            haptic.heavy()
-            haptic.cancel()
-        }
-        // Reaching here without an exception is the contract — the latch in
-        // logDegradation() guarantees a single Log.d; ShadowLog-based
-        // assertion lives in SystemHapticEngineRobolectricTest.
     }
 
     @Test

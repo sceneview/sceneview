@@ -15,9 +15,4 @@
     <color name="md_theme_onSurface">#F3F4F6</color>
     <color name="md_theme_error">#FFB4AB</color>
     <color name="md_theme_onError">#690005</color>
-
-    <!-- Status colors — dark variants -->
-    <color name="status_stable">#56D364</color>
-    <color name="status_beta">#58A6FF</color>
-    <color name="status_alpha">#BC8CFF</color>
 </resources>

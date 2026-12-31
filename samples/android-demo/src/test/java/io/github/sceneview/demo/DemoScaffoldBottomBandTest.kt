@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -21,11 +22,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -134,6 +145,26 @@ class DemoScaffoldBottomBandTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun transientStatusKeepsTheFullSceneWidthOnADocklessScreen() {
+        val status = mutableStateOf<String?>(null)
+        var end = 0.dp
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(title = "Status", onBack = {}, actionsMenu = true, peekHeader = status.value) {
+                    end = demoChromeEndInset()
+                }
+            }
+        }
+        composeRule.runOnIdle {
+            assertEquals(0.dp, end)
+            status.value = "Recording"
+        }
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.STATUS_PILL).assertIsDisplayed()
+        assertEquals(0.dp, end)
+    }
+
+    @Test
     fun bareDemo_stillGetsTheDock_andTheOverlayClearsIt() {
         // Before #3328 a demo with no `controls`, no `dock` and no accent composed
         // no dock at all, and the overlay ran to the bottom of the scene. The
@@ -192,6 +223,63 @@ class DemoScaffoldBottomBandTest {
         composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB)
             .assertIsDisplayed()
             .assertContentDescriptionEquals("Demo settings")
+    }
+
+    @Test
+    fun dock_showsTheArLabelOnlyOnHome_andNamesBothButtonsForTalkBack() {
+        val home = mutableStateOf(true)
+        val ar = DockItem(Icons.Filled.ViewInAr, "View in AR", {})
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Viewer",
+                    onBack = {},
+                    dockAccent = if (home.value) ar.copy(inlineLabel = true) else ar,
+                ) {}
+            }
+        }
+        val button = composeRule.onNodeWithTag(DemoScaffoldTestTags.DOCK_ACCENT)
+        val label = composeRule.onNodeWithText(ar.label, useUnmergedTree = true)
+        label.assertIsDisplayed()
+        button.assertContentDescriptionEquals(ar.label).assertHasClickAction()
+            .assertWidthIsAtLeast(SceneViewTokens.Layout.touchTarget)
+            .assertHeightIsAtLeast(SceneViewTokens.Layout.touchTarget)
+
+        composeRule.runOnIdle { home.value = false }
+        label.assertDoesNotExist()
+        val compact = button.assertContentDescriptionEquals(ar.label).assertHasClickAction()
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(compact.right - compact.left <= SceneViewTokens.Layout.touchTarget)
+    }
+
+    @Test
+    fun dock_tellsAScreenReader_whichItemsAreOn() {
+        // The filled pill alone says it to the eye; a switch also has to say that it is off.
+        val tilt = mutableStateOf(true)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Viewer",
+                    onBack = {},
+                    dock = listOf(
+                        DockItem(
+                            icon = Icons.Outlined.WbSunny,
+                            label = "Tilt",
+                            onClick = { tilt.value = !tilt.value },
+                            selected = tilt.value,
+                            toggle = true,
+                        ),
+                        DockItem(Icons.Outlined.WbSunny, "Terrain", {}, selected = true),
+                        DockItem(Icons.Outlined.WbSunny, "Reset", {}),
+                    ),
+                ) {}
+            }
+        }
+        composeRule.onNodeWithContentDescription("Tilt").assertIsOn().performClick()
+        composeRule.onNodeWithContentDescription("Tilt").assertIsOff()
+        composeRule.onNodeWithContentDescription("Terrain").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Reset")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     @Test
@@ -514,10 +602,12 @@ class DemoScaffoldBottomBandTest {
 
     @Test
     fun snackbar_partiallyExpandedSheetWithTallControls_releasesTheStackRestingLine() {
+        // Controls tall enough for an Expanded detent above the 36% peek (> 321 dp) while fitting
+        // under the 56% portrait cap (<= 499 dp) so reaching Reset keeps the sheet at peek.
         showResetSnackbar(
             bottomOverlay = { Box(Modifier.fillMaxWidth().height(360.dp).testTag(OVERLAY_PROBE)) },
             closeSheet = false,
-            controls = { Box(Modifier.fillMaxWidth().height(420.dp)) },
+            controls = { Box(Modifier.fillMaxWidth().height(90.dp)) },
         )
         assertEquals(
             SheetValue.PartiallyExpanded,
@@ -529,6 +619,20 @@ class DemoScaffoldBottomBandTest {
         assertTrue("the peek sheet should be below the tall stack", sheet.top > stack.top)
         assertTrue("settled peek must release the stack resting line", snackbar.bottom > stack.top)
         assertEquals(SceneViewTokens.Space.md.value, (sheet.top - snackbar.bottom).value, HALF_A_DP)
+    }
+
+    @Test
+    fun snackbar_cappedTallSheetScrolledToReset_staysAboveSheetAndBelowTopChrome() {
+        showResetSnackbar(
+            bottomOverlay = { Box(Modifier.fillMaxWidth().height(360.dp).testTag(OVERLAY_PROBE)) },
+            closeSheet = false,
+            controls = { Box(Modifier.fillMaxWidth().height(420.dp)) },
+        )
+        val sheet = composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_SHEET).getUnclippedBoundsInRoot()
+        val snackbar = composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).getUnclippedBoundsInRoot()
+        assertTrue("capped tall sheet $sheet must keep upper viewport clear", sheet.top >= 300.dp)
+        assertEquals(SceneViewTokens.Space.md.value, (sheet.top - snackbar.bottom).value, HALF_A_DP)
+        assertTrue("snackbar $snackbar must stay inside the viewport below top chrome", snackbar.top >= 48.dp)
     }
 
     @Test
@@ -616,7 +720,7 @@ class DemoScaffoldBottomBandTest {
         val chrome = composeRule.onNodeWithTag(
             if (modeSwitch == null) DemoScaffoldTestTags.DOCK else DEMO_MODE_PILL_TAG,
         ).getUnclippedBoundsInRoot()
-        assertTrue("expected corner card $card beside chrome $chrome", card.left >= chrome.right)
+        assertTrue("expected corner card $card beside chrome $chrome", card.right <= chrome.left)
         // Check the actual collision before asserting the chosen deferral policy. Separating
         // the card from the mode pill says nothing about the wider snackbar (#4534 review).
         if (composeRule.onAllNodesWithTag(DemoScaffoldTestTags.SNACKBAR).fetchSemanticsNodes().isNotEmpty()) {

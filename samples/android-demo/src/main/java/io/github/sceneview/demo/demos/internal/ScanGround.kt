@@ -5,10 +5,9 @@ import kotlin.math.floor
 import kotlin.math.max
 
 /**
- * The ground a scan's result stands on (#4719), read off the model's own vertices: the floor's
- * height, the footprint of what was scanned on it, and which of that footprint's cells the scan
- * saw the floor in — the "map to complete" the owner liked in the dollhouse, where a slab under
- * the cloud shows at a glance what is missing.
+ * The ground a scan's result stands on, read off the model's own vertices: the floor's height,
+ * the footprint of what was scanned on it, and which of that footprint's cells the scan saw the
+ * floor in — a slab under the model that shows at a glance what is missing.
  *
  * - **Floor**: the height most upward-facing vertices sit at, in the lower part of the model —
  *   the floor of a room, the lawn of a garden, the table under an object. A model with no
@@ -21,7 +20,7 @@ import kotlin.math.max
  *
  * Pure Kotlin, off the main thread; [ScanGroundMeshes] turns it into geometry.
  */
-class ScanGround private constructor(
+class ScanGround(
     /** The floor's height, metres. */
     val floorY: Float,
     /** The side of a cell, metres. */
@@ -34,35 +33,18 @@ class ScanGround private constructor(
     /** One byte per cell, row-major (z then x): [OUTSIDE], [SEEN], [MISSING] or [WEAK]. */
     private val cells: ByteArray,
 ) {
+    init {
+        require(cells.size == columns * rows) { "cells: ${cells.size} for $columns x $rows" }
+    }
+
     fun at(column: Int, row: Int): Byte =
         if (column !in 0 until columns || row !in 0 until rows) OUTSIDE else cells[row * columns + column]
 
     /** Footprint cells the scan has the ground in, the [WEAK] ones among them. */
     val seen: Int = cells.count { it == SEEN || it == WEAK }
 
-    /** Seen cells too thin to keep, on the live map: worth scanning again. */
-    val weak: Int = cells.count { it == WEAK }
-
     /** Footprint cells it does not: the holes to fill. */
     val missing: Int = cells.count { it == MISSING }
-
-    /** Share of the footprint seen, `0..1`; `0` for an empty footprint. */
-    val seenShare: Float get() = if (seen + missing == 0) 0f else seen.toFloat() / (seen + missing)
-
-    /** The footprint's centre on the floor, metres: where a tour aims. */
-    fun centre(): FloatArray {
-        var sx = 0.0
-        var sz = 0.0
-        var n = 0
-        for (r in 0 until rows) for (c in 0 until columns) {
-            if (cells[r * columns + c] == OUTSIDE) continue
-            sx += originX + (c + HALF) * cellM
-            sz += originZ + (r + HALF) * cellM
-            n++
-        }
-        if (n == 0) return floatArrayOf(originX + columns * cellM / 2f, floorY, originZ + rows * cellM / 2f)
-        return floatArrayOf((sx / n).toFloat(), floorY, (sz / n).toFloat())
-    }
 
     companion object {
         const val OUTSIDE: Byte = 0
@@ -102,29 +84,10 @@ class ScanGround private constructor(
         private const val HALF = 0.5f
 
         /**
-         * A ground laid out by its caller, [cells] row-major (z then x), one of [OUTSIDE], [SEEN] or
-         * [MISSING] each: the live 3D map's floor, from the coverage grid.
-         */
-        @Suppress("LongParameterList")
-        fun ofCells(
-            floorY: Float,
-            cellM: Float,
-            originX: Float,
-            originZ: Float,
-            columns: Int,
-            rows: Int,
-            cells: ByteArray,
-        ): ScanGround {
-            require(cells.size == columns * rows) { "cells: ${cells.size} for $columns x $rows" }
-            return ScanGround(floorY, cellM, originX, originZ, columns, rows, cells)
-        }
-
-        /**
          * The ground under the [count] vertices of [positions] (xyz triples), their [normals]
          * (unit, xyz triples; `null` when there are none — no floor is found then, the model
          * stands on its lowest point). `null` when there is nothing to stand.
          */
-        @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
         fun of(positions: FloatArray, normals: FloatArray?, count: Int = positions.size / 3): ScanGround? {
             val n = count.coerceIn(0, positions.size / 3)
             if (n == 0) return null
@@ -240,7 +203,7 @@ class ScanGround private constructor(
         }
 
         /** [cells] with every hole filled: what the outside cannot reach is inside. */
-        private fun filled(cells: BooleanArray, columns: Int, rows: Int): BooleanArray {
+        internal fun filled(cells: BooleanArray, columns: Int, rows: Int): BooleanArray {
             val outside = BooleanArray(cells.size)
             val stack = IntArray(cells.size)
             var top = 0

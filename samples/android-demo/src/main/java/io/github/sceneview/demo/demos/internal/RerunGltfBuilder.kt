@@ -49,33 +49,24 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         while (bin.size() % 4 != 0) bin.write(0)
     }
 
+    /** The accessor over [bytes], a buffer view of its own for [target]; [extra] is what only some accessors carry. */
+    private fun addAccessor(bytes: ByteArray, target: Int, componentType: Int, count: Int, type: String, vararg extra: Pair<String, Any?>): Int {
+        val view = addBufferView(bytes, mapOf("target" to target))
+        accessors += jsonOf("bufferView" to view, "componentType" to componentType, "count" to count, "type" to type, *extra)
+        return accessors.lastIndex
+    }
+
     /** A tightly packed float accessor; [bounds] adds the `min`/`max` glTF requires on `POSITION`. */
     fun addFloats(vectors: List<FloatArray>, type: String, bounds: Boolean): Int {
-        val width = vectors.firstOrNull()?.size ?: 0
+        val width = vectors[0].size
         val bytes = ByteBuffer.allocate(vectors.size * width * 4).order(ByteOrder.LITTLE_ENDIAN)
         vectors.forEach { vector -> vector.forEach { bytes.putFloat(it) } }
-        val view = addBufferView(bytes.array(), mapOf("target" to ARRAY_BUFFER))
-        val accessor = jsonOf(
-            "bufferView" to view,
-            "componentType" to FLOAT_COMPONENT,
-            "count" to vectors.size,
-            "type" to type,
+        if (!bounds) return addAccessor(bytes.array(), ARRAY_BUFFER, FLOAT_COMPONENT, vectors.size, type)
+        return addAccessor(
+            bytes.array(), ARRAY_BUFFER, FLOAT_COMPONENT, vectors.size, type,
+            "min" to List(width) { axis -> vectors.minOf { it[axis] } },
+            "max" to List(width) { axis -> vectors.maxOf { it[axis] } },
         )
-        val first = vectors.firstOrNull()
-        if (bounds && first != null) {
-            val low = first.copyOf()
-            val high = first.copyOf()
-            for (vector in vectors) {
-                for (axis in vector.indices) {
-                    low[axis] = minOf(low[axis], vector[axis])
-                    high[axis] = maxOf(high[axis], vector[axis])
-                }
-            }
-            accessor["min"] = low.map(::jsonNumber)
-            accessor["max"] = high.map(::jsonNumber)
-        }
-        accessors += accessor
-        return accessors.lastIndex
     }
 
     fun addVec3(values: List<Vec3>, bounds: Boolean): Int =
@@ -86,14 +77,8 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         val short = (indices.maxOrNull() ?: 0) < USHORT_MAX
         val bytes = ByteBuffer.allocate(indices.size * if (short) 2 else 4).order(ByteOrder.LITTLE_ENDIAN)
         indices.forEach { if (short) bytes.putShort(it.toShort()) else bytes.putInt(it) }
-        val view = addBufferView(bytes.array(), mapOf("target" to ELEMENT_ARRAY_BUFFER))
-        accessors += jsonOf(
-            "bufferView" to view,
-            "componentType" to if (short) UNSIGNED_SHORT else UNSIGNED_INT,
-            "count" to indices.size,
-            "type" to "SCALAR",
-        )
-        return accessors.lastIndex
+        val componentType = if (short) UNSIGNED_SHORT else UNSIGNED_INT
+        return addAccessor(bytes.array(), ELEMENT_ARRAY_BUFFER, componentType, indices.size, "SCALAR")
     }
 
     // Nodes, meshes, materials
@@ -104,28 +89,27 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         return nodes.lastIndex
     }
 
-    fun addMesh(name: String, primitive: JsonMap): Int {
+    /** A mesh of one primitive; [extra] is what only some primitives carry. */
+    private fun addMesh(name: String, attributes: JsonMap, mode: Int, material: Int, vararg extra: Pair<String, Any?>): Int {
+        val primitive = jsonOf("attributes" to attributes, "mode" to mode, "material" to material, *extra)
         meshes += jsonOf("name" to name, "primitives" to listOf(primitive))
         return meshes.lastIndex
     }
 
     /** An unlit material, created once per name. */
-    fun unlitMaterial(name: String, color: FloatArray, blend: Boolean = false): Int {
-        namedMaterials[name]?.let { return it }
+    private fun unlitMaterial(name: String, color: FloatArray, blend: Boolean = false): Int =
+        namedMaterials.getOrPut(name) { addUnlit(name, "baseColorFactor" to color.asList(), blend) }
+
+    private fun addUnlit(name: String, baseColor: Pair<String, Any?>, blend: Boolean): Int {
         val material = jsonOf(
             "name" to name,
-            "pbrMetallicRoughness" to jsonOf(
-                "baseColorFactor" to color.map { it.toDouble() },
-                "metallicFactor" to 0,
-                "roughnessFactor" to 1,
-            ),
+            "pbrMetallicRoughness" to jsonOf(baseColor, "metallicFactor" to 0, "roughnessFactor" to 1),
             "doubleSided" to true,
             "extensions" to jsonOf(UNLIT to jsonOf()),
         )
         if (blend) material["alphaMode"] = "BLEND"
         extensionsUsed += UNLIT
         materials += material
-        namedMaterials[name] = materials.lastIndex
         return materials.lastIndex
     }
 
@@ -144,14 +128,7 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         val position = addVec3(positions, bounds = true)
         val color = addVec3(linear, bounds = false)
         val material = unlitMaterial("points", floatArrayOf(1f, 1f, 1f, 1f))
-        val mesh = addMesh(
-            "world/points",
-            jsonOf(
-                "attributes" to jsonOf("POSITION" to position, "COLOR_0" to color),
-                "mode" to MODE_POINTS,
-                "material" to material,
-            ),
-        )
+        val mesh = addMesh("world/points", jsonOf("POSITION" to position, "COLOR_0" to color), MODE_POINTS, material)
         return addNode(jsonOf("name" to "world/points", "mesh" to mesh))
     }
 
@@ -182,35 +159,15 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
             colors[out * 4 + 3] = -1
             putUnitNormal(normals, cloud.normals, i)
         }
-        val position = addBufferView(positions.array(), mapOf("target" to ARRAY_BUFFER)).let { view ->
-            accessors += jsonOf(
-                "bufferView" to view, "componentType" to FLOAT_COMPONENT, "count" to kept.size, "type" to "VEC3",
-                "min" to low.map(::jsonNumber), "max" to high.map(::jsonNumber),
-            )
-            accessors.lastIndex
-        }
-        val color = addBufferView(colors, mapOf("target" to ARRAY_BUFFER)).let { view ->
-            accessors += jsonOf(
-                "bufferView" to view, "componentType" to UNSIGNED_BYTE, "normalized" to true,
-                "count" to kept.size, "type" to "VEC4",
-            )
-            accessors.lastIndex
-        }
-        val normal = addBufferView(normals.array(), mapOf("target" to ARRAY_BUFFER)).let { view ->
-            accessors += jsonOf(
-                "bufferView" to view, "componentType" to FLOAT_COMPONENT, "count" to kept.size, "type" to "VEC3",
-            )
-            accessors.lastIndex
-        }
-        val material = unlitMaterial("points", floatArrayOf(1f, 1f, 1f, 1f))
-        val mesh = addMesh(
-            "world/dense",
-            jsonOf(
-                "attributes" to jsonOf("POSITION" to position, "NORMAL" to normal, "COLOR_0" to color),
-                "mode" to MODE_POINTS,
-                "material" to material,
+        val n = kept.size
+        val attributes = jsonOf(
+            "POSITION" to addAccessor(
+                positions.array(), ARRAY_BUFFER, FLOAT_COMPONENT, n, "VEC3", "min" to low.asList(), "max" to high.asList(),
             ),
+            "COLOR_0" to addAccessor(colors, ARRAY_BUFFER, UNSIGNED_BYTE, n, "VEC4", "normalized" to true),
+            "NORMAL" to addAccessor(normals.array(), ARRAY_BUFFER, FLOAT_COMPONENT, n, "VEC3"),
         )
+        val mesh = addMesh("world/dense", attributes, MODE_POINTS, unlitMaterial("points", floatArrayOf(1f, 1f, 1f, 1f)))
         return addNode(jsonOf("name" to "world/dense", "mesh" to mesh))
     }
 
@@ -234,10 +191,7 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         if (positions.size < 2) return null
         val position = addVec3(positions, bounds = true)
         val material = unlitMaterial("camera", CAMERA_COLOR)
-        val mesh = addMesh(
-            "world/camera/path",
-            jsonOf("attributes" to jsonOf("POSITION" to position), "mode" to MODE_LINE_STRIP, "material" to material),
-        )
+        val mesh = addMesh("world/camera/path", jsonOf("POSITION" to position), MODE_LINE_STRIP, material)
         return addNode(jsonOf("name" to "world/camera/path", "mesh" to mesh))
     }
 
@@ -259,10 +213,7 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         if (vertices.isEmpty()) return null
         val position = addVec3(vertices, bounds = true)
         val material = unlitMaterial("camera", CAMERA_COLOR)
-        val mesh = addMesh(
-            "world/camera/keyframes",
-            jsonOf("attributes" to jsonOf("POSITION" to position), "mode" to MODE_LINES, "material" to material),
-        )
+        val mesh = addMesh("world/camera/keyframes", jsonOf("POSITION" to position), MODE_LINES, material)
         return addNode(
             jsonOf("name" to "world/camera/keyframes", "mesh" to mesh, "extras" to jsonOf("keyframes" to entries)),
         )
@@ -308,15 +259,7 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
             val (tintName, tint) = planeTint(plane.kind)
             unlitMaterial(tintName, tint, blend = true)
         }
-        val mesh = addMesh(
-            name,
-            jsonOf(
-                "attributes" to attributes,
-                "indices" to addIndices(fan.indices),
-                "mode" to MODE_TRIANGLES,
-                "material" to material,
-            ),
-        )
+        val mesh = addMesh(name, attributes, MODE_TRIANGLES, material, "indices" to addIndices(fan.indices))
         return addNode(jsonOf("name" to name, "mesh" to mesh, "extras" to jsonOf("kind" to plane.kind)))
     }
 
@@ -329,20 +272,7 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
             samplers.lastIndex.also { textureSampler = it }
         }
         textures += jsonOf("source" to images.lastIndex, "sampler" to sampler)
-        val material = jsonOf(
-            "name" to name,
-            "pbrMetallicRoughness" to jsonOf(
-                "baseColorTexture" to jsonOf("index" to textures.lastIndex),
-                "metallicFactor" to 0,
-                "roughnessFactor" to 1,
-            ),
-            "doubleSided" to true,
-            "extensions" to jsonOf(UNLIT to jsonOf()),
-        )
-        if (image.isTranslucent) material["alphaMode"] = "BLEND"
-        extensionsUsed += UNLIT
-        materials += material
-        return materials.lastIndex
+        return addUnlit(name, "baseColorTexture" to jsonOf("index" to textures.lastIndex), image.isTranslucent)
     }
 
     // Anchors
@@ -359,12 +289,12 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
     ): Int {
         val node = jsonOf("name" to "world/anchors/${anchor.id}")
         if (anchor.position.isFinite()) {
-            node["translation"] = listOf(anchor.position.x, anchor.position.y, anchor.position.z).map(::jsonNumber)
+            node["translation"] = listOf(anchor.position.x, anchor.position.y, anchor.position.z)
         }
         val q = anchor.orientation
         val length = q.length
         if (length.isFinite() && length > 0f) {
-            node["rotation"] = listOf(q.x / length, q.y / length, q.z / length, q.w / length).map(::jsonNumber)
+            node["rotation"] = listOf(q.x / length, q.y / length, q.z / length, q.w / length)
         }
         val extras = jsonOf()
         val modelName = anchor.modelName
@@ -401,8 +331,8 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         val extent = maxOf(high.x - low.x, high.y - low.y, high.z - low.z)
         val scale = RerunGlbWriter.PLACED_MODEL_SIZE / extent
         val centre = Vec3((low.x + high.x) / 2f, (low.y + high.y) / 2f, (low.z + high.z) / 2f)
-        holder["scale"] = listOf(scale, scale, scale).map(::jsonNumber)
-        holder["translation"] = listOf(-centre.x * scale, -low.y * scale, -centre.z * scale).map(::jsonNumber)
+        holder["scale"] = listOf(scale, scale, scale)
+        holder["translation"] = listOf(-centre.x * scale, -low.y * scale, -centre.z * scale)
         return holder
     }
 
@@ -413,36 +343,17 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         val positions = axes.flatMap { listOf(Vec3.Zero, it * MARKER_SIZE) }
         val colors = axes.flatMap { listOf(it, it) }
         val material = unlitMaterial("anchor", floatArrayOf(1f, 1f, 1f, 1f))
-        val mesh = addMesh(
-            "anchor",
-            jsonOf(
-                "attributes" to jsonOf(
-                    "POSITION" to addVec3(positions, bounds = true),
-                    "COLOR_0" to addVec3(colors, bounds = false),
-                ),
-                "mode" to MODE_LINES,
-                "material" to material,
-            ),
-        )
-        markerMesh = mesh
-        return mesh
+        val attributes = jsonOf("POSITION" to addVec3(positions, bounds = true), "COLOR_0" to addVec3(colors, bounds = false))
+        return addMesh("anchor", attributes, MODE_LINES, material).also { markerMesh = it }
     }
 
     // Container
 
-    /** The GLB container: 12-byte header, JSON chunk padded with spaces, BIN chunk padded with zeros. */
+    /** The whole `.glb`: the document and, when anything was drawn, its binary chunk. */
     fun glb(title: String, lens: RerunExportScene.Lens?, root: Int): ByteArray {
         padBin()
-        val binary = bin.toByteArray()
-        val json = RerunJson.write(document(title, lens, root, binary.size)).toByteArray(Charsets.UTF_8)
-        val jsonLength = (json.size + 3) / 4 * 4
-        val total = GLB_HEADER + CHUNK_HEADER + jsonLength + if (binary.isEmpty()) 0 else CHUNK_HEADER + binary.size
-        val out = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN)
-        out.putInt(GLTF_MAGIC).putInt(2).putInt(total)
-        out.putInt(jsonLength).putInt(JSON_CHUNK).put(json)
-        repeat(jsonLength - json.size) { out.put(SPACE) }
-        if (binary.isNotEmpty()) out.putInt(binary.size).putInt(BIN_CHUNK).put(binary)
-        return out.array()
+        val json = RerunJson.write(document(title, lens, root, bin.size())).toByteArray(Charsets.UTF_8)
+        return RerunMeshGlb.glb(json, bin.size()) { put(bin.toByteArray()) }
     }
 
     private fun document(title: String, lens: RerunExportScene.Lens?, root: Int, binaryLength: Int): JsonMap {
@@ -451,10 +362,10 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
             assetExtras["lens"] = jsonOf(
                 "width" to lens.width,
                 "height" to lens.height,
-                "fx" to jsonNumber(lens.fx),
-                "fy" to jsonNumber(lens.fy),
-                "cx" to jsonNumber(lens.cx),
-                "cy" to jsonNumber(lens.cy),
+                "fx" to lens.fx,
+                "fy" to lens.fy,
+                "cx" to lens.cx,
+                "cy" to lens.cy,
             )
         }
         if (credits.isNotEmpty()) assetExtras["credits"] = credits
@@ -527,12 +438,6 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
         private const val UNLIT = "KHR_materials_unlit"
         private const val FRUSTUM_DEPTH = 0.12f
         private const val MARKER_SIZE = 0.1f
-        private const val GLB_HEADER = 12
-        private const val CHUNK_HEADER = 8
-        private const val GLTF_MAGIC = 0x46546C67
-        private const val JSON_CHUNK = 0x4E4F534A
-        private const val BIN_CHUNK = 0x004E4942
-        private const val SPACE: Byte = 0x20
         private val CAMERA_COLOR = floatArrayOf(1f, 0.62f, 0.1f, 1f)
 
         /** 3:4 portrait, 60° vertical field of view. */
@@ -565,8 +470,5 @@ internal class RerunGltfBuilder(private val codec: RerunImageCodec?) {
                 floatArrayOf(offset.dot(texture.u) / uu, offset.dot(texture.v) / vv)
             }
         }
-
-        /** [value] widened to the exact double: a reader gets back the very float in the buffer. */
-        fun jsonNumber(value: Float): Double = value.toDouble()
     }
 }

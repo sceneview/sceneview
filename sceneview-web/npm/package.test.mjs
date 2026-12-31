@@ -15,6 +15,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { gzipSync } from "node:zlib";
+import { checkScriptViewer } from "./viewer/rendering.mjs";
 
 const moduleDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => fs.readFileSync(path.join(moduleDir, relative), "utf8");
@@ -22,6 +24,9 @@ const read = (relative) => fs.readFileSync(path.join(moduleDir, relative), "utf8
 const bundleDir =
   process.env.SCENEVIEW_WEB_BUNDLE_DIR ||
   path.join(moduleDir, "build/kotlin-webpack/js/productionExecutable");
+
+test("createViewer renders only for a visible canvas or a capture", t =>
+  checkScriptViewer(t, path.join(bundleDir, "sceneview-web.js"), path.join(moduleDir, "../build/js/node_modules/filament")));
 
 /** The `api["name"] = …` registry of Main.kt — the runtime API surface. */
 function mainKtApiKeys() {
@@ -92,6 +97,34 @@ test("the web 3MF byte example handles conversion errors after successful detect
   assert.ok(errors.includes(sizeError), "the example reports the original conversion error");
 });
 
+test("the print picker keeps the last good part and releases every blob URL", async () => {
+  const block = read("../docs/docs/quickstart-web.md").split("## Open a print from your computer")[1];
+  const script = block.match(/<script type="module">\s*import .*?;([\s\S]*?)<\/script>/)[1];
+  const elements = { part: { disabled: true }, message: {} };
+  const events = [];
+  const viewer = {
+    async addModelNode(url) {
+      if (url === "broken.stl") throw new Error("Truncated STL binary header");
+      return { destroy: () => events.push("destroy " + url) };
+    },
+    fitToModels: () => events.push("fit"),
+  };
+  await runInNewContext(`(async () => {${script}})()`, {
+    document: { getElementById: id => elements[id] },
+    createViewer: async () => viewer,
+    URL: { createObjectURL: file => file.name, revokeObjectURL: url => events.push("release " + url) },
+  });
+  for (const name of ["plate.stl", "broken.stl", "part.obj"]) {
+    assert.equal(elements.part.disabled, false);
+    elements.part.files = [{ name }];
+    await elements.part.onchange();
+    assert.equal(elements.message.textContent, name === "broken.stl" ? "Truncated STL binary header" : name);
+  }
+  assert.deepEqual(events, [
+    "fit", "release plate.stl", "release broken.stl", "destroy plate.stl", "fit", "release part.obj",
+  ]);
+});
+
 test("the packed tarball works in consumer projects", async (t) => {
   assert.ok(
     fs.existsSync(path.join(bundleDir, "sceneview-web.js")),
@@ -117,6 +150,17 @@ test("the packed tarball works in consumer projects", async (t) => {
     .trim()
     .split("\n")
     .pop();
+  for (const file of ["sceneview-web.js", "sceneview-web-browser.js", "sceneview-mesh.mjs", "viewer/index.mjs", "viewer/react.mjs"]) {
+    const bytes = fs.readFileSync(path.join(staged, file));
+    // Check the converters' glTF generator IDs, independent of minified function names.
+    if (file.startsWith("sceneview-")) {
+      for (const format of ["STL", "OBJ", "PLY"]) {
+        assert.equal(bytes.includes(`SceneView ${format} loader`), file === "sceneview-mesh.mjs", `${format} in ${file}`);
+      }
+    }
+    t.diagnostic(`[bundle-size] ${file}: ${bytes.length} bytes, ${gzipSync(bytes, { level: 9 }).length} gzip`);
+  }
+  t.diagnostic(`[bundle-size] npm pack: ${fs.statSync(path.join(work, tarball)).size} bytes`);
 
   // 2. Install the tarball in an empty project, the way a consumer does.
   const consumer = path.join(work, "consumer");
@@ -152,15 +196,39 @@ console.log(JSON.stringify({ kinds, version, sameAsGlobal: createViewer === glob
   assert.equal(esm.namespaceKind, "function");
   assert.equal(esm.sameAsGlobal, true);
 
-  // 4. Same through require().
-  fs.writeFileSync(
-    path.join(consumer, "cjs.cjs"),
-    `const sceneview = require("sceneview-web");
-console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThreeMf: sceneview.isThreeMf(new Uint8Array(4)) }));
-`
-  );
-  const cjs = JSON.parse(run("node", ["cjs.cjs"], consumer).trim().split("\n").pop());
-  assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
+  // 4. Exercise the lazy import without a browser. A view can start halfway through a Node Buffer.
+  const sceneview = createRequire(path.join(consumer, "package.json"))("sceneview-web");
+  assert.equal(typeof sceneview.createViewer, "function");
+  assert.equal(sceneview.isThreeMf(new Uint8Array(4)), false);
+  const header = ["skip!ply", "format binary_little_endian 1.0", "element vertex 3",
+    ...["x", "y", "z", "red", "green", "blue"].map(key => "property uchar " + key),
+    "element face 1", "property list uchar uchar vertex_indices", "end_header", ""].join("\n");
+  const ply = Buffer.concat([Buffer.from(header), Buffer.from([
+    0, 0, 0, 255, 0, 0,  100, 0, 0, 0, 255, 0,  0, 100, 0, 0, 0, 255,  3, 0, 1, 2,
+  ])]);
+  function documentOf(glb) {
+    const bytes = Buffer.from(glb);
+    assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+    return JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  }
+  const mesh = await sceneview.convertMesh(ply.subarray(5));
+  assert.equal(mesh.format, "PLY");
+  assert.ok("COLOR_0" in documentOf(mesh.glb).meshes[0].primitives[0].attributes);
+  const triangle = Buffer.from("solid plate\nfacet normal 0 0 1\nouter loop\n" +
+    "vertex 0 0 0\nvertex 100 0 0\nvertex 0 100 0\nendloop\nendfacet\nendsolid plate");
+  const load = new AbortController();
+  const cancelled = sceneview.convertMesh(triangle, "mm", load.signal);
+  load.abort(); // The import is still pending, even when the module is cached.
+  await assert.rejects(cancelled, /cancelled/i);
+  for (const [unit, width] of [[undefined, 0.1], ["mm", 0.1], ["cm", 1], ["m", 100], ["in", 2.54]]) {
+    const { format, glb } = await sceneview.convertMesh(triangle, unit);
+    assert.equal(format, "STL");
+    const doc = documentOf(glb);
+    const position = doc.meshes[0].primitives[0].attributes.POSITION;
+    assert.ok(Math.abs(doc.accessors[position].max[0] - width) < 1e-5, String(unit));
+  }
+  await assert.rejects(sceneview.convertMesh(triangle, "yards"), /mm, cm, m or in/);
+  await assert.rejects(sceneview.convertMesh(Buffer.from("invalid")), /damaged/);
 
   // Deep imports of the bundle, with and without the extension: browser bundlers read the
   // `browser` condition of `exports` and get the build that knows its .wasm, Node the plain one.
@@ -201,7 +269,7 @@ console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThre
   fs.writeFileSync(path.join(consumer, "app.js"), `
 import { createViewer } from "sceneview-web";
 createViewer("viewer").then(viewer => {
-  viewer.stopRendering();
+  window.viewer = viewer;
   window.viewerResult = "ready";
 }).catch(error => { window.viewerResult = String(error); });
 `);
@@ -226,6 +294,14 @@ createViewer("viewer").then(viewer => {
     await t.test("the npm viewer runs without a Filament global", async t => {
       const page = await openViewer(t, "");
       assert.equal(await page.evaluate(() => "Filament" in window), false);
+      // The app may live under /shop/ and Vite may have moved the package into its cache.
+      const loaded = await page.evaluate(async () => {
+        const part = new Blob(["v 0 0 0\nv 100 0 0\nv 0 100 0\nf 1 2 3"]);
+        const url = URL.createObjectURL(part);
+        try { return await window.viewer.loadModel(url) === url; }
+        finally { URL.revokeObjectURL(url); }
+      });
+      assert.equal(loaded, true);
     });
     await t.test("a direct nested visit preserves the host's Filament factory", async t => {
       const page = await openViewer(t, "products/item", {

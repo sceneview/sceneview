@@ -26,6 +26,19 @@ internal class FrameCloud(
     val nv: FloatArray,
     val ny: FloatArray,
 ) {
+    /** The floor's surfels: level within [band] of it, facing up. */
+    fun floor(band: Float): IntArray {
+        val kept = IntArrayList()
+        for (i in 0 until count) if (abs(h[i]) <= band && ny[i] >= RoomLevels.UP) kept.add(i)
+        return kept.toArray()
+    }
+
+    /** Where surfel [i] stands along a wall of normal ([wu], [wv])… */
+    fun tOf(i: Int, wu: Float, wv: Float): Float = u[i] * -wv + v[i] * wu
+
+    /** …and how far out along that normal. */
+    fun oOf(i: Int, wu: Float, wv: Float): Float = u[i] * wu + v[i] * wv
+
     companion object {
         /** [positions] and [normals] turned by [yaw] about +Y, heights from [floorY]; every [stride]th surfel. */
         fun of(positions: FloatArray, normals: FloatArray, floorY: Float, yaw: Float, stride: Int = 1): FrameCloud {
@@ -232,9 +245,7 @@ internal object WallLines {
         }
         val candidates = ArrayList<WallLine>()
         for (f in families.indices) {
-            val rad = families[f] * PI.toFloat() / HALF_TURN
-            val nu = cos(rad).let { if (abs(it) < EPSILON) 0f else it }
-            val nv = sin(rad).let { if (abs(it) < EPSILON) 0f else it }
+            val (nu, nv) = normalAt(families[f])
             candidates += linesOf(cloud, assigned[f].toArray(), f, nu, nv, column, minSupport, standing)
         }
         val merged = mergeLayers(cloud, candidates, column, standing)
@@ -598,9 +609,7 @@ internal object WallLines {
             val mean = degreesOf(su, sv)
             val square = round(mean / QUARTER) * QUARTER % DEGREES
             val best = if (angleDiff(mean, square) <= SNAP_DEG) square else mean
-            val rad = best * PI.toFloat() / HALF_TURN
-            val nu = cos(rad).let { if (abs(it) < EPSILON) 0f else it }
-            val nv = sin(rad).let { if (abs(it) < EPSILON) 0f else it }
+            val (nu, nv) = normalAt(best)
             val along = pieces.map { middleAlong(it, nu, nv) }
             if (along.max() - along.min() > WALL_MERGE_M) continue
             if (pieces.any { angleDiff(degreesOf(it.nu, it.nv), best) > SHARD_REACH_DEG }) continue
@@ -945,6 +954,13 @@ internal object WallLines {
             if (best == null || abs(reach - t) < abs(best - t)) best = reach
         }
         return best
+    }
+
+    /** The normal facing [degrees] of the room's frame, exactly along an axis when it is square to the room. */
+    fun normalAt(degrees: Float): Pair<Float, Float> {
+        fun snapped(x: Float) = if (abs(x) < EPSILON) 0f else x
+        val rad = degrees * PI.toFloat() / HALF_TURN
+        return snapped(cos(rad)) to snapped(sin(rad))
     }
 
     fun degreesOf(x: Float, y: Float): Float {

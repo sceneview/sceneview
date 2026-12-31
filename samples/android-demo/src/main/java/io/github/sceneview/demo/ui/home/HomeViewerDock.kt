@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,19 +20,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DOCK_ITEM_GAP
 import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.DockIconButton
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.isLandscapeHome
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
@@ -47,31 +46,41 @@ internal fun homeAnimateCaption(): String = stringResource(
     if (compactHomeDock(LocalConfiguration.current.screenWidthDp)) R.string.home_dock_anim else R.string.viewer_dock_animate,
 )
 
-/** Keep the primary action inline and let the tools use two rows at large font sizes. */
+/** In landscape the action sits above the tools. In portrait they share the available width. */
 @Composable
-internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
+internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem, landscape: Boolean = isLandscapeHome()) {
     val chrome = LocalStageChrome.current
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+    val dockWidth = if (landscape) Modifier else Modifier.fillMaxWidth()
+    BoxWithConstraints(dockWidth.padding(horizontal = 14.dp)) {
         val measurer = rememberTextMeasurer()
         val toolStyle = MaterialTheme.typography.labelSmall
         val accentStyle = MaterialTheme.typography.labelLarge
-        val dockPadding = 4.dp
+        val dockPadding = if (landscape) 6.dp else 4.dp
+        val toolPadding = if (landscape) 6.dp else 0.dp
         val iconSize = 18.dp
-        val gap = 4.dp
-        val buttonPadding = 12.dp
+        val gap = if (landscape) 6.dp else 4.dp
+        val buttonPadding = if (landscape) 16.dp else 12.dp
         val arLabel = stringResource(R.string.scan_result_view_ar)
         val shortLabel = if (accent.label == arLabel) stringResource(R.string.demo_mode_ar) else accent.caption
-        val toolGap = with(LocalDensity.current) { ceil(3.dp.toPx()).toInt().toDp() }
+        val density = LocalDensity.current
+        // The inline action leaves less room for tool captions on a narrow phone.
+        val toolGap = if (landscape) DOCK_ITEM_GAP else with(density) { ceil(3.dp.toPx()).toInt().toDp() }
         val singleRow = items.size.coerceAtLeast(1)
         val twoRows = (singleRow + 1) / 2
-        val (label, columns, minButtonWidth) = with(LocalDensity.current) {
+        val slot = with(density) {
             val widest = items.maxOfOrNull {
                 measurer.measure(it.caption, toolStyle, softWrap = false).size.width
             } ?: 0
-            val slot = maxOf(48.dp.roundToPx(), widest)
-            val insets = 2 * buttonPadding.roundToPx() + iconSize.roundToPx() + gap.roundToPx()
+            maxOf((if (landscape) 52.dp else 48.dp).roundToPx(), widest + 2 * toolPadding.roundToPx())
+        }
+        val (label, columns, minButtonWidth) = with(density) {
             fun usableWidth(columns: Int) =
                 constraints.maxWidth - 2 * dockPadding.roundToPx() - (columns - 1) * toolGap.roundToPx()
+            if (landscape) {
+                val count = if (singleRow * slot <= usableWidth(singleRow)) singleRow else twoRows
+                return@with Triple(accent.label, count, maxOf(ButtonDefaults.MinWidth, slot.toDp()))
+            }
+            val insets = 2 * buttonPadding.roundToPx() + iconSize.roundToPx() + gap.roundToPx()
             fun fits(text: String, columns: Int): Boolean {
                 val width = measurer.measure(text, accentStyle, softWrap = false).size.width
                 val buttonWidth = maxOf(slot, insets + width, ButtonDefaults.MinWidth.roundToPx())
@@ -90,68 +99,65 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             val share = (usableWidth(count) + count) / (count + 1)
             Triple(text, count, share.toDp())
         }
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth().testTag(DemoScaffoldTestTags.DOCK),
-            shape = RoundedCornerShape(
-                if (columns == singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg,
-            ),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(
-                    horizontal = dockPadding,
-                    vertical = if (columns == singleRow) 0.dp else SceneViewTokens.Space.sm,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
+        val action: @Composable () -> Unit = {
+            Button(
+                onClick = accent.onClick,
+                enabled = accent.enabled,
+                modifier = Modifier.widthIn(min = minButtonWidth).heightIn(min = 48.dp)
+                    .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = buttonPadding),
+                colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
             ) {
-                Column(Modifier.weight(1f)) {
-                    items.chunked(columns).forEach { tools ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(toolGap)) {
-                            tools.forEach { item ->
-                                HomeDockTool(item, Modifier.weight(1f))
-                            }
-                            if (tools.size < columns) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-                Button(
-                    onClick = accent.onClick,
-                    enabled = accent.enabled,
-                    modifier = Modifier.widthIn(min = minButtonWidth).heightIn(min = 48.dp)
-                        .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = buttonPadding),
-                    colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
-                ) {
-                    Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                    if (label.isNotEmpty()) {
-                        Spacer(Modifier.size(gap))
-                        Text(label, maxLines = 1, softWrap = false)
-                    }
+                Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                if (label.isNotEmpty()) {
+                    Spacer(Modifier.size(gap))
+                    Text(label, maxLines = 1, softWrap = false)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HomeDockTool(item: DockItem, modifier: Modifier) {
-    val chrome = LocalStageChrome.current
-    val color = when {
-        !item.enabled || item.dimmed -> chrome.onGlass.copy(alpha = 0.38f)
-        item.selected -> chrome.onAccent
-        else -> chrome.onGlass
-    }
-    Column(
-        modifier.heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
-            .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
-            .semantics(mergeDescendants = true) { contentDescription = item.label },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(item.caption, color = color, style = MaterialTheme.typography.labelSmall,
-            maxLines = 1, softWrap = false)
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            if (landscape) action()
+            GlassSurface(
+                modifier = dockWidth.testTag(DemoScaffoldTestTags.DOCK),
+                shape = RoundedCornerShape(
+                    if (columns == singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg,
+                ),
+            ) {
+                Row(
+                    dockWidth.padding(
+                        horizontal = dockPadding,
+                        vertical = if (landscape || columns == singleRow) 4.dp else SceneViewTokens.Space.sm,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = if (landscape) Modifier else Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(if (landscape) 4.dp else 0.dp),
+                    ) {
+                        items.chunked(columns).forEach { tools ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(toolGap),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val tool = if (landscape) {
+                                    Modifier.widthIn(min = with(density) { slot.toDp() })
+                                } else {
+                                    Modifier.weight(1f)
+                                }
+                                tools.forEach { item ->
+                                    DockIconButton(item, tool, compact = true, horizontalPadding = toolPadding)
+                                }
+                                if (!landscape && tools.size < columns) Spacer(tool)
+                            }
+                        }
+                    }
+                    if (!landscape) action()
+                }
+            }
+        }
     }
 }

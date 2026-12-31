@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_ar_point_cloud_title">Points caractéristiques</string>
-    <string name="demo_ar_point_cloud_subtitle">Voir les points suivis par votre caméra</string>
+    <string name="demo_ar_point_cloud_title">Points de repère</string>
+    <string name="demo_ar_point_cloud_subtitle">Voyez les points que suit votre caméra</string>
     <plurals name="demo_ar_point_cloud_count">
         <item quantity="one">%1$s point</item>
         <item quantity="other">%1$s points</item>
     </plurals>
     <plurals name="demo_ar_point_cloud_count_sparse">
-        <item quantity="one">%1$s point · avancez lentement pour construire le nuage</item>
-        <item quantity="other">%1$s points · avancez lentement pour construire le nuage</item>
+        <item quantity="one">%1$s point · bougez lentement pour former le nuage</item>
+        <item quantity="other">%1$s points · bougez lentement pour former le nuage</item>
     </plurals>
-    <string name="demo_ar_point_cloud_move_hint">Avancez lentement pour construire le nuage</string>
-    <string name="demo_ar_point_cloud_move_hint_short">Scan en cours — continuez à avancer</string>
-    <string name="demo_ar_point_cloud_about">Chaque point est un point ARCore reconnu dans votre pièce. Les points orange sont ce que la caméra voit actuellement ; le nuage garde tout ce qu\'il a vu, alors marchez lentement et regardez la pièce se remplir.</string>
-    <string name="demo_ar_point_cloud_confident_only">Afficher uniquement les points sûrs</string>
-    <string name="demo_ar_point_cloud_confident_only_hint">Masque les points dont ARCore n\'est toujours pas sûr : moins de points, moins de bruit.</string>
+    <string name="demo_ar_point_cloud_move_hint">Bougez lentement pour former le nuage</string>
+    <string name="demo_ar_point_cloud_move_hint_short">Scan en cours — continuez à bouger</string>
+    <string name="demo_ar_point_cloud_about">Chaque point marque un endroit qu\'ARCore a reconnu dans votre pièce. Les points orange sont ceux que la caméra voit en ce moment. Le nuage garde tout ce qu\'elle a vu : marchez lentement et regardez la pièce se remplir.</string>
+    <string name="demo_ar_point_cloud_confident_only">Afficher seulement les points sûrs</string>
+    <string name="demo_ar_point_cloud_confident_only_hint">Masque les points dont ARCore doute encore : moins de points, moins de bruit.</string>
     <string name="demo_ar_point_cloud_start_over">Recommencer</string>
 </resources>

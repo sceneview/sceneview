@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.sceneview.ExperimentalSceneViewApi
@@ -24,24 +25,17 @@ import kotlin.math.floor
  * by a fixed step per frame: a dropped frame does not slow the move down, and a 30 fps and a
  * 120 fps device reach the same pose at the same time.
  *
- * Its state is Compose snapshot state, so a slider or a clock that reads [seconds] or
- * [isPlaying] recomposes as the move plays. Call [advance] or [advanceFrame] from the main thread,
- * typically from `SceneView`'s `onFrame`, and write the returned pose with
- * [io.github.sceneview.node.CameraNode.applyPose]:
+ * Pass one player per view. The camera follows [seekTo] even while paused. A slider reading
+ * [progress] updates as the move plays. Only call [advance] or [advanceFrame] for a standalone
+ * player, outside a scene.
  *
  * ```kotlin
  * val player = rememberCameraPathPlayer(path)
- * SceneView(
- *     cameraNode = cameraNode,
- *     cameraManipulator = null, // the path owns the camera
- *     frameRatePolicy = FrameRatePolicy.Continuous(),
- *     onFrame = { nanos -> cameraNode.applyPose(player.advanceFrame(nanos)) },
- * )
+ * SceneView(cameraPath = player) { /* scene */ }
  * ```
  *
- * The step is not capped: after a long stall the playhead jumps to where the wall clock says it
- * should be. [CameraAnimator] caps its step instead, because it simulates a spring; a timeline
- * has no state to destabilize.
+ * Playback controls work with a stable [CameraPath]. Reading or building a [CameraPose]
+ * requires [ExperimentalSceneViewApi]. Scene playback skips time away from the screen.
  *
  * **Remember the timeline.** Build it inside `remember(...)` keyed on its inputs, not in the
  * composable body: a timeline built on every composition is a new object every time, which
@@ -60,15 +54,12 @@ import kotlin.math.floor
  * the top of its rise, so its elevation jumps there. Build the timeline with `loop = true` for a
  * seamless loop.
  */
-@ExperimentalSceneViewApi
+@OptIn(ExperimentalSceneViewApi::class)
 @Stable
 class CameraPathPlayer(
     timeline: CameraTimeline,
     loop: Boolean = timeline.loop,
 ) {
-
-    /** Duration of [timeline], read when the timeline is set; observable by composition. */
-    private var durationState by mutableFloatStateOf(timeline.durationSeconds)
 
     /**
      * The move being played. Replacing it keeps the playhead time and brings it into the new
@@ -96,8 +87,10 @@ class CameraPathPlayer(
             if (value === field) return
             if (value.loop != field.loop) loopState = value.loop
             field = value
-            durationState = value.durationSeconds
+            if (durationSeconds <= 0f || value.durationSeconds <= 0f) resetFrameClock()
+            durationSeconds = value.durationSeconds
             setPlayhead(local)
+            sceneTimeline = value
         }
 
     private var loopState by mutableStateOf(loop)
@@ -126,6 +119,7 @@ class CameraPathPlayer(
         get() = speedState
         set(value) {
             require(value.isFinite()) { "speed must be finite, was $value" }
+            if (value == 0f) resetFrameClock()
             speedState = value
         }
 
@@ -151,7 +145,8 @@ class CameraPathPlayer(
         private set
 
     /** Length of [timeline], in seconds, as read when the timeline was set. */
-    val durationSeconds: Float get() = durationState
+    var durationSeconds: Float by mutableFloatStateOf(timeline.durationSeconds)
+        private set
 
     /** The playhead as a fraction of [durationSeconds], in `[0, 1]`; `0` for an empty timeline. */
     val progress: Float
@@ -171,17 +166,37 @@ class CameraPathPlayer(
      * before it reaches a float. Another [CameraTimeline] is sampled within the lap, so it should
      * end where it starts to loop seamlessly. [seconds] and [progress] stay within the lap.
      */
+    @ExperimentalSceneViewApi
     val pose: CameraPose
-        get() {
-            val current = timeline
-            val time = seconds
-            if (laps == 0L) return current.poseAt(time)
-            return when (current) {
-                is CameraPath -> current.poseAt(laps, time)
-                is CameraPosePath -> current.poseAt(laps, time)
-                else -> current.poseAt(time)
-            }
+        get() = sample(timeline)
+
+    private fun sample(current: CameraTimeline): CameraPose {
+        val time = seconds
+        if (laps == 0L) return current.poseAt(time)
+        return when (current) {
+            is CameraPath -> current.poseAt(laps, time)
+            is CameraPosePath -> current.poseAt(laps, time)
+            else -> current.poseAt(time)
         }
+    }
+
+    // Only the scene observes timeline identity. Even an equal-duration replacement can change
+    // the paused picture, but rebuilding a path must not invalidate the UI that built it.
+    private var sceneTimeline by mutableStateOf(timeline, referentialEqualityPolicy())
+
+    internal val needsFrames: Boolean
+        get() = isPlaying && if (durationSeconds > 0f) speed != 0f else !loop
+
+    /** Observe the pose only while parked. During playback the frame loop already owns it. */
+    internal val idlePose: CameraPose?
+        get() = if (needsFrames) null else sample(sceneTimeline)
+
+    internal fun resetFrameClock() {
+        lastFrameNanos = NO_FRAME
+    }
+
+    internal fun sceneFrame(frameTimeNanos: Long): CameraPose =
+        if (needsFrames) advanceFrame(frameTimeNanos) else pose
 
     private var lastFrameNanos: Long = NO_FRAME
 
@@ -245,6 +260,7 @@ class CameraPathPlayer(
      *
      * A zero, negative or non-finite [deltaSeconds] leaves the playhead where it is.
      */
+    @ExperimentalSceneViewApi
     fun advance(deltaSeconds: Float): CameraPose {
         if (isPlaying && deltaSeconds.isFinite() && deltaSeconds > 0f) {
             val duration = durationSeconds.toDouble()
@@ -259,15 +275,10 @@ class CameraPathPlayer(
                     laps += wrapped.toLong()
                     setPlayhead(next - wrapped * duration)
                 }
-                speed > 0f && next >= duration -> {
-                    setPlayhead(duration)
-                    isPlaying = false
+                else -> {
+                    setPlayhead(next)
+                    if ((speed > 0f && next >= duration) || (speed < 0f && next <= 0.0)) isPlaying = false
                 }
-                speed < 0f && next <= 0.0 -> {
-                    setPlayhead(0.0)
-                    isPlaying = false
-                }
-                else -> setPlayhead(next.coerceIn(0.0, duration))
             }
         }
         return pose
@@ -278,6 +289,7 @@ class CameraPathPlayer(
      * `SceneView`'s `onFrame` receives. The first frame after [play], [pause] or construction
      * only records the timestamp.
      */
+    @ExperimentalSceneViewApi
     fun advanceFrame(frameTimeNanos: Long): CameraPose {
         val previous = lastFrameNanos
         lastFrameNanos = frameTimeNanos
@@ -319,7 +331,6 @@ private const val NANOS_PER_SECOND = 1_000_000_000.0
  * Pass a remembered timeline, `remember(bounds, aspect) { CameraPosePath.orbit(...) }`: one built
  * in the composable body is a new object on every composition (see [CameraPathPlayer]).
  */
-@ExperimentalSceneViewApi
 @Composable
 fun rememberCameraPathPlayer(
     timeline: CameraTimeline,

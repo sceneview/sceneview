@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal.model
 
 import io.github.sceneview.core.splat.SplatCloud
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -28,15 +29,9 @@ internal class SplatFaces private constructor(
 ) {
     /** The faces drawn from the eye at ([x], [y], [z]), one bit per face, [ROUND] always set. */
     fun visible(x: Float, y: Float, z: Float): Int {
-        val u = x * cosYaw + z * sinYaw
-        val v = -x * sinYaw + z * cosYaw
         var mask = 1 shl ROUND
         for (f in 0 until FACES) {
-            val at = when (f / 2) {
-                0 -> u
-                1 -> y
-                else -> v
-            }
+            val at = along(f / 2, x, y, z, cosYaw, sinYaw)
             // Even faces look along their axis (+), odd ones against it (−).
             val seen = if (f % 2 == 0) at > planes[f] else at < planes[f]
             if (seen) mask = mask or (1 shl f)
@@ -51,21 +46,12 @@ internal class SplatFaces private constructor(
      * each swap is a new sort with a new filter (#4896).
      */
     fun visible(x: Float, y: Float, z: Float, was: Int): Int {
-        val now = visible(x, y, z)
-        if (now == was) return now
-        val u = x * cosYaw + z * sinYaw
-        val v = -x * sinYaw + z * cosYaw
-        var mask = now
+        var mask = visible(x, y, z)
         for (f in 0 until FACES) {
             val bit = 1 shl f
-            if ((now xor was) and bit == 0) continue
-            val at = when (f / 2) {
-                0 -> u
-                1 -> y
-                else -> v
-            }
+            val at = along(f / 2, x, y, z, cosYaw, sinYaw)
             // Too close to the plane to call: the face stays as it was.
-            if (kotlin.math.abs(at - planes[f]) < HYSTERESIS_M) mask = (mask and bit.inv()) or (was and bit)
+            if (abs(at - planes[f]) < HYSTERESIS_M) mask = (mask and bit.inv()) or (was and bit)
         }
         return mask
     }
@@ -77,28 +63,6 @@ internal class SplatFaces private constructor(
     fun shown(mask: Int): BooleanArray? {
         val shown = BooleanArray(all.count) { mask and (1 shl face[it].toInt()) != 0 }
         return if (shown.all { it }) null else shown
-    }
-
-    /** [all]'s splats in the faces of [mask], in their order; [all] itself when every face is in. */
-    fun cloud(mask: Int): SplatCloud {
-        val n = face.count { mask and (1 shl it.toInt()) != 0 }
-        if (n == all.count) return all
-        val positions = FloatArray(n * 3)
-        val scales = FloatArray(n * 3)
-        val rotations = FloatArray(n * 4)
-        val colors = FloatArray(n * 3)
-        val opacities = FloatArray(n)
-        var o = 0
-        for (i in 0 until all.count) {
-            if (mask and (1 shl face[i].toInt()) == 0) continue
-            all.positions.copyInto(positions, o * 3, i * 3, i * 3 + 3)
-            all.scales.copyInto(scales, o * 3, i * 3, i * 3 + 3)
-            all.rotations.copyInto(rotations, o * 4, i * 4, i * 4 + 4)
-            all.colors.copyInto(colors, o * 3, i * 3, i * 3 + 3)
-            opacities[o] = all.opacities[i]
-            o++
-        }
-        return SplatCloud(n, positions, scales, rotations, colors, opacities)
     }
 
     companion object {
@@ -134,7 +98,7 @@ internal class SplatFaces private constructor(
                 normalOf(splats.rotations, i * 4, normals, i * 3)
                 val nx = normals[i * 3]
                 val nz = normals[i * 3 + 2]
-                if (kotlin.math.abs(normals[i * 3 + 1]) < WALL_MAX_Y) {
+                if (abs(normals[i * 3 + 1]) < WALL_MAX_Y) {
                     // A quarter turn folded: walls at right angles agree on the room's heading.
                     val a = 4.0 * atan2(nz.toDouble(), nx.toDouble())
                     c4 += cos(a)
@@ -145,7 +109,7 @@ internal class SplatFaces private constructor(
             val cosYaw = cos(yaw).toFloat()
             val sinYaw = sin(yaw).toFloat()
             val face = ByteArray(n)
-            val along = Array(FACES) { FloatArrayBuilder() }
+            val spots = Array(FACES) { FloatList() }
             for (i in 0 until n) {
                 if (round[i]) {
                     face[i] = ROUND.toByte()
@@ -154,23 +118,20 @@ internal class SplatFaces private constructor(
                 val nx = normals[i * 3]
                 val ny = normals[i * 3 + 1]
                 val nz = normals[i * 3 + 2]
-                val nu = nx * cosYaw + nz * sinYaw
-                val nv = -nx * sinYaw + nz * cosYaw
-                val x = splats.positions[i * 3]
-                val y = splats.positions[i * 3 + 1]
-                val z = splats.positions[i * 3 + 2]
-                val (axis, sign, at) = when {
-                    kotlin.math.abs(ny) >= kotlin.math.abs(nu) && kotlin.math.abs(ny) >= kotlin.math.abs(nv) ->
-                        Triple(1, ny, y)
-                    kotlin.math.abs(nu) >= kotlin.math.abs(nv) -> Triple(0, nu, x * cosYaw + z * sinYaw)
-                    else -> Triple(2, nv, -x * sinYaw + z * cosYaw)
+                val nu = along(0, nx, ny, nz, cosYaw, sinYaw)
+                val nv = along(2, nx, ny, nz, cosYaw, sinYaw)
+                val axis = when {
+                    abs(ny) >= abs(nu) && abs(ny) >= abs(nv) -> 1
+                    abs(nu) >= abs(nv) -> 0
+                    else -> 2
                 }
-                val f = axis * 2 + if (sign >= 0f) 0 else 1
+                val f = axis * 2 + if (along(axis, nx, ny, nz, cosYaw, sinYaw) >= 0f) 0 else 1
                 face[i] = f.toByte()
-                along[f].add(at)
+                val p = splats.positions
+                spots[f].add(along(axis, p[i * 3], p[i * 3 + 1], p[i * 3 + 2], cosYaw, sinYaw))
             }
             val planes = FloatArray(FACES) { f ->
-                val values = along[f].toSortedArray()
+                val values = spots[f].toArray().also { it.sort() }
                 when {
                     values.isEmpty() -> 0f
                     // A + face's wall is at its low side, a − face's at its high side.
@@ -179,6 +140,13 @@ internal class SplatFaces private constructor(
                 }
             }
             return SplatFaces(splats, face, cosYaw, sinYaw, planes)
+        }
+
+        /** ([x], [y], [z]) along axis 0 (U), 1 (up) or 2 (V) of a room whose heading has this [cosYaw] and [sinYaw]. */
+        private fun along(axis: Int, x: Float, y: Float, z: Float, cosYaw: Float, sinYaw: Float): Float = when (axis) {
+            0 -> x * cosYaw + z * sinYaw
+            1 -> y
+            else -> -x * sinYaw + z * cosYaw
         }
 
         /** The unit quaternion `x, y, z, w` at [at] applied to +Z, into [out] at [to]. */
@@ -190,23 +158,6 @@ internal class SplatFaces private constructor(
             out[to] = 2f * (x * z + w * y)
             out[to + 1] = 2f * (y * z - w * x)
             out[to + 2] = 1f - 2f * (x * x + y * y)
-        }
-    }
-
-    /** A growable float list, without boxing. */
-    private class FloatArrayBuilder {
-        private var data = FloatArray(INITIAL)
-        private var size = 0
-
-        fun add(value: Float) {
-            if (size == data.size) data = data.copyOf(size * 2)
-            data[size++] = value
-        }
-
-        fun toSortedArray(): FloatArray = data.copyOf(size).also { it.sort() }
-
-        private companion object {
-            const val INITIAL = 1024
         }
     }
 }

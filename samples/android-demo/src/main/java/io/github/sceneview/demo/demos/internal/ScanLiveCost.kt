@@ -4,19 +4,11 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/*
- * What keeps 3D Scan's live screen at the Pixel 4a's frame rate (#4743): the live view hears a
- * frame only when it is a new one, and the floor map's plan paper is cut once per coverage change
- * instead of clipped by two paths on every draw.
- */
-
 /**
- * Lets the live view's `observe` through only when it has something new (#4743). The 3D view
- * rebuilds its frame from the trace at most 20 times a second and hands the same frame on to
- * every render in between: about half the calls repeated the coverage, the walls and the guide
- * on a frame they had already seen. A call is new when the [frame] is another object, the phone's
- * [pose] moved (paused, the live pose moves under a frame that does not), or a new dense
- * [snapshot] came in.
+ * Lets the live view's `observe` through only when it has something new. The 3D view rebuilds its
+ * frame from the trace at most 20 times a second and hands the same frame on to every render in
+ * between. A call is new when the [frame] is another object, the phone's [pose] moved (paused, the
+ * live pose moves under a frame that does not), or a new dense [snapshot] came in.
  */
 class ScanObserveGate {
     private var frame: Any? = null
@@ -44,11 +36,11 @@ class ScanObserveGate {
 }
 
 /**
- * The floor map's plan paper (#4540), as plain segments in world metres (#4743): grid lines every
- * `stepCells` coverage cells, cut to the room's convex floor outline and stopped where the cells
- * on both sides are covered — what clipping the grid by the outline and then by the covered cells
- * drew, without a path clip on every frame. [minor] and [major] hold `x0, z0, x1, z1` per
- * segment; every `majorEvery`th line is major, the way a plan marks its metres.
+ * The floor map's plan paper, as plain segments in world metres: grid lines every `stepCells`
+ * coverage cells, cut to the room's convex floor outline and stopped where the cells on both sides
+ * are covered. Worked out once per coverage change, it spares the map a path clip on every frame.
+ * [minor] and [major] hold `x0, z0, x1, z1` per segment; every `majorEvery`th line is major, the
+ * way a plan marks its metres.
  */
 class ScanMapHatch(val minor: FloatArray, val major: FloatArray) {
 
@@ -60,7 +52,6 @@ class ScanMapHatch(val minor: FloatArray, val major: FloatArray) {
          * [stepCells] cells anchored on whole multiples of it so it stays put as the room grows.
          * [covered] says whether cell `(cx, cz)` is covered.
          */
-        @Suppress("LongParameterList") // the grid's pitch and the coverage it is cut by
         fun of(
             extent: List<Pair<Float, Float>>,
             cellMetres: Float,
@@ -124,7 +115,6 @@ class ScanMapHatch(val minor: FloatArray, val major: FloatArray) {
          * The line `axis = at`, between cell lines `k - 1` and `k`, from [from] to [to] along the
          * other axis: kept cell by cell, except where both cells it runs between are covered.
          */
-        @Suppress("LongParameterList")
         private fun cut(
             out: Segments,
             at: Float,

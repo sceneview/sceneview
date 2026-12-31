@@ -2,8 +2,6 @@ package io.github.sceneview.compose
 
 import java.io.File
 import java.net.URLClassLoader
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.Base64
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
@@ -116,11 +114,10 @@ class DesktopAssetTest {
 
     @Test
     fun aMissingSiblingFailsWithItsPath() {
-        val gltf = """{"buffers":[{"uri":"absent.bin"}]}""".encodeToByteArray()
         val error = assertFailsWith<IllegalArgumentException> {
-            prepareDesktopModel(gltf) { throw IllegalArgumentException("Classpath asset not found: $it") }
+            loadFromJar("model.gltf", "model.gltf" to """{"buffers":[{"uri":"absent.bin"}]}""".encodeToByteArray())
         }
-        assertTrue("absent.bin" in error.message.orEmpty())
+        assertEquals("Classpath asset not found: absent.bin", error.message)
     }
 
     @Test
@@ -136,26 +133,8 @@ class DesktopAssetTest {
 
     @Test
     fun aBundledGlbIsPassedThrough() {
-        val glb = glb("""{"buffers":[{"byteLength":4}],"images":[{"uri":"external.png"}]}""", byteArrayOf(0, 1, 2, 3))
+        val glb = """glTF{"images":[{"uri":"external.png"}]}""".encodeToByteArray()
         assertSame(glb, prepareDesktopModel(glb) { error("Unexpected lookup for $it") })
-    }
-
-    private fun glb(json: String, bin: ByteArray): ByteArray {
-        val bytes = json.encodeToByteArray()
-        val padding = (4 - bytes.size % 4) % 4
-        val size = 20 + bytes.size + padding + 8 + bin.size
-        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put("glTF".encodeToByteArray())
-            putInt(2)
-            putInt(size)
-            putInt(bytes.size + padding)
-            putInt(0x4e4f534a)
-            put(bytes)
-            repeat(padding) { put(0x20.toByte()) }
-            putInt(bin.size)
-            putInt(0x004e4942)
-            put(bin)
-        }.array()
     }
 
     @Test

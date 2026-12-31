@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos.internal.feel
 
-internal enum class PressureSource { Pressure, ContactSize, Duration }
-
 /** Reset on each DOWN. Only real, positive DOWN/MOVE samples establish sensor variability. */
 internal data class PressureSamples(
     val pressureMin: Float = Float.POSITIVE_INFINITY,
@@ -29,26 +27,18 @@ internal fun observePressure(state: PressureSamples, pressure: Float, size: Floa
     )
 }
 
-internal data class InferredPressure(val value: Float, val source: PressureSource)
-
 /**
  * Prefer varying pressure, then varying contact size. Constant 1.0/0.0 sensors never qualify.
  * A held finger generates no MOVE events: evaluate the duration fallback on every frame.
  * Three samples plus a minimum span reject quantization noise. Once a range qualifies it
  * remains valid for the gesture, so holding a real sensor steady does not switch to a ramp.
  */
-internal fun inferPressure(samples: PressureSamples, heldMillis: Long): InferredPressure = when {
+internal fun inferPressure(samples: PressureSamples, heldMillis: Long): Float = when {
     samples.pressure > 0f && samples.pressureCount >= 3 &&
         samples.pressureMax - samples.pressureMin >= maxOf(0.04f, samples.pressureMin * 0.08f) ->
-        InferredPressure(samples.pressure.coerceIn(0f, 1f), PressureSource.Pressure)
+        samples.pressure.coerceIn(0f, 1f)
     samples.size > 0f && samples.sizeCount >= 3 &&
         samples.sizeMax - samples.sizeMin >= maxOf(0.008f, samples.sizeMin * 0.12f) ->
-        InferredPressure(
-            (0.12f + 0.88f * (samples.size / samples.sizeMin - 1f) / 0.6f).coerceIn(0f, 1f),
-            PressureSource.ContactSize,
-        )
-    else -> InferredPressure(
-        0.12f + 0.88f * (heldMillis.coerceAtLeast(0L) / 1400f).coerceIn(0f, 1f),
-        PressureSource.Duration,
-    )
+        (0.12f + 0.88f * (samples.size / samples.sizeMin - 1f) / 0.6f).coerceIn(0f, 1f)
+    else -> 0.12f + 0.88f * (heldMillis.coerceAtLeast(0L) / 1400f).coerceIn(0f, 1f)
 }

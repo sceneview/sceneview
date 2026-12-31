@@ -22,7 +22,6 @@ internal object ScanTidy {
      * antenna — holds far less than [TAIL] of the vertices, and depth sees nothing through a
      * ceiling. Only the floor's side is cut, where a mirror or a glossy floor puts a room under it.
      */
-    @Suppress("ReturnCount")
     fun crop(mesh: WorkMesh): Pair<WorkMesh, Int> {
         val n = mesh.vertexCount
         if (n < MIN_VERTICES || mesh.triangleCount == 0) return mesh to 0
@@ -46,12 +45,9 @@ internal object ScanTidy {
         val keep = BooleanArray(mesh.triangleCount)
         var cut = 0
         for (t in 0 until mesh.triangleCount) {
-            val x = faces.centroids[t * 3]
-            val y = faces.centroids[t * 3 + 1]
-            val z = faces.centroids[t * 3 + 2]
-            val a = x * c + z * s
-            val b = -x * s + z * c
-            keep[t] = a in low[0]..high[0] && y in low[1]..high[1] && b in low[2]..high[2]
+            keep[t] = turned(faces.centroids, t, 0, c, s) in low[0]..high[0] &&
+                turned(faces.centroids, t, 1, c, s) in low[1]..high[1] &&
+                turned(faces.centroids, t, 2, c, s) in low[2]..high[2]
             if (!keep[t]) cut++
         }
         return if (cut == 0) mesh to 0 else mesh.keepTriangles(keep) to cut
@@ -65,7 +61,6 @@ internal object ScanTidy {
      * not join — is over its footprint and stays, whatever its size or height.
      * Returns the pieces dropped.
      */
-    @Suppress("ReturnCount")
     fun dropIsolated(mesh: WorkMesh): Pair<WorkMesh, Int> {
         if (mesh.triangleCount == 0) return mesh to 0
         val (piece, count) = MeshTopology(mesh.vertexCount, mesh.indices).components()
@@ -111,11 +106,7 @@ internal object ScanTidy {
      * share still turns it.
      */
     fun yawDegrees(positions: FloatArray, normals: FloatArray): Float =
-        if (ScanResultFraming.wallCoherence(normals) >= ScanResultFraming.MIN_WALL_COHERENCE) {
-            ScanResultFraming.yawDegrees(normals)
-        } else {
-            ScanResultFraming.footprintYawDegrees(withinTails(positions))
-        }
+        ScanResultFraming.wallsYawDegrees(normals) ?: ScanResultFraming.footprintYawDegrees(withinTails(positions))
 
     /**
      * [positions] less the [FOOTPRINT_TAIL] of them farthest on the floor plan from its middle (the

@@ -173,7 +173,6 @@ private fun flatten(element: JsonElement?): FloatArray? {
  */
 class ArDebugLogPlayer(
     private val events: List<ArDebugEvent>,
-    private val speed: Float = 1f,
     private val loopPauseSeconds: Float = 2.5f,
 ) {
     private val firstNanos = events.firstOrNull()?.nanos ?: 0L
@@ -188,7 +187,7 @@ class ArDebugLogPlayer(
     /** Advances the feed by [deltaSeconds]; returns `true` when a new loop replaced [trace]. */
     fun advance(deltaSeconds: Float): Boolean {
         if (events.isEmpty()) return false
-        clock += deltaSeconds.coerceIn(0f, 0.25f) * speed
+        clock += deltaSeconds.coerceIn(0f, 0.25f)
         if (clock > durationSeconds + loopPauseSeconds) {
             trace = ArDebugTrace()
             next = 0

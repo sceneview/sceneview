@@ -234,10 +234,8 @@ fun ModelInstance.setScreenSpaceContactShadows(enabled: Boolean) =
  * @see RenderableManager.setBlendOrderAt
  */
 fun ModelInstance.setBlendOrder(@IntRange(from = 0, to = 65535) blendOrder: Int) {
-    renderablesPrimitiveCounts.forEach { (renderableInstance, primitiveCount) ->
-        for (primitiveIndex in 0 until primitiveCount) {
-            renderableManager.setBlendOrderAt(renderableInstance, primitiveIndex, blendOrder)
-        }
+    forEachPrimitive { renderableInstance, primitiveIndex ->
+        renderableManager.setBlendOrderAt(renderableInstance, primitiveIndex, blendOrder)
     }
 }
 
@@ -249,16 +247,15 @@ fun ModelInstance.setBlendOrder(@IntRange(from = 0, to = 65535) blendOrder: Int)
  * @see RenderableManager.setGlobalBlendOrderEnabled
  */
 fun ModelInstance.setGlobalBlendOrderEnabled(enabled: Boolean) {
-    renderablesPrimitiveCounts.forEach { (renderableInstance, primitiveCount) ->
-        for (primitiveIndex in 0 until primitiveCount) {
-            renderableManager.setGlobalBlendOrderEnabledAt(
-                renderableInstance,
-                primitiveIndex,
-                enabled
-            )
-        }
+    forEachPrimitive { renderableInstance, primitiveIndex ->
+        renderableManager.setGlobalBlendOrderEnabledAt(renderableInstance, primitiveIndex, enabled)
     }
 }
+
+private inline fun ModelInstance.forEachPrimitive(action: (EntityInstance, index: Int) -> Unit) =
+    renderablesPrimitiveCounts.forEach { (renderableInstance, primitiveCount) ->
+        repeat(primitiveCount) { action(renderableInstance, it) }
+    }
 
 private fun ModelInstance.checkNotDestroyed(what: String) = check(!isDestroyed) {
     "ModelInstance.$what: the model of this instance was destroyed (ModelLoader.destroyModel, " +

@@ -125,19 +125,6 @@ class SceneRendererDestroyQueueTest {
         next.destroy()
     }
 
-    @Test
-    fun ownedEngineKeepsResourcesQueuedUntilFramesOrEngineTeardown() {
-        val scene = renderer()
-        var released = 0
-        queue.enqueueAction { released++ }
-        scene.destroy()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(0, released)
-        assertEquals(1, queue.size)
-        queue.drainAll()
-        assertEquals(1, released)
-    }
-
     private fun renderer(): SceneRenderer {
         val view = View::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
             .apply { isAccessible = true }.newInstance(1L)

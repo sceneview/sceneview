@@ -3,7 +3,7 @@
 # store-preflight.sh — detect human-only store blockers BEFORE a deploy 403s (#2612 P1).
 #
 # WHY ───────────────────────────────────────────────────────────────────────
-# SceneView's two deploy workflows (app-store.yml, play-store.yml) already sync
+# SceneView's two deploy workflows (app-store.yml, release.yml) already sync
 # listing text, graphics, and "what's new" as code. The 4.18–4.21 release pain
 # was NOT a missing sync — it was the *undetected* class of blockers a human
 # must clear in the ASC / Play Console web UI, which silently 403 the deploy:

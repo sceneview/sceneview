@@ -21,9 +21,13 @@ internal class WebLifecycleFixture {
             var transforms = new Set();
             var tm = {
                 hasComponent: function(e) { return transforms.has(e); },
-                create: function(e) { transforms.add(e); },
-                getInstance: function(e) { return e; },
-                setTransform: function(e, matrix) { e.translationX = matrix[12]; },
+                create: function(e) {
+                    transforms.add(e);
+                    e.matrix = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+                },
+                getInstance: function(e) { return transforms.has(e) ? e : null; },
+                getTransform: function(e) { return e.matrix.slice(); },
+                setTransform: function(e, matrix) { e.matrix = matrix.slice(); e.translationX = matrix[12]; },
                 setParent: function(e, parent) { e.parent = parent; },
                 destroy: function(e) { transforms.delete(e); }
             };
@@ -38,7 +42,7 @@ internal class WebLifecycleFixture {
                         getEntities: function() { if (!alive) throw Error('dead entities'); return [mesh]; },
                         getResourceUris: function() { return []; },
                         getInstance: function() { throw Error('no animation'); },
-                        bounds: {min: [-1,-1,-1], max: [1,1,1]}, boundsReads: 0,
+                        bounds: f.bounds || {min: [-1,-1,-1], max: [1,1,1]}, boundsReads: 0,
                         getBoundingBox: function() { this.boundsReads++; return this.bounds; },
                         releaseSourceData: function() { if (!alive) throw Error('dead source'); },
                         free: function() { if (!alive) throw Error('double free'); alive = false; }
@@ -53,23 +57,33 @@ internal class WebLifecycleFixture {
                 beginFrame: function() { return true; }, renderView: function() {},
                 endFrame: function() { f.submittedFrames++; }
             };
+            function Ktx1Bundle() { this.delete = function() { f.freed.push('Ktx1Bundle'); }; }
+            function cubemap() { return {}; }
             f.engine = {
                 execute: function() {},
                 getTransformManager: function() { return tm; },
                 getRenderableManager: function() { return rm; },
                 getLightManager: function() { return rm; },
                 createAssetLoader: function() { return loader; },
+                createIblFromKtx1: function(buffer, options) {
+                    options.ktx = new Ktx1Bundle();
+                    return {getReflectionsTexture: cubemap};
+                },
+                createSkyFromKtx1: function() { return {getTexture: cubemap}; },
                 createMaterial: function() { return {createInstance: function() {
                     return {setTextureParameter: function() {}, setFloatParameter: function() {}};
                 }}; }
             };
             ['Entity','Material','MaterialInstance','Texture','VertexBuffer','IndexBuffer',
-             'Renderer','View','Scene','ColorGrading','CameraComponent','SwapChain'].forEach(function(kind) {
+             'Renderer','View','Scene','ColorGrading','CameraComponent','SwapChain',
+             'IndirectLight','Skybox'].forEach(function(kind) {
                 f.engine['destroy' + kind] = function() { f.freed.push(kind); };
             });
             f.scene = {
                 addEntities: function(es) { es.forEach(function(e) { f.visible.add(e); }); },
-                removeEntities: function(es) { es.forEach(function(e) { f.visible.delete(e); }); }
+                removeEntities: function(es) { es.forEach(function(e) { f.visible.delete(e); }); },
+                setIndirectLight: function(light) { f.indirectLight = light; },
+                setSkybox: function(sky) { f.skybox = sky; }
             };
             function builder(kind) {
                 var b = {};
@@ -94,6 +108,7 @@ internal class WebLifecycleFixture {
             ResourceLoader.prototype.delete = function() { this.deleted = true; };
             function Provider() { this.delete = function() {}; }
             f.bindings = {
+                Buffer: function(bytes) { return bytes; }, Ktx1Bundle: Ktx1Bundle,
                 EntityManager: {get: function() { return {create: f.entity}; }},
                 Engine: {destroy: function() {}}, assets: {},
                 Texture: {Builder: builder}, VertexBuffer: {Builder: builder},
@@ -120,7 +135,12 @@ internal class WebLifecycleFixture {
     }
 
     val sceneView = SceneView(
-        canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>(),
+        // Keep the fixture in view across async loads. A detached canvas parks
+        // the real loop before withRenderLoop can drive it with the test clock.
+        canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>().also {
+            it.style.cssText = "position:fixed;top:0;left:0;width:300px;height:150px"
+            document.body!!.appendChild(it)
+        },
         engine = native.engine.unsafeCast<Engine>(),
         scene = native.scene.unsafeCast<Scene>(),
         renderer = native.renderer.unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
@@ -137,8 +157,9 @@ internal class WebLifecycleFixture {
             val response: dynamic = js("({})")
             response.ok = status in 200..299
             response.status = status
-            // Invalid GLB bytes are handed to the recording AssetLoader.
-            response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new ArrayBuffer(16)")) }
+            response.headers = js("new Headers()")
+            // The recording AssetLoader decides whether this GLB is valid.
+            response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new Uint8Array([103,108,84,70]).buffer")) }
             Promise.resolve<dynamic>(response)
         }
     }
@@ -147,6 +168,7 @@ internal class WebLifecycleFixture {
         try {
             sceneView.destroy()
         } finally {
+            sceneView.canvas.remove()
             window.asDynamic().fetch = originalFetch
             val target: dynamic = filament
             val descriptors: dynamic = saved

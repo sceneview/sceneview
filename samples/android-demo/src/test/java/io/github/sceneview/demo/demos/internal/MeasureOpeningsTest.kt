@@ -22,6 +22,8 @@ class MeasureOpeningsTest {
 
     private fun towards(target: Position) = Position(target.x - eye.x, target.y - eye.y, target.z - eye.z)
 
+    private fun aim(direction: Position) = measureFigureWallPointFromRay(eye, direction, listOf(a, b), closed = false, height = 2.5f)
+
     private fun wallBoard(height: Float = 2.5f): MeasureBoard<Int> =
         MeasureBoard<Int>(mode = MeasureMode.Wall).tap(1, false).tap(2, false).lockHeight(height)
 
@@ -29,7 +31,7 @@ class MeasureOpeningsTest {
 
     @Test
     fun `the aim reads where it meets the wall`() {
-        val point = measureWallPointFromRay(eye, towards(p(1f, 2f, -2f)), a, b, height = 2.5f)
+        val point = aim(towards(p(1f, 2f, -2f)))
         assertNotNull(point)
         assertEquals(1f, point!!.along, 1e-4f)
         assertEquals(2f, point.up, 1e-4f)
@@ -37,20 +39,20 @@ class MeasureOpeningsTest {
 
     @Test
     fun `an aim just off the wall is kept on its edge`() {
-        val past = measureWallPointFromRay(eye, towards(p(4.05f, 2.55f, -2f)), a, b, height = 2.5f)!!
+        val past = aim(towards(p(4.05f, 2.55f, -2f)))!!
         assertEquals(4f, past.along, 1e-4f)
         assertEquals(2.5f, past.up, 1e-4f)
-        val under = measureWallPointFromRay(eye, towards(p(1f, -0.05f, -2f)), a, b, height = 2.5f)!!
+        val under = aim(towards(p(1f, -0.05f, -2f)))!!
         assertEquals(0f, under.up, 1e-4f)
     }
 
     @Test
     fun `an aim off the wall reads nothing`() {
-        assertNull(measureWallPointFromRay(eye, towards(p(4.2f, 1f, -2f)), a, b, height = 2.5f))
-        assertNull(measureWallPointFromRay(eye, towards(p(1f, 2.7f, -2f)), a, b, height = 2.5f))
+        assertNull(aim(towards(p(4.2f, 1f, -2f))))
+        assertNull(aim(towards(p(1f, 2.7f, -2f))))
         // Facing away from the wall, or along it.
-        assertNull(measureWallPointFromRay(eye, p(0f, 0f, 1f), a, b, height = 2.5f))
-        assertNull(measureWallPointFromRay(eye, p(1f, 0f, 0f), a, b, height = 2.5f))
+        assertNull(aim(p(0f, 0f, 1f)))
+        assertNull(aim(p(1f, 0f, 0f)))
     }
 
     // ── Openings ────────────────────────────────────────────────────────────────────────────
@@ -80,12 +82,6 @@ class MeasureOpeningsTest {
         // Kept on a wall 2 m high: the part above it does not count.
         assertEquals(1.25f, measureOpeningsArea(listOf(window, shifted), 4f, 2f), 1e-5f)
         assertEquals(0f, measureOpeningsArea(emptyList(), 4f, 2.5f), 0f)
-    }
-
-    @Test
-    fun `the corners of an opening stand on the wall`() {
-        val corners = measureOpeningCorners(MeasureOpening(1f, 2f, 0f, 2f), a, b)
-        assertEquals(listOf(p(1f, 0f, -2f), p(2f, 0f, -2f), p(2f, 2f, -2f), p(1f, 2f, -2f)), corners)
     }
 
     // ── The board ───────────────────────────────────────────────────────────────────────────

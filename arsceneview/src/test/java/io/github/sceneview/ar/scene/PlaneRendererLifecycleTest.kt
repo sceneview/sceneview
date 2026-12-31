@@ -8,11 +8,9 @@ import org.junit.Test
 /**
  * Lifecycle of [PlaneRenderer]'s per-plane visualizers, without a Filament Engine:
  *
- *  1. [planeVisualizerAction] never builds a visualizer for a subsumed or stopped plane. The
- *     test it replaces (`TRACKING || subsumedBy == null`) let every subsumed plane through, so
- *     each gated update built a visualizer the cleanup destroyed right after.
+ *  1. Only a tracked, unmerged plane has a visualizer ([isPlaneRenderable]).
  *  2. [OwnedVisualizers] destroys a visualizer's MaterialInstances with it: live instances stay
- *     at 2 × live visualizers. They used to be released only when the whole renderer was.
+ *     at 2 × live visualizers.
  */
 class PlaneRendererLifecycleTest {
 
@@ -38,55 +36,6 @@ class PlaneRendererLifecycleTest {
         assertEquals(2, fakes.visualizersBuilt)
     }
 
-    // ── 1. Which planes get a visualizer ─────────────────────────────────────────────────
-
-    @Test
-    fun `subsumed plane is skipped whatever its tracking state`() {
-        for (state in TrackingState.values()) {
-            for (hasVisualizer in listOf(false, true)) {
-                assertEquals(
-                    "state=$state hasVisualizer=$hasVisualizer",
-                    PlaneVisualizerAction.SKIP,
-                    planeVisualizerAction(state, isSubsumed = true, hasVisualizer = hasVisualizer),
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `stopped plane is skipped`() {
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(TrackingState.STOPPED, isSubsumed = false, hasVisualizer = false),
-        )
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(TrackingState.STOPPED, isSubsumed = false, hasVisualizer = true),
-        )
-    }
-
-    @Test
-    fun `tracking plane gets a visualizer once then updates`() {
-        assertEquals(
-            PlaneVisualizerAction.CREATE,
-            planeVisualizerAction(TrackingState.TRACKING, isSubsumed = false, hasVisualizer = false),
-        )
-        assertEquals(
-            PlaneVisualizerAction.UPDATE,
-            planeVisualizerAction(TrackingState.TRACKING, isSubsumed = false, hasVisualizer = true),
-        )
-    }
-
-    @Test
-    fun `paused plane is not drawable even with an existing visualizer`() {
-        assertEquals(
-            PlaneVisualizerAction.SKIP,
-            planeVisualizerAction(TrackingState.PAUSED, isSubsumed = false, hasVisualizer = true),
-        )
-    }
-
-    // ── 2. MaterialInstances live and die with their visualizer ──────────────────────────
-
     private class FakePlane {
         var trackingState = TrackingState.TRACKING
         var isSubsumed = false
@@ -106,15 +55,11 @@ class PlaneRendererLifecycleTest {
             },
         )
 
-        /** Mirrors `PlaneRenderer.update`: renderPlane for each updated plane, then cleanup. */
+        /** Mirrors `PlaneRenderer.update`: ensureVisualizer on each updated plane, then cleanup. */
         fun gatedUpdate(updatedPlanes: List<FakePlane>) {
             for (plane in updatedPlanes) {
-                val action = planeVisualizerAction(
-                    plane.trackingState,
-                    plane.isSubsumed,
-                    hasVisualizer = registry[plane] != null,
-                )
-                if (action == PlaneVisualizerAction.CREATE) {
+                val isRenderable = isPlaneRenderable(plane.trackingState, plane.isSubsumed)
+                if (registry[plane] == null && isRenderable) {
                     val id = visualizersBuilt++
                     val instances = listOf("plane-$id", "shadow-$id")
                     liveInstances += instances

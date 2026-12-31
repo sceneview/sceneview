@@ -46,10 +46,7 @@ object SplatBuffers {
      * this are split into multiple renderables ("batches") sharing the same data textures,
      * each shifted by its `instanceOffset` material parameter.
      *
-     * It was 65535 until #4896: each batch then asked for up to 65535 instances, Filament drew
-     * 32767 of them, and the back half of every batch — a slice of view depth, since the slots
-     * are sorted back to front — was never drawn, which showed as straight-edged gaps along the
-     * batch seams. [FILAMENT_INSTANCE_CLAMP] is that clamp; this cap must never exceed it.
+     * Must never exceed [FILAMENT_INSTANCE_CLAMP]: Filament draws no slot past it (#4896).
      */
     const val MAX_INSTANCES_PER_BATCH = 32767
 
@@ -66,6 +63,15 @@ object SplatBuffers {
 
     /** Floats per texel in both data textures (RGBA). */
     private const val FLOATS_PER_TEXEL = 4
+
+    /** Below this count [subjectBox] keeps every splat: a share of so few means nothing. */
+    internal const val MIN_TRIMMED_SPLATS = 1_000
+
+    /** Splats [subjectBox] reads at most, so that a scan of a million does not hold the main thread. */
+    internal const val SUBJECT_SAMPLES = 16_384
+
+    /** Share of the splats [subjectBox] leaves out at each end of each axis. */
+    internal const val LOST_SHARE = 0.005f
 
     /**
      * Side of the square data texture needed to hold [count] texels:
@@ -106,11 +112,22 @@ object SplatBuffers {
     fun visibleInBatch(splatCount: Int, batch: IntRange): Int =
         (splatCount - batch.first).coerceIn(0, batch.count())
 
-    /** Allocates a direct, native-ordered float buffer for one `texWidth²` RGBA data texture. */
-    private fun allocateTexels(textureSize: Int): FloatBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * FLOATS_PER_TEXEL * Float.SIZE_BYTES)
+    /**
+     * Allocates a direct, native-ordered buffer for one `texWidth²` texture of [channels] 32-bit
+     * values per texel, which must hold [count] texels.
+     */
+    private fun allocateTexels(textureSize: Int, count: Int, channels: Int = FLOATS_PER_TEXEL): ByteBuffer {
+        require(textureSize * textureSize >= count) {
+            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
+        }
+        return ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
             .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
+    }
+
+    private fun requireOrderOf(cloud: SplatCloud, order: IntArray) =
+        require(order.size == cloud.count) {
+            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
+        }
 
     /**
      * Packs the `splatPositionScale` texture: texel `i` = centre `xyz` of splat [order]`[i]`
@@ -127,13 +144,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` floats, positioned at 0.
      */
     fun packPositionScale(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val p = s * 3
@@ -151,13 +163,8 @@ object SplatBuffers {
      * [packPositionScale].
      */
     fun packColorOpacity(cloud: SplatCloud, order: IntArray, textureSize: Int): FloatBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateTexels(textureSize)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asFloatBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val c = s * 3
@@ -181,13 +188,8 @@ object SplatBuffers {
      * @return a direct, native-ordered buffer of `textureSize² * 4` ints, positioned at 0.
      */
     fun packRotationScale(cloud: SplatCloud, order: IntArray, textureSize: Int): IntBuffer {
-        require(order.size == cloud.count) {
-            "order must have one entry per splat: expected ${cloud.count}, was ${order.size}"
-        }
-        require(textureSize * textureSize >= cloud.count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count ${cloud.count}"
-        }
-        val buffer = allocateUintTexels(textureSize, FLOATS_PER_TEXEL)
+        requireOrderOf(cloud, order)
+        val buffer = allocateTexels(textureSize, cloud.count).asIntBuffer()
         for (i in 0 until cloud.count) {
             val s = order[i]
             val q = s * 4
@@ -213,10 +215,7 @@ object SplatBuffers {
     /** [packOrder] of the first [count] entries of [order]; the texels past them stay 0. */
     internal fun packOrder(order: IntArray, count: Int, textureSize: Int): IntBuffer {
         require(count in 0..order.size) { "count $count outside 0..${order.size}" }
-        require(textureSize * textureSize >= count) {
-            "textureSize $textureSize (${textureSize * textureSize} texels) < count $count"
-        }
-        val buffer = allocateUintTexels(textureSize, 1)
+        val buffer = allocateTexels(textureSize, count, channels = 1).asIntBuffer()
         buffer.put(order, 0, count)
         buffer.rewind()
         return buffer
@@ -263,12 +262,6 @@ object SplatBuffers {
         if (remainder > 0x1000 || (remainder == 0x1000 && (half and 1) == 1)) half++
         return sign or half
     }
-
-    /** Allocates a direct, native-ordered int buffer for one `texWidth²` unsigned-int texture. */
-    private fun allocateUintTexels(textureSize: Int, channels: Int): IntBuffer =
-        ByteBuffer.allocateDirect(textureSize * textureSize * channels * Int.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asIntBuffer()
 
     /**
      * Painter's sort: returns the splat indices ordered **back-to-front** (farthest first)
@@ -444,6 +437,39 @@ object SplatBuffers {
             max((maxY - minY) / 2f, 1e-4f),
             max((maxZ - minZ) / 2f, 1e-4f)
         )
+    }
+
+    /**
+     * Model-space box of the **subject** of [cloud], in the shape of [boundingBox]: what
+     * `scaleToUnits` and `centerOrigin` measure.
+     *
+     * A scan holds a few splats lost far from what was filmed or under its floor. A box around
+     * them too would shrink the subject and leave it floating, so this one spans the splat centres
+     * without the outermost [LOST_SHARE] at each end of each axis. It holds up to that share lost on
+     * one side, about twice as much when they are lost all around; past it the box grows to them.
+     *
+     * Read on [SUBJECT_SAMPLES] splats at a regular step, so the same cloud always gives the same
+     * box. A cloud under [MIN_TRIMMED_SPLATS] keeps its whole [boundingBox]. Culling needs that one
+     * too, whatever the count: a box that leaves splats out would make them vanish at the edges.
+     */
+    internal fun subjectBox(cloud: SplatCloud): FloatArray {
+        if (cloud.count < MIN_TRIMMED_SPLATS) return boundingBox(cloud)
+        val samples = min(cloud.count, SUBJECT_SAMPLES)
+        val lost = (samples * LOST_SHARE).toInt()
+        val values = FloatArray(samples)
+        val box = FloatArray(6)
+        for (axis in 0 until 3) {
+            for (i in 0 until samples) {
+                val splat = (i.toLong() * cloud.count / samples).toInt()
+                values[i] = cloud.positions[splat * 3 + axis]
+            }
+            values.sort()
+            val low = values[lost]
+            val high = values[samples - 1 - lost]
+            box[axis] = (low + high) / 2f
+            box[axis + 3] = (high - low) / 2f
+        }
+        return box
     }
 
     private fun maxScale(scales: FloatArray, splat: Int): Float {

@@ -8,10 +8,4 @@
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">true</item>
     </style>
-
-    <style name="Theme.SceneViewSample.Toolbar" parent="ThemeOverlay.Material3.ActionBar">
-        <item name="android:background">@android:color/transparent</item>
-        <item name="android:textColor">@android:color/white</item>
-        <item name="logo">@drawable/logo_small</item>
-    </style>
 </resources>

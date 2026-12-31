@@ -54,6 +54,6 @@ Full API reference: [`llms.txt`](./llms.txt).
 - **Public surfaces are English only** — commit messages and PR bodies included.
 - **Codex**: always `.claude/scripts/codex-delegate.sh`, never a raw `codex` or an OpenAI
   key. Codex can carry a task end to end on its own branch. Details: [`.claude/scripts/CODEX.md`](.claude/scripts/CODEX.md).
-- **CI**: `.github/workflows/ci.yml` is the one PR workflow; its `changes` job gates
-  every other job and `changes-verdict` ("Path filter completed") is the required check.
-  Heavy suites and their path gates: [CONTRIBUTING.md](CONTRIBUTING.md).
+- **CI**: `.github/workflows/ci.yml` is the one PR workflow, and `verdict` the one required
+  check. `.github/checks/plan.py` says which script runs for which files. A draft runs
+  nothing; the slow checks run at night. Releases and the rest: [CONTRIBUTING.md](CONTRIBUTING.md).

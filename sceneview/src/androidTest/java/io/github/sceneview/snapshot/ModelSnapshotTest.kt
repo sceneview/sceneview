@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
  * `-gpu swiftshader_indirect`, the instrumentation process once died within a second of the
  * class's first test, with no Java stack trace; the cause is not diagnosed. So like the other
  * render classes it runs only on a runner declaring GPU readback (see [RenderTestCapabilities]),
- * as the Android job of `render-tests.yml` does since #5100, with `-gpu guest`. The queue and
+ * as the `render` job of `nightly-ci.yml` does since #5100, with `-gpu guest`. The queue and
  * lifetime rules themselves are covered on the JVM by `SnapshotQueueTest`.
  */
 @OptIn(ExperimentalSceneViewApi::class)

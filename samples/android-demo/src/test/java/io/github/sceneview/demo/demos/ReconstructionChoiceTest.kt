@@ -10,9 +10,7 @@ import io.github.sceneview.demo.demos.internal.ScreenedPoisson
 import io.github.sceneview.demo.demos.internal.Vec3
 import io.github.sceneview.demo.demos.internal.model.Box
 import io.github.sceneview.demo.demos.internal.model.CleanScenes
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,10 +19,9 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 
 /**
- * The end of a scan asks how to finish its model before building it (#4630): what "Filled" can
- * make of the scan within the fill's 40 MB, told before it is picked; the answer, a pick or a
- * dismissal ("As scanned"); and the model built by the method picked. Robolectric for the
- * build's `Log` lines and the texture's bitmaps.
+ * The two ways a scan's model is finished (#4630): the model built by the method picked, and what
+ * "Filled" can make of the scan within the fill's 40 MB. Robolectric for the build's `Log` lines
+ * and the texture's bitmaps.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -66,66 +63,8 @@ class ReconstructionChoiceTest {
 
     @Test
     fun `the whole synthetic room fills at half the detail within the budget`() {
-        // The full walk's 220,000 surfels do not fit 40 MB on the 2.5 cm grid: the sheet says so.
+        // The full walk's 220,000 surfels do not fit 40 MB on the 2.5 cm grid.
         assertEquals(FillPlan.Fills(2), fillPlan(RerunModelSource.Surfels(ReconstructionBench.FULL.cloud())))
-    }
-
-    @Test
-    fun `not asked, the model finishes as scanned and nothing is shown`() = runTest {
-        val shown = ArrayList<FinishQuestion?>()
-        assertEquals(ReconstructionMethod.Fused, finishMethod(RerunModelSource.Surfels(ball()), asks = false) { shown += it })
-        assertTrue("shown $shown", shown.isEmpty())
-    }
-
-    @Test
-    fun `with nothing to fill, the model finishes as scanned without asking`() = runTest {
-        val shown = ArrayList<FinishQuestion?>()
-        assertEquals(ReconstructionMethod.Fused, finishMethod(RerunModelSource.Live(RerunTsdf(), cloud = null), asks = true) { shown += it })
-        assertTrue("shown $shown", shown.isEmpty())
-    }
-
-    @Test
-    fun `asked, the model finishes with the method picked, and the question goes`() = runTest {
-        val shown = ArrayList<FinishQuestion?>()
-        val method = finishMethod(RerunModelSource.Surfels(ball()), asks = true) { question ->
-            shown += question
-            question?.finish(ReconstructionMethod.Poisson)
-        }
-        assertEquals(ReconstructionMethod.Poisson, method)
-        assertEquals(2, shown.size)
-        assertEquals(FillPlan.Fills(1), assertNotNull(shown.first()).fill)
-        assertNull("the question still shown", shown.last())
-    }
-
-    @Test
-    fun `dismissed, the model finishes as scanned`() = runTest {
-        val shown = ArrayList<FinishQuestion?>()
-        val method = finishMethod(RerunModelSource.Surfels(ball()), asks = true) { question ->
-            shown += question
-            question?.dismiss()
-        }
-        assertEquals(ReconstructionMethod.Fused, method)
-        assertNull("the question still shown", shown.last())
-    }
-
-    @Test
-    fun `a scan too big to fill is still asked, so the sheet says why`() = runTest {
-        val shown = ArrayList<FinishQuestion?>()
-        val method = finishMethod(RerunModelSource.Surfels(ball()), asks = true, maxBytes = 1024) { question ->
-            shown += question
-            question?.dismiss()
-        }
-        assertEquals(ReconstructionMethod.Fused, method)
-        assertEquals(FillPlan.TooBig, assertNotNull(shown.first()).fill)
-        assertNull("the question still shown", shown.last())
-    }
-
-    @Test
-    fun `only the first answer counts`() = runTest {
-        val question = FinishQuestion(FillPlan.Fills(1))
-        question.finish(ReconstructionMethod.Poisson)
-        question.dismiss()
-        assertEquals(ReconstructionMethod.Poisson, question.await())
     }
 
     private fun assertCentre(label: String, expected: Vec3, bounds: FloatArray) {

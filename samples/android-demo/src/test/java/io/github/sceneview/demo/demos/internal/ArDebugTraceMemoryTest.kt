@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,7 +114,6 @@ class ArDebugTraceMemoryTest {
             assertTrue(replay.frameAt(seconds - 0.25f).planes.any { it.id == tombstone.id })
             assertTrue(replay.frameAt(seconds).planes.none { it.id == tombstone.id })
         }
-        println("capped journal: ${journal.size} events, ${journal.bytes} bytes; all 32 critical events replayed")
     }
 
     @Test
@@ -212,6 +212,7 @@ class ArDebugTraceMemoryTest {
         }
         assertTrue(trace.observationCount <= 2)
         assertEquals(9f, trace.observationTime(trace.observationCount - 1), 0f)
+        assertThrows(IndexOutOfBoundsException::class.java) { trace.observationTime(trace.observationCount) }
         assertEquals(9, trace.frameAt(9f).livePoints.size)
     }
 

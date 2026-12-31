@@ -683,7 +683,7 @@ public class ARRecorder {
         val session = pausedSession ?: return true
         pausedSession = null
         val refusal = resumeCamera(session) ?: return true
-        reportFailure("The camera did not restart: ${refusal.message}")
+        reportFailure("The camera did not restart: ${refusal.message ?: refusal::class.java.simpleName}")
         (session as? ARSession)?.owedCamera = OwedCamera { resumeCamera(session) }
         return false
     }

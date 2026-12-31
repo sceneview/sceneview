@@ -112,6 +112,7 @@ internal class ContactShadowHeightMap(
             depth: Float,
             nearHeight: Float,
             farHeight: Float,
+            requireContact: Boolean = true,
         ): ContactShadowHeightMap? {
             if (rgba.capacity() < CAPTURE_SIZE * CAPTURE_SIZE * 4 || !(width > 0f && depth > 0f) ||
                 !width.isFinite() || !depth.isFinite() || !nearHeight.isFinite() ||
@@ -136,8 +137,9 @@ internal class ContactShadowHeightMap(
             }
             // Require at least 0.01% of the capture area near the floor and four reduced cells.
             // A stray texel from a clipped or open-bottomed mesh cannot replace the pool.
-            if (contacts < CAPTURE_SIZE * CAPTURE_SIZE / 10000 ||
-                heights.count { it < 0.05f } < 4) return null
+            if (requireContact && (contacts < CAPTURE_SIZE * CAPTURE_SIZE / 10000 ||
+                heights.count { it < 0.05f } < 4)) return null
+            if (heights.none { it.isFinite() }) return null
             return ContactShadowHeightMap(width, depth, heights)
         }
     }

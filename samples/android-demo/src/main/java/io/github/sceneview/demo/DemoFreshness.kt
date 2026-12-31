@@ -151,15 +151,3 @@ fun freshDemos(
     buildVersion: String,
     window: Int = FRESHNESS_WINDOW_MINORS,
 ): List<DemoEntry> = demos.filter { it.freshness(buildVersion, window) != DemoFreshness.None }
-
-/**
- * The oldest release still inside the window, as `major.minor` — "since 4.49" on a 4.51
- * build. Falls back to the build's own short version when it does not parse.
- */
-fun freshnessWindowStart(
-    buildVersion: String,
-    window: Int = FRESHNESS_WINDOW_MINORS,
-): String {
-    val v = parseSemVer(buildVersion) ?: return buildVersion
-    return "${v.major}.${(v.minor - window).coerceAtLeast(0)}"
-}

@@ -1,1 +1,1 @@
-Model 3D, penempatan AR, scan ruang untuk Compose, tiap demo dengan kode sumber
+Model 3D, penempatan AR, dan pemindaian ruangan di Compose beserta kode sumber

@@ -43,9 +43,6 @@ android {
     }
     buildFeatures {
         compose = true
-        // llms.txt's Rerun-bridge snippet gates on BuildConfig.DEBUG — give the
-        // generated sources a real BuildConfig to resolve (preamble-imported).
-        buildConfig = true
     }
 
     sourceSets {
@@ -82,10 +79,9 @@ tasks.register('generateDocSnippets', Exec) {
         rootProject.fileTree('docs/docs') { include '**/*.md' },
         rootProject.fileTree('samples/recipes') { include '*.md' },
         "$rootDir/samples/README.md",
+        "$rootDir/website-static/claude-3d-builds/index.html",
         "$rootDir/agents/sceneview/SKILL.md",
-        "$rootDir/agents/sceneview/references/cheatsheet.md",
-        "$rootDir/agents/sceneview/references/migration.md",
-        "$rootDir/agents/sceneview/references/recipes.md",
+        rootProject.fileTree('agents/sceneview/references') { include '**/*.md' },
         "$rootDir/agents/cursor/sceneview.mdc",
         "$rootDir/agents/AGENTS-snippet.md",
         "$rootDir/tools/extract-doc-snippets.js",
@@ -114,6 +110,8 @@ dependencies {
 
     // llms.txt shows how to hand ARCore's camera image to ML Kit's object detector.
     compileOnly libs.mlkit.object.detection
+    // The custom HTTP client of upgrading-from-2-3.md: the reader brings their own OkHttp.
+    compileOnly libs.okhttp
 
     // The Compose Multiplatform façade documents `SceneViewer` from commonMain,
     // and its Android variant is exactly what a documented reader compiles

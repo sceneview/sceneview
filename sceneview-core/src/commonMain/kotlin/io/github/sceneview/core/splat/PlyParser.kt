@@ -1,12 +1,13 @@
 package io.github.sceneview.core.splat
 
+import io.github.sceneview.core.model.WHITESPACE
 import kotlin.math.exp
 
 /**
  * Parser for INRIA-style 3D Gaussian Splatting **PLY** files (graphdeco-inria/gaussian-splatting).
  *
  * The vertex element carries `x y z` (position), optional `nx ny nz` (normals, ignored), `f_dc_0..2`
- * (SH degree-0 DC color), optional `f_rest_*` (higher SH bands, ignored in P1), `opacity`,
+ * (SH degree-0 DC color), optional `f_rest_*` (higher SH bands, ignored), `opacity`,
  * `scale_0..2` (log-scale) and `rot_0..3` (quaternion, **scalar-first `w, x, y, z`**).
  *
  * Only `format binary_little_endian 1.0` is supported. Property byte offsets are computed from the
@@ -16,19 +17,16 @@ import kotlin.math.exp
  */
 internal object PlyParser {
 
-    private class Property(val name: String, val type: String, val offset: Int)
+    private class Property(val type: String, val offset: Int)
 
     fun parse(bytes: ByteArray): SplatCloud {
         val header = parseHeader(bytes)
-        val props = header.propsByName
-
-        val ix = header.require("x"); val iy = header.require("y"); val iz = header.require("z")
-        val idc0 = header.require("f_dc_0"); val idc1 = header.require("f_dc_1"); val idc2 = header.require("f_dc_2")
-        val iopacity = header.require("opacity")
-        val is0 = header.require("scale_0"); val is1 = header.require("scale_1"); val is2 = header.require("scale_2")
+        val position = listOf("x", "y", "z").map { header.require(it) }
+        val dc = List(3) { header.require("f_dc_$it") }
+        val opacity = header.require("opacity")
+        val scale = List(3) { header.require("scale_$it") }
         // INRIA stores the quaternion scalar-first: rot_0 = w, rot_1 = x, rot_2 = y, rot_3 = z.
-        val iw = header.require("rot_0"); val irx = header.require("rot_1")
-        val iry = header.require("rot_2"); val irz = header.require("rot_3")
+        val rotation = List(4) { header.require("rot_$it") }
 
         val count = header.vertexCount
         val stride = header.stride
@@ -45,25 +43,14 @@ internal object PlyParser {
 
         for (i in 0 until count) {
             val base = header.dataStart + i * stride
-            positions[i * 3] = readProperty(bytes, base, props[ix])
-            positions[i * 3 + 1] = readProperty(bytes, base, props[iy])
-            positions[i * 3 + 2] = readProperty(bytes, base, props[iz])
-
-            scales[i * 3] = exp(readProperty(bytes, base, props[is0]))
-            scales[i * 3 + 1] = exp(readProperty(bytes, base, props[is1]))
-            scales[i * 3 + 2] = exp(readProperty(bytes, base, props[is2]))
-
-            rotations[i * 4] = readProperty(bytes, base, props[irx])
-            rotations[i * 4 + 1] = readProperty(bytes, base, props[iry])
-            rotations[i * 4 + 2] = readProperty(bytes, base, props[irz])
-            rotations[i * 4 + 3] = readProperty(bytes, base, props[iw])
+            for (axis in 0 until 3) {
+                positions[i * 3 + axis] = readProperty(bytes, base, position[axis])
+                scales[i * 3 + axis] = exp(readProperty(bytes, base, scale[axis]))
+                colors[i * 3 + axis] = SplatMath.dcToLinearColor(readProperty(bytes, base, dc[axis]))
+            }
+            for (axis in 0 until 4) rotations[i * 4 + axis] = readProperty(bytes, base, rotation[(axis + 1) % 4])
             SplatMath.normalizeQuaternion(rotations, i * 4)
-
-            colors[i * 3] = SplatMath.dcToLinearColor(readProperty(bytes, base, props[idc0]))
-            colors[i * 3 + 1] = SplatMath.dcToLinearColor(readProperty(bytes, base, props[idc1]))
-            colors[i * 3 + 2] = SplatMath.dcToLinearColor(readProperty(bytes, base, props[idc2]))
-
-            opacities[i] = SplatMath.sigmoid(readProperty(bytes, base, props[iopacity]))
+            opacities[i] = SplatMath.sigmoid(readProperty(bytes, base, opacity))
         }
         return SplatCloud(count, positions, scales, rotations, colors, opacities)
     }
@@ -72,22 +59,18 @@ internal object PlyParser {
         val vertexCount: Int,
         val stride: Int,
         val dataStart: Int,
-        val props: List<Property>,
+        private val props: Map<String, Property>,
     ) {
-        val propsByName: List<Property> get() = props
-        private val nameToIndex = props.withIndex().associate { (i, p) -> p.name to i }
-        fun require(name: String): Int =
-            nameToIndex[name] ?: splatError("PLY: missing required property '$name'")
+        fun require(name: String): Property = props[name] ?: splatError("PLY: missing required property '$name'")
     }
 
-    @Suppress("CyclomaticComplexMethod")
     private fun parseHeader(bytes: ByteArray): Header {
         var pos = 0
         var sawPly = false
         var format: String? = null
         var vertexCount = -1
         var currentElement: String? = null
-        val vertexProps = ArrayList<Property>()
+        val vertexProps = HashMap<String, Property>()
         var runningOffset = 0
         var sawEndHeader = false
 
@@ -117,11 +100,9 @@ internal object PlyParser {
                     if (tokens.getOrNull(1) == "list") {
                         splatError("PLY: list properties are unsupported in the vertex element")
                     }
-                    val type = tokens.getOrNull(1)
-                        ?: splatError("PLY: malformed property line '$line'")
-                    val name = tokens.getOrNull(2)
-                        ?: splatError("PLY: malformed property line '$line'")
-                    vertexProps.add(Property(name, type, runningOffset))
+                    if (tokens.size < 3) splatError("PLY: malformed property line '$line'")
+                    val (_, type, name) = tokens
+                    vertexProps[name] = Property(type, runningOffset)
                     runningOffset += typeSize(type)
                 }
                 "end_header" -> sawEndHeader = true
@@ -159,6 +140,4 @@ internal object PlyParser {
         "double", "float64" -> 8
         else -> splatError("PLY: unsupported property type '$type'")
     }
-
-    private val WHITESPACE = Regex("\\s+")
 }

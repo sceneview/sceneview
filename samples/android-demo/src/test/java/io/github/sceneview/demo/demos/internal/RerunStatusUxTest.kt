@@ -1,7 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
-import io.github.sceneview.demo.demos.internal.englishScanCopy
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,11 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
-/**
- * JVM tests for the Rerun Debug demo's on-screen copy (#3831): the demo used to open on
- * "Saving needs the Rerun recording service on a connected computer. Open Settings for
- * connection details." for every Play Store user without a computer attached.
- */
+/** Without a computer attached, the Rerun demo says what it does, in plain words (#3831). */
 class RerunStatusUxTest {
 
     private val jargon = listOf("sidecar", "service", "Settings", "ARCore", "tracking", "dev machine", "127.0.0.1")
@@ -63,23 +56,5 @@ class RerunStatusUxTest {
             commands,
         )
         RERUN_SETUP_STEPS.forEach { assertPlain(it.text) }
-    }
-
-    @Test
-    fun `save is offered only when it can work`() {
-        assertFalse(rerunShowsSaveAction(isConnected = false, sharing = false))
-        assertTrue(rerunShowsSaveAction(isConnected = true, sharing = false))
-        assertTrue(rerunShowsSaveAction(isConnected = false, sharing = true))
-    }
-
-    @Test
-    fun `save labels and failures carry no jargon either`() {
-        listOf(
-            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = false).label,
-            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = true).label,
-            rerunSaveActionUx(EnglishDemoStrings, sharing = true, isConnected = true).label,
-            rerunSaveFailureMessage(EnglishDemoStrings, null),
-            rerunSaveFailureMessage(EnglishDemoStrings, "sidecar is in live mode; restart with --save"),
-        ).forEach(::assertPlain)
     }
 }

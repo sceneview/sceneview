@@ -2,11 +2,9 @@ package io.github.sceneview.demo.demos.internal
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class RerunSessionTest {
 
@@ -14,7 +12,7 @@ class RerunSessionTest {
 
     @Test
     fun `a trace's journal, written and read back, rebuilds the same trace`() {
-        val events = File(bundledDir(), "showcase-session.jsonl").useLines { parseArDebugLog(it) }
+        val events = parseArDebugLog(String(FakeRerunImageCodec.showcase().log).lineSequence())
         val source = ArDebugTrace().apply { journal = ArrayList() }
         events.forEach { it.applyTo(source) }
 
@@ -125,11 +123,5 @@ class RerunSessionTest {
         assertEquals(a.anchors, b.anchors)
         assertEquals(a.keyframes, b.keyframes)
         assertEquals(a.image, b.image)
-        assertNotNull(b)
     }
-
-    private fun bundledDir(): File = listOf(
-        File("src/main/assets/${RerunReplayAssets.DIR}"),
-        File("samples/android-demo/src/main/assets/${RerunReplayAssets.DIR}"),
-    ).first { it.isDirectory }
 }

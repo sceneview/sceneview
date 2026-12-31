@@ -3,9 +3,15 @@ package io.github.sceneview.environment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import io.github.sceneview.AssetLoadState
+import kotlinx.coroutines.isActive
 
 /**
  * Main-thread-confined state for an asynchronously replaced resource.
@@ -15,14 +21,15 @@ import androidx.compose.runtime.withFrameNanos
  * successfully replaced value is retired until [releaseRetired] confirms that consumers have had
  * time to apply the new one.
  */
-internal class RetainedResourceState<T>(
-    private val release: (T) -> Unit,
-    private val onValueChanged: (T?) -> Unit = {},
-) {
+internal class RetainedResourceState<T>(private val release: (T) -> Unit) {
     private var requestId = 0L
-    private val retiredResources = mutableListOf<T>()
+    // Key the release effect by the swap itself. Distinct resources can compare equal.
+    class Retirement<T>(val resource: T)
+    var retired by mutableStateOf<Retirement<T>?>(null)
+        private set
 
-    var value: T? = null
+    /** By identity: two empty `Environment`s are equal, yet each one has to be released. */
+    var value: T? by mutableStateOf(null, referentialEqualityPolicy())
         private set
 
     fun beginRequest(): Long = ++requestId
@@ -36,17 +43,15 @@ internal class RetainedResourceState<T>(
         if (resource == null) return false
         if (resource === value) return true
 
-        val previous = value
+        retired = value?.let { Retirement(it) }
         value = resource
-        onValueChanged(resource)
-        previous?.let(retiredResources::add)
         return true
     }
 
     /** Releases resources replaced by successful requests. Safe to call repeatedly. */
     fun releaseRetired() {
-        retiredResources.forEach(release)
-        retiredResources.clear()
+        retired?.resource?.let(release)
+        retired = null
     }
 
     /** Invalidates every in-flight request and releases the currently visible resource once. */
@@ -54,7 +59,6 @@ internal class RetainedResourceState<T>(
         requestId++
         value?.let(release)
         value = null
-        onValueChanged(null)
         releaseRetired()
     }
 }
@@ -78,15 +82,31 @@ internal fun <T : Any> rememberRetainedResource(
     owner: Any,
     vararg keys: Any?,
     release: (T) -> Unit,
-    load: suspend () -> T?,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    load: suspend (onFailure: (Throwable) -> Unit) -> T?,
 ): T? {
-    val current = remember(owner) { mutableStateOf<T?>(null) }
-    val state = remember(owner) { RetainedResourceState(release) { current.value = it } }
+    val state = remember(owner) { RetainedResourceState(release) }
+    val observer by rememberUpdatedState(onState)
     LaunchedEffect(owner, *keys) {
         val request = state.beginRequest()
-        state.complete(request, load())
+        observer?.invoke(AssetLoadState.Loading)
+        // Never start a third allocation while the previous two still overlap.
+        while (state.retired != null) withFrameNanos { }
+        // Keep the cause local to this request. A canceled load must never notify a new observer.
+        var failure: Throwable? = null
+        val resource = load { if (failure == null) failure = it }
+        if (!isActive) {
+            resource?.let(release)
+            return@LaunchedEffect
+        }
+        // Publish before notifying. A replacement can fail while state.value is still non-null.
+        state.complete(request, resource)
+        observer?.invoke(
+            if (resource != null) AssetLoadState.Available
+            else AssetLoadState.Failed(failure ?: IllegalArgumentException("The loader returned no asset"))
+        )
     }
-    LaunchedEffect(current.value) {
+    if (state.retired != null) LaunchedEffect(state.retired) {
         // Keep the replaced resource alive until its consumer has observed the new value and
         // presented it. Two frame boundaries avoid destroying the old one in the apply phase
         // that schedules the swap.
@@ -98,5 +118,5 @@ internal fun <T : Any> rememberRetainedResource(
         // owner thread. clear() invalidates a result that finishes while this leaves composition.
         onDispose(state::clear)
     }
-    return current.value
+    return state.value
 }

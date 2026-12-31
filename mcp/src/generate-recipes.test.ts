@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GeneratedRecipe } from "./generated/recipes.js";
 
 const generator = new URL("../scripts/generate-recipes.js", import.meta.url);
-const writer = new URL("../scripts/write-if-changed.js", import.meta.url);
+const writer = new URL("../scripts/files.js", import.meta.url);
 const GITHUB_BLOB_BASE = "https://github.com/sceneview/sceneview/blob/main/samples/recipes";
 
 const SAMPLE_KOTLIN = [
@@ -52,7 +52,7 @@ describe("generate-recipes", () => {
     mkdirSync(recipesDir, { recursive: true });
     writeFileSync(join(root, "mcp/package.json"), '{"type":"module"}');
     copyFileSync(generator, script);
-    copyFileSync(writer, join(root, "mcp/scripts/write-if-changed.js"));
+    copyFileSync(writer, join(root, "mcp/scripts/files.js"));
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -169,6 +169,28 @@ describe("generate-recipes", () => {
     expect(recipes.map((r) => [r.id, r.demo])).toEqual([
       ["camera-exposure", null],
       ["custom-shader", null],
+    ]);
+  });
+
+  it("keeps the version a recipe says it needs", () => {
+    writeRecipe("model-parts", [
+      "# Recipe: Tap a Part",
+      "",
+      '**Prompt:** "Tap a part."',
+      "**Demo:** `none`",
+      "",
+      "## Android",
+      "",
+      "Needs SceneView 4.84 or later: `onPartTap` does not exist before it.",
+      "",
+      "```kotlin",
+      SAMPLE_KOTLIN,
+      "```",
+    ]);
+    expect(runCli().status).toBe(0);
+    const [recipe] = extractGeneratedRecipes(readFileSync(output, "utf8"));
+    expect(recipe.requirements).toEqual([
+      "SceneView 4.84 or later: `onPartTap` does not exist before it.",
     ]);
   });
 

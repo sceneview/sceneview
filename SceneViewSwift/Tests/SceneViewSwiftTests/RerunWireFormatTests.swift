@@ -227,16 +227,16 @@ final class RerunWireFormatTests: XCTestCase {
         XCTAssertNil(ack!.reason)
     }
 
-    func testParseControlAckAcceptsLocalSaveWithoutViewerUrl() {
+    func testParseControlAckAcceptsPythonLocalSaveWithoutViewerUrl() throws {
         let ack = RerunWireFormat.parseControlAck(
-            #"{"type":"control","ack":"saved","path":"/tmp/a.rrd","events":42}"#
+            #"{"type": "control", "ack": "saved", "path": "/tmp/take: 1.rrd", "events": 42}"#
         )
-        XCTAssertNotNil(ack)
-        XCTAssertTrue(ack!.success)
-        XCTAssertEqual(ack!.path, "/tmp/a.rrd")
-        XCTAssertEqual(ack!.events, 42)
-        XCTAssertNil(ack!.viewerUrl)
-        XCTAssertNil(ack!.reason)
+        let saved = try XCTUnwrap(ack)
+        XCTAssertTrue(saved.success)
+        XCTAssertEqual(saved.path, "/tmp/take: 1.rrd")
+        XCTAssertEqual(saved.events, 42)
+        XCTAssertNil(saved.viewerUrl)
+        XCTAssertNil(saved.reason)
     }
 
     func testParseControlAckRecognisesSaveUnsupportedAck() {

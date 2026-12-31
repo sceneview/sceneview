@@ -9,9 +9,7 @@ import kotlin.math.abs
 /**
  * The survey read end to end on rooms ray-cast into depth frames, as a phone's scan would give
  * them: depth back-projected, fused into the dense cloud, then surveyed. Every figure lands within
- * [TOLERANCE] of the room the frames were cast from — a rectangle, an L and a T. The plan a
- * bounding rectangle would give is held next to it: on an L or a T it misses by a fifth or more,
- * which is why the survey traces the walls instead.
+ * [TOLERANCE] of the room the frames were cast from — a rectangle, an L and a T.
  */
 class RoomSurveySyntheticTest {
 
@@ -53,21 +51,6 @@ class RoomSurveySyntheticTest {
         expected.sorted().zip(lengths).forEachIndexed { i, (e, a) -> assertWithin("wall #$i", e, a) }
     }
 
-    /** The area of the rectangle around the cloud's floor: the figure a bounding box gives. */
-    private fun boundingArea(input: RoomSurveyInput, floorY: Float): Float {
-        var minX = Float.MAX_VALUE
-        var maxX = -Float.MAX_VALUE
-        var minZ = Float.MAX_VALUE
-        var maxZ = -Float.MAX_VALUE
-        val p = input.positions
-        for (i in 0 until p.size / 3) {
-            if (abs(p[i * 3 + 1] - floorY) > FLOOR_BAND_M) continue
-            minX = minOf(minX, p[i * 3]); maxX = maxOf(maxX, p[i * 3])
-            minZ = minOf(minZ, p[i * 3 + 2]); maxZ = maxOf(maxZ, p[i * 3 + 2])
-        }
-        return (maxX - minX) * (maxZ - minZ)
-    }
-
     @Test
     fun `the furnished room reads 4 by 3_6 m and 14_4 m2`() {
         val input = scan(RerunSyntheticRoom.scene, RerunSyntheticRoom.STOPS)
@@ -80,7 +63,7 @@ class RoomSurveySyntheticTest {
     }
 
     @Test
-    fun `an L-shaped room reads its six walls and 18 m2, where a bounding box reads 21_6`() {
+    fun `an L-shaped room reads its six walls and 18 m2`() {
         // A 4 × 3.6 m room and a 2 × 1.8 m wing off one end of its long side.
         val scene = rooms(box(-2f, -1.8f, 2f, 1.8f), box(-2f, 1.7f, 0f, 3.6f))
         val input = scan(scene, listOf(Vec3(0.4f, 1.4f, 0f), Vec3(-1.1f, 1.4f, 2.7f), Vec3(1.2f, 1.5f, -0.9f)))
@@ -88,11 +71,10 @@ class RoomSurveySyntheticTest {
         assertWithin("area", 18f, survey.area?.value)
         assertWalls(survey, 4f, 3.6f, 2f, 1.8f, 2f, 5.4f)
         assertWithin("perimeter", 18.8f, survey.perimeter?.value)
-        assertTrue(boundingArea(input, survey.floorY) > 18f * (1f + 0.15f))
     }
 
     @Test
-    fun `an open plan with an alcove reads its eight walls and 22 m2, where a bounding box reads 30`() {
+    fun `an open plan with an alcove reads its eight walls and 22 m2`() {
         // A 6 × 3 m living space and a 2 × 2 m alcove off the middle of one long side: a T.
         val scene = rooms(box(-3f, -1.5f, 3f, 1.5f), box(-1f, 1.4f, 1f, 3.5f))
         val input = scan(scene, listOf(Vec3(-1.8f, 1.4f, 0f), Vec3(1.8f, 1.4f, -0.3f), Vec3(0f, 1.5f, 2.5f)))
@@ -100,14 +82,12 @@ class RoomSurveySyntheticTest {
         assertWithin("area", 22f, survey.area?.value)
         assertWalls(survey, 6f, 3f, 2f, 2f, 2f, 2f, 2f, 3f)
         assertWithin("perimeter", 22f, survey.perimeter?.value)
-        assertTrue(boundingArea(input, survey.floorY) > 22f * (1f + 0.3f))
     }
 
     private companion object {
         /** The issue's bar: every figure within 3 % of the room it was cast from. */
         const val TOLERANCE = 0.03f
         const val HEIGHT = 2.6f
-        const val FLOOR_BAND_M = 0.05f
         const val PAINT = 0xFFE8E2D6.toInt()
     }
 }

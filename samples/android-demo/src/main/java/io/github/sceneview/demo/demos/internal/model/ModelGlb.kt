@@ -21,7 +21,7 @@ import java.nio.ByteOrder
  * Without a texture it is [RerunMeshGlb]'s lit vertex-coloured model, unchanged.
  */
 internal object ModelGlb {
-    fun write(model: ModelMesh, encoder: AtlasEncoder?, generator: String = "SceneView Rerun"): ByteArray {
+    fun write(model: ModelMesh, encoder: AtlasEncoder?): ByteArray {
         val texture = model.texture
         val uv = model.uv
         val jpeg = if (texture != null && uv != null) {
@@ -33,8 +33,8 @@ internal object ModelGlb {
         } else {
             null
         }
-        if (texture == null || uv == null || jpeg == null) return RerunMeshGlb.write(model.asRerunMesh(), generator)
-        return textured(model, uv, jpeg, generator)
+        if (texture == null || uv == null || jpeg == null) return RerunMeshGlb.write(model.asRerunMesh())
+        return textured(model, uv, jpeg)
     }
 
     /** Whether [glb] is a textured model [write] wrote: one a vertex-colour reader would strip. */
@@ -53,10 +53,7 @@ internal object ModelGlb {
         val max = (position["max"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: return null } ?: return null
         if (nodes.size != 1 || min.size != 3 || max.size != 3) return null
         nodes[0]["translation"] = listOf(-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2)
-        val bin = glb.copyOfRange(binAt + CHUNK_HEADER, glb.size)
-        val binBytes = ByteBuffer.wrap(glb, binAt, CHUNK_HEADER).order(ByteOrder.LITTLE_ENDIAN).int
-        if (binBytes > bin.size) return null
-        return RerunMeshGlb.glb(RerunJson.write(root).toByteArray(Charsets.UTF_8), binBytes) { put(bin, 0, binBytes) }
+        return rewritten(glb, root, binAt)
     }
 
     /**
@@ -75,10 +72,15 @@ internal object ModelGlb {
         val used = (root["extensionsUsed"] as? List<*>).orEmpty().filter { it != UNLIT }
         val withUnlit = if (lit) used else used + UNLIT
         if (withUnlit.isEmpty()) root.remove("extensionsUsed") else root["extensionsUsed"] = withUnlit
-        val bin = glb.copyOfRange(binAt + CHUNK_HEADER, glb.size)
-        val binBytes = ByteBuffer.wrap(glb, binAt, CHUNK_HEADER).order(ByteOrder.LITTLE_ENDIAN).int
-        if (binBytes > bin.size) return null
-        return RerunMeshGlb.glb(RerunJson.write(root).toByteArray(Charsets.UTF_8), binBytes) { put(bin, 0, binBytes) }
+        return rewritten(glb, root, binAt)
+    }
+
+    /** [glb] with [root] for its JSON chunk, the binary chunk whose header is at [binAt] untouched; `null` cut short. */
+    private fun rewritten(glb: ByteArray, root: JsonMap, binAt: Int): ByteArray? {
+        val at = binAt + CHUNK_HEADER
+        val binBytes = ByteBuffer.wrap(glb).order(ByteOrder.LITTLE_ENDIAN).getInt(binAt)
+        if (binBytes > glb.size - at) return null
+        return RerunMeshGlb.glb(RerunJson.write(root).toByteArray(Charsets.UTF_8), binBytes) { put(glb, at, binBytes) }
     }
 
     /** [glb]'s JSON chunk and where its binary chunk's header starts; `null` for anything else. */
@@ -95,7 +97,7 @@ internal object ModelGlb {
         root to binAt
     }.getOrNull()
 
-    private fun textured(model: ModelMesh, uv: FloatArray, jpeg: ByteArray, generator: String): ByteArray {
+    private fun textured(model: ModelMesh, uv: FloatArray, jpeg: ByteArray): ByteArray {
         val n = model.vertexCount
         val shortIndices = n <= MAX_SHORT_INDEX
         val indexSize = if (shortIndices) 2 else 4
@@ -127,7 +129,6 @@ internal object ModelGlb {
             jsonOf("bufferView" to 2, "componentType" to UNSIGNED_BYTE, "normalized" to true, "count" to n, "type" to "VEC4"),
             jsonOf("bufferView" to 3, "componentType" to indexType, "count" to all, "type" to "SCALAR"),
             jsonOf("bufferView" to 4, "componentType" to FLOAT, "count" to n, "type" to "VEC2"),
-            jsonOf("bufferView" to 3, "componentType" to indexType, "count" to model.texturedIndices.size, "type" to "SCALAR"),
         )
         val primitives = mutableListOf(
             jsonOf(
@@ -138,6 +139,7 @@ internal object ModelGlb {
             ),
         )
         if (model.plainIndices.isNotEmpty()) {
+            accessors += jsonOf("bufferView" to 3, "componentType" to indexType, "count" to model.texturedIndices.size, "type" to "SCALAR")
             accessors += jsonOf(
                 "bufferView" to 3, "byteOffset" to model.texturedIndices.size * indexSize,
                 "componentType" to indexType, "count" to model.plainIndices.size, "type" to "SCALAR",
@@ -149,9 +151,8 @@ internal object ModelGlb {
                 "mode" to TRIANGLES,
             )
         }
-        if (model.plainIndices.isEmpty()) accessors.removeAt(accessors.size - 1)
         val json = jsonOf(
-            "asset" to jsonOf("version" to "2.0", "generator" to generator),
+            "asset" to jsonOf("version" to "2.0", "generator" to "SceneView Rerun"),
             "extensionsUsed" to listOf(UNLIT),
             "scene" to 0,
             "scenes" to listOf(jsonOf("nodes" to listOf(0))),

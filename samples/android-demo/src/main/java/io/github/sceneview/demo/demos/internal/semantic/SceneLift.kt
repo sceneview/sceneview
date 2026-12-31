@@ -4,6 +4,7 @@ import io.github.sceneview.demo.demos.internal.DebugPose
 import io.github.sceneview.demo.demos.internal.ReplayLens
 import io.github.sceneview.demo.demos.internal.ScanBox
 import io.github.sceneview.demo.demos.internal.ScanPick
+import io.github.sceneview.demo.demos.internal.ScanProjection
 import io.github.sceneview.demo.demos.internal.Vec3
 
 /**
@@ -22,8 +23,7 @@ class SceneCamera(val pose: DebugPose, val halfWidthPerDepth: Float, val halfHei
 
     /** Where [p] falls in the photo, as fractions (unclipped); `null` behind or in the lens's face. */
     fun project(p: Vec3): FloatArray? {
-        val inverse = DebugPose(0f, 0f, 0f, -pose.qx, -pose.qy, -pose.qz, pose.qw)
-        val local = inverse.rotate(p.x - pose.x, p.y - pose.y, p.z - pose.z)
+        val local = ScanProjection.toLocal(pose, p.x, p.y, p.z)
         if (local.z > -NEAR_M) return null
         val u = local.x / -local.z / halfWidthPerDepth
         val v = local.y / -local.z / halfHeightPerDepth

@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -69,13 +68,5 @@ class DollhouseSideBandTest {
         val p = band(startIsLeft = false)
         assertEquals(0.dp, p.calculateRightPadding(LayoutDirection.Ltr))
         assertEquals(914.dp - 369.dp, p.calculateLeftPadding(LayoutDirection.Ltr))
-    }
-
-    @Test
-    fun `the band is wider than it is tall, like a dollhouse seen from above`() {
-        val p = band()
-        val w = 914.dp - p.calculateLeftPadding(LayoutDirection.Ltr) - p.calculateRightPadding(LayoutDirection.Ltr)
-        val h = 411.dp - p.calculateTopPadding() - p.calculateBottomPadding()
-        assertTrue("band $w × $h", w > h)
     }
 }

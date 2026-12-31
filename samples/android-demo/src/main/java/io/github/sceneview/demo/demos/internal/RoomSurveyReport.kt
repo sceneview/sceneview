@@ -130,8 +130,7 @@ data class PlanOpening(val wall: Int, val from: Float, val to: Float, val bottom
 /**
  * What a plan shows besides its survey (#4783): the doors and windows marked on its walls, in the
  * plan's wall order then along each wall, and [netWallArea], the walls' area without them (m²),
- * `null` when none was worked out. A room traced in Measure has them; a 3D Scan has none
- * ([None]), and its plan, its PDF and its text read as they always have.
+ * `null` when none was worked out. A room traced in Measure has them; a 3D Scan has none ([None]).
  */
 class PlanOpenings(val openings: List<PlanOpening>, val netWallArea: Float?) {
     /** `true` when there is nothing to add to the survey: no opening and no net wall area. */
@@ -237,10 +236,6 @@ object SurveyReport {
     fun heading(wording: SurveyWording, title: String, date: String?): String =
         if (date == null) title else wording.heading.format(title, date)
 
-    /** What the scan lacks for an area, as the thing to go and scan; `null` when it lacks nothing. */
-    fun areaHint(survey: RoomSurvey, wording: SurveyWording): String? =
-        survey.gaps.firstOrNull { it != SurveyGap.Ceiling }?.let { wording.gaps[it] }
-
     /** What to go and scan, one line per thing the survey lacks. */
     fun hints(survey: RoomSurvey, wording: SurveyWording): List<String> = survey.gaps.mapNotNull { wording.gaps[it] }
 
@@ -321,7 +316,7 @@ object SurveyReport {
     /**
      * One row per wall: its letter, its length, and whether it was seen. With [openings] (#4783),
      * each wall's row is followed by one per door or window on it ([openingRow]), and the walls'
-     * net area comes last ([netWallAreaRow]); without, the rows a 3D Scan has always had.
+     * net area comes last ([netWallAreaRow]).
      */
     fun wallRows(survey: RoomSurvey, wording: SurveyWording, openings: PlanOpenings = PlanOpenings.None): List<SurveyRow> {
         val walls = survey.walls.map { wallRow(it, wording) }
@@ -353,21 +348,15 @@ object SurveyReport {
 
     private fun wallRow(wall: SurveyWall, wording: SurveyWording): SurveyRow {
         val label = wording.wall.format(wall.tag)
-        return when {
-            !wall.sized ->
-                SurveyRow(label, wording.notMeasured + (if (wall.seen) "" else SEPARATOR + wording.notSeen), muted = true)
-            !wall.seen -> SurveyRow(label, wallFigure(wall, wording) + SEPARATOR + wording.notSeen, muted = true)
-            wall.length.estimate ->
-                SurveyRow(label, wallFigure(wall, wording) + SEPARATOR + wording.estimated, muted = true)
-            else -> SurveyRow(label, length(wall.length, wording.units, wording.locale))
+        if (!wall.sized) {
+            return SurveyRow(label, wording.notMeasured + (if (wall.seen) "" else SEPARATOR + wording.notSeen), muted = true)
         }
-    }
-
-    /** A wall's length with its unit and its "≈", without its "±": `≈ 4.00 m`, `≈ 13 ft 1 in`. */
-    private fun wallFigure(wall: SurveyWall, wording: SurveyWording): String = when (wording.units) {
-        MeasureUnitSystem.Metric -> SurveyFormat.wall(wall, wording.locale) + METRES
-        MeasureUnitSystem.Imperial -> (if (wall.length.estimate) SurveyFormat.ESTIMATE else "") +
-            SurveyFormat.feetAndInches(wall.length.value)
+        val length = length(wall.length, wording.units, wording.locale)
+        return when {
+            !wall.seen -> SurveyRow(label, length + SEPARATOR + wording.notSeen, muted = true)
+            wall.length.estimate -> SurveyRow(label, length + SEPARATOR + wording.estimated, muted = true)
+            else -> SurveyRow(label, length)
+        }
     }
 
     /**

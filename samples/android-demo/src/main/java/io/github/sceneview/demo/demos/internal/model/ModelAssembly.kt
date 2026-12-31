@@ -66,10 +66,12 @@ internal object ModelAssembly {
                     if (texture != null && atlas != null && chart >= 0) {
                         val u = texture.uv[corner * 2]
                         val w = texture.uv[corner * 2 + 1]
-                        uv.add(u, w)
+                        uv.add(u)
+                        uv.add(w)
                         colors.add(PhotoTexturing.sample(atlas, u * texture.width - HALF, w * texture.height - HALF))
                     } else {
-                        uv.add(0f, 0f)
+                        uv.add(0f)
+                        uv.add(0f)
                         colors.add(mesh.colors[v])
                     }
                     colors.size - 1
@@ -152,10 +154,15 @@ internal class FloatList(capacity: Int = 1024) {
     var size = 0
         private set
 
-    fun add(vararg values: Float) {
-        if (size + values.size > data.size) data = data.copyOf(maxOf(data.size * 2, size + values.size))
-        values.copyInto(data, size)
-        size += values.size
+    fun add(value: Float) {
+        if (size == data.size) data = data.copyOf(data.size * 2)
+        data[size++] = value
+    }
+
+    fun add(x: Float, y: Float, z: Float) {
+        add(x)
+        add(y)
+        add(z)
     }
 
     fun toArray(): FloatArray = data.copyOf(size)

@@ -225,8 +225,10 @@ fun cameraConfigFilter(
         } catch (e: RuntimeException) {
             null
         }
-        configs?.maxByOrNull {
-            it.imageSize.width.toLong() * it.imageSize.height.toLong()
-        } ?: session.cameraConfig
+        configs?.maxByOrNull { it.imagePixels } ?: session.cameraConfig
     }
 }
+
+/** Pixel count of the CPU image: how camera configs are ranked by resolution. */
+internal val CameraConfig.imagePixels: Long
+    get() = imageSize.width.toLong() * imageSize.height.toLong()

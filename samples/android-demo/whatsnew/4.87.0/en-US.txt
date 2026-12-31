@@ -1,0 +1,4 @@
+Panels & media: a stand mixer you restyle live from a card in the scene, beside a photo and a video.
+Lines & curves: every line says its name, length and height in 3D.
+Turn your phone sideways: controls move beside the scene, which takes the full height.
+The camera, the scooter and the elephant no longer show their inside.

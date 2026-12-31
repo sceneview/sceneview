@@ -1,21 +1,12 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.xr.XrFaceMesh
 import io.github.sceneview.ar.xr.XrFaceMeshData
@@ -98,34 +89,12 @@ fun ARXrFaceDemo(onBack: () -> Unit) {
         topOverlay = {
             // Always-on banner — honest about the XR-device requirement and
             // about the face mesh being a static reference, not a live face.
-            Surface(
-                color = Color.Black.copy(alpha = 0.45f),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (xrAvailable) {
-                                R.string.demo_ar_xr_face_xr_available
-                            } else {
-                                R.string.demo_ar_xr_face_xr_required
-                            }
-                        ),
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_ar_xr_face_reference_note),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            XrReferenceNote(
+                title = stringResource(
+                    if (xrAvailable) R.string.demo_ar_xr_face_xr_available else R.string.demo_ar_xr_face_xr_required,
+                ),
+                note = stringResource(R.string.demo_ar_xr_face_reference_note),
+            )
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

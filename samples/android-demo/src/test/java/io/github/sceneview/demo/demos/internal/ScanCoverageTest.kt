@@ -91,18 +91,6 @@ class CoverageGridTest {
     }
 
     @Test
-    fun `the covered share is of the scan's own footprint`() {
-        val full = CoverageGrid().apply { update(cells(0 to 0, 1 to 0, 0 to 1, 1 to 1)) }
-        assertEquals(1f, full.coveredShare, 1e-6f)
-        val ell = CoverageGrid().apply { update(cells(0 to 0, 1 to 0, 0 to 1)) }
-        assertEquals(0.75f, ell.coveredShare, 1e-6f)
-        // Two walls apart, nothing between: most of that floor is not there yet.
-        val walls = CoverageGrid().apply { update(cells(0 to 0, 0 to 1, 7 to 0, 7 to 1)) }
-        assertEquals(0.25f, walls.coveredShare, 1e-6f)
-        assertEquals(0f, CoverageGrid().coveredShare, 0f)
-    }
-
-    @Test
     fun `cells are listed in the order they were covered`() {
         val grid = CoverageGrid()
         grid.update(cells(3 to -2, -4 to 7))

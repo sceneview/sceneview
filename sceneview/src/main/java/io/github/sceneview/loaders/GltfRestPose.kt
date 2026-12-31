@@ -2,6 +2,7 @@ package io.github.sceneview.loaders
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.BitSet
 import kotlin.math.abs
 
 /**
@@ -17,8 +18,8 @@ import kotlin.math.abs
  * `Σ weightₖ · world(jointₖ) · inverseBindMatrixₖ`, the matrix Filament's skinning applies. Where
  * the vertices cannot be read (Draco, sparse or meshopt data), the primitive's min / max box moved
  * by each of its skin's joint matrices stands in, which still contains it. A primitive without a
- * skin is moved by its node's world transform, as gltfio does. Morph targets are ignored, as they
- * are by gltfio's box.
+ * skin is moved by its node's world transform. [GltfFirstFrame] uses the same hierarchy and
+ * skinning with the opening transforms and morph weights, and requires readable geometry.
  *
  * Filament-free and JVM-testable, like [GltfLimits].
  */
@@ -26,7 +27,8 @@ internal object GltfRestPose {
 
     /**
      * `[minX, minY, minZ, maxX, maxY, maxZ]` in the asset's space, or `null` when the glTF has no
-     * skinned mesh (see [rigidBounds]) or some primitive's extent cannot be told.
+     * skinned mesh (see [rigidBounds]) and no [firstFrame] was requested, or a primitive's
+     * extent cannot be determined.
      *
      * @param read accessor `index`'s components as floats, normalised when it says so; `null` when
      * its data is not at hand.
@@ -35,13 +37,14 @@ internal object GltfRestPose {
         json: JSONObject,
         read: (index: Int) -> FloatArray?,
         tips: MutableMap<Int, JointTip>? = null,
+        firstFrame: GltfFirstFrame? = null,
     ): FloatArray? {
-        val nodes = json.optJSONArray("nodes") ?: return null
+        val nodes = firstFrame?.nodes ?: json.optJSONArray("nodes") ?: return null
         val meshes = json.optJSONArray("meshes") ?: return null
         val accessors = json.optJSONArray("accessors") ?: return null
         val skins = json.optJSONArray("skins")
         val world = WorldTransforms(nodes)
-        val bounds = Bounds()
+        val bounds = Bounds(requireFinite = firstFrame != null)
         var skinned = false
         for (node in world.instantiated(json.optJSONArray("scenes"))) {
             val item = nodes.optJSONObject(node) ?: continue
@@ -51,19 +54,26 @@ internal object GltfRestPose {
             if (jointMatrices != null && jointMatrices.isNotEmpty()) skinned = true
             val primitives = mesh.optJSONArray("primitives") ?: continue
             for (p in 0 until primitives.length()) {
-                val attributes = primitives.optJSONObject(p)?.optJSONObject("attributes") ?: continue
+                val primitive = primitives.optJSONObject(p) ?: continue
+                val attributes = primitive.optJSONObject("attributes") ?: continue
                 val position = attributes.optInt("POSITION", -1).takeIf { it >= 0 } ?: continue
-                val included = if (jointMatrices.isNullOrEmpty()) {
-                    val box = extent(accessors.optJSONObject(position), position, read) ?: return null
-                    bounds.addBox(world[node], box)
-                    true
-                } else {
-                    addSkinned(attributes, position, jointMatrices, accessors, read, bounds)
+                val posed = firstFrame?.positions(
+                    primitive, position, item.optJSONArray("weights") ?: mesh.optJSONArray("weights")
+                )
+                val used = firstFrame?.selection(primitive, position)
+                if (jointMatrices.isNullOrEmpty()) {
+                    if (posed == null) {
+                        val box = extent(accessors.optJSONObject(position), position, read) ?: return null
+                        bounds.addBox(world[node], box)
+                    } else {
+                        bounds.addVertices(world[node], posed, used)
+                    }
+                } else if (!addSkinned(attributes, position, jointMatrices, accessors, read, bounds, posed, used)) {
+                    return null
                 }
-                if (!included) return null
             }
         }
-        return if (skinned) bounds.result() else null
+        return if (skinned || firstFrame != null) bounds.result() else null
     }
 
     /**
@@ -111,13 +121,7 @@ internal object GltfRestPose {
         if (turned.isEmpty() || vertexCount > maxVertices) return null
         for ((matrix, position) in turned) {
             val vertices = read(position) ?: return null
-            for (v in 0 until vertices.size / 3) {
-                bounds.add(
-                    transform(matrix, vertices, v * 3, 0),
-                    transform(matrix, vertices, v * 3, 1),
-                    transform(matrix, vertices, v * 3, 2),
-                )
-            }
+            bounds.addVertices(matrix, vertices)
         }
         return bounds.result()
     }
@@ -197,17 +201,21 @@ internal object GltfRestPose {
         accessors: JSONArray,
         read: (Int) -> FloatArray?,
         bounds: Bounds,
+        posed: FloatArray? = null,
+        used: BitSet? = null,
     ): Boolean {
         val sets = generateSequence(0) { it + 1 }
-            .takeWhile { attributes.has("JOINTS_$it") }
+            // Filament draws the first four influences. Preserve #4949's rest calculation.
+            .takeWhile { (posed == null || it == 0) && attributes.has("JOINTS_$it") }
             .map { attributes.optInt("JOINTS_$it", -1) to attributes.optInt("WEIGHTS_$it", -1) }
             .toList()
-        val vertices = read(position)
+        val vertices = posed ?: read(position)
         val influences = sets.map { (joints, weights) -> (read(joints) ?: return@map null) to (read(weights) ?: return@map null) }
         val count = vertices?.size?.div(3) ?: 0
         val readable = vertices != null && sets.isNotEmpty() &&
             influences.all { it != null && it.first.size >= count * 4 && it.second.size >= count * 4 }
         if (!readable) {
+            if (posed != null) return false
             // Every vertex lies in the box, and is moved by a weighted mean of these matrices.
             val box = extent(accessors.optJSONObject(position), position, read) ?: return false
             jointMatrices.forEach { bounds.addBox(it.matrix, box) }
@@ -215,6 +223,7 @@ internal object GltfRestPose {
         }
         val point = DoubleArray(3)
         for (v in 0 until count) {
+            if (used != null && !used[v]) continue
             var total = 0.0
             var singleJoint: Joint? = null
             point.fill(0.0)
@@ -223,6 +232,7 @@ internal object GltfRestPose {
                 for (k in 0 until 4) {
                     val weight = weights[v * 4 + k].toDouble()
                     val joint = jointMatrices.getOrNull(joints[v * 4 + k].toInt())
+                    if (posed != null && (!weight.isFinite() || weight < 0 || (weight > 0 && joint == null))) return false
                     if (weight <= 0.0 || joint == null) continue
                     singleJoint = if (total == 0.0) joint else null
                     total += weight
@@ -311,14 +321,28 @@ internal object GltfRestPose {
     }
 
     /** A running axis-aligned box. */
-    private class Bounds {
+    private class Bounds(private val requireFinite: Boolean = false) {
         private val box = doubleArrayOf(
             Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
             Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY,
         )
 
+        fun addVertices(matrix: DoubleArray, vertices: FloatArray, used: BitSet? = null) {
+            for (v in 0 until vertices.size / 3) {
+                if (used != null && !used[v]) continue
+                add(
+                    transform(matrix, vertices, v * 3, 0),
+                    transform(matrix, vertices, v * 3, 1),
+                    transform(matrix, vertices, v * 3, 2),
+                )
+            }
+        }
+
         fun add(x: Double, y: Double, z: Double) {
-            if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return
+            if (!x.isFinite() || !y.isFinite() || !z.isFinite()) {
+                require(!requireFinite)
+                return
+            }
             box[0] = minOf(box[0], x); box[1] = minOf(box[1], y); box[2] = minOf(box[2], z)
             box[3] = maxOf(box[3], x); box[4] = maxOf(box[4], y); box[5] = maxOf(box[5], z)
         }
@@ -340,7 +364,7 @@ internal object GltfRestPose {
     private val IDENTITY = DoubleArray(16) { if (it % 5 == 0) 1.0 else 0.0 }
 
     /** [node]'s local matrix, column-major: its `matrix`, else `T · R · S`. */
-    private fun local(node: JSONObject?): DoubleArray {
+    fun local(node: JSONObject?): DoubleArray {
         node ?: return IDENTITY
         node.optJSONArray("matrix")?.takeIf { it.length() == 16 }?.let { m -> return DoubleArray(16) { m.optDouble(it, 0.0) } }
         val t = node.optJSONArray("translation")

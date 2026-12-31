@@ -14,6 +14,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.VertexBuffer
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
+import dev.romainguy.kotlin.math.max
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.Entity
 import io.github.sceneview.core.splat.SplatCloud
@@ -21,6 +22,10 @@ import io.github.sceneview.destroyRenderable
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.centerPosition
+import io.github.sceneview.math.halfExtentSize
+import io.github.sceneview.math.toVector3Box
 import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyRenderable
@@ -32,6 +37,9 @@ import io.github.sceneview.splat.SplatDetailGovernor
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
 import io.github.sceneview.splat.isPointInView
+import io.github.sceneview.splatFramingShape
+import io.github.sceneview.toAabb
+import io.github.sceneview.utils.renderedViewMatrix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,10 +68,8 @@ import kotlin.math.min
  * (see [SplatBuffers] for the exact texel layout contract). Splat centres are therefore
  * stored as **half-floats**: positional precision degrades with distance from the model
  * origin (~1 cm at 16 m) — fine for object/room-scale captures; very large outdoor scans
- * may show sub-splat wobble (a 32-bit position texture is a P2/#2646 option if P1c device
- * validation shows it matters). Filament's Android Java API exposes no compute
- * shaders (verified through 1.72.1), so correct alpha compositing relies on a
- * **CPU painter's sort**:
+ * may show sub-splat wobble. Filament's Android Java API exposes no compute shaders, so correct
+ * alpha compositing relies on a **CPU painter's sort**:
  *
  * - **Oriented ellipses** — each splat covers exactly its projected gaussian (out to 3σ, less
  *   for faint splats), so thin and flat gaussians stay thin and flat instead of rendering as
@@ -117,6 +123,21 @@ import kotlin.math.min
  *                       it into its own model space, so transformed/parented nodes sort
  *                       correctly). `null` (the default) sorts for the camera of the scene the
  *                       node is attached to; a detached node keeps its current order.
+ * @param scaleToUnits   Uniformly scales the scan so that its subject fits within a cube of this
+ *                       size (meters), as on [ModelNode]. `null` (the default) keeps the size of
+ *                       the capture. The size is the subject's: the outermost 0.5 % of the splats
+ *                       at each end of each axis, usually lost far from it, are left out, so they
+ *                       may draw outside the cube.
+ * @param centerOrigin   Makes this point of the subject's box the origin of the node, `-1..1` per
+ *                       axis in the axes of the file, as on [ModelNode]: the scan turns and is
+ *                       scaled about it, and [position] says where it goes.
+ *                       `Position(0f, 0f, 0f)` centers the subject,
+ *                       `Position(0f, -1f, 0f)` stands it on the origin. `null` (the default) keeps
+ *                       the capture's own origin.
+ *
+ * With either of the two, the node also has the box of its subject as [collisionShape], so a finger
+ * finds it, and `SceneView` centers and fits it with the rest of the content, as it does a model.
+ * Without them it has no collision shape and `SceneView` leaves it where it is.
  *
  * @see SplatBuffers
  * @see io.github.sceneview.loaders.MaterialLoader.createSplatInstance
@@ -124,8 +145,24 @@ import kotlin.math.min
 open class SplatNode(
     val materialLoader: MaterialLoader,
     val splatCloud: SplatCloud,
-    var cameraPositionProvider: (() -> Position)? = null
+    var cameraPositionProvider: (() -> Position)? = null,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null
 ) : Node(materialLoader.engine) {
+
+    /**
+     * Binary-compatibility shim for the constructor without `scaleToUnits` and `centerOrigin`: a
+     * library compiled against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the constructor that takes `scaleToUnits`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    constructor(
+        materialLoader: MaterialLoader,
+        splatCloud: SplatCloud,
+        cameraPositionProvider: (() -> Position)? = null
+    ) : this(materialLoader, splatCloud, cameraPositionProvider, scaleToUnits = null, centerOrigin = null)
 
     init {
         require(splatCloud.count > 0) { "splatCloud must contain at least one splat" }
@@ -161,14 +198,54 @@ open class SplatNode(
         )
     }
 
-    /** Model-space culling AABB of the whole cloud (splat centres grown by 3σ of their largest axis). */
-    private val boundingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
+    /**
+     * Culling AABB of the whole cloud, in the coordinates of the file (splat centres grown by 3σ of
+     * their largest axis). Every splat counts here, unlike in [boundingBox], or some would vanish at
+     * the edges.
+     */
+    private val cullingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
         Box(it[0], it[1], it[2], it[3], it[4], it[5])
     }
 
     /** Rough cloud radius — scales the camera-motion threshold that gates a re-sort. */
     private val boundingRadius: Float =
-        max(boundingBox.halfExtent[0], max(boundingBox.halfExtent[1], boundingBox.halfExtent[2]))
+        max(cullingBox.halfExtent[0], max(cullingBox.halfExtent[1], cullingBox.halfExtent[2]))
+
+    /** The box of the subject in the file, measured for who asks: it reads thousands of splats. */
+    private val subjectBox: Box by lazy(LazyThreadSafetyMode.NONE) {
+        SplatBuffers.subjectBox(splatCloud).let { Box(it[0], it[1], it[2], it[3], it[4], it[5]) }
+    }
+
+    /**
+     * The bounds of the scan's subject, in the coordinates of the file, as on [ModelNode]: the box
+     * that `scaleToUnits` and `centerOrigin` measure. The outermost 0.5 % of the splats at each end
+     * of each axis, usually lost far from the subject, are left out; a cloud under 1 000 splats
+     * counts them all.
+     */
+    val boundingBox: Box get() = subjectBox
+
+    /** The center of [boundingBox]. */
+    val center: Position get() = subjectBox.centerPosition
+
+    /**
+     * Axis-aligned box enclosing [boundingBox] after the full [worldTransform] (parents, rotation,
+     * scale, translation): what a camera has to frame. Its lowest Y is where the subject stands.
+     */
+    val worldBoundingBox: Box
+        get() {
+            val (min, max) = worldAxisAlignedBounds(center, subjectBox.halfExtentSize, worldTransform)
+            return Box(((min + max) * 0.5f).toFloatArray(), ((max - min) * 0.5f).toFloatArray())
+        }
+
+    /**
+     * [boundingBox] for a scan given `scaleToUnits` or `centerOrigin`: what a finger, the editing
+     * overlay and the framing of the camera take it for. `null` for one left as the file has it.
+     */
+    internal val measuredBox: Box? get() = if (isMeasured) subjectBox else null
+    internal val framingShape by lazy(LazyThreadSafetyMode.NONE) {
+        measuredBox?.let { splatFramingShape(splatCloud, it.toAabb()) }
+    }
+    private val isMeasured = scaleToUnits != null || centerOrigin != null
 
     private val quadVertexBuffer: VertexBuffer
     private val quadIndexBuffer: IndexBuffer
@@ -188,7 +265,6 @@ open class SplatNode(
     /** The sort's two arrays, reused: at most one sort is in flight ([sortJob]). */
     private val sortKeys = LongArray(splatCloud.count)
     private val sortOrder = IntArray(splatCloud.count)
-    private var isSplatDestroyed = false
 
     /** How many splats the GPU sustains, found by measuring it — see [adaptiveDetail]. */
     private val detail = SplatDetailGovernor(splatCloud.count)
@@ -290,13 +366,14 @@ open class SplatNode(
             if (field == clamped) return
             field = clamped
             showDrawSlots(min(clamped, sortedCount))
+            requestRender()
         }
 
     private val orderUploads = SplatOrderUploads(
         upload = { value, onReleased -> uploadOrder(value, onReleased) },
         onDeferredUpload = { requestRender() },
         // A release can arrive after the engine went (imperative use): never upload on a dead one.
-        targetAlive = { !isSplatDestroyed && engine.isValid },
+        targetAlive = { engine.isValid },
     )
     private val orderReleaseHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -338,11 +415,7 @@ open class SplatNode(
     /** Whether a background sort has uploaded its order yet. */
     private var hasSortLanded = false
 
-    /**
-     * Draws the first [count] slots of the current order. Batches that become empty are hidden;
-     * partially filled batches are rebuilt in place with the reduced instance count (the entity —
-     * and therefore the scene registration — never changes).
-     */
+    /** Draws the first [count] slots of the current order, batch by batch as [splatCount] says. */
     @MainThread
     private fun showDrawSlots(count: Int) {
         batches.forEachIndexed { index, range ->
@@ -350,22 +423,19 @@ open class SplatNode(
             if (visible == batchVisibleCounts[index]) return@forEachIndexed
             val entity = batchEntities[index]
             val renderableManager = engine.renderableManager
-            if (visible == 0) {
-                // Instanced draws need >= 1 instance — hide the whole batch instead.
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0x00)
-            } else {
-                if (visible != batchBuiltCounts[index]) {
-                    // Instance count is baked at build time (still no runtime setter in
-                    // Filament 1.72.1 — RenderableManager only exposes getInstanceCount) —
-                    // rebuild the renderable in place on the same entity. The
-                    // rebuild resets the layer mask, so re-assert visibility below.
-                    // Invalidate other nodes' cached slots before replacing this batch (#5805).
-                    engine.destroyRenderable(entity)
-                    buildBatchRenderable(entity, index, visible)
-                    batchBuiltCounts[index] = visible
-                }
-                renderableManager.setLayerMask(renderableManager.getInstance(entity), 0xff, 0xff)
+            // Instanced draws need >= 1 instance: an empty batch keeps its renderable, hidden.
+            if (visible != 0 && visible != batchBuiltCounts[index]) {
+                // The instance count is baked at build time, with no runtime setter: rebuild the
+                // renderable in place on the same entity. destroyRenderable first, so that other
+                // nodes drop the slots they cached (#5805).
+                engine.destroyRenderable(entity)
+                buildBatchRenderable(entity, index, visible)
+                batchBuiltCounts[index] = visible
             }
+            // After the rebuild, which resets the layer mask.
+            renderableManager.setLayerMask(
+                renderableManager.getInstance(entity), 0xff, if (visible == 0) 0x00 else 0xff
+            )
             batchVisibleCounts[index] = visible
         }
     }
@@ -458,7 +528,7 @@ open class SplatNode(
     /**
      * (Re)builds one batch renderable in place on [entity] with [instanceCount] instances.
      *
-     * All batches share the unit quad geometry, the full-cloud [boundingBox] (instances are
+     * All batches share the unit quad geometry, the full-cloud [cullingBox] (instances are
      * displaced in the vertex shader, so per-batch tight boxes would not survive re-sorts),
      * and the four textures. With several batches, a global `blendOrder` keyed on the
      * batch index keeps Filament compositing them in texel order — the painter's sort packs
@@ -466,7 +536,7 @@ open class SplatNode(
      */
     private fun buildBatchRenderable(entity: Entity, batchIndex: Int, instanceCount: Int) {
         RenderableManager.Builder(1)
-            .boundingBox(boundingBox)
+            .boundingBox(cullingBox)
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, quadVertexBuffer, quadIndexBuffer)
             .material(0, materialInstances[batchIndex])
             .instances(instanceCount)
@@ -498,6 +568,19 @@ open class SplatNode(
         hasOwnFrameWork = true
     }
 
+    init {
+        if (scaleToUnits != null) {
+            val maxExtent = max(subjectBox.halfExtentSize) * 2f
+            // As ModelNode does: nothing to scale from when every splat is at the same point.
+            if (maxExtent > 0f) scale = Scale(scaleToUnits / maxExtent)
+        }
+        if (centerOrigin != null) {
+            val shift = centerOriginTranslation(center, subjectBox.halfExtentSize, Scale(1f), centerOrigin)
+            if (shift.x.isFinite() && shift.y.isFinite() && shift.z.isFinite()) shiftOrigin(shift)
+        }
+        if (isMeasured) collisionShape = subjectBox.toVector3Box()
+    }
+
     /**
      * Kept for binary compatibility, and does nothing of its own: the re-sort moved to
      * `onOwnFrame` (#4451), so the scene no longer has to call this on every frame to reach it.
@@ -515,7 +598,7 @@ open class SplatNode(
     }
 
     private val isJudgingDetail: Boolean
-        get() = !isSplatDestroyed && adaptiveDetail && detail.canAdapt && hasSortCamera && detail.isJudging
+        get() = !isDestroyed && adaptiveDetail && detail.canAdapt && hasSortCamera && detail.isJudging
 
     /**
      * Asks the backend how late it is and lets [detail] decide whether the next sort draws more
@@ -523,7 +606,7 @@ open class SplatNode(
      * being judged; nothing at all for a cloud small enough to be drawn whole from the start.
      */
     private fun adaptDetail() {
-        if (isSplatDestroyed || !adaptiveDetail || !detail.canAdapt) return
+        if (isDestroyed || !adaptiveDetail || !detail.canAdapt) return
         val now = System.nanoTime()
         if (!detail.wantsSample(now)) return
         val latency = backendLatency.poll(now)
@@ -547,7 +630,7 @@ open class SplatNode(
         val retryDelay = detail.takeRetryDelayNanos()
         if (retryDelay >= 0) {
             orderReleaseHandler.postDelayed(
-                { if (!isSplatDestroyed) requestRender() },
+                { if (!isDestroyed) requestRender() },
                 retryDelay / NANOS_PER_MS,
             )
         }
@@ -577,15 +660,15 @@ open class SplatNode(
         val world = worldTransform
         val eye = camera.getPosition(cameraPositionScratch)
         val local = inverse(world) * Float4(eye[0].toFloat(), eye[1].toFloat(), eye[2].toFloat(), 1f)
-        val centre = boundingBox.center
-        val halfExtent = boundingBox.halfExtent
+        val centre = cullingBox.center
+        val halfExtent = cullingBox.halfExtent
         val inside = abs(local.x - centre[0]) <= halfExtent[0] &&
             abs(local.y - centre[1]) <= halfExtent[1] &&
             abs(local.z - centre[2]) <= halfExtent[2]
         if (inside) return true
         val worldCentre = world * Float4(centre[0], centre[1], centre[2], 1f)
         return isPointInView(
-            camera.getViewMatrix(viewMatrixScratch),
+            camera.renderedViewMatrix(viewMatrixScratch),
             camera.getProjectionMatrix(projectionMatrixScratch),
             worldCentre.x.toDouble(), worldCentre.y.toDouble(), worldCentre.z.toDouble(),
         )
@@ -601,7 +684,6 @@ open class SplatNode(
      * when the node moves between an AR and a non-AR view.
      */
     private fun syncToneMapInverse() {
-        if (isSplatDestroyed) return
         val view = collisionSystem?.view ?: return
         val filmic = view in io.github.sceneview.filmicViews
         if (filmic == invertsFilmic) return
@@ -615,7 +697,7 @@ open class SplatNode(
      * retries on the next one.
      */
     private fun maybeResort() {
-        if (isSplatDestroyed || sortJob?.isActive == true) return
+        if (sortJob?.isActive == true) return
         // Map the camera world position into this node's model space so parented/transformed
         // nodes sort correctly (the splat positions are model-space).
         val cameraWorld = sortCameraWorldPosition()
@@ -650,7 +732,6 @@ open class SplatNode(
             // GPU copy completes, so re-using one would race. 4 bytes per splat.
             val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
             withContext(Dispatchers.Main) {
-                if (isSplatDestroyed) return@withContext
                 orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))
             }
         }
@@ -723,10 +804,9 @@ open class SplatNode(
      * the [EngineDestroyQueue] contract, see ImageNode / #874).
      */
     override fun destroy() {
-        // Re-entry guard: a second destroy() would re-enqueue the data textures
-        // on the EngineDestroyQueue (benign today, but future-proof it).
-        if (isSplatDestroyed) return
-        isSplatDestroyed = true
+        // Once only (#4259): a second call would free handles, material instances and
+        // entity ids that may already belong to another node.
+        if (isDestroyed) return
         orderUploads.destroy()
         backendLatency.restart()
         hasOwnFrameWork = false

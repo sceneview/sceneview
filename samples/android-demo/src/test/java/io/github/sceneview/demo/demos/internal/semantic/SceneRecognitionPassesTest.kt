@@ -25,10 +25,10 @@ class SceneRecognitionPassesTest {
     private val keyframes = scan.keyframes(step = 3)
 
     /** A door in the wall away from the synthetic room's furniture, as the openings finder sees it. */
-    private val door = ScanBox(-1.0f, 1.9f, 0f, 0f, 0.9f, 0.12f, 2f).let { box ->
-        WallOpening(SceneLabel.Door, box, box.length, box.height, box.baseY, 0.6f)
-    }
-    private val openings = WallOpenings { _, _ -> listOf(door) }
+    private val door = RecognizedItem(
+        SceneLabel.Door, ScanBox(-1.0f, 1.9f, 0f, 0f, 0.9f, 0.12f, 2f), 0.6f, views = 0, surfels = IntArray(0),
+    )
+    private val openings = WallOpenings { _, _ -> WallSurvey(listOf(door), "1 openings") }
 
     private suspend fun recognize(recognizer: SceneRecognizer): SceneRecognition =
         recognizer.recognize(keyframes, scan.cloud, scan.objects, image = { truth.image(it.removePrefix("p").toInt()) })
@@ -75,22 +75,6 @@ class SceneRecognitionPassesTest {
         assertEquals(1, passes.size)
         assertEquals(listOf(SceneLabel.Door), passes.single().items.map { it.label })
         assertEquals(NoDetector.name, passes.single().detector)
-    }
-
-    @Test
-    fun `the detector is closed once the second pass is done`() = runBlocking {
-        var closed = false
-        val detector = object : SceneDetector by truth {
-            override fun close() {
-                closed = true
-            }
-        }
-        val passes = ArrayList<SceneRecognition>()
-
-        recognizeInPasses(loadDetector = { detector }, recognize = ::recognize, onPass = { passes += it }, openings = openings)
-
-        assertEquals(listOf(NoDetector.name, "truth"), passes.map { it.detector })
-        assertTrue("the detector was left open", closed)
     }
 
     private companion object {

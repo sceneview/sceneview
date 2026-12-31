@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { closingBracket, splitArguments } from "./kotlin-scan.js";
 import { SAMPLES } from "./samples.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
@@ -477,24 +479,26 @@ describe("api/drag-without-surface", () => {
   });
 });
 
-describe("api/light-color-type", () => {
-  const RULE = "api/light-color-type";
-  const COMPOSE = "import androidx.compose.ui.graphics.Color\n";
-  const light = (color: string) =>
-    `SceneView { LightNode(type = LightManager.Type.SUN, color = ${color}) }`;
-
-  it("flags Compose's Color", () => {
-    expect(hasRule(COMPOSE + light("Color.Yellow"), RULE)).toBe(true);
-    expect(hasRule(COMPOSE + light("Color(0xFFFFE0B0)"), RULE)).toBe(true);
+describe("Compose colors in SceneView", () => {
+  it("accepts both Compose and linear light colors", () => {
+    expect(
+      validateCode(`import androidx.compose.ui.graphics.Color
+        SceneView {
+          LightNode(color = Color.Red)
+          LightNode(type = LightManager.Type.SUN, color = Color(0xFFFFE0B0))
+          LightNode(type = LightManager.Type.SUN, color = colorOf(1f, 0.9f, 0.8f))
+        }`)
+    ).toEqual([]);
   });
 
-  it("accepts colorOf, SceneView's Color and another node", () => {
-    expect(hasRule(COMPOSE + light("colorOf(Color.Yellow)"), RULE)).toBe(false);
-    const own = "import io.github.sceneview.math.Color\n";
-    expect(hasRule(own + light("Color(1f, 0.9f, 0.8f, 1f)"), RULE)).toBe(false);
-    expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
-      false
-    );
+  it("explains which color a shape takes and how to migrate vertex data", () => {
+    for (const value of ["colorOf(1f, 0f, 0f)", "android.graphics.Color.RED", "0xFFFF0000"]) {
+      const issues = validateCode(`SceneView { ShapeNode(polygonPath = p, color = ${value}) }`);
+      expect(issues[0]?.message).toContain("androidx.compose.ui.graphics.Color");
+      expect(issues[0]?.message).toContain("vertexColor");
+    }
+    expect(validateCode("SceneView { SphereNode(color = Color(0xFFFF0000)) }")).toEqual([]);
+    expect(validateCode("SceneView { SphereNode(color = tint) }")).toEqual([]);
   });
 });
 
@@ -547,6 +551,51 @@ describe("ar/anchor-detached-on-dispose", () => {
   });
 });
 
+describe("ar/camera-exposure-scale", () => {
+  const RULE = "ar/camera-exposure-scale";
+
+  it("accepts stops on both AR scenes and in the slider recipe", () => {
+    expect(validateCode("ARSceneView(objectExposure = -0.5f) { }")).toEqual([]);
+    expect(
+      validateCode("AutoPlacementScene(assetReady = true, objectExposure = stops) { }")
+    ).toEqual([]);
+    const { code } = SAMPLES["camera-exposure"];
+    expect(code).toContain("objectExposure = stops");
+    expect(code).not.toContain("setExposure(");
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it("points old calls to stops without suggesting the same number on the new scale", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = 0.00006f) { }");
+    expect(issues.map(({ rule }) => rule)).toEqual([RULE]);
+    expect(issues[0].message).toContain("objectExposure");
+    expect(issues[0].message).toContain("stops");
+  });
+
+  it("rejects mixing the two overloads even when the old argument is null", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = null, objectExposure = 1f) { }");
+    expect(issues.some((issue) => issue.rule === RULE && issue.severity === "error")).toBe(true);
+  });
+
+  it("flags every value, the ones our docs advised first", () => {
+    for (const value of ["0.5f", "2.0f", "-1f", "exposure", "if (dark) 2f else null"]) {
+      const code = `ARSceneView(cameraExposure = ${value}) { }`;
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
+  });
+
+  it("accepts null, a wrapper that passes it on, stops on the camera node and iOS", () => {
+    for (const code of [
+      "ARSceneView(cameraExposure = null) { }",
+      "ARSceneView(cameraExposure = cameraExposure) { }",
+      "ARSceneView(cameraNode = cameraNode) { }\ncameraNode.setExposure(12f, 1f / 200f, 400f)",
+      "ARSceneView(cameraExposure: 1.5)",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
 describe("api/light-out-of-reach", () => {
   const RULE = "api/light-out-of-reach";
   const lamp = (args: string) =>
@@ -575,7 +624,7 @@ describe("api/light-out-of-reach", () => {
 });
 
 describe("api/transparent-scene-surface", () => {
-  it("flags a transparent scene on the surface that hides what is behind it", () => {
+  it("flags a transparent scene on the surface that covers what is in front of it", () => {
     const RULE = "api/transparent-scene-surface";
     const texture = "surfaceType = SurfaceType.TextureSurface";
     expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);
@@ -585,6 +634,108 @@ describe("api/transparent-scene-surface", () => {
     expect(hasRule(`SceneView(${texture}, isOpaque = false) { }`, RULE)).toBe(false);
     expect(hasRule("SceneView(surfaceType = surface, isOpaque = false) { }", RULE)).toBe(false);
     expect(hasRule("SceneView(isOpaque = opaque) { }", RULE)).toBe(false);
+  });
+
+  it("leaves a scene on a stage alone: its surface is a TextureView", () => {
+    const RULE = "api/transparent-scene-surface";
+    const studio = "stage = SceneStage.Studio, isOpaque = false";
+    expect(hasRule(`SceneView(${studio}) { }`, RULE)).toBe(false);
+    const direct = "surfaceType = SurfaceType.Surface";
+    expect(hasRule(`SceneView(${studio}, ${direct}) { }`, RULE)).toBe(true);
+    expect(hasRule("SceneView(stage = SceneStage.None, isOpaque = false) { }", RULE)).toBe(true);
+  });
+});
+
+describe("api/stage-and-own-shadow", () => {
+  it("flags the second shadow of a scene on a stage", () => {
+    const RULE = "api/stage-and-own-shadow";
+    const scene = (stage: string, shadow: string) =>
+      `SceneView(stage = ${stage}) { ModelNode(instance); ${shadow} }`;
+    expect(hasRule(scene("SceneStage.Studio", "ShadowGround()"), RULE)).toBe(true);
+    expect(hasRule(scene("SceneStage(framing = false)", "ContactShadow()"), RULE)).toBe(true);
+    expect(hasRule(scene("SceneStage(groundShadow = false)", "ShadowGround()"), RULE)).toBe(false);
+    expect(hasRule(scene("SceneStage.None", "ShadowGround()"), RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround() }", RULE)).toBe(false);
+    expect(hasRule(scene("SceneStage.Studio", "CubeNode()"), RULE)).toBe(false);
+  });
+});
+
+describe("ViewNode panels", () => {
+  it("warns about the manager overload and explains the changed defaults", () => {
+    for (const arg of [
+      "windowManager = rememberViewNodeManager()",
+      "windowManager = shared",
+      "rememberViewNodeManager()",
+      "manager",
+    ]) {
+      const issues = validateCode(`SceneView {\n  ViewNode(${arg}) { Text("Hi") }\n}`);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({
+        rule: "api/view-node-window-manager",
+        severity: "warning",
+        line: 2,
+      });
+      for (const term of [
+        "ViewNode {",
+        "theme",
+        "lighting",
+        "250 dp",
+        "600 dp",
+        "rotation = if (faceCamera) null else Rotation(y = 30f)",
+        "position = Position(z = 0f)",
+      ]) {
+        expect(issues[0].message).toContain(term);
+      }
+    }
+    expect(
+      hasRule(
+        "val wm = rememberViewNodeManager()\nSceneView { ViewNode(wm) {} }",
+        "api/view-node-window-manager"
+      )
+    ).toBe(true);
+  });
+
+  it("accepts a scene manager, a fixed rotation and an imperative node", () => {
+    expect(
+      validateCode(
+        "SceneView(viewNodeWindowManager = manager) { ViewNode(rotation = Rotation(y = 30f)) {} }"
+      )
+    ).toEqual([]);
+    expect(validateCode("SceneView { ViewNode(Position(y = 0.2f)) {} }")).toEqual([]);
+    expect(
+      validateCode(
+        "val panel = ViewNode(engine, windowManager = manager, materialLoader = loader, view = view)"
+      )
+    ).toEqual([]);
+    expect(
+      validateCode('SceneView { ViewNode { Text("ViewNode(windowManager = manager)") } }')
+    ).toEqual([]);
+  });
+
+  it("warns about implicit world z = 0 only at the AR scene root", () => {
+    const panel = "ViewNode(position = Position(y = 0.2f)) {}";
+    const rule = "api/view-node-ar-depth";
+    const [issue] = validateCode(`ARSceneView { ${panel} }`);
+    expect(issue).toMatchObject({ rule, severity: "warning" });
+    expect(issue.message).toContain("Omit `position`");
+    expect(issue.message).toContain("first tracked frame");
+    expect(hasRule("ARSceneView(engine = engine) { ViewNode(Position(x = 0.2f)) {} }", rule)).toBe(
+      true
+    );
+    for (const code of [
+      `SceneView { ${panel} }`,
+      `ARSceneView { AnchorNode(anchor) { ${panel} } }`,
+      `ARSceneView { Node { ${panel} } }`,
+      'ARSceneView { ViewNode { Text("Here") } }',
+      "ARSceneView { ViewNode(position = Position(y = 0.2f, z = 0f)) {} }",
+      "ARSceneView { ViewNode(position = Position(0f, 0.2f, -1f)) {} }",
+      "ARSceneView { ViewNode(position = point) {} }",
+      "ARSceneView { ViewNode(position = Position(y = 0.2f) + offset) {} }",
+      "ARSceneView { ViewNode(windowManager = manager, position = Position(y = 0.2f)) {} }",
+      "ARSceneView { ViewNode(manager, position = Position(y = 0.2f)) {} }",
+    ]) {
+      expect(hasRule(code, rule), code).toBe(false);
+    }
   });
 });
 
@@ -596,6 +747,123 @@ describe("api/billboard-missing-camera", () => {
     expect(hasRule(`SceneView { BillboardNode(bitmap = icon, ${camera}) }`, RULE)).toBe(false);
     expect(hasRule('SceneView { TextNode(text = "Sun") }', RULE)).toBe(false);
     expect(hasRule("val marker = BillboardNode(materialLoader, icon)", RULE)).toBe(false);
+  });
+});
+
+describe("Android file overloads from 4.88", () => {
+  it.each([
+    'ModelNode("a.glb") { hit -> println(hit) }',
+    "ModelNode(modelInstance = chair) { hit: ModelPartHit -> select(hit) }",
+    'SplatNode("a.spz") { state -> println(state) }',
+    'ModelThumbnail("a.glb", "A") { state -> println(state) }',
+    "AutoPlacementScene(path, onState = observe) { state -> println(state) }",
+    'SceneView { Hotspot(Position(), "A") }',
+    'ARSceneView { AnchorNode(anchor) { Hotspot(Position(), "A") } }',
+    'SplatNode("a.spz") { Hotspot(Position(), "A") }',
+    'SceneView { ModelNode(chair) { Node { Hotspot(Position(), "A") } } }',
+    'AutoPlacementScene(assetReady = true) { placement -> Hotspot(Position(), "A") }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { notes += it } }',
+    '@Composable fun Watch(notes: MutableList<Boolean>) { Box(Modifier) { SceneView { ModelNode("a.glb") { if (ready) { Hotspot(Position(), "A") { notes += it } } } } } }',
+    "ShapeNode(polygonPath = p, color = null)",
+  ])("diagnoses %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    'ModelNode(chair) { Hotspot(Position(), "A") { showSheet = true } }',
+    "ModelNode(chair) { parts.forEach { Hotspot(it.point, it.name) { select(it) } } }",
+    'ModelNode(chair) { Hotspot(Position(), "A") { parts.forEach { select(it) } } }',
+    'part?.let { ModelNode(chair) { Hotspot(Position(), "A") { select(it) } } }',
+    'ModelNode("a.glb") { Hotspot(it.point, it.name) { select(it) } }',
+    'ModelNode(chair) { for (it in parts) { Hotspot(Position(), "A") { select(it) } } }',
+    'fun ModelScope.Note(it: Part) { Hotspot(Position(), "A") { select(it) } }',
+    "SceneView { ModelNode(it.path) }",
+    "SceneView { ModelNode(chair) { Text(it.name) } }",
+    "@Composable fun SceneScope.PartNode(part: Part, content: @Composable (Part) -> Unit) {}\nPartNode(part) { ModelNode(it.path) }",
+    'ModelNode(chair) { Hotspot(Position(), "A", onClick = { showSheet = true }) }',
+    'ModelNode(chair) { Hotspot(Position(), "A", onOpenChange = { open -> setOpen(open) }) }',
+    'SceneView { Node { ModelNode("a.glb") { Hotspot(Position(), "A") } } }',
+    'ModelNode(path) { Node { this@ModelNode.Hotspot(Position(), "A") } }',
+    'SceneView { ModelNode(content = { Hotspot(Position(), "A") }, modelInstance = chair) }',
+    'SceneView { with(modelScope) { Hotspot(Position(), "A") } }',
+    'fun ModelScope.Note() { Hotspot(Position(), "A") }',
+    'import example.Hotspot\nSceneView { Hotspot(Position(), "A") }',
+    'val Hotspot: @Composable (Position, String) -> Unit = widget\nSceneView { Hotspot(Position(), "A") }',
+    'fun show(ModelNode: (String, (Int) -> Unit) -> Unit) { ModelNode("x") { id -> use(id) } }',
+    'AutoPlacementScene(path) { Hotspot(Position(), "A") }',
+    "AutoPlacementScene(ready) { placement -> ModelNode(chair) }",
+    'AutoPlacementScene(assetReady = ready) { placement -> ModelNode("a.glb") }',
+    "SceneView { DebugOverlay { stats -> Text(stats.toString()) } }",
+    'ModelThumbnail("chair.glb", null) { items.forEach { item -> Text(item) } }',
+    "SceneView { ViewNode { list.forEach { x -> Text(x) } } }",
+    "ShapeNode(polygonPath = p, vertexColor = null, materialInstance = null)",
+    "import io.github.sceneview.node.ShapeNode\nval n = ShapeNode(e, polygonPath = p, color = null)",
+    "SceneView { LightNode(color = null) }",
+    'fun ModelNode(name: String, onTap: (Int) -> Unit) {}\nModelNode("x") { id -> use(id) }',
+  ])("leaves a valid or ambiguous call alone in %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
+    'SceneView { ModelNode("https://example.com/chair.glb") }',
+    "SceneView { ModelNode(fileLocation = url, onState = { state = it }) { Node() } }",
+    'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, null, true, 1f, 1f) } }',
+    'SceneView { ModelNode("robot.glb", animationName = "Walk", animationLoop = false, animationSpeed = 1.5f, onPartTap = { hit -> hit.part.setColor(Color.Red) }, apply = { setMaterialInstance(paint) }, onState = observe) { Node() } }',
+    'SceneView { ModelNode("chair.glb", onState = { if (it is AssetLoadState.Failed) showError(it.error) }) }',
+    "val error = when (state) { is AssetLoadState.Failed -> state.error; else -> null }",
+    "val failed = AssetLoadState.Failed(error)",
+    "import my.app.AssetLoadState\nif (state == AssetLoadState.Failed) retry()",
+    'SceneView { SplatNode("scan.spz", scaleToUnits = 1f) }',
+    'AutoPlacementScene("models/chair.glb")',
+    'AutoPlacementScene("chair.glb", onState = observe) { Hotspot(Position(y = 0.45f), "Seat") }',
+    "AutoPlacementScene(fileLocation = path, size = PlacementSize.RealWorld, onState = observe)",
+    "AutoPlacementScene(true) { ModelNode(modelInstance = chair) }",
+  ])("accepts %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
+    "ModelNode(null)",
+    "ModelNode(fileLocation = null)",
+    'ModelNode("chair.glb", modelInstance = model)',
+    'AutoPlacementScene("chair.glb") { state -> observe(state) }',
+    "val status = AssetLoadState.Ready",
+    "val status = AssetLoadState.Failed",
+    "ModelNode(fileLocation = path, modelInstance = model)",
+    "SplatNode(fileLocation = path, splatCount = 1)",
+    "AutoPlacementScene(true)",
+    "AutoPlacementScene(assetReady = true, fileLocation = path)",
+  ])("rejects %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    "if (state == AssetLoadState.Failed) retry()",
+    "when (state) { AssetLoadState.Failed -> retry() }",
+  ])("explains how to inspect a failure in %s", (code) => {
+    const [issue] = validateCode(code);
+    expect(issue.message).toContain("is AssetLoadState.Failed");
+    expect(issue.message).toContain("state.error");
+  });
+
+  it("explains how to keep a path while adding interaction", () => {
+    const [tap] = validateCode('SceneView { ModelNode("chair.glb", onTap = {}) }');
+    expect(tap.message).toContain("onPartTap");
+    expect(tap.message).not.toContain("rememberModelInstance");
+    const [apply] = validateCode(
+      'SceneView { ModelNode("chair.glb").apply { isEditable = true } }'
+    );
+    expect(apply.message).toContain("ModelNode(path, isEditable = true, apply =");
+    const [cloud] = validateCode('SceneView { SplatNode("scan.spz", splatCount = 10) }');
+    expect(cloud.message).toContain("centerOrigin = Position(0f)");
+  });
+
+  it("suggests the short form alongside the instance form", () => {
+    const [issue] = validateCode("SceneView { ModelNode(scaleToUnits = 1f) }");
+    expect(issue.message).toContain("4.88");
+    expect(issue.message).toContain("ModelNode(fileLocation = path)");
+    expect(issue.message).toContain("modelInstance:");
   });
 });
 
@@ -626,16 +894,40 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("does NOT fire when guarded with !!", () => {
-    const code = `
+  it("refuses !!, which crashes on the first composition", () => {
+    const onUse = `
       val instance = rememberModelInstance(modelLoader, "models/chair.glb")
       ModelNode(modelInstance = instance!!, scaleToUnits = 1f)
     `;
-    expect(hasRule(code, RULE)).toBe(false);
+    const onCall = `
+      val instance = rememberModelInstance(modelLoader, "models/chair.glb")!!
+      ModelNode(modelInstance = instance, scaleToUnits = 1f)
+    `;
+    const inline = `ModelNode(modelInstance = rememberModelInstance(modelLoader, "a.glb")!!)`;
+    for (const code of [onUse, onCall, inline]) {
+      const [issue] = validateCode(code).filter((each) => each.rule === RULE);
+      expect(issue?.severity).toBe("error");
+      expect(issue.message).toContain("NullPointerException");
+    }
+    expect(validateCode(onUse).find((each) => each.rule === RULE)?.line).toBe(3);
+  });
+
+  it("does NOT fire on a !! that a null check makes useless", () => {
+    for (const code of [
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance != null) ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance == null) return
+       ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb") ?: return
+       ModelNode(modelInstance = instance!!)`,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(false);
+    }
   });
 
   it("does NOT fire when the call itself returns early on null", () => {
-    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")', "!!"]) {
+    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")']) {
       const code = `
         val instance = rememberModelInstance(modelLoader, "models/chair.glb") ${early}
         ModelNode(modelInstance = instance, scaleToUnits = 1f)
@@ -878,6 +1170,24 @@ describe("migration/old-api", () => {
     expect(hasRule(`scene.addEntity(entity)`, RULE)).toBe(false);
   });
 
+  it("shows how the debug overlay is written since the scene feeds it", () => {
+    const old = `val stats = rememberDebugStats()
+SceneView(onFrame = { stats.onFrame(it, childNodes.size) }) { }
+DebugOverlay(stats = stats)`;
+    const [gone, parameter, ...others] = validateCode(old).filter(
+      ({ severity }) => severity === "error"
+    );
+    expect(others).toEqual([]);
+    expect(gone).toMatchObject({ rule: RULE, line: 1 });
+    expect(gone.message).toContain("`DebugOverlay()` inside `SceneView { }`");
+    expect(parameter).toMatchObject({ rule: "symbols/unknown-parameter", line: 3 });
+    expect(validateCode("SceneView { DebugOverlay() }")).toEqual([]);
+    // An app may have its own.
+    expect(hasRule("fun rememberDebugStats() = 1\nval stats = rememberDebugStats()", RULE)).toBe(
+      false
+    );
+  });
+
   it("fires on TransformableNode", () => {
     expect(hasRule(`val node = TransformableNode(system)`, RULE)).toBe(true);
   });
@@ -955,6 +1265,18 @@ describe("api/fog-node-missing-view", () => {
   });
 });
 
+describe("api/camera-path-clock", () => {
+  const rule = "api/camera-path-clock";
+  it("warns only when a frame callback advances the same attached player", () => {
+    const scene = (callback: string) => `SceneView(cameraPath = flight, ${callback}) { }`;
+    expect(hasRule(scene("onFrame = { flight.advanceFrame(it) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { flight.advance(dt) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { other.advanceFrame(it) }"), rule)).toBe(false);
+    expect(hasRule(scene("onFrame = { log(flight.seconds) }"), rule)).toBe(false);
+    expect(hasRule("SceneView(onFrame = { flight.advanceFrame(it) }) { }", rule)).toBe(false);
+  });
+});
+
 // ─── api/reflection-probe-missing-camera ─────────────────────────────────────
 
 describe("api/reflection-probe-missing-camera", () => {
@@ -1018,8 +1340,137 @@ describe("api/dynamic-sky-outside-scene", () => {
 
 // ─── symbols/unknown-parameter ──────────────────────────────────────────────
 
+describe("symbols/deprecated-parameter", () => {
+  const RULE = "symbols/deprecated-parameter";
+
+  /** Every composable overload of the index: its name, its parameters and those it requires. */
+  const overloads = Object.values(SYMBOLS.signatures)
+    .flatMap((declared) => Object.values(declared).flat())
+    .flatMap((signature) => {
+      const [head, name] =
+        /@Composable .*?\bfun (?:<[^>]+> )?(?:[\w.<>]+\.)?(\w+)\(/.exec(signature) ?? [];
+      if (!head) return [];
+      const open = signature.indexOf(head) + head.length - 1;
+      const parameters = splitArguments(signature, open, closingBracket(signature, open)).flatMap(
+        ({ start, end }) => {
+          const text = signature.slice(start, end).replace(/@\w+(?:\([^)]*\))?\s*/g, "");
+          const parameter = /^\s*(?:vararg )?(\w+)\s*:/.exec(text)?.[1];
+          return parameter ? [{ parameter, required: !/[^=]=[^=]|^vararg/.test(text) }] : [];
+        }
+      );
+      return [{ name, parameters, deprecated: signature.startsWith("@Deprecated") }];
+    });
+
+  it("lets through every call that a deprecated overload takes, and says so", () => {
+    const deprecated = overloads.filter((each) => each.deprecated);
+    expect(deprecated.length).toBeGreaterThan(5);
+    for (const { name, parameters } of deprecated) {
+      const current = overloads.filter((each) => each.name === name && !each.deprecated);
+      const kept = current.flatMap((each) => each.parameters.map(({ parameter }) => parameter));
+      const dropped = parameters
+        .map(({ parameter }) => parameter)
+        .filter((parameter) => current.length && !kept.includes(parameter));
+      const everything = parameters.map(({ parameter }) => parameter);
+      const least = parameters
+        .filter(({ parameter, required }) => required || dropped.includes(parameter))
+        .map(({ parameter }) => parameter);
+      for (const names of [everything, least]) {
+        const call = `${name}(${names.map((each) => `${each} = given`).join(", ")})`;
+        const issues = validateCode(/^(?:AR)?Scene/.test(name) ? call : `SceneView { ${call} }`);
+        expect(
+          issues.filter(
+            ({ rule, severity }) => rule.startsWith("symbols/") && severity === "error"
+          ),
+          call
+        ).toEqual([]);
+        for (const parameter of dropped) {
+          const said = issues.filter(({ message }) => message.includes(`\`${parameter}\``));
+          expect(said, `${call}: ${parameter}`).toHaveLength(1);
+          expect(said[0].severity).toBe("warning");
+        }
+      }
+    }
+  });
+
+  it("shows the current form", () => {
+    const [caps, ...others] = validateCode("SceneView {\n  TubeNode(caps = true)\n}");
+    expect(others).toEqual([]);
+    expect(caps).toMatchObject({ rule: RULE, severity: "warning", line: 2 });
+    expect(caps.message).toContain("`caps`");
+    expect(caps.message).toContain("capStyle: Tube.CapStyle");
+
+    const issues = validateCode("PhysicsNode(node = ball, mass = 1f, radius = 0.15f)");
+    expect(issues).toMatchObject([{ rule: RULE, severity: "warning" }]);
+    expect(issues[0].message).toContain("PhysicsNode(node: Node, restitution: Float");
+  });
+
+  it("leaves `cameraExposure` to its own rule", () => {
+    expect(ruleIds("ARSceneView(cameraExposure = 0.5f) { }")).toEqual(["ar/camera-exposure-scale"]);
+    expect(validateCode("ARSceneView(cameraExposure = null) { }")).toEqual([]);
+  });
+
+  it("still refuses what no overload takes", () => {
+    const errors = (code: string) =>
+      validateCode(code).flatMap(({ severity, message }) =>
+        severity === "error" ? [message] : []
+      );
+    const [mixed, ...others] = errors(
+      "SceneView { TubeNode(caps = true, capStyle = Tube.CapStyle.Round) }"
+    );
+    expect(others).toEqual([]);
+    expect(mixed).toContain("`caps`");
+    expect(errors("SceneView { TubeNode(caps = true, bogus = 1f) }").join()).toContain("`bogus`");
+    expect(errors("PhysicsNode(mass = 1f, radius = 0.15f)").join()).toContain("`node: Node`");
+  });
+});
+
 describe("symbols/unknown-parameter", () => {
   const RULE = "symbols/unknown-parameter";
+
+  it("accepts Compose colors on shapes and still checks the chosen material", () => {
+    for (const shape of [
+      "Cube",
+      "Sphere",
+      "Cylinder",
+      "Cone",
+      "Torus",
+      "Capsule",
+      "Plane",
+      "Tube",
+    ]) {
+      expect(
+        validateCode(
+          `SceneView { ${shape}Node(color = Color.Red, metallic = 1f, roughness = 0.2f) }`
+        )
+      ).toEqual([]);
+    }
+    expect(
+      validateCode(`ARSceneView {
+      ShapeNode(polygonPath = outline, color = Color.Blue)
+      LineNode(color = Color.White)
+      PathNode(points = route, color = tint)
+      GeometryNode(mesh, color = Color.Red)
+      SphereNode(materialInstance = paint)
+    }`)
+    ).toEqual([]);
+    expect(
+      hasRule("SceneView { SphereNode(materialInstance = paint, color = Color.Red) }", RULE)
+    ).toBe(true);
+    expect(hasRule("SceneView { CubeNode(materialInstance = paint, metallic = 1f) }", RULE)).toBe(
+      true
+    );
+    expect(
+      validateCode(
+        "SceneView { ShapeNode(materialInstance = paint, vertexColor = colorOf(1f, 0f, 0f)) }"
+      )
+    ).toEqual([]);
+    expect(hasRule("SceneView { ShapeNode(materialInstance = paint, color = tint) }", RULE)).toBe(
+      true
+    );
+    expect(hasRule("SceneView { SphereNode(reflectance = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { SphereNode(colour = Color.Red) }", RULE)).toBe(true);
+    expect(validateCode("SceneView { SphereNode(roughness = 1f) }")).toEqual([]);
+  });
 
   it("fires on a named argument the composable does not have", () => {
     const issue = validateCode(`SceneView { ModelNode(modelInstance = model, onTap = { }) }`).find(
@@ -1027,6 +1478,87 @@ describe("symbols/unknown-parameter", () => {
     );
     expect(issue?.message).toContain("`ModelNode` has no parameter `onTap`");
     expect(issue?.message).toContain("scaleToUnits");
+  });
+
+  it("checks a composable with an opt-in annotation", () => {
+    expect(hasRule("SceneView { ShadowGround() }", RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround(position = Position(0f)) }", RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround(radius = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
+  });
+
+  it("checks both AutoPlacementNode overloads in the wall recipe", () => {
+    expect(hasRule("AutoPlacementNode(placement, state, bogus = 1f)", RULE)).toBe(true);
+    expect(validateCode("AutoPlacementNode(placement, state, size = frame) { }")).toEqual([]);
+    expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
+  });
+
+  it("takes what the last release does not have yet", () => {
+    const recorded =
+      "AutoPlacementScene(assetReady = true, surfaceMirrorer = recorder.surfaceMirrorer) { }";
+    expect(validateCode(recorded)).toEqual([]);
+    const sized = "SplatNode(cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))";
+    expect(hasRule(sized, RULE)).toBe(false);
+    const recentered = "SceneView(stage = SceneStage.Studio, cameraState = camera) { }";
+    expect(validateCode(recentered)).toEqual([]);
+  });
+
+  it("gives the 2.x names their own parameters, not those of their replacement", () => {
+    const unknown = (code: string) =>
+      validateCode(code)
+        .filter((i) => i.rule === RULE)
+        .map((i) => /no parameter `(\w+)`/.exec(i.message)?.[1]);
+    expect(unknown("ARScene(objectExposure = 1f) { }")).toEqual(["objectExposure"]);
+    expect(unknown("Scene(cameraState = camera) { }")).toEqual(["cameraState"]);
+    expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
+    expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
+    expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("accepts a player on SceneView and leaves the AR camera to tracking", () => {
+    expect(
+      validateCode(`import io.github.sceneview.camera.rememberCameraPathPlayer
+val player = rememberCameraPathPlayer(path)
+SceneView(cameraPath = player) { }`)
+    ).toEqual([]);
+    expect(hasRule("ARSceneView(cameraPath = player) { }", RULE)).toBe(true);
+    expect(
+      validateCode("SceneView(cameraPaths = player) { }").find((i) => i.rule === RULE)?.message
+    ).toContain("Did you mean `cameraPath`?");
+  });
+
+  it("accepts camera listening by default and the two audio overrides", () => {
+    expect(
+      validateCode(`import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
+import io.github.sceneview.audio.SpatialAudioNode
+ARSceneView {
+    SpatialAudioNode(source = sound, loop = true)
+    AudioListener(AudioListenerSource.Anchor(node))
+    SpatialAudioNode(source = music, pauseOnStop = false)
+}`)
+    ).toEqual([]);
+    expect(hasRule("AudioListener(position = Position())", RULE)).toBe(true);
+  });
+
+  it("checks the composables the compact surface leaves out", () => {
+    const issue = validateCode("SpatialAudioNode(source = sound, handleFocus = true)").find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain(
+      "`SpatialAudioNode` has no parameter `handleFocus`. Did you mean `handleAudioFocus`?"
+    );
+    expect(validateCode("SpatialAudioNode(source = sound, handleAudioFocus = true)")).toEqual([]);
+    expect(hasRule("FogNode(view = view, thickness = 1f)", RULE)).toBe(true);
+  });
+
+  it.each([
+    ["ARSceneView(exposure = 1f) { }", "objectExposure", "cameraExposure"],
+    ["ViewNode(positon = point) { }", "position", "windowManager"],
+  ])("suggests only current parameters for %s", (code, current, deprecated) => {
+    const issue = validateCode(code).find((i) => i.rule === RULE);
+    expect(issue?.message).toContain(`Did you mean \`${current}\`?`);
+    expect(issue?.message).not.toContain(deprecated);
   });
 
   it("fires on an engine passed to a node composable", () => {
@@ -1050,10 +1582,37 @@ describe("symbols/unknown-parameter", () => {
         engine = engine, // onTap = later
         environment = rememberEnvironment(environmentLoader) { createEnvironment(environmentLoader) },
       ) {
-        TextNode(text = "a, b = c", fontSize = if (zoom == 2) 48f else 24f)
+        TextNode(text = "a, b = c", height = if (zoom == 2) 0.2f else 0.1f)
       }
     `;
     expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("recognizes measured text and catches the old pixel and ARGB arguments", () => {
+    expect(
+      hasRule(
+        'TextNode("Hi", color = Color.Red, height = 0.1f, maxWidth = 1f, rotation = tilt)',
+        RULE
+      )
+    ).toBe(false);
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.severity === "error")
+        .map((issue) => issue.message);
+    for (const old of [
+      'TextNode("Hi", fontSize = 48f, textColor = argb, widthMeters = 1f)',
+      'TextNode("Hi", 48f)',
+    ]) {
+      expect(said(old)).toHaveLength(1);
+      expect(said(old)[0]).toContain('TextNode("Hi", color = Color.Red, height = 0.2f)');
+    }
+    for (const argb of [
+      "color = android.graphics.Color.WHITE",
+      "backgroundColor = 0xCC000000.toInt()",
+    ]) {
+      expect(said(`TextNode("Hi", ${argb})`)[0]).toContain("androidx.compose.ui.graphics.Color");
+    }
+    expect(said("TextNode(name, tint, 0.2f, backgroundColor = Color(0xCC000000))")).toEqual([]);
   });
 
   it("does NOT judge a composable the snippet declares itself", () => {
@@ -1169,88 +1728,75 @@ describe("formatValidationReport", () => {
   });
 });
 
-// ─── Web (Kotlin/JS) validation rules ──────────────────────────────────────
+// ─── Web rules, for the published JavaScript package ───────────────────────
 
-describe("web/ar-not-supported", () => {
-  const RULE = "web/ar-not-supported";
+describe("web rules", () => {
+  const rules = (code: string) =>
+    validateCode(code).map((issue) => `${issue.severity} ${issue.rule}`);
 
-  it("fires when ARScene used in web code", () => {
+  it("accepts the JavaScript that the web skill and the web setup give", () => {
+    // Each of these got wrong advice from rules written for Kotlin: `as? HTMLCanvasElement`,
+    // `startRendering()`, or the checks of Android code.
+    for (const code of [
+      `const viewer = await SceneView.create('viewer', { studio: 'light' });
+await viewer.loadModel('/models/chair.glb');`,
+      `const canvas = document.getElementById('viewer');
+const viewer = await sceneview.createViewer('viewer');
+canvas.addEventListener('click', (event) => viewer.pickNode(event.offsetX, event.offsetY));`,
+      `import { ModelViewer } from "sceneview-web/react";
+
+export default function Product() {
+  return <ModelViewer src="/models/chair.glb" style={{ height: 480 }} />;
+}`,
+      `sceneview.createViewer(canvasId).then((viewer) => viewer.startRendering())`,
+      `viewer.addNode()                 // an empty group
+viewer.addCubeNode(size)
+viewer.startRendering()`,
+      `<model-viewer src="chair.glb" ar ar-modes="webxr quick-look" camera-controls></model-viewer>`,
+    ]) {
+      expect(rules(code), code).toEqual([]);
+      expect(formatValidationReport([], code)).toContain("JavaScript and `sceneview-web` names");
+    }
+  });
+
+  it("refuses Kotlin for the web, which no app can depend on", () => {
     const code = `
 import io.github.sceneview.web.SceneView
 import kotlinx.browser.document
-ARSceneView(modifier = Modifier.fillMaxSize())
-`;
-    expect(hasRule(code, RULE)).toBe(true);
-  });
-
-  it("does not fire for 3D-only web code", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-import kotlinx.browser.document
-SceneView.create(canvas = canvas, configure = {})
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web/missing-start-rendering", () => {
-  const RULE = "web/missing-start-rendering";
-
-  it("fires when SceneView.create used without startRendering", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
 SceneView.create(canvas = canvas, configure = {}, onReady = { })
 `;
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(rules(code)).toEqual(["error web/kotlin-not-published"]);
+    expect(validateCode(code)[0].line).toBe(2);
+    expect(validateCode(code)[0].message).toContain("sceneview-web/viewer");
   });
 
-  it("does not fire when startRendering is called", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web/missing-canvas-resize", () => {
-  const RULE = "web/missing-canvas-resize";
-
-  it("fires when canvas not sized before SceneView.create", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-val canvas = document.getElementById("c") as HTMLCanvasElement
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("refuses AR, and names what works in a page", () => {
+    const code = `const viewer = await SceneView.create('viewer');
+const scene = new ARSceneView();`;
+    expect(rules(code)).toEqual(["error web/ar-not-supported"]);
+    expect(validateCode(code)[0].message).toContain("<model-viewer>");
+    expect(
+      rules(`const viewer = await SceneView.create('viewer'); // no ARSceneView here`)
+    ).toEqual([]);
   });
 
-  it("does not fire when clientWidth is used", () => {
-    const code = `
-import io.github.sceneview.web.SceneView
-val canvas = document.getElementById("c") as HTMLCanvasElement
-canvas.width = canvas.clientWidth
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    expect(hasRule(code, RULE)).toBe(false);
-  });
-});
-
-describe("web language detection", () => {
-  it("detects kotlin-js from sceneview.web import", () => {
-    const code = `import io.github.sceneview.web.SceneView`;
-    // Should not trigger Android-only rules
-    expect(hasRule(code, "threading/filament-off-main-thread")).toBe(false);
+  it("refuses startRendering() on a viewer that does not have it", () => {
+    expect(
+      rules(`const viewer = await SceneView.modelViewer('viewer', '/chair.glb');
+viewer.startRendering();`)
+    ).toEqual(["error web/no-start-rendering"]);
+    expect(
+      rules(`import { modelViewer } from 'sceneview-web/viewer';
+const viewer = await modelViewer('viewer', '/chair.glb');
+viewer.startRendering();`)
+    ).toEqual(["error web/no-start-rendering"]);
   });
 
-  it("detects kotlin-js from kotlinx.browser import", () => {
-    const code = `
-import kotlinx.browser.document
-val canvas = document.getElementById("c") as HTMLCanvasElement
-SceneView.create(canvas = canvas, configure = {}, onReady = { it.startRendering() })
-`;
-    // Should trigger web rules, not Android rules
-    expect(hasRule(code, "web/missing-canvas-resize")).toBe(true);
+  it("still reads Android code as Android code", () => {
+    const code = `val viewer = remember { Viewer() }
+viewer.show()
+modelLoader.createModelInstanceAsync("models/chair.glb")`;
+    expect(hasRule(code, "symbols/unknown-member")).toBe(true);
   });
 });
 
@@ -1380,10 +1926,22 @@ describe("symbols/missing-argument", () => {
       .filter(({ rule }) => rule === RULE)
       .map(({ message }) => message);
 
+  it("requires the placement, state and content of an AutoPlacementNode", () => {
+    expect(messages("AutoPlacementNode()")[0]).toContain("placement");
+    expect(messages("AutoPlacementNode(placement, state)")[0]).toContain("content");
+  });
+
+  it("accepts a ViewNode with just UI in 3D and AR, but still requires the UI", () => {
+    expect(
+      validateCode('SceneView { ViewNode { Button(onClick = {}) { Text("Use gold") } } }')
+    ).toEqual([]);
+    expect(
+      validateCode('ARSceneView { AnchorNode(anchor) { ViewNode { Text("Here") } } }')
+    ).toEqual([]);
+    expect(messages("SceneView { ViewNode() }")[0]).toContain("viewContent");
+  });
+
   it("names the argument and where it comes from", () => {
-    const [message] = messages("SceneView { ViewNode { Text(label) } }");
-    expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
-    expect(message).toContain("rememberViewNodeManager()");
     expect(messages("val modelLoader = rememberModelLoader()")).toHaveLength(1);
     expect(messages("SceneView { ModelNode(scaleToUnits = 1f) }")[0]).toContain("`modelInstance:");
   });
@@ -1395,7 +1953,7 @@ describe("symbols/missing-argument", () => {
         SceneView {
           ImageNode("images/poster.png")
           LightNode(LightManager.Type.POINT) { CubeNode() }
-          ViewNode(windowManager = manager) { Text("Hi") }
+          ViewNode { Text("Hi") }
         }
       `)
     ).toEqual([]);
@@ -1464,6 +2022,23 @@ fun Screen() { DebugOverlay() }`;
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
+  it("recognizes the same screen projection in 3D and AR", () => {
+    const code =
+      "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y, through = node.worldPosition)";
+    expect(validateCode(code)).toEqual([]);
+    const issues = validateCode("import io.github.sceneview.ar.screenToPlane");
+    expect(issues.find((issue) => issue.rule === RULE)?.message).toContain(
+      "io.github.sceneview.utils.screenToPlane"
+    );
+  });
+
+  it("explains how to choose a plane when the touch has no depth", () => {
+    const project = (args: string) =>
+      validateCode(`import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(${args})`);
+    expect(project("x, y,")[0]?.message).toContain("through = node.worldPosition");
+    expect(project("x, y, Position()")).toEqual([]);
+  });
+
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;
     expect(hasRule(code, RULE)).toBe(true);
@@ -1501,7 +2076,7 @@ import com.google.android.filament.Engine
     expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("never sees web imports — they route to the kotlin-js rule set", () => {
+  it("never sees web imports — they route to the web rule set", () => {
     // `io.github.sceneview.web.*` is not in the index (no committed dump),
     // but detectLanguage routes such snippets to WEB_RULES before the
     // symbol rules run. Guard the routing so this stays true.
@@ -1667,6 +2242,7 @@ fun WallDemo() {
     WallPlacementScene(
         engine = engine,
         onSeamChanged = { seam -> },
+        onPlaced = { anchor -> },
     )
 }
 `;
@@ -1891,4 +2467,109 @@ describe("what AI answers still got wrong, and the compiler or the eye found", (
       );
     expect(errors).toEqual([]);
   });
+});
+
+describe("migration/old-api — SceneView held as an Android View", () => {
+  const RULE = "migration/old-api";
+
+  it("refuses a field or a findViewById of that type", () => {
+    for (const code of [
+      "lateinit var sceneView: ArSceneView",
+      "val sceneView = findViewById<SceneView>(R.id.sceneView)",
+      "private val arSceneView: ARSceneView by lazy { binding.sceneView }",
+    ]) {
+      const [issue] = validateCode(code).filter((each) => each.rule === RULE);
+      expect(issue?.severity).toBe("error");
+      expect(issue.message).toContain("composables in 4.x");
+    }
+  });
+
+  it("accepts the composables and their scopes", () => {
+    const code = `
+      val scope: ARSceneScope? = null
+      SceneView(modifier = Modifier.fillMaxSize()) { }
+      ARSceneView(modifier = Modifier.fillMaxSize()) { }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+});
+
+describe("Android taps and frequently guessed calls", () => {
+  it("accepts confirmed taps", () => {
+    const code = `SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
+ARSceneView(onTap = { it.createAnchorOrNull() }, onPlaneTap = { hit, plane -> place(hit, plane) })
+ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })
+ARSceneView(onTap = { place(it.x, it.y); val done: (Int) -> Unit = {} })
+ARSceneView(onPlaneTap = { hit, _ -> anchor = hit.createAnchor() })`;
+    expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
+  });
+
+  it("corrects the two other spellings of a tap", () => {
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.rule === "api/on-tap")
+        .map((issue) => issue.message)
+        .join();
+    expect(said("ARSceneView(onTap = { hitResult, _ -> place(hitResult) })")).toContain(
+      "onPlaneTap = { hit, plane -> … }"
+    );
+    expect(said("SceneView(onTap = { event, node -> select(node) })")).toContain("one `SceneTap`");
+    expect(said("ARSceneView(onTap = { hit -> anchor = hit.createAnchor() })")).toContain(
+      "createAnchorOrNull"
+    );
+  });
+
+  it.each(["ar.rememberOnGestureListener", "splat.rememberSplatCloud"])(
+    "points a guessed import of %s at the real one",
+    (path) => {
+      const [issue] = validateCode(`import io.github.sceneview.${path}`);
+      expect(issue.message).toContain(`import io.github.sceneview.${path.split(".")[1]}`);
+    }
+  );
+
+  it("explains how to configure a composable returning Unit", () => {
+    const [issue] = validateCode(`SceneView {
+      ModelNode(modelInstance = model()). /* configure */ apply { isEditable = true }
+    }`).filter((issue) => issue.rule === "api/model-node-apply");
+    expect(issue.line).toBe(2);
+    expect(issue.message).toContain("isEditable = true, apply = {");
+    expect(
+      hasRule(
+        `SceneView {
+      ModelNode(modelInstance = model, apply = { isScaleEditable = false })
+      remember { ModelNode(model).apply { isEditable = true } }
+      // ModelNode(model).apply {}
+    }`,
+        "api/model-node-apply"
+      )
+    ).toBe(false);
+  });
+
+  it("points long channel names at the actual colorOf parameters", () => {
+    const call = "colorOf(red = 1f, green = 0f, blue = 0f, alpha = 1f)";
+    expect(validateCode("import io.github.sceneview.math.colorOf\n" + call)[0]?.message).toContain(
+      "colorOf(r = 1f, g = 0f, b = 0f, a = 1f)"
+    );
+    expect(hasRule("import own.colors.colorOf\n" + call, "symbols/unknown-parameter")).toBe(false);
+    expect(
+      hasRule("colorOf(Color(red = 1f, green = 0f, blue = 0f))", "symbols/unknown-parameter")
+    ).toBe(false);
+  });
+
+  it("distinguishes plane detection from the grid", () => {
+    const issues = validateCode("ARSceneView(planeDetection = false)");
+    expect(issues.find((issue) => issue.rule === "symbols/unknown-parameter")?.message).toContain(
+      "Config.PlaneFindingMode.DISABLED"
+    );
+  });
+
+  it.each(["SceneViewer", "ModelSource", "model.ModelSource"])(
+    "points %s to the Compose Multiplatform module",
+    (name) => {
+      const issues = validateCode("import io.github.sceneview." + name);
+      expect(issues[0]?.message).toContain(
+        "import io.github.sceneview.compose." + name.split(".").pop()
+      );
+    }
+  );
 });

@@ -71,26 +71,14 @@ class DemoClosedSessionARDepthOfFieldTest {
     }
 }
 
-class DemoClosedSessionARSurfacesTest {
-    @Test fun `reset removes the sofa placement and contact node but keeps the frame for the next tap`() {
-        val state = SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>()
-        val frame = SessionHandle()
-        state.latestFrame = frame
-        state.placedAnchor = SessionHandle()
-        state.anchorNode = SessionHandle()
-
-        state.resetPlacement()
-
-        assertNull(state.placedAnchor)
-        assertNull(state.anchorNode)
-        assertSame(frame, state.latestFrame)
-    }
-
-    @Test fun `fatal close drops sofa and frame but resume failure preserves both`() {
-        assertSessionLifecycle(SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>(),
-            { latestFrame = it; anchorNode = it; placedAnchor = it },
-            { listOfNotNull(latestFrame, anchorNode, placedAnchor) })
-        assertWired("ARSurfacesDemo", "SurfaceSessionState")
+class DemoClosedSessionARPlaneNodeTest {
+    @Test fun `fatal session failure clears session and latest frame while resume failure keeps both`() {
+        assertSessionLifecycle(
+            PlaneNodeSessionState<SessionHandle, SessionHandle>(),
+            { arSession = it; latestFrame = it },
+            { listOfNotNull(arSession, latestFrame) },
+        )
+        assertWired("ARPlaneNodeDemo", "PlaneNodeSessionState")
     }
 }
 
@@ -132,13 +120,13 @@ class DemoClosedSessionARGeospatialTest {
 
 class DemoClosedSessionARRecordPlaybackTest {
     @Test fun `tap recording and playback polling cannot reach the closed take`() {
-        assertSessionLifecycle(RecordingSessionState<SessionHandle, SessionHandle, SessionHandle>(),
-            { arSession = it; latestFrame = it; anchors += it },
-            { listOfNotNull(arSession, latestFrame) + anchors })
+        assertSessionLifecycle(RecordingSessionState<SessionHandle, SessionHandle>(),
+            { arSession = it; anchors += it },
+            { listOfNotNull(arSession) + anchors })
         val source = demoSource("ARRecordPlaybackDemo")
-        assertTrue(source.contains("onSessionFailure = { take.onSessionFailure() }"))
+        assertTrue(source.contains("onSessionFailure = take.onSessionFailure"))
         assertTrue(source.contains("sessionState.onFailure(fatal = true)"))
-        val failureHandler = source.substringAfter("fun onSessionFailure()")
+        val failureHandler = source.substringAfter("val onSessionFailure = onBlockingArFailure {")
         assertTrue(failureHandler.indexOf("recorder.detach()") < failureHandler.indexOf("recorder.stop()"))
     }
 }
@@ -192,7 +180,7 @@ class DemoClosedSessionScanTest {
 
     @Test fun `the scan recorder forgets the closed session's planes but keeps their ids unique`() {
         val source = demoSource("ArDebugView").substringAfter("fun forgetSession()").substringBefore("}")
-        listOf("planeIds.clear()", "livePlanes.clear()", "anchorIds.clear()").forEach {
+        listOf("planeIds.clear()", "livePlanes.clear()").forEach {
             assertTrue(it, source.contains(it))
         }
         assertFalse(source.contains("lastPlaneId"))
@@ -286,7 +274,7 @@ class DemoClosedSessionWiringTest {
         val expected = setOf(
             "ARBodyTrackerDemo", "ARDepthOfFieldDemo", "ARImageDemo", "ARMLObjectLabelDemo",
             "ARMeasureDemo", "ARPlaneNodeDemo", "ARPointCloudDemo", "ARRecordPlaybackDemo",
-            "ARSceneSemanticsDemo", "ARSurfacesDemo", "OrbitalARDemo",
+            "ARSceneSemanticsDemo", "OrbitalARDemo",
         )
         val scaffoldCall = Regex("""DemoScaffold\((.*?)\n[ \t]*\) \{""", RegexOption.DOT_MATCHES_ALL)
         val failureArgument = Regex("""(?m)^\s*arSessionFailed\s*=""")
@@ -297,6 +285,12 @@ class DemoClosedSessionWiringTest {
             } }
             .map { it.nameWithoutExtension }.toSet()
         assertEquals(expected, actual)
+        actual.forEach { name ->
+            val source = demoSource(name)
+            assertTrue("$name must leave the SDK's retry action in the scene",
+                source.contains("arSessionFailedUnexplained(") ||
+                    source.contains("onSessionFailure = onBlockingArFailure {"))
+        }
     }
 
     @Test fun `scaffold closes also clear references on nonfatal failures`() {
@@ -309,7 +303,7 @@ class DemoClosedSessionWiringTest {
 
     @Test fun `failure flags survive resume after a rejected playback dataset`() {
         val flags = mapOf(
-            "ARSurfacesDemo" to "arSessionFailed", "ARGeospatialAnchorsDemo" to "sessionError",
+            "ARPlaneNodeDemo" to "arSessionFailed", "ARGeospatialAnchorsDemo" to "sessionError",
             "PointAndAskDemo" to "arSessionFailed",
             "ARSceneGeometryDemo" to "state.sessionError",
         )
@@ -352,7 +346,8 @@ private fun demoSource(name: String) =
 private fun assertWired(name: String, holder: String) {
     val source = demoSource(name)
     assertTrue(source.contains(holder))
-    assertTrue(source.contains("onSessionFailure = {"))
+    val handler = if (name in scaffoldClosingDemos) "onBlockingArFailure {" else "{"
+    assertTrue(source.contains("onSessionFailure = $handler"))
     val clearCall = if (name in scaffoldClosingDemos) "sessionState.onFailure(fatal = true)"
         else "sessionState.onFailure(failure)"
     assertTrue(source.contains(clearCall))

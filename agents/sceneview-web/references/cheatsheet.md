@@ -5,7 +5,7 @@ The viewer behind `sceneview.js` (global `SceneView`), `sceneview-web/viewer` an
 [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts)
 are the reference, and the "SceneView Web" section of
 [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) explains it. The main
-entry of the npm package is another API: splats, 3MF and picking (`references/splats-and-picking.md`).
+entry of the npm package handles splats, 3MF, picking and, from 4.86, STL, OBJ and PLY meshes (`references/splats-and-picking.md`).
 
 ## Create
 

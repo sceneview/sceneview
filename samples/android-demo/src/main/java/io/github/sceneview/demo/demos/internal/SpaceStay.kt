@@ -2,10 +2,8 @@ package io.github.sceneview.demo.demos.internal
 
 /**
  * Whether the phone has walked away from the space it films ([ScanScope.Space]). A cupboard or
- * a shelf is filmed from before its opening, an arm moving, the feet not; a room is walked. The
- * first real use of the choice was a kitchen walked round for two and a half minutes
- * (2026-11-14), measured as one cupboard and given figures that meant nothing: the capture now
- * says so as it happens.
+ * a shelf is filmed from before its opening, an arm moving, the feet not; a room is walked, and
+ * measured as one cupboard its figures would mean nothing. The capture says so as it happens.
  *
  * Where the phone was first seen is where the capture stands. Further than [REACH_M] from there
  * across the ground it has strayed, until it is back within [BACK_M]; its height does not count.
@@ -14,7 +12,7 @@ class SpaceStay {
     private var home: DebugPose? = null
     private var away = false
 
-    /** Whether the phone at [camera] has walked off; `false` while it is not known. */
+    /** Whether the phone at [camera] has walked off; as it last was while it is not known. */
     fun strayed(camera: DebugPose?): Boolean {
         val at = camera ?: return away
         val from = home ?: at.also { home = it }

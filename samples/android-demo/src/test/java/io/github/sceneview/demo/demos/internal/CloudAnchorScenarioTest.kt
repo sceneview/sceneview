@@ -7,16 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JVM unit tests for the QA scenario switch (#3421).
- *
- * A forced state is only useful if it really is the state it is named after. These
- * screenshots are the *only* coverage most of this screen gets — `emulator-5554` cannot
- * run ARCore (#2754) and the interesting states need a live Cloud project and a second
- * phone — so a scenario that has drifted from its name is a capture silently attesting to
- * the wrong thing. Each one is therefore pinned against the card and buttons it must
- * produce, not just against itself.
- */
+/** A forced state must be the state it is named after, or a QA capture attests to the wrong screen. */
 class CloudAnchorScenarioTest {
 
     @Test

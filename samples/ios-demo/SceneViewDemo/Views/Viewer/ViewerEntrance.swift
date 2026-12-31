@@ -4,7 +4,7 @@ import SceneViewSwift
 
 /// The model viewer's entrance, as numbers: Android's `CAMERA_ENTRANCE_MILLIS`
 /// and `flyToOne` (`ModelViewerDemo.kt`) and `EntranceCameraManipulator`
-/// (`DemoHelpers.kt`), value for value.
+/// (`EntranceCameraManipulator.kt`), value for value.
 ///
 /// **What moves.** The camera, not the model, so lights and reflections land
 /// where the resting frame shows them. At progress 0 the eye sits 1.55x

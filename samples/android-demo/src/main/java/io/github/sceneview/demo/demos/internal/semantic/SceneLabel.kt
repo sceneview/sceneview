@@ -2,8 +2,7 @@ package io.github.sceneview.demo.demos.internal.semantic
 
 /**
  * What a recognised part of a room is. The furniture comes from a 2D detector's classes
- * ([ofDetector]); the doors and the windows from the holes in the walls ([WallOpenings]) — the
- * app's detector (COCO classes) has none for either, a later one would map its own here.
+ * ([ofDetector]); the doors and the windows from the holes in the walls ([WallOpenings]).
  */
 enum class SceneLabel(val wireName: String) {
     Bed("bed"),
@@ -43,11 +42,7 @@ enum class SceneLabel(val wireName: String) {
             "microwave" -> Microwave
             "tv", "television", "tvmonitor" -> Television
             "potted plant", "pottedplant", "plant" -> Plant
-            "door" -> Door
-            "window" -> Window
             else -> null
         }
-
-        fun ofWire(name: String?): SceneLabel? = entries.firstOrNull { it.wireName == name }
     }
 }

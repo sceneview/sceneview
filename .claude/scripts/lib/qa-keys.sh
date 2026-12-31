@@ -133,8 +133,8 @@ qa_keys_resolve_arcore() {
 qa_keys_resolve_all() {
   qa_keys_resolve_sketchfab || true
   qa_keys_resolve_arcore || true
-  # Mark resolution done so a child process (e.g. qa-android-demos.sh spawned by
-  # device-qa.sh) does not re-print the banner the parent already printed.
+  # Mark resolution done so a child process does not re-print the banner the
+  # parent already printed.
   export QA_KEYS_RESOLVED=1
 }
 

@@ -6,21 +6,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Regression tests for [AssetResourceTracker] — the per-logical-model GPU
- * asset tracker behind `SceneView.loadModel`'s leak-free `FilamentAsset`
- * lifecycle.
- *
- * Pins issue **#1597**: before the fix `loadModel` appended every loaded asset
- * to the `models` list and never destroyed a prior asset when the *same
- * logical model* (same URL) was reloaded — so a demo hot-swapping the
- * displayed model orphaned every previous `FilamentAsset` on the GPU until
- * `destroy()` finally ran.
- *
- * Mirrors [EnvironmentResourceTrackerTest] (#1496): the tracker isolates the
- * "destroy the old handle before adopting a new one, destroy whatever is held
- * on teardown" state machine so it is unit-testable without a WebGL context.
- * Handles here are plain `String`s standing in for opaque `FilamentAsset`s and
- * the `destroyer` records every release.
+ * Bookkeeping of [AssetResourceTracker], with plain strings as handles and a `destroyer` that
+ * records every release.
  */
 class AssetResourceTrackerTest {
 

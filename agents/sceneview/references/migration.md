@@ -17,10 +17,12 @@ not have to migrate: changing the version to 2.3.5 is free and
 | `Scene { … }` | `SceneView { … }` |
 | `ARScene { … }` | `ARSceneView { … }` |
 
-Artifacts unchanged: `io.github.sceneview:sceneview:4.83.0` for 3D-only,
-`io.github.sceneview:arsceneview:4.83.0` for AR.
+Artifacts unchanged: `io.github.sceneview:sceneview:4.88.0` for 3D-only,
+`io.github.sceneview:arsceneview:4.88.0` for AR.
 
 ## Model loading
+
+From 4.88, rename your own `fun SceneScope.ModelNode(path: String, …)` and its calls if you want to keep it. Kotlin picks the new member first for matching calls.
 
 | Old (3.x) | New (4.x) |
 | --- | --- |
@@ -30,6 +32,7 @@ Artifacts unchanged: `io.github.sceneview:sceneview:4.83.0` for 3D-only,
 **Always handle the null:** the first recomposition pass returns `null`.
 
 ```kotlin
+// inside SceneView { }
 val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
 helmet?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
 ```
@@ -58,6 +61,7 @@ extras (e.g. `falloff`, `spotLightCone`) go inside the `apply = { … }`
 lambda.
 
 ```kotlin
+// inside SceneView { }; LightManager is com.google.android.filament.LightManager
 LightNode(
     type = LightManager.Type.POINT,
     intensity = 30_000f,

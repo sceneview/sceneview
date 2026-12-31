@@ -307,7 +307,7 @@ android_cli_locate_aapt2() {
 # Echoes the artifact's manifest metadata (package / versionName / versionCode …)
 # on stdout so callers can grep it.
 #
-# Return codes are meaningful to callers (validate-release-artifact.sh):
+# Return codes are meaningful to callers:
 #   0  → artifact introspected OK, metadata on stdout
 #   1  → the artifact itself is unreadable / corrupt / unsupported
 #   2  → the TOOLING (`aapt2`) is unavailable — distinct from a bad artifact so

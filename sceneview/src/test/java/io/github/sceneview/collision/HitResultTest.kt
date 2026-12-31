@@ -1,110 +1,47 @@
 package io.github.sceneview.collision
 
+import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/**
- * Tests for [HitResult] and its parent [RayHit].
- *
- * [HitResult] stores a [Node] reference but also inherits distance/point tracking from [RayHit].
- * The RayHit distance/point functionality is testable without Filament. The Node reference
- * requires a Filament Engine to construct, so we test only the non-Node parts here.
- *
- * NOTE: HitResult.node getter throws IllegalStateException after reset() or when constructed
- * with null. We cannot test node assignment without a real Node (requires Engine).
- */
+/** What [HitResult] adds to [RayHit], which sceneview-core tests: the node it holds. */
+@RunWith(RobolectricTestRunner::class)
+@Config(instrumentedPackages = ["com.google.android.filament"])
 class HitResultTest {
 
+    private val node = Node(FilamentWithoutJni.engine(), entity = 1)
+
     @Test
-    fun `default distance is Float MAX_VALUE`() {
-        val hit = HitResult()
+    fun `an empty hit has no node, and says so`() {
+        assertNull(HitResult().nodeOrNull)
+        assertThrows(IllegalStateException::class.java) { HitResult().node }
+    }
+
+    @Test
+    fun `reset forgets the node and the distance`() {
+        val hit = HitResult(node).apply { setDistance(1f) }
+        assertSame(node, hit.node)
+
+        hit.reset()
+
+        assertNull(hit.nodeOrNull)
+        assertThrows(IllegalStateException::class.java) { hit.node }
         assertEquals(Float.MAX_VALUE, hit.getDistance(), 0f)
     }
 
     @Test
-    fun `setDistance and getDistance round-trip`() {
-        val hit = HitResult()
-        hit.setDistance(42.5f)
-        assertEquals(42.5f, hit.getDistance(), 0f)
-    }
+    fun `a copy carries the node and the ray hit`() {
+        val hit = HitResult(node).apply { setDistance(2f) }
+        val copy = HitResult().apply { set(hit) }
 
-    @Test
-    fun `reset restores distance to MAX_VALUE`() {
-        val hit = HitResult()
-        hit.setDistance(1.0f)
-        hit.reset()
-        assertEquals(Float.MAX_VALUE, hit.getDistance(), 0f)
-    }
-
-    @Test
-    fun `getPoint returns zero vector after construction`() {
-        val hit = HitResult()
-        val point = hit.getPoint()
-        assertEquals(0f, point.x, 0f)
-        assertEquals(0f, point.y, 0f)
-        assertEquals(0f, point.z, 0f)
-    }
-
-    @Test
-    fun `setPoint and getPoint round-trip`() {
-        val hit = HitResult()
-        val p = Vector3(1f, 2f, 3f)
-        hit.setPoint(p)
-
-        val result = hit.getPoint()
-        assertEquals(1f, result.x, 0f)
-        assertEquals(2f, result.y, 0f)
-        assertEquals(3f, result.z, 0f)
-    }
-
-    @Test
-    fun `getWorldPosition returns Float3 from point`() {
-        val hit = HitResult()
-        hit.setPoint(Vector3(7f, 8f, 9f))
-
-        val wp = hit.getWorldPosition()
-        assertEquals(7f, wp.x, 0f)
-        assertEquals(8f, wp.y, 0f)
-        assertEquals(9f, wp.z, 0f)
-    }
-
-    @Test
-    fun `reset clears point to zero`() {
-        val hit = HitResult()
-        hit.setPoint(Vector3(5f, 5f, 5f))
-        hit.reset()
-
-        val point = hit.getPoint()
-        assertEquals(0f, point.x, 0f)
-        assertEquals(0f, point.y, 0f)
-        assertEquals(0f, point.z, 0f)
-    }
-
-    @Test(expected = IllegalStateException::class)
-    fun `accessing node after default construction throws`() {
-        val hit = HitResult()
-        hit.node // should throw
-    }
-
-    @Test(expected = IllegalStateException::class)
-    fun `accessing node after reset throws`() {
-        val hit = HitResult()
-        hit.reset()
-        hit.node // should throw
-    }
-
-    // ── nodeOrNull ──────────────────────────────────────────────────────────
-
-    @Test
-    fun `nodeOrNull returns null after default construction`() {
-        val hit = HitResult()
-        assertEquals(null, hit.nodeOrNull)
-    }
-
-    @Test
-    fun `nodeOrNull returns null after reset`() {
-        val hit = HitResult()
-        hit.reset()
-        assertEquals(null, hit.nodeOrNull)
+        assertSame(node, copy.node)
+        assertEquals(2f, copy.getDistance(), 0f)
     }
 }

@@ -1,29 +1,22 @@
 package io.github.sceneview.demo.demos.internal
 
 /**
- * Which of ARCore's raw depth images the dense scan fuses.
+ * Which of ARCore's raw depth images the dense scan fuses: each estimate once, the first frame it
+ * shows up, never its reprojections.
  *
- * ARCore makes about ten new raw-depth estimates a second. Between two estimates,
- * `Frame.acquireRawDepthImage16Bits()` hands back the last one reprojected to the current camera
- * pose, with the **same** `Image.getTimestamp()`: ARCore's documented way to tell a new estimate
- * is a timestamp that differs from the previous one. A reprojection has holes where the camera
- * now sees around an edge and smears the edges it moves, so the scan fuses each estimate once,
- * the first frame it shows up, and never its reprojections.
+ * ARCore makes about ten estimates a second. Between two, `Frame.acquireRawDepthImage16Bits()`
+ * hands back the last one reprojected to the current camera pose, with the **same**
+ * `Image.getTimestamp()`: a timestamp that differs is ARCore's documented sign of a new estimate.
+ * A reprojection has holes where the camera now sees around an edge, and smears the edges it moves.
  *
- * The estimate's timestamp is the camera frame it was computed from, not the frame that hands it
- * over. With depth from motion it is computed off the camera thread and lands a frame or more
- * later, so `depth == frame` almost never holds: requiring it fused nothing on a Pixel 4a
- * (#4221: 97k points before, 0 after). A new estimate is therefore accepted up to
- * [MAX_AGE_NANOS] behind the frame — one raw-depth period, about three camera frames at 30 fps.
- * An estimate older than that has been reprojected over several frames already (the scan was
- * busy fusing, or ARCore stalled), and is dropped like any reprojection.
+ * An estimate is stamped with the camera frame it was computed from, not the one that hands it
+ * over: depth from motion lands a frame or more later, so `depth == frame` almost never holds
+ * (#4221). A new one is taken up to [MAX_AGE_NANOS] behind the frame; older, it has been
+ * reprojected over several frames already, and is dropped like any reprojection.
  *
- * The clock can also run the other way by a hair: on a Pixel 4a (#4729) every raw depth image
- * is stamped 0 to 2 ms **after** the camera frame that hands it over: a skew between two clocks
- * of the same capture, not a depth of the future. Rejecting it fused nothing in a 37 s room
- * scan. A depth up to [MAX_LEAD_NANOS] after its frame is therefore judged as lag 0: fused when
- * new, still never twice ([Verdict.ALREADY_FUSED]). Only a depth further ahead than that is
- * [Verdict.AHEAD], a clock the scan cannot trust.
+ * The two clocks of one capture also skew the other way: a Pixel 4a stamps every raw depth 0 to
+ * 2 ms **after** its frame (#4729). Up to [MAX_LEAD_NANOS] after it counts as lag 0, still never
+ * fused twice; further ahead is [Verdict.AHEAD], a clock the scan cannot trust.
  */
 object DepthFreshness {
     /** 100 ms: ARCore's raw-depth period on a Pixel, ~3 camera frames at 30 fps. */
@@ -67,23 +60,17 @@ object DepthFreshness {
     /**
      * The verdict on a depth stamped [depthNanos] acquired from the frame stamped [frameNanos],
      * the last fused depth being [lastFusedNanos] (`null` before the first). A depth up to
-     * [maxLeadNanos] after its frame counts as lag 0. A frame clock that went back behind the last
+     * [MAX_LEAD_NANOS] after its frame counts as lag 0. A frame clock that went back behind the last
      * fused depth by more than that lead (a session restarted into the same scan) forgets it,
      * rather than refusing every depth until the new clock catches up; within the lead it is the
      * same frame handing the same depth again, which stays [Verdict.ALREADY_FUSED].
      */
-    fun judge(
-        frameNanos: Long,
-        depthNanos: Long,
-        lastFusedNanos: Long?,
-        maxAgeNanos: Long = MAX_AGE_NANOS,
-        maxLeadNanos: Long = MAX_LEAD_NANOS,
-    ): Verdict {
-        val last = lastFusedNanos?.takeIf { frameNanos + maxLeadNanos >= it }
+    fun judge(frameNanos: Long, depthNanos: Long, lastFusedNanos: Long?): Verdict {
+        val last = lastFusedNanos?.takeIf { frameNanos + MAX_LEAD_NANOS >= it }
         return when {
-            depthNanos - frameNanos > maxLeadNanos -> Verdict.AHEAD
+            depthNanos - frameNanos > MAX_LEAD_NANOS -> Verdict.AHEAD
             last != null && depthNanos <= last -> Verdict.ALREADY_FUSED
-            frameNanos - depthNanos > maxAgeNanos -> Verdict.STALE
+            frameNanos - depthNanos > MAX_AGE_NANOS -> Verdict.STALE
             else -> Verdict.FRESH
         }
     }
@@ -93,24 +80,16 @@ object DepthFreshness {
  * The scan's side of [DepthFreshness] over time: which depth estimate it took last, and how long
  * it has gone without one ([starved]).
  *
- * The time window alone froze a Pixel 9 room scan for two minutes: from 1:32 on, the count stood
- * at 274,778 and "No depth yet" stayed up while the walls kept coming. ARCore still handed over
- * new estimates, but each was judged [DepthFreshness.Verdict.STALE] or
- * [DepthFreshness.Verdict.AHEAD] — depth from motion falling behind under load, or its clock
- * drifting from the camera's — and nothing in the scan ever widened the window again. Only a
- * tracking reset, which restarts ARCore's depth, had brought such a scan back ([DepthIntake]).
- *
- * So the window is a preference, not a wall: once the scan has waited [lateAfterNanos] with no
+ * Its time window is a preference, not a wall: depth from motion can fall behind for good under
+ * load, or its clock drift from the camera's, and every new estimate is then
+ * [DepthFreshness.Verdict.STALE] or [DepthFreshness.Verdict.AHEAD] (a Pixel 9 room scan fused
+ * nothing for two minutes). So once the scan has waited [DepthFreshness.LATE_AFTER_NANOS] with no
  * depth taken, a **new** estimate the window refused — its timestamp differs from the last one
  * taken, ARCore's own test of novelty — is taken anyway, and so is every new one after it until a
  * fresh one comes back ([late]). ARCore hands the estimate reprojected onto the current frame, so
  * it fuses at the current pose like any other; an estimate is still never taken twice.
  */
-class DepthWindow(
-    private val lateAfterNanos: Long = DepthFreshness.LATE_AFTER_NANOS,
-    private val starvedAfterNanos: Long = DepthFreshness.STARVED_AFTER_NANOS,
-    private val frameGapNanos: Long = DepthFreshness.FRAME_GAP_NANOS,
-) {
+class DepthWindow {
     /** The timestamp of the last depth estimate taken, `null` before the first. */
     var lastTakenNanos: Long? = null
         private set
@@ -132,22 +111,22 @@ class DepthWindow(
     private var pose: DebugPose? = null
 
     /**
-     * Notes a tracked frame at [frameNanos], seen from [pose].
-     * After a gap longer than [frameGapNanos] — a pause, a
-     * lost track: no frame came, so no depth could — the wait for depth starts again, and "No
-     * depth" does not flash on resuming.
+     * Notes a tracked frame at [frameNanos], seen from [pose]. After a gap longer than
+     * [DepthFreshness.FRAME_GAP_NANOS] — a pause, a lost track: no frame came, so no depth could —
+     * the wait for depth starts again, and "No depth" does not flash on resuming.
      */
     fun frame(frameNanos: Long, pose: DebugPose? = null) {
         this.pose = pose
-        val gap = lastFrameNanos != 0L && frameNanos - lastFrameNanos > frameGapNanos
+        val gap = lastFrameNanos != 0L && frameNanos - lastFrameNanos > DepthFreshness.FRAME_GAP_NANOS
         lastFrameNanos = frameNanos
         if (waitingFromNanos == 0L || gap) waitingFromNanos = frameNanos
     }
 
     /**
      * Notes that the frame at [frameNanos] was not asked for its depth: the last one taken is still
-     * being fused, or the map is being compacted. A fusion longer than [starvedAfterNanos] on a
-     * big map is this scan's own delay, not ARCore giving no depth (#4963).
+     * being fused, or the map is being compacted. A fusion longer than
+     * [DepthFreshness.STARVED_AFTER_NANOS] on a big map is this scan's own delay, not ARCore
+     * giving no depth (#4963).
      */
     fun busy(frameNanos: Long) {
         busyNanos = frameNanos
@@ -162,7 +141,7 @@ class DepthWindow(
             DepthFreshness.Verdict.FRESH -> true
             DepthFreshness.Verdict.ALREADY_FUSED -> false
             DepthFreshness.Verdict.STALE, DepthFreshness.Verdict.AHEAD ->
-                depthNanos != lastTakenNanos && (late || frameNanos - waitingFromNanos >= lateAfterNanos)
+                depthNanos != lastTakenNanos && (late || frameNanos - waitingFromNanos >= DepthFreshness.LATE_AFTER_NANOS)
         }
         if (!taken) return false
         late = verdict != DepthFreshness.Verdict.FRESH
@@ -174,12 +153,13 @@ class DepthWindow(
     }
 
     /**
-     * Whether the scan has gone [starvedAfterNanos] without a depth estimate to take, at the last
-     * frame seen: ARCore gives none, so nothing is fused whatever the phone points at. Not counted
-     * from before the last frame the scan was [busy] at.
+     * Whether the scan has gone [DepthFreshness.STARVED_AFTER_NANOS] without a depth estimate to
+     * take, at the last frame seen: ARCore gives none, so nothing is fused whatever the phone
+     * points at. Not counted from before the last frame the scan was [busy] at.
      */
     val starved: Boolean
-        get() = waitingFromNanos != 0L && lastFrameNanos - maxOf(waitingFromNanos, busyNanos) > starvedAfterNanos
+        get() = waitingFromNanos != 0L &&
+            lastFrameNanos - maxOf(waitingFromNanos, busyNanos) > DepthFreshness.STARVED_AFTER_NANOS
 
     /**
      * Whether the phone films something it gets no depth of: [starved], and a photo's step or turn

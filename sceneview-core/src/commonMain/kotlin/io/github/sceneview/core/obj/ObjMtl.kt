@@ -10,7 +10,7 @@ internal object ObjMtl {
                 "newmtl" -> {
                     val name = tokens.rest()
                     if (name.isEmpty()) objError("MTL line $line: newmtl needs a name")
-                    val color = defaultObjColor()
+                    val color = ThreeMfGlb.defaultBaseColor()
                     factor = color
                     materials[name] = ObjMaterial(color)
                 }
@@ -27,9 +27,3 @@ internal object ObjMtl {
         }
     }
 }
-
-/**
- * The shared neutral fallback, in linear space — identical to the one the 3MF, STL and PLY paths
- * use, so a colourless file reads the same grey whatever format it arrived in (#3548).
- */
-internal fun defaultObjColor(): FloatArray = ThreeMfGlb.defaultBaseColor()

@@ -1,25 +1,18 @@
 package io.github.sceneview
 
-import androidx.compose.runtime.AbstractApplier
-import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composition
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.testing.HeadlessComposition
 import io.github.sceneview.testing.ShadowFilamentEngine
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,7 +38,6 @@ import org.robolectric.annotation.RealObject
  * Filament without JNI (Robolectric): the recording engine hands out real `View` and
  * `ColorGrading` Java objects and logs what is destroyed, in order.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
@@ -156,42 +148,16 @@ class RememberViewColorGradingTest {
 
     /** Composes [content] on its own, then removes it: one visit of a screen. */
     private fun TestScope.visit(beforeExit: () -> Unit = {}, content: @Composable () -> View): View {
-        val clock = BroadcastFrameClock()
         var shown by mutableStateOf(true)
         var view: View? = null
-        val recomposer = Recomposer(backgroundScope.coroutineContext + clock)
-        backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
-        val composition = Composition(NoNodes(), recomposer)
-        composition.setContent { if (shown) view = content() }
-        settle(clock)
+        val composition = HeadlessComposition(this) { if (shown) view = content() }
+        composition.frame()
         assertTrue("The view is alive while shown", destroyed.none { it === view })
         beforeExit()
         shown = false
-        settle(clock)
+        composition.frame()
         composition.dispose()
-        recomposer.cancel()
         return view!!
-    }
-
-    private var frameTime = 0L
-
-    private fun TestScope.settle(clock: BroadcastFrameClock) {
-        flush()
-        clock.sendFrame(frameTime++)
-        flush()
-    }
-
-    private fun TestScope.flush() = repeat(2) {
-        Snapshot.sendApplyNotifications()
-        runCurrent()
-    }
-
-    private class NoNodes : AbstractApplier<Unit>(Unit) {
-        override fun insertTopDown(index: Int, instance: Unit) = Unit
-        override fun insertBottomUp(index: Int, instance: Unit) = Unit
-        override fun remove(index: Int, count: Int) = Unit
-        override fun move(from: Int, to: Int, count: Int) = Unit
-        override fun onClear() = Unit
     }
 
     /** Hands out views and logs every view and grading destroyed. */

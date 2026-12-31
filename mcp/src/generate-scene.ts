@@ -40,6 +40,9 @@ interface ObjectMapping {
   comment: string;
 }
 
+/** The objects that are a shape. The others with a `geometryType` are a shape that stands for them. */
+const DRAWN_AS_THEY_ARE = new Set(["box", "sphere", "cylinder", "plane", "wall"]);
+
 const OBJECT_MAPPINGS: ObjectMapping[] = [
   // Furniture
   {
@@ -588,17 +591,6 @@ function standsInRow(mapping: ObjectMapping): boolean {
   return !!mapping.geometryType && !mapping.size && mapping.defaultScale <= 0.5;
 }
 
-/** Generate a material variable name from a color expression */
-function colorToVarName(color: string): string {
-  return (
-    color
-      .replace("Color.", "")
-      .replace(/Color\(.*\)/, "custom")
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .toLowerCase() + "Mat"
-  );
-}
-
 export function generateScene(description: string): GeneratedScene {
   const parsed = parseDescription(description);
   const elements: SceneElement[] = [];
@@ -723,12 +715,84 @@ export function generateScene(description: string): GeneratedScene {
       : `io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`
   );
 
-  // Build model instance declarations
+  const spins =
+    parsed.isAnimated &&
+    elements.some(
+      (e) => e.type === "geometry" && e.nodeType !== "PlaneNode" && !e.properties.sizes
+    );
+  const lines = sceneCode(parsed, elements, spins);
+
+  // Notes
+  if (hasGeometry) notes.push("Shape colors require SceneView 4.88 or later.");
+  if (hasModel) {
+    if (!isAR || elements.length === 1) notes.push("Model paths require SceneView 4.88 or later.");
+    notes.push(
+      "This scene references GLB model files. You need to provide actual .glb files in `src/main/assets/models/`."
+    );
+    notes.push("Free 3D models: https://sketchfab.com/features/free-3d-models (download as GLB)");
+  }
+  const standIns = parsed.objects
+    .filter(({ mapping }) => mapping.geometryType && !DRAWN_AS_THEY_ARE.has(mapping.keywords[0]))
+    .map(({ mapping }) => mapping.keywords[0]);
+  if (standIns.length) {
+    const first = standIns[0];
+    notes.push(
+      `A plain shape stands in for ${standIns.join(", ")}. Get a file with \`search_models("${first}")\` and load it with \`ModelNode(url)\` from 4.88.`
+    );
+  }
+  if (isAR) {
+    notes.push(
+      'AR requires camera permission and ARCore. See `get_platform_setup("android", "ar")` for setup and `get_sample("ar-model-viewer")` for the single-model example.'
+    );
+  }
+  if (parsed.objects.length === 0 && !parsed.hasText) {
+    notes.push(
+      "The description matches no known object, so the scene is empty. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
+    );
+  }
+  if (spins) {
+    notes.push("The shapes spin on themselves: `rotationAngle` grows on each frame.");
+  }
+  if (parsed.isAnimated && hasModel) {
+    notes.push("A model plays the animations of its GLB file, if it has any.");
+  }
+
+  return {
+    code: [...kotlinImports(lines.join("\n")), ...lines].join("\n"),
+    description,
+    elements,
+    isAR,
+    dependencies,
+    notes,
+  };
+}
+
+function sceneCode(
+  parsed: ReturnType<typeof parseDescription>,
+  elements: SceneElement[],
+  spins: boolean
+): string[] {
+  const { isAR } = parsed;
   const modelElements = elements.filter((e) => e.type === "model");
-  const autoPlaceModel = isAR && modelElements.length === 1 && !hasGeometry && !parsed.hasText;
-  // One ModelInstance per ModelNode: two nodes on one instance move the same entities.
+  const autoPlaceModel =
+    isAR &&
+    modelElements.length === 1 &&
+    elements.every((e) => e.type === "model" || e.type === "light");
+  const lines = ["@Composable", "fun GeneratedScene() {"];
+  if (autoPlaceModel && elements.length === 1) {
+    const { modelPath, scaleToUnits } = modelElements[0].properties;
+    const size = scaleToUnits ? `, size = PlacementSize.FitInto(${scaleToUnits}f)` : "";
+    if (!size)
+      lines.push(
+        "    // Use the model's authored size in meters. Models over 10 m initially fit into 1 m."
+      );
+    lines.push(`    AutoPlacementScene("${modelPath}"${size})`, "}");
+    return lines;
+  }
+
+  // An AR group must wait for every model before placement. Only that form hoists instances.
   const instances = new Map<SceneElement, string>();
-  for (const e of modelElements) {
+  for (const e of isAR ? modelElements : []) {
     const path = e.properties.modelPath;
     const name = path.replace(/^models\/|\.glb$/g, "").replace(/[^a-zA-Z0-9]/g, "");
     const copies = modelElements.filter((other) => other.properties.modelPath === path);
@@ -736,32 +800,9 @@ export function generateScene(description: string): GeneratedScene {
     instances.set(e, `${name}${number}Instance`);
   }
 
-  // Collect unique material colors for geometry nodes
-  const uniqueColors = new Map<string, string>();
-  const geometryElements = elements.filter((e) => e.type === "geometry");
-  for (const e of geometryElements) {
-    const color = e.properties.color || "Color.Gray";
-    if (!uniqueColors.has(color)) {
-      // Two custom colors need two names.
-      const name = colorToVarName(color);
-      const taken = [...uniqueColors.values()].filter((each) => each.startsWith(name)).length;
-      uniqueColors.set(color, taken ? `${name}${taken + 1}` : name);
-    }
-  }
-
-  // Generate Kotlin code
-  const lines: string[] = [];
-  lines.push("@Composable");
-  lines.push(`fun GeneratedScene() {`);
-  lines.push("    val engine = rememberEngine()");
-
-  if (hasModel) {
-    lines.push("    val modelLoader = rememberModelLoader(engine)");
-  }
-  if (hasGeometry) {
-    lines.push("    val materialLoader = rememberMaterialLoader(engine)");
-  }
-  lines.push("");
+  const customSun = !isAR && !parsed.isDark && (parsed.isOutdoor || parsed.hasCustomLight);
+  if (instances.size || customSun) lines.push("    val engine = rememberEngine()");
+  if (instances.size) lines.push("    val modelLoader = rememberModelLoader(engine)");
 
   // Model instance declarations
   for (const [element, varName] of instances) {
@@ -771,10 +812,6 @@ export function generateScene(description: string): GeneratedScene {
   }
   if (instances.size > 0) lines.push("");
 
-  // Animation state if needed
-  const spins =
-    parsed.isAnimated &&
-    geometryElements.some((e) => e.nodeType !== "PlaneNode" && !e.properties.sizes);
   if (spins) {
     lines.push("    var rotationAngle by remember { mutableFloatStateOf(0f) }");
     lines.push("    LaunchedEffect(Unit) {");
@@ -794,22 +831,22 @@ export function generateScene(description: string): GeneratedScene {
     lines.push(`        assetReady = ${assetReady || "true"},`);
     lines.push("        modifier = Modifier.fillMaxSize(),");
     lines.push("        state = placementState,");
-    lines.push("        engine = engine,");
-    if (hasModel) lines.push("        modelLoader = modelLoader,");
-    if (hasGeometry) lines.push("        materialLoader = materialLoader,");
+    if (instances.size) {
+      lines.push("        engine = engine,");
+      lines.push("        modelLoader = modelLoader,");
+    }
     lines.push("    ) { placement ->");
     if (!autoPlaceModel) lines.push("        AutoPlacementNode(placement, placementState) {");
   } else {
     lines.push("    SceneView(");
     lines.push("        modifier = Modifier.fillMaxSize(),");
-    lines.push("        engine = engine,");
-    if (hasModel) lines.push("        modelLoader = modelLoader,");
+    if (customSun) lines.push("        engine = engine,");
     lines.push("        cameraManipulator = rememberCameraManipulator(),");
     // SceneView brings its own key light and environment. An HDR file that the project does not
     // have would close the app when the scene opens.
     if (parsed.isDark) {
       lines.push("        mainLightNode = null, // the dim light below replaces the default sun");
-    } else if (parsed.isOutdoor || parsed.hasCustomLight) {
+    } else if (customSun) {
       lines.push("        mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f },");
     }
     lines.push("    ) {");
@@ -817,56 +854,37 @@ export function generateScene(description: string): GeneratedScene {
 
   const indent = isAR && !autoPlaceModel ? "            " : "        ";
 
-  // Declare material instances for geometry nodes
-  if (hasGeometry) {
-    for (const [color, varName] of uniqueColors) {
-      const roughness = !isAR && color.includes("DarkGray") ? "0.9f" : "0.6f";
-      lines.push(`${indent}val ${varName} = remember(materialLoader) {`);
-      lines.push(
-        `${indent}    materialLoader.createColorInstance(${color}, roughness = ${roughness})`
-      );
-      lines.push(`${indent}}`);
-    }
-    lines.push("");
-  }
-
   // Generate nodes
   for (const elem of elements) {
     lines.push(`${indent}// ${elem.comment}`);
 
     switch (elem.type) {
       case "model": {
-        const varName = instances.get(elem)!;
-        const scaleToUnits = elem.properties.scaleToUnits;
-        const scaleArgument = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
-        lines.push(`${indent}${varName}?.let { instance ->`);
+        const instance = instances.get(elem);
+        const { modelPath, position, scaleToUnits } = elem.properties;
         if (!scaleToUnits) {
           const limit = autoPlaceModel ? " Models over 10 m initially fit into 1 m." : "";
-          lines.push(`${indent}    // Use the model's authored size in meters.${limit}`);
+          lines.push(`${indent}// Use the model's authored size in meters.${limit}`);
         }
+        if (instance) lines.push(`${indent}${instance}?.let { instance ->`);
+        const child = instance ? indent + "    " : indent;
         if (autoPlaceModel) {
-          lines.push(
-            `${indent}    AutoPlacementModel(placement, placementState, instance${scaleArgument})`
-          );
-          lines.push(`${indent}}`);
-          break;
+          const scale = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
+          lines.push(`${child}AutoPlacementModel(placement, placementState, instance${scale})`);
+        } else {
+          const args = [instance ? "modelInstance = instance" : `"${modelPath}"`];
+          if (scaleToUnits) args.push(`scaleToUnits = ${scaleToUnits}f`);
+          if (position !== "Position(0.0f, 0.0f, 0.0f)") args.push(`position = ${position}`);
+          if (parsed.isAnimated) args.push("autoAnimate = true");
+          lines.push(`${child}ModelNode(${args.join(", ")})`);
         }
-        lines.push(`${indent}    ModelNode(`);
-        lines.push(`${indent}        modelInstance = instance,`);
-        if (scaleToUnits) lines.push(`${indent}        scaleToUnits = ${scaleToUnits}f,`);
-        if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-          lines.push(`${indent}        position = ${elem.properties.position},`);
-        }
-        if (parsed.isAnimated) {
-          lines.push(`${indent}        autoAnimate = true`);
-        }
-        lines.push(`${indent}    )`);
-        lines.push(`${indent}}`);
+        if (instance) lines.push(`${indent}}`);
         break;
       }
       case "geometry": {
         const nodeType = elem.nodeType;
-        const matVar = uniqueColors.get(elem.properties.color || "Color.Gray") || "grayMat";
+        const color = elem.properties.color || "Color.Gray";
+        const roughness = !isAR && color.includes("DarkGray") ? "0.9f" : "0.6f";
         const size = parseFloat(elem.properties.size);
         const transform: string[] = [];
         if (elem.properties.position !== "Position(0f, 0f, 0f)") {
@@ -878,7 +896,7 @@ export function generateScene(description: string): GeneratedScene {
         const sized = (...shape: string[]) =>
           lines.push(
             `${indent}${nodeType}(`,
-            [...shape, `materialInstance = ${matVar}`, ...transform]
+            [...shape, `color = ${color}`, `roughness = ${roughness}`, ...transform]
               .map((argument) => `${indent}    ${argument}`)
               .join(",\n"),
             `${indent})`
@@ -899,11 +917,6 @@ export function generateScene(description: string): GeneratedScene {
       case "text": {
         lines.push(`${indent}TextNode(`);
         lines.push(`${indent}    text = "${elem.properties.text}",`);
-        lines.push(`${indent}    fontSize = 48f,`);
-        lines.push(`${indent}    textColor = android.graphics.Color.WHITE,`);
-        lines.push(`${indent}    backgroundColor = 0xCC000000.toInt(),`);
-        lines.push(`${indent}    widthMeters = 0.6f,`);
-        lines.push(`${indent}    heightMeters = 0.2f,`);
         lines.push(`${indent}    position = ${elem.properties.position}`);
         lines.push(`${indent})`);
         break;
@@ -932,39 +945,7 @@ export function generateScene(description: string): GeneratedScene {
   if (isAR && !autoPlaceModel) lines.push("        }");
   lines.push("    }");
   lines.push("}");
-
-  // Notes
-  if (hasModel) {
-    notes.push(
-      "This scene references GLB model files. You need to provide actual .glb files in `src/main/assets/models/`."
-    );
-    notes.push("Free 3D models: https://sketchfab.com/features/free-3d-models (download as GLB)");
-  }
-  if (isAR) {
-    notes.push(
-      'AR requires camera permission and ARCore. See `get_platform_setup("android", "ar")` for setup and `get_sample("ar-model-viewer")` for the single-model example.'
-    );
-  }
-  if (parsed.objects.length === 0 && !parsed.hasText) {
-    notes.push(
-      "The description matches no known object, so the scene is empty. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
-    );
-  }
-  if (spins) {
-    notes.push("The shapes spin on themselves: `rotationAngle` grows on each frame.");
-  }
-  if (parsed.isAnimated && hasModel) {
-    notes.push("A model plays the animations of its GLB file, if it has any.");
-  }
-
-  return {
-    code: [...kotlinImports(lines.join("\n")), ...lines].join("\n"),
-    description,
-    elements,
-    isAR,
-    dependencies,
-    notes,
-  };
+  return lines;
 }
 
 export function formatGeneratedScene(result: GeneratedScene): string {

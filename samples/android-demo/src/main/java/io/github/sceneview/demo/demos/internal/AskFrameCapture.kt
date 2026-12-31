@@ -132,8 +132,9 @@ internal fun askCameraRotationDegrees(sensorDegrees: Int, displayDegrees: Int): 
 internal fun askRotatedDimensions(width: Int, height: Int, rotationDegrees: Int): Pair<Int, Int> =
     if (normalizedAskRotation(rotationDegrees) % 180 == 0) width to height else height to width
 
-internal fun askScaledDimensions(width: Int, height: Int, maxSide: Int = 768): Pair<Int, Int> {
-    require(width > 0 && height > 0 && maxSide > 0)
-    val ratio = (maxSide.toDouble() / maxOf(width, height)).coerceAtMost(1.0)
+/** The proxy takes at most 768 pixels a side. */
+internal fun askScaledDimensions(width: Int, height: Int): Pair<Int, Int> {
+    require(width > 0 && height > 0)
+    val ratio = (768.0 / maxOf(width, height)).coerceAtMost(1.0)
     return (width * ratio).roundToInt().coerceAtLeast(1) to (height * ratio).roundToInt().coerceAtLeast(1)
 }

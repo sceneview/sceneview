@@ -155,6 +155,11 @@ describe("PLATFORM_ROADMAP", () => {
 });
 
 describe("TROUBLESHOOTING_GUIDE", () => {
+  it("does not turn post-processing off to gain frames: the colors would be wrong", () => {
+    expect(TROUBLESHOOTING_GUIDE).not.toContain("isPostProcessingEnabled");
+    expect(TROUBLESHOOTING_GUIDE).toContain("RenderQuality.Performance");
+  });
+
   it("is non-empty and starts with an H1", () => {
     expect(TROUBLESHOOTING_GUIDE.trim().length).toBeGreaterThan(0);
     expect(TROUBLESHOOTING_GUIDE).toMatch(/^# [^\r\n]+/);

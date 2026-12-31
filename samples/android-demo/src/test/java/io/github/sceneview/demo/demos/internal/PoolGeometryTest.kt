@@ -96,7 +96,7 @@ class PoolGeometryTest {
     @Test
     fun `the hull faces outwards`() {
         for (spec in specs) {
-            val center = Position(0f, -spec.deepDepth / 2f, spec.zCenter)
+            val center = Position(0f, -spec.deepDepth / 2f, (spec.zNear + spec.zFar) / 2f)
             PoolGeometry.hull(spec).triangles { a, b, c ->
                 val winding = cross(b.position - a.position, c.position - a.position)
                 val centroid = (a.position + b.position + c.position) / 3f

@@ -14,13 +14,13 @@ import io.github.sceneview.web.bindings.MaterialInstance
 import io.github.sceneview.web.bindings.VertexBuffer
 import io.github.sceneview.web.splat.FrameLatencyProbe
 import io.github.sceneview.web.splat.SplatDetailGovernor
+import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.splat.SplatWebBuffers
 import io.github.sceneview.web.splat.createSplatMaterial
 import io.github.sceneview.web.splat.filamentBox
 import io.github.sceneview.web.splat.indexBufferBuilder
 import io.github.sceneview.web.splat.indexTypeUshort
 import io.github.sceneview.web.splat.nearestClampSampler
-import io.github.sceneview.web.splat.newSplatEntity
 import io.github.sceneview.web.splat.pixelBufferFloat
 import io.github.sceneview.web.splat.pixelBufferUbyte
 import io.github.sceneview.web.splat.primitiveTypeTriangles
@@ -66,8 +66,8 @@ import kotlin.math.min
  * always create through [io.github.sceneview.web.addSplatNode], which also registers the
  * batch entities with the scene.
  *
- * The parsers are the shared KMP `sceneview-core` ones — `SplatParser.parse(bytes)`
- * accepts INRIA `.ply` and Niantic `.spz` byte-identically to Android.
+ * The parsers are the shared KMP `sceneview-core` ones — `SplatParser.parse(bytes, url)`
+ * accepts INRIA `.ply`, Niantic `.spz` and headerless `.splat` as on Android.
  */
 class SplatNode internal constructor(
     private val filamentEngine: Engine,
@@ -310,7 +310,7 @@ class SplatNode internal constructor(
         // node's (world) transform drives every batch (the shader reads
         // getWorldFromModelMatrix()).
         batchEntities = batches.indices.map { index ->
-            newSplatEntity().also { batchEntity ->
+            newEntity().also { batchEntity ->
                 adoptChildEntity(batchEntity)
                 // Never the whole cloud first: a batch is built with the slots it shows.
                 val visible = SplatWebBuffers.visibleInBatch(sortedCount, batches[index])
@@ -413,6 +413,8 @@ class SplatNode internal constructor(
     override fun onFrame(deltaTime: Float) {
         super.onFrame(deltaTime)
         if (isDestroyed) return
+        // The first frame back must not count time offscreen as GPU latency.
+        if (deltaTime == 0f) frameLatency.restart()
         // Map the camera world position into this node's model space so
         // parented/transformed nodes sort correctly (splat positions are model-space).
         val cameraLocal = cameraPositionProvider

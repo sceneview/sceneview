@@ -9,15 +9,9 @@ import io.github.sceneview.demo.common.demoStrings
 
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
-import android.app.Activity
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -26,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -117,7 +112,6 @@ import io.github.sceneview.demo.demos.internal.overlay
 import io.github.sceneview.demo.demos.internal.primaryAction
 import io.github.sceneview.demo.demos.internal.statusCard
 import io.github.sceneview.demo.initialDemoMode
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -220,11 +214,7 @@ fun ARGeospatialAnchorsDemo(onBack: () -> Unit) {
 @Composable
 private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
     val context = LocalContext.current
-    val activity = remember(context) {
-        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-            .filterIsInstance<Activity>()
-            .firstOrNull()
-    }
+    val activity = LocalActivity.current
     fun readAccess() = GeospatialLocationPermission.readAccess(context)
 
     var access by remember { mutableStateOf(readAccess()) }
@@ -399,8 +389,6 @@ private fun GeospatialSection(
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replays a recorded ARCore dataset for the device-QA harness (#1576); null otherwise.
-    val arPlaybackDataset = rememberArPlaybackDataset()
     val cameraStream = rememberARCameraStream(materialLoader)
     val hasArcoreApiKey = rememberHasArcoreApiKey()
     // Geospatial returns nothing without a network, which otherwise reads exactly like a
@@ -527,7 +515,10 @@ private fun GeospatialSection(
         drops.clear()
     }
 
-    val pinMaterials = rememberPinMaterials(materialLoader)
+    // The coaching overlay's three accents, flat so they read in any light.
+    val resolvingPin = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentProgress)
+    val anchoredPin = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentSuccess)
+    val failedPin = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentBlocked)
     val model = DemoSubjects.arGeospatial.assetPath
 
     GeospatialScreen(
@@ -598,7 +589,6 @@ private fun GeospatialSection(
             isOpaque = !qaCameraBackdropEnabled(),
             surfaceType = qaCameraBackdropSurfaceType(),
             cameraStream = if (qaBackdrop) null else cameraStream,
-            playbackDataset = arPlaybackDataset,
             planeRenderer = false,
             sessionConfiguration = { session: Session, config: Config ->
                 val supported = runCatching {
@@ -682,9 +672,9 @@ private fun GeospatialSection(
             drops.forEach { drop ->
                 key(drop.id) {
                     val pin = when (drop.outcome) {
-                        DropOutcome.Resolving -> pinMaterials.resolving
-                        DropOutcome.Anchored -> pinMaterials.anchored
-                        else -> pinMaterials.failed
+                        DropOutcome.Resolving -> resolvingPin
+                        DropOutcome.Anchored -> anchoredPin
+                        else -> failedPin
                     }
                     val scale = drop.mode.markerScale()
                     drop.provisional?.let { anchor ->
@@ -813,23 +803,6 @@ private fun GeospatialExplainer(mode: GeospatialAnchorMode) {
         },
         style = MaterialTheme.typography.bodyMedium,
     )
-}
-
-/** Pin colours: the coaching overlay's three accents, flat so they read in any light. */
-private class PinMaterials(
-    val resolving: MaterialInstance,
-    val anchored: MaterialInstance,
-    val failed: MaterialInstance,
-)
-
-@Composable
-private fun rememberPinMaterials(
-    materialLoader: io.github.sceneview.loaders.MaterialLoader,
-): PinMaterials {
-    val resolving = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentProgress)
-    val anchored = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentSuccess)
-    val failed = rememberUnlitMaterialInstance(materialLoader, SceneViewTokens.ArOverlay.accentBlocked)
-    return remember(resolving, anchored, failed) { PinMaterials(resolving, anchored, failed) }
 }
 
 /** Height of the pin's head above its anchor, in metres before [markerScale]. */

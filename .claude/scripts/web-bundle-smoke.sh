@@ -23,9 +23,7 @@
 #      consumer does and asserts `createViewer().then(...)` RESOLVES and renders.
 #
 # It runs locally (`bash .claude/scripts/web-bundle-smoke.sh`) and in CI (the
-# `web-desktop` job in ci.yml, which already has both gradle/JDK and node). The
-# spec self-skips when the bundle is not staged, so the lean node-only
-# `device-qa.sh --platform=web` leg never red-blocks on a missing artifact.
+# `web` check of ci.yml). The spec skips itself when the bundle is not staged.
 #
 # Exit codes:
 #   0 = the staged bundle boots and renders
@@ -64,11 +62,10 @@ log "building :sceneview-web:jsBrowserProductionWebpack"
 [[ -f "$BUNDLE_OUT" ]] || { echo "[web-bundle-smoke] FATAL: bundle not produced at $BUNDLE_OUT" >&2; exit 1; }
 
 # 2. Stage bundle + version-matched filament.js/.wasm beside the fixture page.
-#    filament.js resolves filament.wasm relative to its own URL, so all three
-#    must sit together in $STAGE (the fixture index.html + splat.html are checked
-#    in there).
+#    Filament resolves its WASM and SceneView resolves its mesh reader relative to each script.
 mkdir -p "$STAGE"
 cp "$BUNDLE_OUT" "$STAGE/sceneview-web.js"
+cp sceneview-web/mesh/build/kotlin-webpack/js/productionExecutable/sceneview-mesh.mjs "$STAGE/"
 if [[ -f "$FILAMENT_DIR/filament.js" && -f "$FILAMENT_DIR/filament.wasm" ]]; then
   cp "$FILAMENT_DIR/filament.js" "$STAGE/filament.js"
   cp "$FILAMENT_DIR/filament.wasm" "$STAGE/filament.wasm"
@@ -77,7 +74,7 @@ else
   echo "  (the Kotlin/JS build downloads it — did the gradle build above succeed?)" >&2
   exit 1
 fi
-log "staged: $(cd "$STAGE" && ls -1 sceneview-web.js filament.js filament.wasm | tr '\n' ' ')"
+log "staged: $(cd "$STAGE" && ls -1 sceneview-web.js sceneview-mesh.mjs filament.js filament.wasm | tr '\n' ' ')"
 
 # 3. Ensure Playwright + chromium. `@playwright/test` + `http-server` are
 #    already declared devDependencies, so a plain `npm install` materialises
@@ -92,12 +89,13 @@ log "ensuring Playwright + chromium ($WEBDIR)"
 )
 
 # 4. Run the bundle specs. playwright.config.ts auto-starts http-server on :8080
-#    (override with WEB_DEMO_URL). Its own reporters drive the output. Both specs
+#    (override with WEB_DEMO_URL). Its own reporters drive the output. The specs
 #    self-skip when the bundle is not staged, so this is the single place the
 #    staged bundle is exercised: the init-hang guard (kotlin-bundle), the
+#    exported nodes against the real TransformManager (node-handle), the
 #    SplatNode #2646 gate (splat-bundle, which also needs the staged bundle +
 #    the version-matched filament runtime), and the 3MF gate (threemf-bundle,
 #    #3482 — `loadModel` taking a `.3mf` URL and rendering it).
-log "running tests/kotlin-bundle.spec.ts + tests/splat-bundle.spec.ts + tests/threemf-bundle.spec.ts"
+log "running the kotlin-bundle, node-handle, splat-bundle and threemf-bundle specs"
 ( cd "$WEBDIR" && npx playwright test \
-    tests/kotlin-bundle.spec.ts tests/splat-bundle.spec.ts tests/threemf-bundle.spec.ts )
+    tests/kotlin-bundle.spec.ts tests/node-handle.spec.ts tests/splat-bundle.spec.ts tests/threemf-bundle.spec.ts )

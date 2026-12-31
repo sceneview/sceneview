@@ -23,14 +23,14 @@ enum class ScanScope(val key: String) {
      */
     Space("space"),
 
-    /** One room: walls, floor and ceiling — the flow 3D Scan had before #4647. */
+    /** One room: walls, floor and ceiling. */
     Room("room"),
 
     /** Several rooms in one session, one after the other, each with its own plan. */
     Home("home"),
 
     /**
-     * Outside (#4720): a garden, a yard, a terrace. The ground and what stands on it, with no
+     * Outside: a garden, a yard, a terrace. The ground and what stands on it, with no
      * ceiling to look for and no walls to close a plan: a map of the ground, never a floor plan.
      */
     Area("area"),
@@ -64,18 +64,14 @@ enum class ScanScope(val key: String) {
      */
     val closeUp: Boolean get() = this == Object || this == Space
 
-    /**
-     * The card that stands for this scope in the choice: its own. #4899 had cut the choice down to
-     * [Object] and [Room]; the whole home and the outdoor area are offered again (Thomas,
-     * 2026-11-13: « c'était bien de pouvoir scanner un ground, un extérieur… il y en avait quatre »).
-     */
+    /** The card that stands for this scope in the choice: its own, since every scope is offered. */
     val offered: ScanScope get() = this
 
     companion object {
         /** The scope asked first when nothing was chosen before: one object, the quickest to a model. */
         val DEFAULT = Object
 
-        /** The scopes the choice offers, from the smallest to the largest: [Object] first, as #4677 offered them. */
+        /** The scopes the choice offers, from the smallest to the largest. */
         val OFFERED: List<ScanScope> = listOf(Object, Space, Room, Home, Area)
 
         /** The scope remembered under [key]; [DEFAULT] for none, or for a key this build does not know. */
@@ -132,10 +128,10 @@ data class ScanPreset(
 }
 
 /**
- * A whole home in progress (#4647): the rooms saved so far in this session, in order. Immutable
+ * A whole home in progress: the rooms saved so far in this session, in order. Immutable
  * and pure, so the screen holds it as state and a test holds its numbering and its totals.
  *
- * [id] tells one home from the next (#4683): a room's survey runs off the main thread and can
+ * [id] tells one home from the next: a room's survey runs off the main thread and can
  * finish after a new home has started; it lands only in the home it was measured for ([measuredIn]).
  */
 data class HomeScan(val rooms: List<HomeRoom> = emptyList(), val id: Int = 0) {
@@ -144,9 +140,6 @@ data class HomeScan(val rooms: List<HomeRoom> = emptyList(), val id: Int = 0) {
 
     /** The number the room being scanned now takes: one past the rooms saved. */
     val nextNumber: Int get() = rooms.size + 1
-
-    /** Whether every room saved has been measured. */
-    val measured: Boolean get() = rooms.all { it.survey != null }
 
     /** The home with the room just saved as [id], numbered [nextNumber]; it is measured later ([measured]). */
     fun add(id: String?, title: String): HomeScan = copy(rooms = rooms + HomeRoom(nextNumber, id, title, survey = null))
@@ -200,15 +193,6 @@ class ScanScopeCopy(private val strings: DemoStrings) {
         ScanScope.Room -> strings.get(R.string.ui_floor_walls_and_the_details_inside)
         ScanScope.Home -> strings.get(R.string.ui_add_rooms_one_at_a_time)
         ScanScope.Area -> strings.get(R.string.ui_a_garden_a_yard_or_a_terrace)
-    }
-
-    /** How the scan goes, and what it gives: what a tradesperson needs to know before starting. */
-    fun how(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> strings.get(R.string.scan_object_range_hint, formatMeasureLength(1.5f, strings.locale))
-        ScanScope.Space -> strings.get(R.string.ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins)
-        ScanScope.Room -> strings.get(R.string.ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea)
-        ScanScope.Home -> strings.get(R.string.ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and)
-        ScanScope.Area -> strings.get(R.string.ui_walk_slowly_across_it_you_get_a_3d_model_and_a_map_of_the_ground)
     }
 
     /** The chooser's primary action. */
@@ -302,21 +286,14 @@ class ScanScopeCopy(private val strings: DemoStrings) {
     /** The lines a complete room speaks over: nothing is wrong, there is just nothing left to add. */
     private val DONE_OVER = setOf(scanCopy.COACH_SCANNING, scanCopy.COACH_STILL, scanCopy.COACH_NOTHING_NEW)
 
-    // Whole home (#4647): the room's review, the pause between rooms, and the summary.
+    // Whole home: the pause between rooms, and the summary.
     val NEXT_ROOM: String get() = strings.get(R.string.scan_capture_next_room)
-    val SAVE_AND_FINISH: String get() = strings.get(R.string.ui_save_and_finish)
     val FINISH_HOME: String get() = strings.get(R.string.scan_capture_finish_short)
     val START_ROOM: String get() = strings.get(R.string.ui_start)
     val HOME_TITLE: String get() = strings.get(R.string.ui_your_home)
     val SCAN_ANOTHER_ROOM: String get() = strings.get(R.string.ui_scan_another_room)
     val OPEN_PLAN: String get() = strings.get(R.string.ui_open_plan)
     val MEASURING: String get() = strings.get(R.string.ui_measuring)
-
-    /** `Review Room 2`. */
-    fun reviewTitle(roomNumber: Int): String = strings.get(R.string.ui_review_room_1_s , roomNumber)
-
-    val REVIEW_DETAIL: String get() = strings.get(R.string.ui_save_this_room_and_go_on_to_the_next_one_or_save_and_finish_to_se)
-    val EMPTY_DETAIL: String get() = strings.get(R.string.ui_scan_this_room_or_finish_with_the_rooms_already_saved)
 
     /** Between two rooms: the capture waits, paused, while the phone is carried to the next one. */
     fun between(saved: Int, next: Int): String =

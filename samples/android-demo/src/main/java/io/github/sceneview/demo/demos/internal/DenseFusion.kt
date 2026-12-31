@@ -20,19 +20,19 @@ data class DenseFuseStats(val added: Int, val kept: Int, val total: Int, val con
  * [cloud] can leave out a voxel one frame alone saw: the dust a noisy depth leaves in the air.
  *
  * It holds [maxPoints] voxels and never fills up on a scan of a home (#4629): space is cut into
- * [CHUNK_VOXELS]-voxel chunks (64 cm), each at a detail level — level 0 keeps [voxelM] voxels,
+ * chunks of 32 voxels a side (64 cm), each at a detail level — level 0 keeps [voxelM] voxels,
  * level L voxels 2^L times as wide. Once the map reaches [COMPACT_SHARE] of [maxPoints], it
  * coarsens by one level the chunks that lose least — broad flat surfaces before detailed ones,
  * fine chunks before coarse ones, the chunks the camera sees now last — merging their voxels,
  * until it is back under [COMPACT_TARGET]. Walls end at 4–8 cm, the furniture stays at 2 cm, and
  * every room scanned stays in. Only with every chunk at [maxLevel] does it drop a new voxel
- * ([saturated]); `maxLevel = 0` is the fixed cap it had before.
+ * ([saturated]); `maxLevel = 0` never coarsens: [maxPoints] is then a hard cap.
  *
  * Voxels keep their insertion order, through a compaction too — a merged voxel takes the place of
- * its first-seen part — so a prefix of the cloud is the map as it stood earlier ([revealCounts]).
+ * its first-seen part — so a prefix of the cloud is the map as it stood earlier
+ * ([savedRevealCounts]).
  * Single-threaded: one fusion at a time, off the main thread.
  */
-@Suppress("TooManyFunctions") // one small step of the voxel bookkeeping each
 class DenseFusion private constructor(
     val voxelM: Float,
     val maxPoints: Int,
@@ -66,7 +66,8 @@ class DenseFusion private constructor(
         private set
 
     /** The [add] calls so far: the depth frames merged, numbered from 1. */
-    val frames: Int get() = view
+    var frames: Int = 0
+        private set
 
     private val compactAt = (maxPoints * COMPACT_SHARE).toInt().coerceAtLeast(1)
     private val compactTarget = (maxPoints * COMPACT_TARGET).toInt()
@@ -114,9 +115,6 @@ class DenseFusion private constructor(
 
     private val readStorageBytes: Long get() = px.size * 53L
 
-    /** The current depth frame, numbered from one. */
-    private var view = 0
-
     /**
      * An owned copy of exactly the arrays read by a preview. Neither its reader nor its
      * workspace ever aliases the source fusion or a returned cloud. The caller copies only
@@ -143,32 +141,8 @@ class DenseFusion private constructor(
                 val size = minOf(source.maxPoints, maxOf(n, read.px.size + read.px.size / 2, INITIAL_POINTS))
                 // Drop the old arrays before growing: a failed allocation drops this whole snapshot
                 // (ScanDenseMap.dropPreview), so keeping old and new together would only raise the peak.
-                read.px = FloatArray(0)
-                read.py = FloatArray(0)
-                read.pz = FloatArray(0)
-                read.nx = FloatArray(0)
-                read.ny = FloatArray(0)
-                read.nz = FloatArray(0)
-                read.r = FloatArray(0)
-                read.g = FloatArray(0)
-                read.b = FloatArray(0)
-                read.colorWeight = FloatArray(0)
-                read.confidence = ByteArray(0)
-                read.views = IntArray(0)
-                read.voxelKeys = LongArray(0)
-                read.px = FloatArray(size).also { beforeAllocation() }
-                read.py = FloatArray(size).also { beforeAllocation() }
-                read.pz = FloatArray(size).also { beforeAllocation() }
-                read.nx = FloatArray(size).also { beforeAllocation() }
-                read.ny = FloatArray(size).also { beforeAllocation() }
-                read.nz = FloatArray(size).also { beforeAllocation() }
-                read.r = FloatArray(size).also { beforeAllocation() }
-                read.g = FloatArray(size).also { beforeAllocation() }
-                read.b = FloatArray(size).also { beforeAllocation() }
-                read.colorWeight = FloatArray(size).also { beforeAllocation() }
-                read.confidence = ByteArray(size).also { beforeAllocation() }
-                read.views = IntArray(size).also { beforeAllocation() }
-                read.voxelKeys = LongArray(size).also { beforeAllocation() }
+                read.allocateRead(0) {}
+                read.allocateRead(size, beforeAllocation)
             }
             source.px.copyInto(read.px, endIndex = n); source.py.copyInto(read.py, endIndex = n)
             source.pz.copyInto(read.pz, endIndex = n); source.nx.copyInto(read.nx, endIndex = n)
@@ -181,10 +155,29 @@ class DenseFusion private constructor(
         }
     }
 
+    /**
+     * New arrays of [size] for all a [LiveSnapshot] reads, [each] called after every one of them.
+     * [voxelKeys] comes last ([LiveSnapshot.copyFrom]).
+     */
+    private inline fun allocateRead(size: Int, each: () -> Unit) {
+        px = FloatArray(size).also { each() }
+        py = FloatArray(size).also { each() }
+        pz = FloatArray(size).also { each() }
+        nx = FloatArray(size).also { each() }
+        ny = FloatArray(size).also { each() }
+        nz = FloatArray(size).also { each() }
+        r = FloatArray(size).also { each() }
+        g = FloatArray(size).also { each() }
+        b = FloatArray(size).also { each() }
+        colorWeight = FloatArray(size).also { each() }
+        confidence = ByteArray(size).also { each() }
+        views = IntArray(size).also { each() }
+        voxelKeys = LongArray(size).also { each() }
+    }
+
     /** Merges [samples] into the map. */
-    @Suppress("LoopWithTooManyJumpStatements", "CyclomaticComplexMethod") // one skip per rejected sample
     fun add(samples: DenseSamples): DenseFuseStats {
-        view++
+        frames++
         var added = 0
         var kept = 0
         var roomTried = false
@@ -209,7 +202,7 @@ class DenseFusion private constructor(
                 }
                 chunk = found
                 chunkKey = ck
-                chunkSeen[chunk] = view
+                chunkSeen[chunk] = frames
             }
             var key = levelKey(ix, iy, iz, chunkLevel[chunk].toInt())
             var index = find(key)
@@ -238,14 +231,13 @@ class DenseFusion private constructor(
     }
 
     /**
-     * The map's first [limit] voxels as a cloud — averaged positions, colours, unit normals, and
-     * each voxel's detail level once the map has coarsened — leaving out those fewer than
-     * [minViews] depth frames saw ([MIN_VIEWS] for a saved scan), and [maxPoints] at most: past
-     * it, every n-th voxel, so a capped cloud still covers the whole room — thinner — rather
-     * than the corner scanned first.
+     * The map as a cloud — averaged positions, colours, unit normals, and each voxel's detail
+     * level once the map has coarsened — leaving out the voxels fewer than [minViews] depth frames
+     * saw ([MIN_VIEWS] for a saved scan), and [maxPoints] at most: past it, every n-th voxel, so a
+     * capped cloud still covers the whole room — thinner — rather than the corner scanned first.
      */
-    fun cloud(limit: Int = count, minViews: Int = 1, maxPoints: Int = Int.MAX_VALUE): DenseCloud =
-        cloudOf(limit, maxPoints) { views[it] >= minViews }
+    fun cloud(minViews: Int = 1, maxPoints: Int = Int.MAX_VALUE): DenseCloud =
+        cloudOf(maxPoints) { views[it] >= minViews }
 
     /**
      * The cloud a saved scan keeps ([savedMask]): every voxel [MIN_VIEWS] depth frames saw, and
@@ -253,17 +245,17 @@ class DenseFusion private constructor(
      */
     fun savedCloud(): DenseCloud {
         val keep = savedMask()
-        return cloudOf(count, Int.MAX_VALUE) { keep[it] }
+        return cloudOf(Int.MAX_VALUE) { keep[it] }
     }
 
     /**
      * Which voxels a saved scan keeps: those [MIN_VIEWS] depth frames saw, and those one frame saw
      * with at least [SURFACE_NEIGHBOURS] of their 26 neighbours held too — a wall or a bed one
-     * pass swept, which the live view showed (2026-11-13: a Pixel 4a fuses one depth frame in
-     * ten, and three quarters of a room was seen once). A voxel alone in the air, the dust a noisy
-     * frame leaves, has none and stays out.
+     * pass swept, which the live view showed: a phone may fuse one depth frame in ten, so much of
+     * a room is seen once. A voxel alone in the air, the dust a noisy frame leaves, has none and
+     * stays out.
      */
-    fun savedMask(): BooleanArray = BooleanArray(count) { views[it] >= MIN_VIEWS || onSurface(it) }
+    private fun savedMask(): BooleanArray = BooleanArray(count) { views[it] >= MIN_VIEWS || onSurface(it) }
 
     private fun onSurface(index: Int): Boolean {
         val key = voxelKeys[index]
@@ -279,17 +271,29 @@ class DenseFusion private constructor(
         return false
     }
 
-    private inline fun cloudOf(limit: Int, maxPoints: Int, keeps: (Int) -> Boolean): DenseCloud {
-        val first = limit.coerceIn(0, count)
-        val cap = minOf(first, maxPoints.coerceAtLeast(0))
-        val stride = if (cap == 0) 1 else (first + cap - 1) / cap
-        val kept = IntArray(cap)
+    /**
+     * Calls [block] for each voxel [keeps] keeps, numbered from 0 in the map's order, and returns
+     * how many there were. Of a map of more than [maxPoints] voxels, it reads every n-th one only.
+     */
+    private inline fun forEachKept(
+        maxPoints: Int,
+        keeps: (Int) -> Boolean,
+        block: (number: Int, voxel: Int) -> Unit,
+    ): Int {
+        val cap = minOf(count, maxPoints.coerceAtLeast(0))
+        val stride = if (cap == 0) 1 else (count + cap - 1) / cap
         var n = 0
         var i = 0
-        while (i < first && n < cap) {
-            if (keeps(i)) kept[n++] = i
+        while (i < count && n < cap) {
+            if (keeps(i)) block(n++, i)
             i += stride
         }
+        return n
+    }
+
+    private inline fun cloudOf(maxPoints: Int, keeps: (Int) -> Boolean): DenseCloud {
+        val kept = IntArray(minOf(count, maxPoints.coerceAtLeast(0)))
+        val n = forEachKept(maxPoints, keeps) { o, i -> kept[o] = i }
         val positions = FloatArray(n * 3)
         val normals = FloatArray(n * 3)
         val colors = IntArray(n)
@@ -323,40 +327,25 @@ class DenseFusion private constructor(
      * colours and normals it would drop a moment later.
      */
     fun cloudPositions(minViews: Int = 1, maxPoints: Int = Int.MAX_VALUE): FloatArray {
-        val cap = minOf(count, maxPoints.coerceAtLeast(0))
-        val stride = if (cap == 0) 1 else (count + cap - 1) / cap
-        var n = 0
-        var i = 0
-        while (i < count && n < cap) {
-
-            if (views[i] >= minViews) n++
-            i += stride
-        }
+        val n = forEachKept(maxPoints, { views[it] >= minViews }) { _, _ -> }
         val positions = FloatArray(n * 3)
-        var o = 0
-        i = 0
-        while (o < n) {
-
-            if (views[i] >= minViews) {
-                positions[o * 3] = px[i]
-                positions[o * 3 + 1] = py[i]
-                positions[o * 3 + 2] = pz[i]
-                o++
-            }
-            i += stride
+        forEachKept(maxPoints, { views[it] >= minViews }) { o, i ->
+            positions[o * 3] = px[i]
+            positions[o * 3 + 1] = py[i]
+            positions[o * 3 + 2] = pz[i]
         }
         return positions
     }
 
     /**
-     * The map's surfels [minViews] depth frames saw, read in place: what the live map's "to redo"
+     * The map's surfels [MIN_VIEWS] depth frames saw, read in place: what the live map's "to redo"
      * cells are judged on ([LiveCoverageGround.weakCells]). On fusion this is valid until
      * the next [add]; on a [LiveSnapshot] it reads the owned copy throughout a build.
      */
-    internal fun surfels(minViews: Int = MIN_VIEWS): LiveCoverageGround.Surfels = object : LiveCoverageGround.Surfels {
+    internal fun surfels(): LiveCoverageGround.Surfels = object : LiveCoverageGround.Surfels {
         override val count get() = this@DenseFusion.count
 
-        override fun kept(i: Int) = views[i] >= minViews
+        override fun kept(i: Int) = views[i] >= MIN_VIEWS
 
         override fun x(i: Int) = px[i]
 
@@ -380,7 +369,6 @@ class DenseFusion private constructor(
      * parts weighted by the surface each stands for, in the order the map found them. Reads the
      * map only: [cloud] and a saved scan are left as they were.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
     fun liveCloud(eyeX: Float, eyeY: Float, eyeZ: Float, maxPoints: Int, minViews: Int = MIN_VIEWS): DenseCloud {
         scratch.beginBuild()
         liveIndex.clear()
@@ -392,7 +380,6 @@ class DenseFusion private constructor(
         }
     }
 
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
     private fun buildLiveCloud(eyeX: Float, eyeY: Float, eyeZ: Float, maxPoints: Int, minViews: Int): DenseCloud {
         val n = count
         if (n == 0 || maxPoints <= 0) return DenseCloud.Empty
@@ -482,11 +469,9 @@ class DenseFusion private constructor(
             if ((confidence[i].toInt() and 0xFF) > (conf[o].toInt() and 0xFF)) conf[o] = confidence[i]
         }
         // Past the budget still: the near ones whole while they fit and, of the others, the cells
-        // that draw lowest, as many as the budget has room for (#4801). A cell's draw is a hash of
-        // its own key, the same in every snapshot whatever the map met before it, so a far wall
-        // keeps the same surfels instead of shimmering, as an n-th counted in the map's order made
-        // it do; only a cell whose level changes, the eye having crossed a boundary, draws anew.
-        // The draw has no order of its own: it spreads the kept cells at random, not evenly.
+        // that draw lowest, as many as fit. A cell's draw is a hash of its own key, the same in
+        // every snapshot, so a far wall keeps the same surfels instead of shimmering; only a cell
+        // whose level changes draws anew. It spreads the kept cells at random, not evenly.
         val keepNear = past && nearOut < maxPoints
         val keep = scratch.keep
         if (past) {
@@ -578,7 +563,6 @@ class DenseFusion private constructor(
     }
 
     /** About how many surfels [liveCloud] keeps merging from [first] metres, from every [step]-th voxel. */
-    @Suppress("LongParameterList")
     private fun liveEstimate(eyeX: Float, eyeY: Float, eyeZ: Float, first: Float, step: Int, minViews: Int): Double {
         val near2 = first * first
         var total = 0.0
@@ -599,23 +583,15 @@ class DenseFusion private constructor(
     }
 
     /**
-     * For each of [atFrames] (ascending [frames] values), how many voxels of [cloud] with
-     * [minViews] had been found by that frame: the prefix of the saved cloud a replay shows then.
-     * A compaction merges voxels, so a count taken during the scan no longer is that prefix.
+     * For each of [atFrames] ([frames] values), how many voxels of [savedCloud] had been found by
+     * that frame: the prefix of the saved cloud a replay shows then. A compaction merges voxels,
+     * so a count taken during the scan no longer is that prefix.
      */
-    fun revealCounts(atFrames: IntArray, minViews: Int = MIN_VIEWS): IntArray =
-        revealCountsOf(atFrames) { views[it] >= minViews }
-
-    /** [revealCounts] of [savedCloud]: what a replay of a saved scan shows by each of [atFrames]. */
     fun savedRevealCounts(atFrames: IntArray): IntArray {
         val keep = savedMask()
-        return revealCountsOf(atFrames) { keep[it] }
-    }
-
-    private inline fun revealCountsOf(atFrames: IntArray, keeps: (Int) -> Boolean): IntArray {
         val found = IntArray(count)
         var n = 0
-        for (i in 0 until count) if (keeps(i)) found[n++] = firstView[i]
+        for (i in 0 until count) if (keep[i]) found[n++] = firstView[i]
         found.sort(0, n)
         return IntArray(atFrames.size) { upperBound(found, n, atFrames[it]) }
     }
@@ -628,8 +604,8 @@ class DenseFusion private constructor(
     }
 
     private fun merge(index: Int, x: Float, y: Float, z: Float, samples: DenseSamples, i: Int) {
-        if (lastView[index] != view) {
-            lastView[index] = view
+        if (lastView[index] != frames) {
+            lastView[index] = frames
             views[index]++
             if (views[index] == MIN_VIEWS) confirmed++
         }
@@ -707,7 +683,7 @@ class DenseFusion private constructor(
         val cost = FloatArray(chunks)
         for (c in candidates) {
             val flatness = sqrt(sx[c] * sx[c] + sy[c] * sy[c] + sz[c] * sz[c]) / chunkCount[c]
-            val inView = view - chunkSeen[c] < RECENT_FRAMES
+            val inView = frames - chunkSeen[c] < RECENT_FRAMES
             cost[c] = chunkLevel[c] * LEVEL_COST + (1f - flatness) * DETAIL_COST + if (inView) RECENT_COST else 0f
         }
         var gain = 0f
@@ -843,7 +819,7 @@ class DenseFusion private constructor(
         confidence[count] = 0
         views[count] = 0
         lastView[count] = 0
-        firstView[count] = view
+        firstView[count] = frames
         px[count] = 0f; py[count] = 0f; pz[count] = 0f
         nx[count] = 0f; ny[count] = 0f; nz[count] = 0f
         r[count] = 0f; g[count] = 0f; b[count] = 0f
@@ -952,9 +928,6 @@ class DenseFusion private constructor(
         /** The most levels a key holds: 2 cm × 2⁷. */
         const val LEVEL_LIMIT = 7
 
-        /** A chunk is 32 voxels a side at level 0: 64 cm. */
-        const val CHUNK_VOXELS = 32
-
         /** The share of [maxPoints] at which the map starts to coarsen. */
         const val COMPACT_SHARE = 0.8f
 
@@ -1049,7 +1022,6 @@ class DenseFusion private constructor(
 
         /** The least a sample counts, so a weight never divides by zero. */
         private const val MIN_SAMPLE_WEIGHT = 1e-4f
-
 
         private const val INITIAL_SLOTS = 1 shl 14
         private const val INITIAL_POINTS = 1 shl 13

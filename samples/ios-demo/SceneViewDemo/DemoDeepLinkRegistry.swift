@@ -184,8 +184,7 @@ enum DemoDeepLinkRegistry {
     /// `Set` (not deleted) — it is still the documented landing spot for an
     /// id that must be *accepted* without having a screen, and
     /// `DemoRegistryGuardTests` asserts the `[]` case directly (no residual id
-    /// may shadow a live generated scene id). `.claude/scripts/check-demo-id-parity.sh`
-    /// (#2801) checks the cross-platform side of the id set in CI.
+    /// may shadow a live generated scene id).
     ///
     /// Internal (not `private`) for the same reason as `legacyAliases` above —
     /// `DemoRegistryGuardTests` (#2801) asserts this list never collides with a

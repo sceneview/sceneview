@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
+import { openModelWidget } from './sceneview-cdn';
 
 /**
  * SceneView Web — 3MF (#3482) in-browser gate against the COMPILED Kotlin/JS
@@ -31,9 +32,9 @@ import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers'
  *
  * The bundle + a version-matched filament.js/.wasm are staged into
  * `site/kotlin-bundle/` by `.claude/scripts/web-bundle-smoke.sh`. When they are
- * NOT staged (the lean node-only `device-qa.sh --platform=web` leg has no JDK)
- * the whole describe self-skips — the real gate runs in the `web-desktop` CI
- * job (gradle + node) and locally via that script.
+ * NOT staged (a node-only run has no JDK)
+ * the whole describe self-skips — the real gate runs in
+ * `.github/checks/web.sh` (gradle + node) and locally via that script.
  */
 
 const BUNDLE_PATH = join(__dirname, '..', 'site', 'kotlin-bundle', 'sceneview-web.js');
@@ -46,6 +47,29 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       'run `bash .claude/scripts/web-bundle-smoke.sh` (builds ' +
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
+
+  test('view_3d_model previews a 3MF without Filament or WebAssembly', async ({ page }) => {
+    const requests = await openModelWidget(page);
+    await page.route('https://sceneview.dev/cube.3mf', route => route.fulfill({
+      path: join(__dirname, '../site/models/two-colour-cube.3mf'),
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
+    await page.evaluate(() => window.postMessage({
+      jsonrpc: '2.0', method: 'ui/notifications/tool-result',
+      params: { structuredContent: { modelUrl: 'https://sceneview.dev/cube.3mf', ar: false } },
+    }, '*'));
+
+    // The renderer measures the 20 mm cube in the converted GLB.
+    await expect(page.locator('#real-size:visible, #error-detail:visible')).toHaveText('≈ 2 cm tall');
+    await expect(page.locator('html')).toHaveAttribute('data-renderer', 'fallback');
+    await expect(page.locator('#canvas')).toHaveCSS('opacity', '1');
+    expect(await page.evaluate(() => 'Filament' in window)).toBe(false);
+    const version = await page.evaluate(() => (window as any).sceneview.version);
+    expect(requests).toEqual([`https://sceneview.dev/js/sceneview-web.js?v=${version}`]);
+    const message = await page.evaluate(() =>
+      (window as any).sceneview.createViewer('canvas').catch((error: Error) => error.message));
+    expect(message).toBe('Load filament.js before creating a viewer.');
+  });
 
   for (const helper of ['modelViewer', 'modelViewerAutoRotate'] as const) {
     test(`${helper} can retry on the same viewer after an oversized 3MF`, async ({ page }) => {
@@ -60,7 +84,7 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       page.on('pageerror', error => pageErrors.push(error.message));
       await page.route('**/factory.html', route => route.fulfill({
         contentType: 'text/html',
-        body: '<canvas id="canvas"></canvas><script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
+        body: '<canvas id="canvas"></canvas><script src="./sceneview-web.js"></script><script src="./filament.js"></script>',
       }));
       let requests = 0;
       await page.route('**/print.3mf', route => route.fulfill({

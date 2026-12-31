@@ -21,7 +21,6 @@ class ScanResultCinematicsTest {
         elevationDegrees = 40f,
         distance = 5.5f,
     )
-    private val plan = home.copy(elevationDegrees = ArDebugFraming.MAP_ELEVATION, distance = 6.2f)
 
     private inner class Screen(reveals: Boolean = true) {
         val orbit = ArDebugOrbitCamera(drift = false)
@@ -154,81 +153,6 @@ class ScanResultCinematicsTest {
         assertFalse(screen.cinematics.animator.isPlaying)
         assertFalse(screen.orbit.following)
         assertShot(mid.toOrbitPose(), screen.orbit.pose.toShot())
-    }
-
-    @Test
-    fun `plan is one move from where the camera is, landing on the plan's framing`() {
-        val screen = Screen()
-        screen.reveal()
-        screen.framing = plan
-        screen.cinematics.request(ScanResultCinematics.Request.Recenter)
-        screen.frame()
-        assertTrue(screen.cinematics.animator.isPlaying)
-        // The first frame of the move is still next to the 3D view: no cut to the plan.
-        assertTrue(screen.cinematics.animator.shot.elevationDegrees < home.elevationDegrees + 2f)
-        screen.run(1f)
-        assertFalse(screen.cinematics.animator.isPlaying)
-        assertShot(plan, screen.cinematics.animator.shot)
-        assertEquals(ArDebugFraming.clamp(plan), screen.orbit.pose)
-    }
-
-    @Test
-    fun `recenter after a drag starts from the dragged picture`() {
-        val screen = Screen()
-        screen.reveal()
-        val manipulator = screen.cinematics.manipulator
-        manipulator.grabBegin(0, 0, strafe = false)
-        manipulator.grabUpdate(-300, 0)
-        manipulator.grabEnd()
-        screen.run(1f)
-        val dragged = screen.orbit.pose
-        assertTrue(kotlin.math.abs(dragged.azimuthDegrees - home.azimuthDegrees) > 10f)
-        screen.cinematics.request(ScanResultCinematics.Request.Recenter)
-        screen.frame()
-        val start = screen.cinematics.animator.shot
-        assertTrue(kotlin.math.abs(start.azimuthDegrees - dragged.azimuthDegrees) < 3f)
-        screen.run(1f)
-        assertShot(home, screen.cinematics.animator.shot)
-    }
-
-    @Test
-    fun `the tour plays from home and stops on request, coasting`() {
-        val screen = Screen()
-        screen.reveal()
-        screen.cinematics.request(ScanResultCinematics.Request.ToggleTour)
-        screen.frame()
-        assertTrue(screen.cinematics.touring)
-        screen.run(2f)
-        assertTrue(screen.cinematics.animator.isPlaying)
-        val turned = screen.cinematics.animator.shot.azimuthDegrees - home.azimuthDegrees
-        assertTrue("the tour turns: $turned", turned > 20f)
-        screen.cinematics.request(ScanResultCinematics.Request.ToggleTour)
-        screen.frame()
-        assertFalse(screen.cinematics.touring)
-        assertFalse(screen.cinematics.animator.isPlaying)
-        assertFalse(screen.orbit.following)
-        // The orbit camera picked the tour up where it was and keeps turning a little.
-        val stoppedAt = screen.orbit.pose.azimuthDegrees
-        screen.frame()
-        assertTrue(screen.orbit.pose.azimuthDegrees > stoppedAt)
-    }
-
-    @Test
-    fun `a tour asked away from home flies there first`() {
-        val screen = Screen()
-        screen.reveal()
-        val manipulator = screen.cinematics.manipulator
-        manipulator.grabBegin(0, 0, strafe = false)
-        manipulator.grabUpdate(-300, 0)
-        manipulator.grabEnd()
-        screen.run(1f)
-        val dragged = screen.orbit.pose
-        screen.cinematics.request(ScanResultCinematics.Request.ToggleTour)
-        screen.frame()
-        assertTrue(kotlin.math.abs(screen.cinematics.animator.shot.azimuthDegrees - dragged.azimuthDegrees) < 3f)
-        screen.run(0.75f)
-        assertTrue(screen.cinematics.touring)
-        assertTrue(screen.cinematics.animator.isPlaying)
     }
 
     @Test

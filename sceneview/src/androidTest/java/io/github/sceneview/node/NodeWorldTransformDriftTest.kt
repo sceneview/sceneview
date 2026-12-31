@@ -23,10 +23,9 @@ import kotlin.math.abs
  * Engine-backed regression test for the world-space TRS cache added in PR #2280 (#2264),
  * the world-space half of the #2187 transform-drift fix family.
  *
- * The pure-math [NodeTransformDriftTest] pins the LOCAL TRS backing-field fix without a
- * Filament Engine. The WORLD-space cache (`_worldTransform / _worldPosition /
- * _worldQuaternion / _worldScale / _worldRotation`) cannot be tested in pure math: it is
- * populated from `TransformManager.getWorldTransform()`, a Filament JNI call. So this test
+ * [NodeLocalTransformDriftTest] pins the LOCAL TRS caches. The WORLD-space cache (`_worldTransform /
+ * _worldPosition / _worldQuaternion / _worldScale / _worldRotation`) cannot be tested in pure math:
+ * it is populated from `TransformManager.getWorldTransform()`, a Filament JNI call. So this test
  * is an instrumented `androidTest` that spins up a real Filament [com.google.android.filament.Engine]
  * on the emulator — the same harness pattern as [NodeLifecycleTest] — and exercises:
  *
@@ -73,8 +72,7 @@ class NodeWorldTransformDriftTest {
      * Spin a child node by re-writing its full local [Node.transform] every frame for 10 000
      * frames and assert its recovered `worldScale` never drifts from `1.0`. The child's world
      * transform is the product `parent.world × child.local`, so every read exercises the full
-     * Filament `TransformManager.getWorldTransform()` → decompose-into-cache path (#2264) — the
-     * code that pure-math [NodeTransformDriftTest] structurally cannot reach (no Engine).
+     * Filament `TransformManager.getWorldTransform()` → decompose-into-cache path (#2264).
      *
      * The per-frame write rebuilds the transform from a fresh unit quaternion and a **pristine**
      * `Scale(1f)`, mirroring how a spin animation sets `worldTransform(...)`/`transform(...)`.

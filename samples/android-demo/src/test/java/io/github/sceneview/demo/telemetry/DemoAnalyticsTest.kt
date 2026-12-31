@@ -96,7 +96,7 @@ class DemoAnalyticsTest {
         ) { true }
         throwing.log(AnalyticsEvent.PushPromptShown)
         throwing.setUserProperty(UserProperty.NotifEnabled, "true")
-        throwing.setCrashKey(CrashKey.HeroSurface, "still")
+        throwing.setCrashKey(CrashKey.Abi, "x86_64")
         throwing.recordNonFatal(IllegalStateException("from the AR frame loop"))
         throwing.setCollectionEnabled(false)
         throwing.resetData()

@@ -68,9 +68,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.model.model
-import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.toAabb
+import io.github.sceneview.model.getAnimationIndex
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -156,9 +154,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     val durations = remember(floorModels.firstOrNull()) {
         val animator = floorModels.firstOrNull()?.animator
         fun duration(name: String): Float {
-            if (animator == null) return 0f
-            val index = (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == name }
-            return index?.let { animator.getAnimationDuration(it).coerceAtLeast(0.1f) } ?: 0f
+            val index = animator?.getAnimationIndex(name) ?: return 0f
+            return animator.getAnimationDuration(index).coerceAtLeast(0.1f)
         }
         duration("Jumping_Down") to duration("Big_Wave_Hello")
     }
@@ -173,12 +170,10 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     val modelsReady = orbitModels.size == 3 && floorModels.size == 2
     val metadataValid = remember(orbitModels, floorModels) {
         (orbitModels + floorModels).all {
-            val height = it.model.restPoseBoundingBox.toAabb().extents.y
+            val height = it.restHeight
             height.isFinite() && height > 0f
         } && listOfNotNull(orbitModels.firstOrNull(), floorModels.firstOrNull()).all { instance ->
-            val animator = instance.animator
-            val names = (0 until animator.animationCount).map { animator.getAnimationName(it) }
-            names.containsAll(MeshyVoyage.animationNames)
+            MeshyVoyage.animationNames.all { instance.animator.getAnimationIndex(it) != null }
         }
     }
     val modelFailed = (orbitStates + floorStates).any { it is ModelLoadState.Failed } || !metadataValid
@@ -360,6 +355,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         if (spaceVisible && !finished) {
             MeshyOrbitScene(
                 engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,
+                // Past the jump it holds the last streak frame, until the cut to the anchored camera.
                 minOf(seconds, MeshyVoyage.AR_START),
                 focus.takeUnless { playing }, onFrame = { nanos ->
                     orbitFrame.onFrame(nanos)
@@ -379,7 +375,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     }
 }
 
-private fun MeshyVoyage.ReplayClock.logEvent(event: String, warnIfLate: Boolean = false) {
+internal fun MeshyVoyage.ReplayClock.logEvent(event: String, warnIfLate: Boolean = false) {
     val elapsed = elapsedSeconds
     if (elapsed == null) {
         Log.i("MeshyVoyage", "$event before the first replay image")

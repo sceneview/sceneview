@@ -29,7 +29,7 @@ internal object RerunArrowSchemaMessage {
         out.bytes(CONTINUATION)
         out.int(aligned - PREFIX_SIZE)
         out.bytes(flat)
-        out.bytes(ByteArray(aligned - PREFIX_SIZE - flat.size))
+        out.pad(ALIGNMENT)
         return out.toByteArray()
     }
 
@@ -37,11 +37,11 @@ internal object RerunArrowSchemaMessage {
     fun stream(fields: List<RerunArrowField>): ByteArray = message(fields) + CONTINUATION + ByteArray(4)
 
     /**
-     * Rerun's `sorbet_schema_sha256`: the SHA-256 of [message] with the fields sorted by name (as
-     * UTF-8 bytes), so the hash does not depend on the order the columns were met in.
+     * Rerun's `sorbet_schema_sha256`: the SHA-256 of [message], for [fields] sorted by name, so the
+     * hash does not depend on the order the columns were met in.
      */
     fun sha256(fields: List<RerunArrowField>): ByteArray =
-        MessageDigest.getInstance("SHA-256").digest(message(fields.sortedWith(compareBy(RerunUtf8Order) { it.name })))
+        MessageDigest.getInstance("SHA-256").digest(message(fields))
 
     private fun flatBuffer(fields: List<RerunArrowField>): ByteArray {
         val builder = BackwardFlatBuffer()
@@ -50,8 +50,8 @@ internal object RerunArrowSchemaMessage {
         builder.offsetSlot(SCHEMA_FIELDS, fieldVector) // Endianness.Little is the default: not written.
         val schema = builder.endTable()
         builder.startTable()
-        builder.int16Slot(MESSAGE_VERSION, METADATA_V5, default = 0)
-        builder.uint8Slot(MESSAGE_HEADER_TYPE, HEADER_SCHEMA, default = 0)
+        builder.slot(MESSAGE_VERSION, METADATA_V5, Short.SIZE_BYTES)
+        builder.slot(MESSAGE_HEADER_TYPE, HEADER_SCHEMA, Byte.SIZE_BYTES)
         builder.offsetSlot(MESSAGE_HEADER, schema)
         return builder.finish(builder.endTable())
     }
@@ -60,11 +60,11 @@ internal object RerunArrowSchemaMessage {
     private fun field(builder: BackwardFlatBuffer, field: RerunArrowField): Int {
         val metadata = if (field.metadata.isEmpty()) null else keyValues(builder, field.metadata)
         val name = builder.string(field.name)
-        val (typeId, type, children) = type(builder, field.type)
+        val (type, children) = type(builder, field.type)
         builder.startTable()
         builder.offsetSlot(FIELD_NAME, name)
-        builder.uint8Slot(FIELD_TYPE_TYPE, typeId, default = 0)
-        builder.uint8Slot(FIELD_NULLABLE, if (field.nullable) 1 else 0, default = 0)
+        builder.slot(FIELD_TYPE_TYPE, field.type.id, Byte.SIZE_BYTES)
+        builder.slot(FIELD_NULLABLE, if (field.nullable) 1 else 0, Byte.SIZE_BYTES)
         builder.offsetSlot(FIELD_CHILDREN, children)
         builder.offsetSlot(FIELD_TYPE, type)
         if (metadata != null) builder.offsetSlot(FIELD_METADATA, metadata)
@@ -74,7 +74,7 @@ internal object RerunArrowSchemaMessage {
     /** `metadata_to_fb`: one `KeyValue` table per entry, in key order. */
     private fun keyValues(builder: BackwardFlatBuffer, metadata: Map<String, String>): Int =
         builder.vector(
-            metadata.keys.sortedWith(RerunUtf8Order).map { key ->
+            metadata.keys.sorted().map { key ->
                 val k = builder.string(key)
                 val v = builder.string(metadata.getValue(key))
                 builder.startTable()
@@ -85,68 +85,28 @@ internal object RerunArrowSchemaMessage {
         )
 
     /**
-     * `get_fb_field_type`: the `Type` union's discriminant, its table and the children vector.
-     * Which of the last two is written first differs per type, and so do the bytes.
+     * `get_fb_field_type`: the `Type` union's table and the children vector. Which of the two is
+     * written first differs per type, and so do the bytes.
      */
-    private fun type(builder: BackwardFlatBuffer, type: RerunArrowType): Triple<Int, Int, Int> = when (type) {
-        RerunArrowType.UInt8 -> integer(builder, bits = 8, signed = false)
-        RerunArrowType.UInt32 -> integer(builder, bits = 32, signed = false)
-        RerunArrowType.UInt64 -> integer(builder, bits = 64, signed = false)
-        RerunArrowType.Int64 -> integer(builder, bits = 64, signed = true)
-        RerunArrowType.Float32 -> {
-            val children = builder.vector(emptyList())
-            builder.startTable()
-            builder.int16Slot(SLOT_0, PRECISION_SINGLE, default = 0)
-            Triple(TYPE_FLOATING_POINT, builder.endTable(), children)
+    private fun type(builder: BackwardFlatBuffer, type: RerunArrowType): Pair<Int, Int> {
+        val children = type.children.map { field(builder, it) }
+        if (type is RerunArrowType.Integer || type == RerunArrowType.Float32) {
+            val vector = builder.vector(children)
+            return typeTable(builder, type) to vector
         }
-        RerunArrowType.DurationNanoseconds -> {
-            builder.startTable()
-            builder.int16Slot(SLOT_0, UNIT_NANOSECOND, default = UNIT_MILLISECOND)
-            val table = builder.endTable()
-            Triple(TYPE_DURATION, table, builder.vector(emptyList()))
-        }
-        RerunArrowType.Utf8 -> Triple(TYPE_UTF8, emptyTable(builder), builder.vector(emptyList()))
-        RerunArrowType.Bool -> Triple(TYPE_BOOL, emptyTable(builder), builder.vector(emptyList()))
-        is RerunArrowType.FixedSizeBinary -> {
-            builder.startTable()
-            builder.int32Slot(SLOT_0, type.width, default = 0)
-            val table = builder.endTable()
-            Triple(TYPE_FIXED_SIZE_BINARY, table, builder.vector(emptyList()))
-        }
-        is RerunArrowType.ListOf -> {
-            val item = field(builder, type.item)
-            Triple(TYPE_LIST, emptyTable(builder), builder.vector(listOf(item)))
-        }
-        is RerunArrowType.FixedSizeList -> {
-            val item = field(builder, type.item)
-            builder.startTable()
-            builder.int32Slot(SLOT_0, type.size, default = 0)
-            val table = builder.endTable()
-            Triple(TYPE_FIXED_SIZE_LIST, table, builder.vector(listOf(item)))
-        }
-        is RerunArrowType.Struct -> {
-            val children = type.fields.map { field(builder, it) }
-            Triple(TYPE_STRUCT, emptyTable(builder), builder.vector(children))
-        }
+        return typeTable(builder, type) to builder.vector(children)
     }
 
-    /** `Int`: the (empty) children vector first, then `is_signed` before `bitWidth`. */
-    private fun integer(builder: BackwardFlatBuffer, bits: Int, signed: Boolean): Triple<Int, Int, Int> {
-        val children = builder.vector(emptyList())
+    /** The type's own table, its last parameter pushed first (`is_signed` before `bitWidth`). */
+    private fun typeTable(builder: BackwardFlatBuffer, type: RerunArrowType): Int {
         builder.startTable()
-        builder.uint8Slot(SLOT_1, if (signed) 1 else 0, default = 0)
-        builder.int32Slot(SLOT_0, bits, default = 0)
-        return Triple(TYPE_INT, builder.endTable(), children)
-    }
-
-    private fun emptyTable(builder: BackwardFlatBuffer): Int {
-        builder.startTable()
+        for ((index, slot) in type.parameters.entries.sortedByDescending { it.key }) {
+            builder.slot(4 + 2 * index, slot.value.toInt(), slot.size)
+        }
         return builder.endTable()
     }
 
     // Vtable offsets of the slots (4 + 2 × field index), from Arrow's `Schema.fbs` / `Message.fbs`.
-    private const val SLOT_0 = 4
-    private const val SLOT_1 = 6
     private const val KEY_VALUE_KEY = 4
     private const val KEY_VALUE_VALUE = 6
     private const val FIELD_NAME = 4
@@ -162,33 +122,6 @@ internal object RerunArrowSchemaMessage {
 
     private const val METADATA_V5 = 4
     private const val HEADER_SCHEMA = 1
-    private const val PRECISION_SINGLE = 1
-    private const val UNIT_MILLISECOND = 1
-    private const val UNIT_NANOSECOND = 3
-
-    // The `Type` union.
-    private const val TYPE_INT = 2
-    private const val TYPE_FLOATING_POINT = 3
-    private const val TYPE_UTF8 = 5
-    private const val TYPE_BOOL = 6
-    private const val TYPE_LIST = 12
-    private const val TYPE_STRUCT = 13
-    private const val TYPE_FIXED_SIZE_BINARY = 15
-    private const val TYPE_FIXED_SIZE_LIST = 16
-    private const val TYPE_DURATION = 18
-}
-
-/** Rust's `str` order: byte-wise on UTF-8, which UTF-16 code units do not always follow. */
-internal object RerunUtf8Order : Comparator<String> {
-    override fun compare(a: String, b: String): Int {
-        val x = a.encodeToByteArray()
-        val y = b.encodeToByteArray()
-        for (i in 0 until minOf(x.size, y.size)) {
-            val difference = (x[i].toInt() and 0xFF) - (y[i].toInt() and 0xFF)
-            if (difference != 0) return difference
-        }
-        return x.size - y.size
-    }
 }
 
 /**
@@ -266,16 +199,9 @@ private class BackwardFlatBuffer {
         tableStart = used
     }
 
-    fun uint8Slot(slot: Int, value: Int, default: Int) {
-        if (value != default) slots += slot to push(value, 1)
-    }
-
-    fun int16Slot(slot: Int, value: Int, default: Int) {
-        if (value != default) slots += slot to push(value, Short.SIZE_BYTES)
-    }
-
-    fun int32Slot(slot: Int, value: Int, default: Int) {
-        if (value != default) slots += slot to push(value, Int.SIZE_BYTES)
+    /** A number of [size] bytes; 0 is the default of every slot here that can be 0: not written. */
+    fun slot(slot: Int, value: Int, size: Int) {
+        if (value != 0) slots += slot to push(value, size)
     }
 
     fun offsetSlot(slot: Int, target: Int) {

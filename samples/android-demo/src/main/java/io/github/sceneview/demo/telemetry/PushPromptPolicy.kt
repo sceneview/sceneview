@@ -40,7 +40,7 @@ class PushPromptPolicy(
 
     /**
      * Home came back after a sample: counts the return, then says whether the sheet shows now.
-     * The only way in — the sheet never shows at launch, over the Home hero, even when an
+     * The only way in — the sheet never shows at launch, over the Home scene, even when an
      * earlier session left enough returns behind and the snooze has run out.
      *
      * @param sessionAvailable false when another ask already appeared in this session

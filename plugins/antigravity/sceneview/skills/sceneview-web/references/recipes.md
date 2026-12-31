@@ -99,8 +99,36 @@ out `scene-viewer`, which closes on open since late October 2026.
 
 ```html
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
-<model-viewer src="chair.glb" ios-src="chair.usdz" ar ar-modes="webxr quick-look" camera-controls></model-viewer>
+<model-viewer src="chair.glb" ios-src="chair.usdz" ar ar-modes="webxr quick-look" camera-controls
+  style="width:100%;height:480px"></model-viewer>
 ```
+
+## 7. A dropped STL, OBJ or PLY mesh
+
+Use the main entry of `sceneview-web` 4.86 or later. Give the canvas the id `viewer` and a CSS
+height, and put `<p id="status" role="status"></p>` beside it. Call `showPart(file)` with a
+`File` from the drop event or file input. The loader reads millimeters by default.
+For inches, use `viewer.loadModel(url, "in")`.
+
+```js
+import { createViewer } from 'sceneview-web';
+
+const viewer = await createViewer('viewer');
+async function showPart(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    await viewer.loadModel(url);
+    document.getElementById('status').textContent = file.name;
+  } catch (error) {
+    document.getElementById('status').textContent = error.message;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+```
+
+Each new URL adds another model. To [replace the previous part](https://sceneview.dev/docs/quickstart-web/#open-a-print-from-your-computer),
+use `addModelNode`, destroy the previous handle and call `fitToModels()`.
 
 ## Models to test with
 

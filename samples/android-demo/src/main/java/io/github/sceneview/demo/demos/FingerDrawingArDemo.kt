@@ -24,9 +24,10 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
-import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.arcore.quaternion
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.ARCameraInitScrim
@@ -45,16 +46,15 @@ import io.github.sceneview.demo.demos.internal.Drawing
 import io.github.sceneview.demo.demos.internal.DrawingSessionState
 import io.github.sceneview.demo.demos.internal.FingerDrawing
 import io.github.sceneview.demo.demos.internal.FingerDrawingPlacement
+import io.github.sceneview.demo.demos.internal.FingerPaint
 import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.onFailure
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
-import io.github.sceneview.demo.rememberArPlaybackDataset
-import io.github.sceneview.math.Position
 import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.screenToPlane
 
 /**
  * Finger Drawing, AR mode — the same paint as [FingerDrawingDemo], left hanging in the room
@@ -88,7 +88,8 @@ import io.github.sceneview.utils.screenToRay
  * banner says how to bring the rest back, and the strokes of an anchor ARCore stopped for
  * good are removed.
  *
- * @param brush Colour and thickness, shared with the 3D mode so a mode switch keeps them.
+ * @param brush Shared with the 3D mode: a mode switch keeps the color. Each mode has its own
+ *              thickness, [FingerPaint].
  */
 @Composable
 fun FingerDrawingArDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBrush()) {
@@ -130,11 +131,10 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
     val materialLoader = rememberMaterialLoader(engine)
     val view = rememberARView(engine)
     val cameraNode = rememberARCameraNode(engine)
-    val arPlaybackDataset = rememberArPlaybackDataset()
     // The shared capture actions: a photo or a video of the drawing in the room — camera feed
     // and paint, rendered by Filament, without the Compose chrome.
     val recorder = rememberDemoSceneRecorder()
-    val paints = rememberPaintMaterials(materialLoader)
+    val paints = rememberPaintMaterials(materialLoader, FingerPaint.Room)
 
     val density = LocalDensity.current.density
     val pen = remember { ArPen() }
@@ -148,17 +148,10 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
     }
 
     /** The point under the finger on the plane an arm's reach in front of the phone. */
-    fun paintPoint(x: Float, y: Float): Position? {
-        val forward = cameraNode.forwardDirection
-        val ray = view.screenToRay(x, y) ?: return null
-        val depth = FingerDrawingPlacement.AR_PAINT_DEPTH_METERS
-        return FingerDrawingPlacement.planeHit(
-            rayOrigin = ray.origin,
-            rayDirection = ray.direction,
-            planePoint = cameraNode.worldPosition + forward * depth,
-            planeNormal = forward,
-        )
-    }
+    fun paintPoint(x: Float, y: Float) = view.screenToPlane(
+        x, y,
+        through = cameraNode.worldPosition + cameraNode.forwardDirection * FingerDrawingPlacement.AR_PAINT_DEPTH_METERS,
+    )
 
     fun startStroke(session: Session, frameNanos: Long) {
         val point = paintPoint(pen.x, pen.y) ?: return
@@ -168,13 +161,13 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         // on screen and has a pose worth measuring a distance to.
         val reused = FingerDrawingPlacement.anchorToReuse(
             point = point,
-            anchors = anchors.map { AnchorSpot(it.pose.position(), it.trackingState.toHealth()) },
+            anchors = anchors.map { AnchorSpot(it.pose.position, it.trackingState.toHealth()) },
             reach = FingerDrawingPlacement.AR_ANCHOR_REACH_METERS,
         )
         val anchor = reused?.let { anchors[it] }
             // ARCore refuses an anchor while it is not tracking, and can run out of them.
             ?: runCatching {
-                session.createAnchor(Pose(floatArrayOf(point.x, point.y, point.z), IDENTITY_ROTATION))
+                session.createAnchor(Pose.makeTranslation(point.x, point.y, point.z))
             }.getOrNull()
             ?: return
         val pose = anchor.pose
@@ -185,8 +178,8 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         pen.lastNanos = frameNanos
         pen.speed = 0f
         val next = drawing.penDown(
-            point = FingerDrawingPlacement.worldToAnchor(point, pose.position(), pose.rotation()),
-            radius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, 0f),
+            point = FingerDrawingPlacement.worldToAnchor(point, pose.position, pose.quaternion),
+            radius = FingerDrawing.radiusFor(brush.thicknessDp(FingerPaint.Room), pen.unitsPerDp, 0f),
             colorIndex = brush.colorIndex,
             spacing = FingerDrawing.RING_SPACING_DP * pen.unitsPerDp,
         )
@@ -223,8 +216,8 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         pen.lastNanos = frameNanos
         val pose = anchor.pose
         val next = drawing.penMove(
-            point = FingerDrawingPlacement.worldToAnchor(followed.paint, pose.position(), pose.rotation()),
-            targetRadius = FingerDrawing.radiusFor(brush.thicknessDp, pen.unitsPerDp, pen.speed),
+            point = FingerDrawingPlacement.worldToAnchor(followed.paint, pose.position, pose.quaternion),
+            targetRadius = FingerDrawing.radiusFor(brush.thicknessDp(FingerPaint.Room), pen.unitsPerDp, pen.speed),
         )
         // A very long stroke is continued in a new one; it hangs on the same anchor.
         next.active?.let { if (it.id !in anchorOf) anchorOf = anchorOf + (it.id to anchor) }
@@ -260,14 +253,13 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         cameraTracking = isTracking,
     )
     val strokeCount = stage.visibleStrokeCount
-    val compactHeight = isDemoCompactHeight()
 
     DemoScaffold(
         monitorArMotionSensors = true,
         title = stringResource(R.string.demo_finger_drawing_title),
         onBack = onBack,
         peekHeader = when {
-            compactHeight || strokeCount == 0 -> null
+            isDemoShortAndNarrow() || strokeCount == 0 -> null
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
         },
         onResetSettings = brush::reset,
@@ -289,10 +281,8 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         controls = {
             FingerDrawingControls(
                 explainer = stringResource(R.string.demo_finger_drawing_ar_explainer),
-                colorIndex = brush.colorIndex,
-                onColorChange = { brush.colorIndex = it },
-                thicknessDp = brush.thicknessDp,
-                onThicknessChange = { brush.thicknessDp = it },
+                brush = brush,
+                paint = FingerPaint.Room,
                 canUndo = !drawing.isEmpty,
                 onUndo = { commit(drawing.undo()) },
                 onClear = { commit(drawing.clear()) },
@@ -336,7 +326,6 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
                 materialLoader = materialLoader,
                 view = view,
                 cameraNode = cameraNode,
-                playbackDataset = arPlaybackDataset,
                 surfaceMirrorer = recorder.surfaceMirrorer,
                 // Nothing is placed on a surface here: the plane grid would only be noise
                 // behind the paint.
@@ -425,19 +414,10 @@ private class ArPen {
     var speed = 0f
 }
 
-private fun Pose.position() = Position(tx(), ty(), tz())
-
 private fun TrackingState.toHealth() = when (this) {
     TrackingState.TRACKING -> AnchorHealth.Tracking
     TrackingState.PAUSED -> AnchorHealth.Paused
     TrackingState.STOPPED -> AnchorHealth.Stopped
 }
-
-private fun Pose.rotation() = Quaternion(qx(), qy(), qz(), qw())
-
-private val IDENTITY_ROTATION = floatArrayOf(0f, 0f, 0f, 1f)
-
-/** Screen distance between the two rays that measure one dp on the painting plane. */
-private const val SCALE_PROBE_DP = 100f
 
 private const val NANOS_PER_SECOND = 1e9f

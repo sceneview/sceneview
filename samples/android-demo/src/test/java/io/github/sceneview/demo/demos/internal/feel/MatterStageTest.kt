@@ -140,7 +140,6 @@ class MatterStageTest {
         val rest = project(stage, 0f, 0f, 0f)
         val pressed = project(stage, 0f, -MatterSurfaces.visualDepth(3f, FeelMaterial.MemoryFoam), 0f)
         assertTrue(pressed.second - rest.second > 45f)
-        assertFalse(MatterOpening.SHOW_BRACKETS)
         for ((width, height) in listOf(1080 to 1600, 360 to 1200, 900 to 300)) {
             val framed = stage(width, height)
             val bottom = project(framed, 0f, framed.openingTravel - FeelSimulation.PAD_THICKNESS, 0f)

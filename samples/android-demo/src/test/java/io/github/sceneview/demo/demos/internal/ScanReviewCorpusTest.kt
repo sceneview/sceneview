@@ -10,7 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -75,14 +74,10 @@ internal object ScanReviewCorpus {
     }
 
     fun run(corpus: File, out: File): List<Result> {
-        val scans = corpus.walkTopDown()
-            .filter { it.isFile && it.extension.lowercase(Locale.ROOT) in RescanZonesCorpusTest.EXTENSIONS }
-            .sortedBy { it.path }
-            .toList()
         out.mkdirs()
         val summary = StringBuilder()
         val results = ArrayList<Result>()
-        for (scan in scans) {
+        for (scan in RescanZonesCorpusTest.scansIn(corpus)) {
             val cloud = runCatching { RescanZonesCorpusTest.cloudOf(scan) }.getOrNull()
             if (cloud == null) {
                 summary.appendLine("${scan.name}: no dense cloud to read")

@@ -24,10 +24,10 @@
  * `llms-txt.ts`, `api-surface.ts`, and `symbols.ts` — #1928, #2760).
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { writeIfChanged } from "./write-if-changed.js";
+import { write } from "./files.js";
 
 export const GITHUB_BLOB_BASE = "https://github.com/sceneview/sceneview/blob/main/samples/recipes";
 
@@ -126,6 +126,10 @@ export function extractAndroidBlocks(markdown) {
 
     buf.push(line);
   }
+
+  // "Needs SceneView 4.84 or later: …", for code that the versions before do not compile.
+  const needs = markdown.match(/^Needs (SceneView \d+\.\d+ or later\b.*)$/m);
+  if (needs) requirements.unshift(needs[1]);
 
   // The snippet-check module provides Material 3; an app may not have it.
   if (kotlinCode && /\bimport\s+androidx\.compose\.material3\./.test(kotlinCode)) {
@@ -273,8 +277,7 @@ export function syncRecipes({ recipesDir, outFile, check = false }) {
     return { recipes, drifted: current !== rendered, missing: false };
   }
 
-  mkdirSync(dirname(outFile), { recursive: true });
-  writeIfChanged(outFile, rendered);
+  write(outFile, rendered);
   return { recipes, drifted: false, missing: false };
 }
 
@@ -291,8 +294,9 @@ function main(argv) {
   }
 
   const recipesDir = locateRecipesDir(defaultMcpRoot);
-  const outFile =
-    process.env.SCENEVIEW_RECIPES_OUT || resolve(defaultMcpRoot, "src", "generated", "recipes.ts");
+  const outFile = resolve(
+    process.env.SCENEVIEW_RECIPES_OUT || resolve(defaultMcpRoot, "src", "generated", "recipes.ts")
+  );
 
   const { recipes, drifted, missing } = syncRecipes({ recipesDir, outFile, check });
 

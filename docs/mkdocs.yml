@@ -38,7 +38,6 @@ theme:
   features:
     - navigation.sections
     - navigation.expand
-    - navigation.top
     - navigation.indexes
     - navigation.instant
     - navigation.instant.progress
@@ -55,6 +54,7 @@ theme:
 # Documentation sections live in the sidebar beneath the shared site navigation.
 nav:
   - Documentation: index.md
+  - "What's New": whats-new.md
   - Get Started:
     - Which 3D & AR library: 3d-ar-library.md
     - Quickstart: quickstart.md
@@ -68,6 +68,9 @@ nav:
     - API Cheatsheet: cheatsheet.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
+    - Android STL & 3MF Viewer: stl-3mf-viewer.md
+    - Product Configurator: product-configurator.md
+    - Gaussian Splats: gaussian-splats.md
     - Recipes:
       - Overview: recipes.md
       - Tap to place in AR: recipes/tap-to-place-ar-compose.md
@@ -83,19 +86,33 @@ nav:
         # recipe-pages:start
         - "Animated Model with Controls": recipes/animated-model.md
         - "AR Face Filter": recipes/ar-face.md
+        - "AR Plane Node & Room Surfaces": recipes/ar-plane-node.md
         - "AR Placement": recipes/ar-tap-to-place.md
-        - "AR Camera Exposure": recipes/camera-exposure.md
+        - "AR Wall Placement": recipes/ar-wall-placement.md
+        - "AR When ARCore Is Missing": recipes/ar-without-arcore.md
+        - "Object Exposure in AR": recipes/camera-exposure.md
+        - "Camera Paths with Playback Controls": recipes/camera-path.md
         - "Contact Shadow": recipes/contact-shadow.md
+        - "Custom Geometry": recipes/custom-geometry.md
+        - "Frame Rate and Node Count": recipes/debug-overlay.md
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md
+        - "Finger Drawing in 3D": recipes/finger-drawing.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
+        - "Hotspots on a 3D Model": recipes/hotspots.md
+        - "Tap a Part of a Model": recipes/model-parts.md
+        - "Model Thumbnails": recipes/model-thumbnails.md
         - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md
         - "Multi-Model Scene": recipes/multi-model.md
         - "Physics Simulation": recipes/physics.md
         - "Point & Ask": recipes/point-and-ask.md
         - "Procedural Geometry": recipes/procedural-geometry.md
+        - "3D Product Configurator": recipes/product-configurator.md
         - "Product Page": recipes/product-page.md
+        - "Spatial Audio": recipes/spatial-audio.md
+        - "Gaussian Splat Viewer": recipes/splat-preview.md
         - "3D Text Labels": recipes/text-labels.md
+        - "Interactive Compose UI in 3D": recipes/two-d-in-three-d.md
         # recipe-pages:end
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
@@ -105,6 +122,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - View in your room without ARCore: ar-fallback.md
     - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Native Crash Symbols: native-crash-symbols.md

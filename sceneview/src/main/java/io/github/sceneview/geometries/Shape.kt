@@ -69,13 +69,9 @@ class Shape private constructor(
                     val pathMeasure = PathMeasure(path, false)
                     var distance = 0f
                     while (distance < pathMeasure.length) {
-                        // Get the current point coordinates at a specific distance along the path
-                        add(
-                            FloatArray(2).apply {
-                                pathMeasure.getPosTan(distance, this, null)
-                            }.let { Position2(it[0], it[1]) }
-                        )
-                        // Increase distance to get the next point
+                        val point = FloatArray(2)
+                        pathMeasure.getPosTan(distance, point, null)
+                        add(Position2(point[0], point[1]))
                         distance += stepSize
                     }
                 },

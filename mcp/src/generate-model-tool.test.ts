@@ -154,11 +154,12 @@ describe("generate_3d_model — save_to_path refusals", () => {
     expect(readFileSync(real, "utf8")).toBe("x");
   });
 
-  it("is refused on the remote surface, before anything is generated", async () => {
-    const r = await runGenerate3dModel(
-      { ...CUBE, save_to_path: path.join(dir, "out.glb") },
-      { extras: { surface: "remote" } }
-    );
+  it.each([
+    ["the remote surface", { extras: { surface: "remote" } }],
+    ["an authenticated user", { userId: "user_1" }],
+    ["an API key", { apiKeyId: "key_1" }],
+  ])("is refused for %s, before anything is generated", async (_, ctx) => {
+    const r = await runGenerate3dModel({ ...CUBE, save_to_path: path.join(dir, "out.glb") }, ctx);
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toMatch(/only available in the local package/);
   });

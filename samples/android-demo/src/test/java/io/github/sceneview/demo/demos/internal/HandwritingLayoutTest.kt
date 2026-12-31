@@ -67,8 +67,7 @@ class HandwritingLayoutTest {
             val text = writing.strokes.filter { it.kind == InkKind.Text }.flatMap { it.points }
             val half = style.blockWidth / 2f + style.capHeight
             assertTrue("${answer.text} is wider than the block", text.all { it.x in -half..half })
-            assertNotNull("${answer.text} marks nothing for its doodle", writing.emphasis)
-            assertTrue(writing.strokes.any { it.kind == InkKind.Doodle })
+            assertTrue("${answer.text} marks nothing for its doodle", writing.strokes.any { it.kind == InkKind.Doodle })
         }
     }
 

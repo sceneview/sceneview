@@ -153,11 +153,10 @@ class CleanModelRealScanTest {
 
         // Worked in place, out of memory while cleaning: the .glb written before comes back.
         val consumed = CleanModel.build(
-            crop(RealScanRoom.raw(furnished = false), CORNER),
+            RawSurface(crop(RealScanRoom.raw(furnished = false), CORNER)),
+            rawGlb,
             photos,
             JvmAtlasEncoder,
-            consume = true,
-            rawGlb = rawGlb,
             progress = outOfMemoryFrom(CLEANING),
         )
         assertTrue("the raw surface was not kept", consumed.stats.rawKept)
@@ -209,7 +208,7 @@ class CleanModelRealScanTest {
      * meanwhile — ART allocates a direct buffer in its Java heap, which the child does not hold
      * then. At the swap the child holds it all: both models, the finished one's copy and its ground.
      * [again]: the raw surface a finish ran out of memory on, read back with its scan and shown
-     * while it finishes again — no second `.glb` of it beside the one shown.
+     * while it finishes again.
      */
     private fun finishesWithinHeap(triangles: Int, again: Boolean = false) {
         val log = folder.newFile("finish.log")
@@ -256,8 +255,6 @@ class CleanModelRealScanTest {
                 "${peak / MB} MB of ${bar / MB} MB",
         )
         assertTrue("live peak ${peak / MB} MB over ${bar / MB} MB: $tail", peak <= bar)
-        val second = Regex("${HeapCappedFinish.SECOND_GLB}(\\d+)").find(output)?.groupValues?.get(1)?.toLong()
-        assertEquals("a second raw .glb beside the one shown, of ${shown / MB} MB: $tail", 0L, second)
     }
 
     /** A full collection: when it ended, and what the heap held after it. */
@@ -370,37 +367,11 @@ class CleanModelRealScanTest {
 
     /** A triangle soup's faces: unit normal, area, centroid. */
     private class Surface(val positions: FloatArray, val indices: IntArray) {
-        val count = indices.size / 3
-        val normal = FloatArray(count * 3)
-        val centroid = FloatArray(count * 3)
-        val area = FloatArray(count)
-
-        init {
-            for (t in 0 until count) {
-                val a = indices[t * 3] * 3
-                val b = indices[t * 3 + 1] * 3
-                val c = indices[t * 3 + 2] * 3
-                val ux = positions[b] - positions[a]
-                val uy = positions[b + 1] - positions[a + 1]
-                val uz = positions[b + 2] - positions[a + 2]
-                val vx = positions[c] - positions[a]
-                val vy = positions[c + 1] - positions[a + 1]
-                val vz = positions[c + 2] - positions[a + 2]
-                val nx = uy * vz - uz * vy
-                val ny = uz * vx - ux * vz
-                val nz = ux * vy - uy * vx
-                val length = sqrt(nx * nx + ny * ny + nz * nz)
-                area[t] = length / 2f
-                if (length > 0f) {
-                    normal[t * 3] = nx / length
-                    normal[t * 3 + 1] = ny / length
-                    normal[t * 3 + 2] = nz / length
-                }
-                for (axis in 0 until 3) {
-                    centroid[t * 3 + axis] = (positions[a + axis] + positions[b + axis] + positions[c + axis]) / 3f
-                }
-            }
-        }
+        private val faces = FaceGeometry(positions, indices)
+        val count = faces.count
+        val normal = faces.normals
+        val centroid = faces.centroids
+        val area = faces.areas
     }
 
     private class Flatness(val rms: Float, val worst: Float)
@@ -567,33 +538,11 @@ class CleanModelRealScanTest {
     }
 
     /** [mesh]'s faces whose centroid lies in [box], their vertices renumbered. */
-    private fun crop(mesh: RerunMesh, box: Box): RerunMesh {
-        val remap = IntArray(mesh.vertexCount) { -1 }
-        val kept = mutableListOf<Int>()
-        var vertices = 0
-        for (t in 0 until mesh.indices.size / 3) {
-            val corners = (0 until 3).map { mesh.indices[t * 3 + it] }
-            val inside = (0 until 3).all { axis ->
-                val c = corners.sumOf { mesh.positions[it * 3 + axis].toDouble() } / 3.0
-                c >= box.lo(axis) && c <= box.hi(axis)
-            }
-            if (!inside) continue
-            for (v in corners) {
-                if (remap[v] < 0) remap[v] = vertices++
-                kept += remap[v]
-            }
+    private fun crop(mesh: RerunMesh, box: Box): RerunMesh = RealScanRoom.kept(mesh) { corners ->
+        (0 until 3).all { axis ->
+            val c = corners.sumOf { mesh.positions[it * 3 + axis].toDouble() } / 3.0
+            c >= box.lo(axis) && c <= box.hi(axis)
         }
-        val positions = FloatArray(vertices * 3)
-        val normals = FloatArray(vertices * 3)
-        val colors = IntArray(vertices)
-        for (v in 0 until mesh.vertexCount) {
-            val to = remap[v]
-            if (to < 0) continue
-            mesh.positions.copyInto(positions, to * 3, v * 3, v * 3 + 3)
-            mesh.normals.copyInto(normals, to * 3, v * 3, v * 3 + 3)
-            colors[to] = mesh.colors[v]
-        }
-        return RerunMesh(positions, normals, colors, kept.toIntArray())
     }
 
     private fun Box.lo(axis: Int) = when (axis) { 0 -> x0; 1 -> y0; else -> z0 }
@@ -747,7 +696,6 @@ object HeapCappedFinish {
     const val RAW_GLB = "rawGlbBytes="
     const val STAGE = "STAGE "
     const val SWAP = "swap"
-    const val SECOND_GLB = "secondRawGlbBytes="
     const val HEAP_MB = 192
 
     /** The finish's first run, the raw surface written as it is meshed; or [AGAIN]. */
@@ -782,15 +730,13 @@ object HeapCappedFinish {
         val runtime = Runtime.getRuntime()
         val cloud = cloudOf(raw.mesh, minOf((rawTriangles * CLOUD_POINTS_PER_TRIANGLE).toInt(), DenseFusion.MAX_POINTS))
         // The raw surface on screen, and its ground if the screen reads one off it meanwhile: the
-        // one meshed now, or, finishing again, the one kept with the scan, read back.
+        // one meshed now, or, finishing again, the one kept with the scan, read back. The finish
+        // works beside this same .glb, as in the app (buildRerunModel's `shown`).
         val shownGlb = RerunMeshGlb.write(raw.mesh)
         val shownRaw = RerunScanModel(
             RerunScanModel.Kind.Mesh, shownGlb, FloatArray(BOUNDS), rawTriangles, raw.mesh.vertexCount, finished = false,
             outOfMemoryInHeap = runtime.maxMemory().takeIf { again },
         )
-        // The .glb the finish works beside, as the screen's build hands it over: the one shown,
-        // first or finishing again (buildRerunModel's `shown`).
-        val rawGlb = shownGlb
         val rawGround = AtomicReference<Any?>()
         val decoding = groundSource(shownRaw, settled = false)?.let { model ->
             thread(isDaemon = true) { rawGround.set(groundOf(model.glb)) }
@@ -806,7 +752,7 @@ object HeapCappedFinish {
         var stage = 0
         println("$STAGE${STAGES[stage].first} ${System.currentTimeMillis()}")
         val start = System.nanoTime()
-        val result = CleanModel.build(raw, rawGlb, scanned.photos, JvmAtlasEncoder) { done ->
+        val result = CleanModel.build(raw, shownGlb, scanned.photos, JvmAtlasEncoder) { done ->
             while (stage + 1 < STAGES.size && done >= STAGES[stage + 1].second) {
                 stage++
                 println("$STAGE${STAGES[stage].first} ${System.currentTimeMillis()}")
@@ -830,10 +776,10 @@ object HeapCappedFinish {
         // Out of memory, the finish gives the raw surface back: that is no finish within the heap.
         println(
             "${if (result.stats.rawKept) "RAW SURFACE KEPT, out of memory in ${result.stats.outOfMemoryIn}:" else FINISHED} $rawTriangles -> ${result.stats.finalTriangles} triangles, " +
-                "textured ${result.stats.texture != null}, glb ${result.glb.size / MB.toFloat()} MB (raw ${rawGlb.size / MB.toFloat()} MB), " +
+                "textured ${result.stats.texture != null}, glb ${result.glb.size / MB.toFloat()} MB (raw ${shownGlb.size / MB.toFloat()} MB), " +
                 "peak used ${peak.get() / MB} MB of $HEAP_MB, $ms ms; held: app ${app.size / MB} MB, " +
                 "tsdf ${scanned.tsdfBytes / MB} MB ${if (scanned.tsdf != null) "held" else "let go"}, cloud ${cloud.count} points; " +
-                "$RAW_GLB${shownGlb.size} $SECOND_GLB${if (rawGlb === shownGlb) 0 else rawGlb.size}",
+                "$RAW_GLB${shownGlb.size}",
         )
         System.out.flush()
         exitProcess(0)

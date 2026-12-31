@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -55,6 +56,7 @@ import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -71,7 +73,6 @@ import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.trackingFailureMessage
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -114,10 +115,6 @@ fun ARImageDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val scope = rememberCoroutineScope()
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch - see
-    // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Runtime, growable augmented-image database. Holds the pre-bundled reference image AND any
     // image the user captures on-device via the "Capture this view" button (#1553).
@@ -262,7 +259,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (savedCount > 0) stringResource(R.string.ui_1_s_images_remembered, savedCount) else stringResource(R.string.portrait_how_title),
+                            text = if (savedCount > 0) pluralStringResource(R.plurals.ui_1_s_images_remembered, savedCount, savedCount) else stringResource(R.string.portrait_how_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
@@ -357,9 +354,9 @@ fun ARImageDemo(onBack: () -> Unit) {
             if (qaBackdrop) QaCameraBackdrop(seed = "ar-image")
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = {
+                onSessionFailure = onBlockingArFailure {
                     arSessionFailed = true
-                    // The scaffold removes the scene and closes the session on every failure.
+                    // The scaffold removes the scene and closes the session here.
                     if (sessionState.onFailure(fatal = true)) {
                         imageCount = 0
                         cameraReady = false
@@ -380,7 +377,6 @@ fun ARImageDemo(onBack: () -> Unit) {
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraNode = cameraNode,
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session: Session, config: Config ->
                     config.planeFindingMode = Config.PlaneFindingMode.DISABLED

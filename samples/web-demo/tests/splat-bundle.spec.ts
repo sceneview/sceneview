@@ -36,9 +36,9 @@ import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers'
  *
  * The bundle + a version-matched filament.js/.wasm are staged into
  * `site/kotlin-bundle/` by `.claude/scripts/web-bundle-smoke.sh`. When they are
- * NOT staged (the lean node-only `device-qa.sh --platform=web` leg has no JDK)
- * the whole describe self-skips — the real gate runs in the `web-desktop` CI
- * job (gradle + node) and locally via that script.
+ * NOT staged (a node-only run has no JDK)
+ * the whole describe self-skips — the real gate runs in
+ * `.github/checks/web.sh` (gradle + node) and locally via that script.
  */
 
 const BUNDLE_PATH = join(__dirname, '..', 'site', 'kotlin-bundle', 'sceneview-web.js');

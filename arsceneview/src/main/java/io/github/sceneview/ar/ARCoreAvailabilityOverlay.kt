@@ -112,8 +112,8 @@ val ARCoreAvailability.isActionable: Boolean
  * What [ARSceneView] knows about an ARCore installation that cannot start a session (#3374).
  *
  * @property availability why AR is unavailable.
- * @property retry re-runs the availability check and, when [ARCoreAvailability.isActionable],
- *   launches the Google Play Services for AR install / update flow.
+ * @property retry requests installation or an update on a supported device, retries a
+ *   failed availability check, or restarts a failed session. See [ARCore.retryARCoreAvailability].
  */
 @Immutable
 class ARCoreAvailabilityState(

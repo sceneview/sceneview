@@ -312,7 +312,7 @@ test('in-site and README anchors point at a real target', () => {
 
 test('copyable code on the site and in the docs only uses APIs and commands that exist', () => {
   const decode = text => text.replace(/<[^>]*>/g, '').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-  // The Kotlin of these pages is compiled as it is pasted: tools/extract-doc-snippets.js, run by snippets-check.yml.
+  // The Kotlin of these pages is compiled as it is pasted: tools/extract-doc-snippets.js, run by .github/checks/snippets.sh.
   // sceneview-web exposes dispose() on the viewer (destroy() belongs to NodeHandle); copyable paths are complete.
   const pages = fs.readdirSync('website-static', {recursive: true}).filter(file => /\.(?:html|js)$/.test(file) && !/^(?:api|docs|js)\//.test(file));
   for (const file of pages) {
@@ -620,16 +620,7 @@ test('home cards that open an Android demo name it and say where it opens', () =
     if (card.includes('/assets/demos/app/')) assert.match(card, /alt="[^"]*an illustration of the [^"]+ demo/, id);
   }
   assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
-  // Six demo tiles beside "Try 3D and AR on Android", none repeating a card of the build section.
-  const androidDemo = home.split('id="android-demo"')[1].split('</section>')[0];
-  const tiles = [...androidDemo.matchAll(/<a href="\/open\/\?demo=([\w-]+)"><img src="\/assets\/demos\/app\/([\w-]+)\.webp"[^>]*alt="[^"]*: an illustration of the [^"]+ demo"><span>([^<]+)<\/span>/g)];
-  assert.equal(tiles.length, 6);
-  for (const [, id, file, label] of tiles) {
-    assert.equal(file, id);
-    assert.ok(!cards.some(m => m[1] === id), `${id} is already in the build section`);
-    assert.equal(label, titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
-  }
-  assert.match(androidDemo, /Illustrations of demos in the Android app · <a href="\/demos\/#android-app">/);
+  assert.match(home, /href="\/demos\/">All interactive demos</);
   assert.doesNotMatch(home, /60,000-star Cosmos|Contact Shadows/);
   // On /open/?demo=<id> the illustration says what it is, and the desktop panel points to every demo.
   const open = read('website-static/open/index.html');
@@ -663,4 +654,46 @@ test('docs images that show a light capture have their dark twin', () => {
     assert.ok(fs.existsSync(`website-static/assets/demos/${image[1]}-dark.jpg`), image[1]);
   }
   assert.doesNotMatch(md, /-light\.jpg\)/);
+});
+
+test('answer pages and shared comparison tables stay aligned and truthful', () => {
+  const css = read('website-static/assets/v2.css');
+  assert.match(
+    css,
+    /body:not\(\.sdk-home\)\s+\.sv-compare-wrap\s+\.comparison-table\s+:is\(th,td\)\{[^}]*text-align:left/,
+    'non-home comparison tables must left-align headers above cell text on desktop'
+  );
+
+  const mkdocs = read('docs/mkdocs.yml');
+  for (const page of [
+    {
+      html: 'website-static/android-stl-3mf-viewer.html',
+      doc: 'docs/docs/stl-3mf-viewer.md',
+      nav: 'stl-3mf-viewer.md',
+      h1: /<h1>How do I preview STL and 3MF files in an Android app\?<\/h1>|id="answer-title">How do I preview STL and 3MF files in an Android app\?</,
+      img: '/assets/demos/icosahedron-3mf-dark.webp',
+    },
+    {
+      html: 'website-static/product-configurator.html',
+      doc: 'docs/docs/product-configurator.md',
+      nav: 'product-configurator.md',
+      h1: /id="answer-title">How do I build a 3D product configurator on Android\?</,
+      img: '/assets/demos/configurator-after-dark.webp',
+      call: 'onPartTap = { hit ->',
+    },
+  ]) {
+    const html = read(page.html);
+    assert.match(html, page.h1, `${page.html} question heading`);
+    assert.ok(html.includes(page.img), `${page.html} studio render ${page.img}`);
+    const doc = read(page.doc);
+    if (page.call) {
+      const first = [html.match(/<pre[^>]*><code>([\s\S]*?)<\/code>/)[1], doc.match(/```kotlin\n([\s\S]*?)```/)[1]];
+      for (const code of first) {
+        assert.ok(code.replaceAll('&gt;', '>').includes(page.call), `${page.html}: the first example answers the question`);
+      }
+    }
+    // `key(url)` around a scene builds the whole surface again at each product.
+    for (const text of [html, doc]) assert.doesNotMatch(text, /^\s*key\((?:modelUrl|url)\) \{/m, page.html);
+    assert.ok(mkdocs.includes(page.nav), `docs/mkdocs.yml must list ${page.nav}`);
+  }
 });

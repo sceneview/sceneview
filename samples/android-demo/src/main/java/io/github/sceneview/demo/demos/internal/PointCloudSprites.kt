@@ -51,20 +51,7 @@ internal object PointCloudSprites {
     }
 
     /** Index pattern for [maxPoints] quads: 0,1,2, 0,2,3 per point. */
-    fun indices(maxPoints: Int): IntArray {
-        val out = IntArray(maxPoints * INDICES_PER_POINT)
-        for (p in 0 until maxPoints) {
-            val v = p * VERTICES_PER_POINT
-            val o = p * INDICES_PER_POINT
-            out[o] = v
-            out[o + 1] = v + 1
-            out[o + 2] = v + 2
-            out[o + 3] = v
-            out[o + 4] = v + 2
-            out[o + 5] = v + 3
-        }
-        return out
-    }
+    fun indices(maxPoints: Int): IntArray = quadIndices(maxPoints)
 
     /** `0` for a point just seen, `1` once it has fully settled into the history ramp. */
     fun settle(ageMs: Long): Float = when {

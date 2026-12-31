@@ -12,6 +12,12 @@ internal fun crc32(data: ByteArray): Int {
     return crc.inv()
 }
 
+/** First bytes of a gzip stream, for [hasPrefix]. */
+internal const val GZIP_MAGIC = "\u001f\u008b"
+
+/** First bytes of an SPZ header: plaintext in version 4, inside the gzip stream before. */
+internal const val NGSP_MAGIC = "NGSP"
+
 private val CRC32_TABLE: IntArray = IntArray(256) { n ->
     var c = n
     repeat(8) { c = if (c and 1 != 0) 0xEDB88320.toInt() xor (c ushr 1) else c ushr 1 }
@@ -52,9 +58,7 @@ internal object Inflate {
 
         val expectedCrc = readLe32(input, input.size - 8)
         if (crc32(output) != expectedCrc) splatError("gzip CRC32 mismatch")
-        if ((output.size.toLong() and 0xFFFFFFFFL) != (isize.toLong() and 0xFFFFFFFFL)) {
-            splatError("gzip ISIZE mismatch")
-        }
+        if (output.size != isize) splatError("gzip ISIZE mismatch")
         return output
     }
 
@@ -74,9 +78,7 @@ internal object Inflate {
     /** Validate a gzip header and return where its DEFLATE data starts. */
     private fun dataStart(input: ByteArray): Int {
         if (input.size < GZIP_HEADER_SIZE) splatError("gzip header truncated")
-        if ((input[0].toInt() and 0xFF) != 0x1F || (input[1].toInt() and 0xFF) != 0x8B) {
-            splatError("not a gzip stream (bad magic)")
-        }
+        if (!input.hasPrefix(GZIP_MAGIC)) splatError("not a gzip stream (bad magic)")
         val method = input[2].toInt() and 0xFF
         if (method != DEFLATE_METHOD) {
             splatError("unsupported gzip compression method $method")
@@ -124,16 +126,16 @@ internal object Inflate {
 }
 
 /** Canonical Huffman decoder table built from a list of code lengths (RFC 1951 §3.2.2). */
-private class Huffman(lengths: IntArray, count: Int) {
+private class Huffman(lengths: IntArray) {
     val counts = IntArray(MAX_BITS + 1)
-    val symbols = IntArray(count)
+    val symbols = IntArray(lengths.size)
 
     init {
-        for (i in 0 until count) counts[lengths[i]]++
+        for (length in lengths) counts[length]++
         counts[0] = 0
         val offsets = IntArray(MAX_BITS + 2)
         for (len in 1..MAX_BITS) offsets[len + 1] = offsets[len] + counts[len]
-        for (sym in 0 until count) {
+        for (sym in lengths.indices) {
             if (lengths[sym] != 0) symbols[offsets[lengths[sym]]++] = sym
         }
     }
@@ -234,18 +236,13 @@ private class Inflater(
         val nlen = readLe16(input, bytePos + 2)
         bytePos += 4
         if (len != (nlen.inv() and 0xFFFF)) splatError("DEFLATE stored: LEN/NLEN mismatch")
-        if (len > end - bytePos) {
-            // Keep what is there for [head]; a complete decode still fails.
-            val available = end - bytePos
-            ensureCapacity(available)
-            input.copyInto(out, outLen, bytePos, bytePos + available)
-            outLen += available
-            splatError("DEFLATE stored: truncated data")
-        }
-        ensureCapacity(len)
-        input.copyInto(out, outLen, bytePos, bytePos + len)
-        outLen += len
-        bytePos += len
+        val available = minOf(len, end - bytePos)
+        ensureCapacity(available)
+        input.copyInto(out, outLen, bytePos, bytePos + available)
+        outLen += available
+        bytePos += available
+        // What was there is kept for [head]; a complete decode still fails.
+        if (available < len) splatError("DEFLATE stored: truncated data")
     }
 
     private fun inflateDynamic() {
@@ -254,7 +251,7 @@ private class Inflater(
         val hclen = readBits(4) + 4
         val clLengths = IntArray(CODE_LENGTH_COUNT)
         for (i in 0 until hclen) clLengths[CODE_LENGTH_ORDER[i]] = readBits(3)
-        val clHuffman = Huffman(clLengths, CODE_LENGTH_COUNT)
+        val clHuffman = Huffman(clLengths)
 
         val total = hlit + hdist
         val lengths = IntArray(total)
@@ -266,22 +263,19 @@ private class Inflater(
                     if (i == 0) splatError("DEFLATE: repeat with no previous length")
                     val repeat = 3 + readBits(2)
                     val prev = lengths[i - 1]
-                    i = fill(lengths, i, repeat, prev, total)
+                    i = fill(lengths, i, repeat, prev)
                 }
-                17 -> i = fill(lengths, i, 3 + readBits(3), 0, total)
-                18 -> i = fill(lengths, i, 11 + readBits(7), 0, total)
+                17 -> i = fill(lengths, i, 3 + readBits(3), 0)
+                18 -> i = fill(lengths, i, 11 + readBits(7), 0)
                 else -> splatError("DEFLATE: invalid code-length symbol $sym")
             }
         }
-        inflateBlock(
-            Huffman(lengths.copyOfRange(0, hlit), hlit),
-            Huffman(lengths.copyOfRange(hlit, total), hdist)
-        )
+        inflateBlock(Huffman(lengths.copyOfRange(0, hlit)), Huffman(lengths.copyOfRange(hlit, total)))
     }
 
-    private fun fill(lengths: IntArray, start: Int, repeat: Int, value: Int, total: Int): Int {
-        if (start + repeat > total) splatError("DEFLATE: code-length repeat overflow")
-        for (k in 0 until repeat) lengths[start + k] = value
+    private fun fill(lengths: IntArray, start: Int, repeat: Int, value: Int): Int {
+        if (start + repeat > lengths.size) splatError("DEFLATE: code-length repeat overflow")
+        lengths.fill(value, start, start + repeat)
         return start + repeat
     }
 
@@ -311,15 +305,13 @@ private class Inflater(
     }
 
     private fun fixedLitLen(): Huffman {
-        val lengths = IntArray(FIXED_LITLEN_COUNT)
-        for (i in 0..143) lengths[i] = 8
-        for (i in 144..255) lengths[i] = 9
-        for (i in 256..279) lengths[i] = 7
-        for (i in 280..287) lengths[i] = 8
-        return Huffman(lengths, FIXED_LITLEN_COUNT)
+        val lengths = IntArray(FIXED_LITLEN_COUNT) { 8 }
+        lengths.fill(9, 144, 256)
+        lengths.fill(7, 256, 280)
+        return Huffman(lengths)
     }
 
-    private fun fixedDist(): Huffman = Huffman(IntArray(FIXED_DIST_COUNT) { 5 }, FIXED_DIST_COUNT)
+    private fun fixedDist(): Huffman = Huffman(IntArray(FIXED_DIST_COUNT) { 5 })
 
     private companion object {
         const val INITIAL_CAPACITY = 1 shl 16

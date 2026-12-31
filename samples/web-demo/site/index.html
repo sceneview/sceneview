@@ -529,6 +529,7 @@
         .credit-title { font: var(--md-sys-typescale-title-small); overflow-wrap: anywhere; }
         .credit-meta { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); overflow-wrap: anywhere; }
         .credit-license { color: var(--md-sys-color-primary); }
+        .credit-note { margin-top: var(--s-1); }
         .credit-ext { color: var(--md-sys-color-on-surface-variant); }
 
         /* ---- Stage: the 3D view and what floats on it ---- */
@@ -750,7 +751,7 @@
                 <svg class="logo-icon" aria-hidden="true" focusable="false"><use href="#i-logo"/></svg>
                 <span class="logo-text">SceneView</span>
             </a>
-            <h1 class="page-title">Web demo <span class="logo-version">v4.83.0</span></h1>
+            <h1 class="page-title">Web demo <span class="logo-version">v4.88.0</span></h1>
             <div class="top-right">
                 <button id="auto-rotate-toggle" class="icon-btn auto-rotate-btn active state" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="true">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#ms-360"/></svg>
@@ -1537,6 +1538,12 @@
             meta.appendChild(lic);
             body.appendChild(title);
             body.appendChild(meta);
+            if (asset.note) { // CC-BY asks to say when a model was modified
+              var note = document.createElement('div');
+              note.className = 'credit-meta credit-note';
+              note.textContent = asset.note.replace(/`/g, '');
+              body.appendChild(note);
+            }
             card.appendChild(icon);
             card.appendChild(body);
             if (asset.sourceUrl) {
@@ -2979,7 +2986,7 @@
       // No-op if version.json is missing (dev mode, no deploy yet, fetch
       // blocked by an ad-blocker, …) — the snackbar just stays hidden.
 
-      var BUILD_VERSION = '4.83.0';
+      var BUILD_VERSION = '4.88.0';
       var VERSION_URL = '/version.json';
       var UPDATE_THROTTLE_MS = 12 * 60 * 60 * 1000;     // 12 hours
       var UPDATE_LAST_CHECK_KEY = 'sceneview.update.lastCheckAt';

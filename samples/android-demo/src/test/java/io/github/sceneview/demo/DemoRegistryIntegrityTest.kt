@@ -3,13 +3,12 @@ package io.github.sceneview.demo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
 import io.github.sceneview.demo.ui.home.FEATURED_IDS
-import io.github.sceneview.demo.ui.home.LEGACY_FEATURED_DEMO_IDS
-import io.github.sceneview.demo.ui.home.HERO_DEMO_ID
 import io.github.sceneview.demo.ui.home.samplesSections
 
 /**
@@ -224,14 +223,14 @@ class DemoRegistryIntegrityTest {
             assertEquals(listed.filter { it.status != DemoStatus.Working }.map { it.id }.toSet(), sections.labs.map { it.id }.toSet())
         }
         val ids = ALL_DEMOS.map { it.id }.toSet()
-        assertTrue((FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).all { it in ids })
+        assertTrue(FEATURED_IDS.all { it in ids })
     }
 
     @Test
     fun `the catalogue follows the six-section discovery tree`() {
         val expected = linkedMapOf(
             DemoCategory.VIEW_3D to listOf(
-                "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview",
+                "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview", "product-configurator",
             ),
             DemoCategory.CREATE to listOf(
                 "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
@@ -242,11 +241,12 @@ class DemoRegistryIntegrityTest {
                 "ar-placement", "ar-orbital", "ar-pool", "ar-image", "spatial-answer", "ask-ar",
             ),
             DemoCategory.UNDERSTAND to listOf(
-                "ar-rerun", "ar-splat-room", "ar-measure", "ar-depth-occlusion", "ar-people-occlusion",
-                "ar-face", "ar-body-tracker", "point-and-ask", "ar-scene-semantics", "ar-depth-of-field",
+                "ar-rerun", "ar-splat-room", "ar-plane-node", "ar-measure", "ar-depth-occlusion",
+                "ar-people-occlusion", "ar-face", "ar-body-tracker", "point-and-ask",
+                "ar-scene-semantics", "ar-depth-of-field",
             ),
             DemoCategory.DEV_TOOLS to listOf(
-                "model-thumbnails", "debug-overlay", "ar-plane-node", "ar-surfaces", "ar-depth-visualization",
+                "model-thumbnails", "debug-overlay", "ar-depth-visualization",
                 "ar-point-cloud", "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
                 "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
             ),
@@ -258,14 +258,16 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `AR diagnostics retain their camera routing in Developer tools`() {
         val expected = setOf(
-            "ar-plane-node", "ar-surfaces", "ar-depth-visualization", "ar-point-cloud",
+            "ar-depth-visualization", "ar-point-cloud",
             "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
             "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
         )
         val diagnostics = ALL_DEMOS.filter { it.category == DemoCategory.DEV_TOOLS && it.isArDemo }
         assertEquals(expected, diagnostics.map { it.id }.toSet())
-        assertTrue(diagnostics.filterNot { it.id == "ar-xr" }.all { it.opensCameraOnEntry })
-        assertFalse(diagnostics.single { it.id == "ar-xr" }.opensCameraOnEntry)
+        assertEquals(
+            setOf("ar-xr", "ar-cloud-anchor"),
+            diagnostics.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
+        )
     }
 
     @Test
@@ -302,16 +304,23 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `2D in 3D exposes Inspect and Media on one searchable card`() {
         val demo = ALL_DEMOS.single { it.id == "two-d-in-three-d" }
-        assertTrue(demo.tags.containsAll(setOf("picking", "material", "text", "image", "video", "billboard")))
+        assertTrue(demo.tags.containsAll(setOf("picking", "material", "viewnode", "image", "video")))
         assertEquals(listOf("inspect", "media"), TwoDInThreeDFragment.modes.map { it.key })
         assertEquals(listOf(R.string.demo_mode_inspect, R.string.demo_mode_media),
             TwoDInThreeDFragment.modes.map { it.labelRes })
         assertEquals(mapOf("inspect" to 0, "media" to 1), DeepLinkRouter.TAB_NAMES[demo.id])
         assertTrue(demo.id in DeepLinkRouter.TABBED_DEMOS)
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertFalse(ALL_DEMOS.any { it.id == alias })
             assertEquals(demo.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
             assertEquals(1, DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
+        }
+        val linesPaths = ALL_DEMOS.single { it.id == "lines-paths" }
+        assertTrue(linesPaths.tags.containsAll(setOf("text", "billboard")))
+        for (alias in listOf("text", "billboard")) {
+            assertFalse(ALL_DEMOS.any { it.id == alias })
+            assertEquals(linesPaths.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
+            assertNull(DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
         }
     }
 
@@ -332,7 +341,7 @@ class DemoRegistryIntegrityTest {
     fun `every AR demo asks for the camera on entry, except the demos that open without one`() {
         val arDemos = ALL_DEMOS.filter { it.isArDemo }
         assertEquals(
-            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage"),
+            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage", "ar-cloud-anchor"),
             arDemos.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
         )
         assertTrue("the AR demos behind the route gate", arDemos.count { it.opensCameraOnEntry } > 0)

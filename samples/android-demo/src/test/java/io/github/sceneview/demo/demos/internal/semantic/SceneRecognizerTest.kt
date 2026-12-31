@@ -35,7 +35,7 @@ class SceneRecognizerTest {
             assertTrue("$label's top within 15 cm: $summary", kotlin.math.abs(item.box.baseY + item.box.height - truth.height) < 0.15f)
         }
         assertEquals("nothing but the three: $summary", 3, things.size)
-        assertTrue("the ball is no furniture: $summary", things.none { SceneFusion.inside(it.box, -1.1f, 1f) })
+        assertTrue("the ball is no furniture: $summary", things.none { SceneFusion.distanceToFootprint(it.box, -1.1f, 1f) == 0f })
         assertTrue("a closed room has no openings: $summary", recognition.items.none { it.label.isOpening })
         // Every keyframe is accounted for, with its timings.
         assertEquals(keyframes.size, recognition.frames.size)
@@ -46,14 +46,9 @@ class SceneRecognizerTest {
     @Test
     fun `no detector finds nothing, and the keyframes are still walked`() = runBlocking {
         val scan = SyntheticRoomScan
-        val none = object : SceneDetector {
-            override val name = "none"
-            override fun detect(image: SceneImage) = emptyList<Detection2D>()
-            override fun close() = Unit
-        }
         val detector = TruthDetector(scan.frames, TruthDetector.ROOM)
         val keyframes = scan.keyframes(step = 30)
-        val recognition = SceneRecognizer(none, maxFrames = 4)
+        val recognition = SceneRecognizer(NoDetector, maxFrames = 4)
             .recognize(keyframes, scan.cloud, scan.objects, image = { detector.image(it.removePrefix("p").toInt()) })
         assertTrue(recognition.items.none { !it.label.isOpening })
         assertEquals(4, recognition.frames.size)
@@ -66,7 +61,6 @@ class SceneRecognizerTest {
         val door = opening(SceneLabel.Door, ScanBox(1.5f, -2f, 0f, 0f, 0.9f, 0.12f, 2f))
         val merged = SceneRecognizer.merge(listOf(sofa), listOf(behindSofa, door))
         assertEquals(listOf(SceneLabel.Sofa, SceneLabel.Door), merged.map { it.label })
-        assertTrue(merged.last().surfels.isEmpty())
     }
 
     @Test
@@ -95,7 +89,7 @@ class SceneRecognizerTest {
     }
 
     private fun opening(label: SceneLabel, box: ScanBox) =
-        WallOpening(label, box, box.length, box.height, box.baseY, 0.6f)
+        RecognizedItem(label, box, 0.6f, views = 0, surfels = IntArray(0))
 
     @Test
     fun `each keyframe takes the pose the trace had when its photo was taken`() {
@@ -104,7 +98,7 @@ class SceneRecognizerTest {
             for (i in 1..40) addPose(i * 100_000_000L, DebugPose(i * 0.1f, 1.5f, -i * 0.05f))
             for (i in 0..60) addImage(i * 70_000_000L + 130_000_000L, "p$i")
         }
-        val keyframes = SceneRecognizer.keyframes(trace, ReplayLens.Default, maxFrames = 24)
+        val keyframes = SceneRecognizer.keyframes(trace, ReplayLens.Default)
         assertTrue("keyframes from the photos: ${keyframes.size}", keyframes.size >= 20)
         // The trace starts at its first event, the photo 50 ms before the first pose.
         assertTrue("the photo taken before any pose is skipped", keyframes.none { it.path == "before-any-pose" })

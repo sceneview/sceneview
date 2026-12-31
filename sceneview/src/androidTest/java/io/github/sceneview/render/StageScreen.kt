@@ -1,0 +1,194 @@
+package io.github.sceneview.render
+
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * A real activity showing Compose content, captured from the display.
+ *
+ * `SceneView` is judged where an app shows it: a `SurfaceView` or a `TextureView` blended by the
+ * system with the Compose UI around it. An offscreen Filament readback sees neither the app behind
+ * a see-through view nor the corners a card clips, so these tests read the screen instead.
+ */
+internal class StageScreen(dark: Boolean) : AutoCloseable {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val scenario: ActivityScenario<ComponentActivity>
+    private lateinit var composeView: ComposeView
+
+    private var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var generation by mutableIntStateOf(0)
+
+    init {
+        // Before the activity exists: a night-mode change would recreate it.
+        shell("cmd uimode night ${if (dark) "yes" else "no"}")
+        Thread.sleep(500)
+        scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario.onActivity { activity ->
+            @Suppress("DEPRECATION")
+            activity.actionBar?.hide()
+            composeView = ComposeView(activity).apply {
+                setContent {
+                    val current = screen
+                    key(generation) { current?.invoke() }
+                }
+            }
+            activity.setContentView(composeView)
+        }
+    }
+
+    /** Replaces everything on screen: scenes of the previous content are disposed. */
+    fun show(content: @Composable () -> Unit) {
+        instrumentation.runOnMainSync {
+            generation++
+            screen = content
+        }
+    }
+
+    /** The content area of the activity, as the display shows it. */
+    fun capture(): Bitmap {
+        val shot = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }
+        val software = shot.copy(Bitmap.Config.ARGB_8888, false)
+        val location = IntArray(2)
+        var width = 0
+        var height = 0
+        instrumentation.runOnMainSync {
+            composeView.getLocationOnScreen(location)
+            width = composeView.width
+            height = composeView.height
+        }
+        val x = location[0].coerceIn(0, software.width - 1)
+        val y = location[1].coerceIn(0, software.height - 1)
+        return Bitmap.createBitmap(
+            software, x, y, min(width, software.width - x), min(height, software.height - y)
+        )
+    }
+
+    /** A finger drawn across the middle of the content, half its width to the right. */
+    fun swipe() {
+        val location = IntArray(2)
+        var width = 0
+        var height = 0
+        instrumentation.runOnMainSync {
+            composeView.getLocationOnScreen(location)
+            width = composeView.width
+            height = composeView.height
+        }
+        val y = location[1] + height / 2
+        shell("input swipe ${location[0] + width / 4} $y ${location[0] + width * 3 / 4} $y 600")
+    }
+
+    private var downTime = 0L
+
+    /**
+     * One event of the fingers at [points], in shares of the content's size. They stay on the
+     * screen until an `ACTION_UP`, so a test can change the scene under them.
+     */
+    fun touch(action: Int, vararg points: Pair<Float, Float>) {
+        val location = IntArray(2)
+        var width = 0
+        var height = 0
+        instrumentation.runOnMainSync {
+            composeView.getLocationOnScreen(location)
+            width = composeView.width
+            height = composeView.height
+        }
+        val now = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) downTime = now
+        val event = MotionEvent.obtain(
+            downTime, now, action, points.size,
+            Array(points.size) {
+                MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER }
+            },
+            Array(points.size) {
+                MotionEvent.PointerCoords().apply {
+                    x = location[0] + points[it].first * width
+                    y = location[1] + points[it].second * height
+                    pressure = 1f
+                    size = 1f
+                }
+            },
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "touch refused: $event" }
+        event.recycle()
+        Thread.sleep(16)
+    }
+
+    /**
+     * The fingers at [from] go by ([dx], [dy]) and rest there: lifted now, they fling nothing.
+     */
+    fun drag(from: List<Pair<Float, Float>>, dx: Float, dy: Float = 0f) {
+        fun at(share: Float) = from.map { (x, y) -> x + dx * share to y + dy * share }.toTypedArray()
+        for (step in 1..20) touch(MotionEvent.ACTION_MOVE, *at(step / 20f))
+        repeat(20) { touch(MotionEvent.ACTION_MOVE, *at(1f)) }
+    }
+
+    /**
+     * Waits for [ready], then for two captures in a row to show the same picture: the models are
+     * decoded, framed, and the on-demand loop has parked.
+     */
+    fun captureWhenStill(timeoutMillis: Long = 60_000, ready: () -> Boolean): Bitmap {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (!ready() && System.currentTimeMillis() < deadline) Thread.sleep(250)
+        Thread.sleep(1_500)
+        var previous = capture()
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(1_500)
+            val next = capture()
+            if (same(previous, next)) return next
+            previous = next
+        }
+        return previous
+    }
+
+    override fun close() {
+        show { }
+        Thread.sleep(300)
+        scenario.close()
+    }
+
+    companion object {
+        fun shell(command: String): String {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .use { it.readBytes().decodeToString() }
+        }
+
+        /** Same picture, to the noise of a software compositor: 0.1 % of the sampled pixels. */
+        fun same(a: Bitmap, b: Bitmap): Boolean {
+            if (a.width != b.width || a.height != b.height) return false
+            var sampled = 0
+            var different = 0
+            for (y in 0 until a.height step 3) {
+                for (x in 0 until a.width step 3) {
+                    sampled++
+                    if (distance(a.getPixel(x, y), b.getPixel(x, y)) > 6) different++
+                }
+            }
+            return different * 1000 <= sampled
+        }
+
+        /** Largest channel difference between two colours, alpha left out. */
+        fun distance(a: Int, b: Int): Int = maxOf(
+            abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)),
+            abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)),
+            abs((a and 0xFF) - (b and 0xFF)),
+        )
+    }
+}

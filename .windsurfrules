@@ -4,10 +4,10 @@ SceneView is an open-source (Apache 2.0) 3D and AR SDK.
 
 | Target | Artifact | State |
 |---|---|---|
-| Android 3D, Jetpack Compose on Filament | `io.github.sceneview:sceneview:4.83.0` | stable |
-| Android AR, on ARCore, includes the 3D module | `io.github.sceneview:arsceneview:4.83.0` | stable |
+| Android 3D, Jetpack Compose on Filament | `io.github.sceneview:sceneview:4.88.0` | stable |
+| Android AR, on ARCore, includes the 3D module | `io.github.sceneview:arsceneview:4.88.0` | stable |
 | Web, Filament.js | `sceneview-web` on npm | alpha |
-| Compose Multiplatform viewer, Android and desktop | `io.github.sceneview:sceneview-compose:4.83.0` | alpha |
+| Compose Multiplatform viewer, Android and desktop | `io.github.sceneview:sceneview-compose:4.88.0` | alpha |
 | iOS, macOS and visionOS (SceneViewSwift), Flutter, React Native | 4.68.0 | end of life, no new release |
 
 An existing Apple app keeps the last release: `https://github.com/sceneview/sceneview.git`, `exact: "4.68.0"`.
@@ -26,7 +26,7 @@ the web is enough. For custom render passes, use Filament itself.
 4. Filament calls run on the main thread. `rememberModelInstance` takes care of it;
    `modelLoader.createModel*` and `materialLoader.*` in a background coroutine crash.
 5. `apply = { … }` is a named parameter. The trailing block of a node declares its children.
-6. `scaleToUnits`, `autoAnimate` and `animationSpeed` of `ModelNode` are read once, when the node is
+6. `scaleToUnits`, `autoAnimate` and `centerOrigin` of `ModelNode` are read once, when the node is
    created. To resize, change the scale of a parent: `Node(scale = Scale(factor)) { … }`.
 7. `SceneView` stops drawing when nothing moves. After a value written by hand in a material or an
    animator, call `node.requestRender()`.

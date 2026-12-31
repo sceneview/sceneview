@@ -1,5 +1,9 @@
 package io.github.sceneview.ar
 
+import android.view.MotionEvent
+import io.github.sceneview.ar.node.PoseNode
+import io.github.sceneview.gesture.MoveGestureDetector
+import org.robolectric.RuntimeEnvironment
 import com.google.android.filament.Engine
 import com.google.ar.core.AugmentedFace
 import com.google.ar.core.AugmentedFace.RegionType
@@ -31,6 +35,26 @@ class ArMeshNodeTest {
     private val engine = Engine::class.java
         .getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
         .apply { isAccessible = true }.newInstance(1L, null)
+
+    @Test
+    fun nonEditablePoseForwardsEachMoveOnce() {
+        var moves = 0
+        val parent = object : Node(engine, 1) {
+            override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+                moves++
+                return true
+            }
+        }
+        val child = PoseNode(engine)
+        child.parent = parent
+        val detector = MoveGestureDetector(
+            RuntimeEnvironment.getApplication(), object : MoveGestureDetector.SimpleOnMoveListener {}
+        )
+        val event = MotionEvent.obtain(0, 1, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        assertTrue(child.onMove(detector, event))
+        event.recycle()
+        assertEquals(1, moves)
+    }
 
     @Test
     fun facePosesAdvanceWhileMeshIsPendingEvenOnDuplicateFrames() {

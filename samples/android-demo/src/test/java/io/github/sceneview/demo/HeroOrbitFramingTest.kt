@@ -2,8 +2,6 @@ package io.github.sceneview.demo
 
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -152,67 +150,6 @@ class HeroOrbitFramingTest {
         assertEquals(0f, resumeBlendWeight(Float.NaN, 1.2f), 0f)
     }
 
-    @Test
-    fun `a carried framing is held at full weight until it is eased, then lands and empties`() {
-        var now = 5_000_000_000L
-        val carried = CarriedFraming { now }
-        val offset = orbitFramingOffset(user, authored)
-
-        carried.hold(offset)
-        now += 3_600_000_000_000L
-        assertPositionEquals(user.eye(), checkNotNull(carried.over { authored }).eye())
-        assertFalse(carried.isEasing)
-
-        carried.easeBack(millis = 1_000L)
-        assertTrue(carried.isEasing)
-        assertPositionEquals(user.eye(), checkNotNull(carried.over { authored }).eye())
-        now += 500_000_000L
-        val halfWay = checkNotNull(carried.over { authored })
-        assertEquals((user.elevation + authored.elevation) / 2f, halfWay.elevation, 1e-4f)
-
-        now += 500_000_000L
-        assertNull("landed: the caller is back on its own authored formula", carried.over { authored })
-        assertTrue(carried.isEmpty)
-    }
-
-    @Test
-    fun `nothing carried - nothing to ease, and the authored framing is not even asked for`() {
-        val carried = CarriedFraming { 1L }
-
-        carried.easeBack(millis = 1_000L)
-
-        assertFalse(carried.isEasing)
-        assertNull(carried.over { error("the authored framing is only read when there is an offset") })
-    }
-
-    @Test
-    fun `a long way home takes longer, a short one keeps the length it was given`() {
-        val near = OrbitFramingOffset(Position(0f, 0f, 0f), yawDegrees = 8f, elevation = 0f, distanceScale = 1.1f)
-        val far = OrbitFramingOffset(Position(0f, 0f, 0f), yawDegrees = -75f, elevation = 0f, distanceScale = 1f)
-        val zoomed = OrbitFramingOffset(Position(0f, 0f, 0f), yawDegrees = 0f, elevation = 0f, distanceScale = 0.2f)
-        val opposite = OrbitFramingOffset(Position(0f, 0f, 0f), yawDegrees = 180f, elevation = 0f, distanceScale = 1f)
-
-        assertEquals(1_200L, resumeBlendMillisFor(near, 1_200L))
-        // 75° under a 45°/s peak: 1.5 × 75 / 45 = 2.5 s.
-        assertEquals(2_500.0, resumeBlendMillisFor(far, 1_200L).toDouble(), 2.0)
-        assertTrue(resumeBlendMillisFor(zoomed, 1_200L) > 2_500L)
-        assertEquals(3_600L, resumeBlendMillisFor(opposite, 1_200L))
-        assertEquals(0L, resumeBlendMillisFor(far, 0L))
-    }
-
-    @Test
-    fun `a paced ease back is still on its way when the asked length has passed`() {
-        var now = 0L
-        val carried = CarriedFraming { now }
-        carried.hold(OrbitFramingOffset(Position(0f, 0f, 0f), yawDegrees = 75f, elevation = 0f, distanceScale = 1f))
-
-        carried.easeBack(millis = 1_200L, paced = true)
-        now += 1_250_000_000L
-
-        // Half of 2.5 s in: half of the turn is left, where the unpaced ease had already landed.
-        assertEquals(authored.yawDegrees + 37.5f, checkNotNull(carried.over { authored }).yawDegrees, 0.5f)
-    }
-
     // ── The turntable's clock ────────────────────────────────────────────────────────────────────
 
     @Test
@@ -271,13 +208,13 @@ class HeroOrbitFramingTest {
 
     @Test
     fun `the yaw wraps and reset puts it back at rest`() {
-        val spin = OrbitSpin(easeSeconds = 0f)
-        repeat(25) { spin.advance(1f / 4f, 360f) }
+        val spin = OrbitSpin()
+        repeat(100) { spin.advance(OrbitSpin.MAX_STEP_SECONDS, 360f) }
         assertTrue(spin.yawDegrees in 0f..360f)
 
-        spin.reset()
+        spin.reset(yawDegrees = -30f)
 
-        assertEquals(0f, spin.yawDegrees, 0f)
+        assertEquals(330f, spin.yawDegrees, 1e-4f)
         assertEquals(0f, spin.degreesPerSecond, 0f)
     }
 

@@ -1,1 +1,1 @@
-Modelos 3D, colocación AR y escaneo de salas en Compose, cada uno con su código
+Modelos 3D, colocación en AR y escaneo de espacios en Compose con código fuente

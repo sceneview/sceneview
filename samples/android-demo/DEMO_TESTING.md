@@ -30,16 +30,14 @@ demo's visible behaviour.
 | Demo | Extracted function | What it pins |
 |---|---|---|
 | `GeometryDemo` | `DemoMath.nextSpinDegrees` | 36°/s spin rate, 360° wrap, NTP-clock-backwards guard |
-| `MultiModelDemo` | `DemoMath.rotateAroundCentre` | turntable rotation, distance-preservation, the 4-model layout |
-| `AnimationDemo` | `DemoMath.cameraModeScript` | the 5 cinematic camera shots — yaw sweep, dolly-zoom FOV/radius opposition, hold beats, slider ranges |
-| AR placement demos | `DemoMath.placementRotationFor` | the bundled-helmet −90° X correction |
+| `ModelViewerDemo` | `DemoMath.rotateAroundCentre` | the turntable's direction, a spinning model staying on its own centre |
+| `AnimationPhysicsDemo` | `DemoMath.ANIMATION_SPEED_RANGE`, `IBL_INTENSITY_RANGE` | the sliders can select the values the demo opens with |
+| AR placement demos | `DemoMath.placementRotationFor` | a placement may turn a bundled model, never tilt it |
 
 Tests live next to the source in `src/test/.../demos/internal/`:
 
 - [`DemoMathTest`](src/test/java/io/github/sceneview/demo/demos/internal/DemoMathTest.kt)
-  — `nextSpinDegrees`, `rotateAroundCentre`, `placementRotationFor`.
-- [`AnimationDemoStateMachineTest`](src/test/java/io/github/sceneview/demo/demos/internal/AnimationDemoStateMachineTest.kt)
-  — every `CameraShot` script + the speed / IBL slider ranges.
+  — `nextSpinDegrees`, `rotateAroundCentre`, `placementRotationFor`, the speed and light sliders.
 
 Plus the registry-integrity layer:
 
@@ -58,8 +56,7 @@ Run them all:
 ./gradlew :samples:android-demo:testDebugUnitTest
 ```
 
-**Catches:** math regressions, slider ranges, animation-curve drift, divide-by-zero
-/ NaN paths, registry collisions, broken deep-link routing.
+**Catches:** math regressions, slider ranges, divide-by-zero / NaN paths, registry collisions, broken deep-link routing.
 
 ### The extraction pattern (for a new demo)
 
@@ -73,11 +70,8 @@ composable:
 3. Add a `*Test.kt` next to the existing ones. Pin the *visible* contract: rates,
    ranges, wrap-around, defaults.
 
-`AnimationDemo` keeps driving the real `Animatable`s imperatively inside its
-`LifecyclePausingLaunchedEffect` — `DemoMath.cameraModeScript` is the *golden
-reference* those hand-written `animateTo` keyframes are checked against, and the
-demo sources its `BASE_RADIUS` / `DEFAULT_FOV_DEGREES` / slider ranges directly
-from `DemoMath` so the test and the demo can never silently drift apart.
+`AnimationPhysicsDemo` writes its camera shots as `animateTo` calls inside its
+`LifecyclePausingLaunchedEffect`, with its own numbers: no JVM test covers them.
 
 ## Layer 2 — device-backed rendering screenshots (`connectedDebugAndroidTest`)
 

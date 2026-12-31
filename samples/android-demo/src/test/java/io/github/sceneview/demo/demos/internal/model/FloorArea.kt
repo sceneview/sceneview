@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos.internal.model
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
-import kotlin.math.sqrt
 
 /**
  * A model's floor as the eye reads it: how much of it there is, and how many holes it has.
@@ -47,33 +46,14 @@ internal class FloorArea private constructor(
     companion object {
         /** The floor of the triangle soup [positions] / [indices], at [height] when known, [bandM] either side of it. */
         fun of(positions: FloatArray, indices: IntArray, height: Float? = null, bandM: Float = BAND_M): FloorArea {
-            val count = indices.size / 3
-            val up = FloatArray(count)
-            val centreY = FloatArray(count)
-            val area = FloatArray(count)
-            for (t in 0 until count) {
-                val a = indices[t * 3] * 3
-                val b = indices[t * 3 + 1] * 3
-                val c = indices[t * 3 + 2] * 3
-                val ux = positions[b] - positions[a]
-                val uy = positions[b + 1] - positions[a + 1]
-                val uz = positions[b + 2] - positions[a + 2]
-                val vx = positions[c] - positions[a]
-                val vy = positions[c + 1] - positions[a + 1]
-                val vz = positions[c + 2] - positions[a + 2]
-                val nx = uy * vz - uz * vy
-                val ny = uz * vx - ux * vz
-                val nz = ux * vy - uy * vx
-                val length = sqrt(nx * nx + ny * ny + nz * nz)
-                if (length <= 0f) continue
-                area[t] = length / 2f
-                up[t] = ny / length
-                centreY[t] = (positions[a + 1] + positions[b + 1] + positions[c + 1]) / 3f
-            }
+            val faces = FaceGeometry(positions, indices)
+            val up = FloatArray(faces.count) { faces.normals[it * 3 + 1] }
+            val centreY = FloatArray(faces.count) { faces.centroids[it * 3 + 1] }
+            val area = faces.areas
             val floorY = height ?: height(up, centreY, area) ?: return FloorArea(Float.NaN, 0f, 0, 0, emptySet())
-            val floor = BooleanArray(count) { up[it] >= MIN_UP && abs(centreY[it] - floorY) <= bandM }
+            val floor = BooleanArray(faces.count) { up[it] >= MIN_UP && abs(centreY[it] - floorY) <= bandM }
             var projected = 0.0
-            for (t in 0 until count) if (floor[t]) projected += area[t] * up[t]
+            for (t in floor.indices) if (floor[t]) projected += area[t] * up[t]
             val loops = loops(positions, indices, floor)
             return FloorArea(floorY, projected.toFloat(), loops[0], loops[1], cells(positions, indices, floor))
         }
@@ -166,7 +146,6 @@ internal class FloorArea private constructor(
          * them, the rim (the loop of the most edges) aside, have a free edge — one no face of
          * the whole soup has across it.
          */
-        @Suppress("CyclomaticComplexMethod")
         private fun loops(positions: FloatArray, indices: IntArray, kept: BooleanArray): IntArray {
             // Welded ids: a model split at its seams has its vertices twice in the same place.
             val weld = HashMap<Triple<Long, Long, Long>, Int>()

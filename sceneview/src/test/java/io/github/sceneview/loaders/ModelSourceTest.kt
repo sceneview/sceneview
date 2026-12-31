@@ -154,6 +154,11 @@ class ModelSourceTest {
         }
         assertEquals("step", error.extension)
         assertThrows(UnsupportedModelFormat::class.java) { ByteBuffer.wrap("NGSP".encodeToByteArray()).toModelGlb("part.spz") }
+        val raw = assertThrows(UnsupportedModelFormat::class.java) {
+            ByteBuffer.allocateDirect(32).toModelGlb("https://host/scan.SPLAT?x=1")
+        }
+        assertEquals("splat", raw.extension)
+        assertTrue(raw.message.orEmpty().contains("SplatNode"))
         // A `.glb` nothing recognises reaches gltfio, for its own parse error, rather than "unknown".
         val corrupt = ByteBuffer.wrap(byteArrayOf(1, 2, 3, 0, 5))
         assertSame(corrupt, corrupt.toModelGlb("broken.glb"))

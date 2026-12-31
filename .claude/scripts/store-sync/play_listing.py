@@ -3,7 +3,7 @@
 
 Single code path for the Play listing sync, shared by CI and local runs:
 
-  --apply     what `play-store.yml`'s `sync-listing` job has always done —
+  --apply     what `release.yml` does on a minor version —
               push `samples/android-demo/distribution/play-store/<locale>/`
               (text + graphics) to the Play Console via the `edits` API.
               This is a faithful extraction of the job's former inline
@@ -17,7 +17,7 @@ Single code path for the Play listing sync, shared by CI and local runs:
               check-doc-drift.sh `--fail` convention).
 
 Two OPT-IN modifiers, off unless named, added with the en-GB -> en-US move
-(#3658). The automatic tag path in play-store.yml passes neither, so a release
+(#3658). `release.yml` passes neither, so a release
 keeps syncing text and nothing else:
 
   --set-default-locale LOCALE   set the store's `defaultLanguage`.
@@ -253,8 +253,7 @@ def remote_locales(sess, base, edit_id):
 
 
 def apply_sync(sess, pkg, root, set_default_locale=None, prune_other_locales=False):
-    """Push text + graphics for every locale. Faithful extraction of the former
-    play-store.yml heredoc — same flow, same prints, same error handling.
+    """Push text + graphics for every locale.
 
     `set_default_locale` and `prune_other_locales` are OPT-IN and both default
     to off, so the automatic tag path keeps doing exactly what it always did:

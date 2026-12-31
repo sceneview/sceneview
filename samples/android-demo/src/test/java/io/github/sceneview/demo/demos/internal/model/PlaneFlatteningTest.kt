@@ -8,7 +8,6 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -122,11 +121,10 @@ class PlaneFlatteningTest {
         val before = frameRelief(scene, FRAME, RING_M)
         assertTrue("the raw frame stands ${cm(before)} cm off the wall", before >= MIN_RELIEF_M)
         val mesh = prepared(scene)
-        val coverage = frameCoverage(mesh)
         PlaneFlattening.flatten(mesh)
         val after = frameRelief(mesh, FRAME, RING_M)
         assertTrue(
-            "frame relief ${cm(before)} -> ${cm(after)} cm; $coverage",
+            "frame relief ${cm(before)} -> ${cm(after)} cm",
             after >= MIN_RELIEF_KEPT * before,
         )
     }
@@ -280,42 +278,6 @@ class PlaneFlatteningTest {
         return face - around
     }
 
-    /**
-     * Per footprint cell (10 cm, as the flatten's) of the frame's face, how many wall faces —
-     * facing the room, within [WALL_BAND_M] of the wall — have their centroid in it, and the
-     * share of those cells that holds at least n of them, for a few n: the coverage the
-     * footprint test would see at each minimum.
-     */
-    private fun frameCoverage(mesh: WorkMesh): String {
-        val faces = FaceGeometry(mesh.positions, mesh.indices)
-        val wall = HashMap<Long, Int>()
-        val face = HashSet<Long>()
-        for (t in 0 until faces.count) {
-            if (faces.normals[t * 3 + Z] < WALL_FACING) continue
-            val x = faces.centroids[t * 3]
-            val y = faces.centroids[t * 3 + 1]
-            val z = faces.centroids[t * 3 + Z]
-            val key = cell(x, y)
-            if (abs(z) <= WALL_BAND_M) {
-                wall[key] = (wall[key] ?: 0) + 1
-            } else if (z <= NEAR_M && x in FRAME.x0..FRAME.x1 && y in FRAME.y0..FRAME.y1) {
-                face += key
-            }
-        }
-        if (face.isEmpty()) return "no face of the frame found"
-        val cells = face.sorted()
-        val counts = cells.map { wall[it] ?: 0 }
-        val shares = MIN_COUNTS.joinToString(" ") { n -> "$n:${counts.count { it >= n } * PERCENT / counts.size}%" }
-        val perCell = cells.joinToString(" ") { "${it shr Int.SIZE_BITS},${it.toInt()}=${wall[it] ?: 0}" }
-        return "${cells.size} cells under the frame, wall centroids per cell [$perCell], covered at n centroids [$shares]"
-    }
-
-    private fun cell(x: Float, y: Float): Long {
-        val u = floor(x / CELL_M).toInt()
-        val v = floor(y / CELL_M).toInt()
-        return (u.toLong() shl Int.SIZE_BITS) or (v.toLong() and LOW_INT)
-    }
-
     /** How far the bulge's core stands off the wall around it, which it leaves flat. */
     private fun bulgeRelief(mesh: WorkMesh): Float {
         val core = meanDepth(mesh, X) { _, y, z -> bulgeRadius(y, z) <= CORE_RADIUS }
@@ -378,12 +340,6 @@ class PlaneFlatteningTest {
         const val CORE_RADIUS = 0.5f
         val RING_RADII = 1.1f..1.5f
 
-        /** cos 18°: the angle a wall's region grows within. */
-        const val WALL_FACING = 0.951f
-        const val WALL_BAND_M = 0.015f
-        const val CELL_M = 0.1f
-        const val LOW_INT = 0xFFFFFFFFL
-        val MIN_COUNTS = intArrayOf(1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24)
         const val PERCENT = 100
         const val CM_PER_M = 100f
 

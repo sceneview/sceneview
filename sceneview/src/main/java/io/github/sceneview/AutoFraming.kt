@@ -9,6 +9,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShadowGroundNode
+import io.github.sceneview.node.SplatNode
 
 internal const val MAX_AUTO_FIT_CLIPS = 8
 private const val AUTO_FIT_SAMPLES = 24
@@ -34,31 +35,22 @@ internal fun autoFitClips(
     max: Int = MAX_AUTO_FIT_CLIPS,
 ): List<Int> {
     if (animationCount <= 0 || max <= 0) return emptyList()
+    val retained = listOfNotNull(retainedClip)
     val source = when {
         // Multi-clip compositions are sampled separately. If only the last active clip
         // survives, it has overwritten all earlier channels.
-        retainedClip != null && retainedClip == playing.lastOrNull() -> listOf(retainedClip)
+        retainedClip != null && retainedClip == playing.lastOrNull() -> retained
         playing.isNotEmpty() -> playing
         // A paused entry writes no transforms. Keep the pose Filament actually displays instead
         // of selecting the paused clip merely because it is present in the public map.
-        playbackPresent -> listOfNotNull(retainedClip?.takeIf { it in 0 until animationCount })
-        else -> buildList {
-            addAll(0 until animationCount)
-            // Filament keeps the last applied transforms after playback stops. Move that clip to
-            // the sampling tail so a capped idle fallback cannot discard the on-screen pose.
-            if (retainedClip in 0 until animationCount) {
-                remove(retainedClip)
-                add(retainedClip!!)
-            }
-        }
+        playbackPresent -> retained
+        // Filament keeps the last applied transforms after playback stops. Move that clip to
+        // the sampling tail so a capped idle fallback cannot discard the on-screen pose.
+        else -> (0 until animationCount) - retained.toSet() + retained
     }
-    val valid = source.asSequence()
-        .filter { it in 0 until animationCount }
-        .distinct()
-        .toList()
     // ModelNode applies clips in map iteration order, so later clips have the final say when
     // several clips target the same joints. Keep that tail when the sampling budget is capped.
-    return valid.takeLast(max)
+    return source.filter { it in 0 until animationCount }.distinct().takeLast(max)
 }
 
 internal fun mergeEnvelopes(envelopes: List<AnimationEnvelope>): AnimationEnvelope? {
@@ -165,7 +157,7 @@ private fun playbackSignatureOf(branches: List<ModelBranch>): List<AutoFramingPl
         val node = branch.node
         if (!node.isVisible) return
         if (node is ModelNode) {
-            val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
+            val (active, paused) = node.playback.entries.partition { it.value.speed != 0f }
             val entries = playback ?: mutableListOf<AutoFramingPlayback>().also { playback = it }
             entries += AutoFramingPlayback(
                 System.identityHashCode(node),
@@ -190,14 +182,7 @@ internal fun resolveAutoFraming(
 
     fun visit(node: Node, skippedRenderables: Set<Node> = emptySet()) {
         if (!node.isVisible) return
-        // A qualifying model's own renderables are not classified again, but whatever an app
-        // parents under them (geometry, another model) still is: it renders too.
-        if (node in skippedRenderables) {
-            node.childNodes.forEach { visit(it, skippedRenderables) }
-            return
-        }
-        val model = node as? ModelNode
-        val qualifyingModel = model?.takeIf {
+        val qualifyingModel = (node as? ModelNode)?.takeIf {
             runCatching {
                 it.skinCount > 0 && it.animationCount > 0 &&
                     it.model.isFullySkinnedForAnimationEnvelope &&
@@ -206,13 +191,16 @@ internal fun resolveAutoFraming(
                     })
             }.getOrDefault(false)
         }
-        val qualifies = qualifyingModel != null
-        if (qualifyingModel != null) qualifying += qualifyingModel
-
-        if (!qualifies && node is RenderableNode && node !is ShadowGroundNode) {
+        // A qualifying model's own renderables are not classified again, but whatever an app
+        // parents under them (geometry, another model) still is: it renders too.
+        if (qualifyingModel != null) {
+            qualifying += qualifyingModel
+        } else if (node is RenderableNode && node !is ShadowGroundNode && node !in skippedRenderables) {
             val hasBounds = runCatching { !node.axisAlignedBoundingBox.toAabb().isEmpty }
                 .getOrDefault(false)
             if (hasBounds) hasStaticContent = true
+        } else if (node is SplatNode && node.measuredBox != null) {
+            hasStaticContent = true
         }
 
         val ownedRenderables = qualifyingModel?.renderableNodes?.toHashSet() ?: skippedRenderables
@@ -220,14 +208,9 @@ internal fun resolveAutoFraming(
     }
     contentRoots.forEach { visit(it) }
 
-    data class Selection(
-        val node: ModelNode,
-        val clips: List<Int>,
-        val composed: Boolean,
-        val coverageComplete: Boolean,
-    )
+    data class Selection(val node: ModelNode, val clips: List<Int>, val composed: Boolean)
     val selections = qualifying.map { modelNode ->
-        val activeClips = modelNode.playingAnimations
+        val activeClips = modelNode.playback
             .filterValues { it.speed != 0f }
             .keys
         val retainedClips = modelNode.retainedAnimationClips
@@ -236,16 +219,11 @@ internal fun resolveAutoFraming(
             activeClips,
             modelNode.animationCount,
             retainedClips.singleOrNull(),
-            playbackPresent = modelNode.playingAnimations.isNotEmpty(),
+            playbackPresent = modelNode.playback.isNotEmpty(),
         )
-        Selection(
-            modelNode,
-            clips,
-            composed,
-            modelNode.model.animationEnvelopeCovers(clips),
-        )
+        Selection(modelNode, clips, composed)
     }
-    val hasIncompleteCoverage = selections.any { !it.coverageComplete }
+    val hasIncompleteCoverage = selections.any { !it.node.model.animationEnvelopeCovers(it.clips) }
     // Without an animated selection there is no envelope to supplement. In particular, keep
     // static content on the historical swept-box fit rather than a directional corner fit.
     val includeMeasuredPose = selections.isNotEmpty() &&

@@ -389,13 +389,9 @@ class ViewerDoubleTapRev9Test {
     @Test fun tabRestoreKeepsCloseUpFlightPhase() = restoredSequence("CloseUp")
     @Test fun tabRestoreKeepsHomeFlightPhase() = restoredSequence("Home")
 
-    @Test fun sampleCompatibilityBridgeFindsExactSdkRadiusAndEntranceFields() {
+    @Test fun sampleCompatibilityBridgeFindsTheExactSdkRadiusField() {
         assertEquals(java.lang.Float.TYPE, CameraGestureDetector.DefaultCameraManipulator::class.java
             .getDeclaredField("orbitDistance").type)
-        assertEquals(Position::class.java, EntranceCameraManipulator::class.java
-            .getDeclaredField("flightStartEye").type)
-        assertEquals(java.lang.Float::class.java, EntranceCameraManipulator::class.java
-            .getDeclaredField("recenterHoldProgress").type)
     }
 
     @Test fun keepAngleAtHomeFollowsTheLiveStartingViewAcrossModelFraming() {

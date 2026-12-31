@@ -42,7 +42,7 @@ RESET='\033[0m'
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEMO_MODULE=":samples:android-demo"
 # Two ids, one per mode. `--download` installs the GitHub Release APK, which
-# build-apks.yml builds as a release APK: the plain public demo,
+# release.yml builds as a release APK: the plain public demo,
 # DEMO_PKG. A local build is a debug build without that flag, which installs as
 # its own app next to the Play Store one (`applicationIdSuffix ".qa"`):
 # DEMO_DEBUG_PKG. Either way the activity class keeps the demo namespace, so it
@@ -95,7 +95,7 @@ check_device() {
 download_and_install() {
   echo -e "${CYAN}Downloading latest demo APK from GitHub Releases...${RESET}"
 
-  # The asset name build-apks.yml attaches to every GitHub Release
+  # The asset name release.yml attaches to every GitHub Release
   # (`dist/sceneview-${sample}.apk`).
   local asset="sceneview-android-demo.apk"
   local url

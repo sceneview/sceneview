@@ -24,11 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * server cannot hang the IO coroutine forever, and a size cap so a hostile or simply
  * huge response cannot exhaust the heap.
  *
- * Cancellable: a blocking socket read does not see coroutine cancellation by itself, so
- * replacing the model or leaving the viewer used to let the old download run to its end,
- * holding network and up to [MAX_MODEL_BYTES] of heap for a result nobody would read.
- * Cancellation interrupts the reader and disconnects the HTTP connection. The loop
- * also checks for cancellation before every chunk.
+ * Cancellable: a blocking read does not see cancellation, so cancelling interrupts the reader
+ * and disconnects.
  *
  * Shared by the Android and desktop actuals — one implementation, one cap.
  */

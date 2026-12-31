@@ -9,6 +9,7 @@ harness does: `ar-rerun` and its Session MP4 mode `ar-record-playback`.
 
 Usage:
   ar-demo-ids.py                 comma-separated ids
+  ar-demo-ids.py --not-ar        comma-separated ids of the other demos
   ar-demo-ids.py --shards N      JSON list of N {"shard": "i/N", "demos": "a,b"} for a matrix
 """
 import json
@@ -28,7 +29,7 @@ def kotlin_set(source: str, name: str) -> list[str]:
     return re.findall(r'"([^"]+)"|DemoCategory\.(\w+)', m.group(1))
 
 
-def ar_demo_ids() -> list[str]:
+def demo_ids(ar: bool = True) -> list[str]:
     registry = (DEMO / "DemoRegistry.kt").read_text()
     categories = {c for _, c in kotlin_set(registry, "AR_CATEGORIES") if c}
     outside = {i for i, _ in kotlin_set(registry, "AR_DEMOS_OUTSIDE_AR_SECTIONS") if i}
@@ -39,15 +40,16 @@ def ar_demo_ids() -> list[str]:
         category = re.search(r"category\s*=\s*DemoCategory\.(\w+)", text)
         if not demo_id:
             continue
-        if (category and category.group(1) in categories) or demo_id.group(1) in outside:
+        is_ar = bool(category) and category.group(1) in categories or demo_id.group(1) in outside
+        if is_ar == ar:
             ids.extend(REPLAY_MODE_LAUNCHES.get(demo_id.group(1), [demo_id.group(1)]))
     if len(ids) < 10:
-        sys.exit(f"ar-demo-ids: only {len(ids)} AR demos found — the registry format changed?")
+        sys.exit(f"ar-demo-ids: only {len(ids)} demos found — the registry format changed?")
     return ids
 
 
 def main() -> None:
-    ids = ar_demo_ids()
+    ids = demo_ids(ar="--not-ar" not in sys.argv)
     if len(sys.argv) == 3 and sys.argv[1] == "--shards":
         n = max(1, int(sys.argv[2]))
         groups = [ids[i::n] for i in range(n)]

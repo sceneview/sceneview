@@ -8,12 +8,15 @@ import { validateCode } from "../../src/validator.js";
  * The Kotlin this server answers, and the Kotlin of every public page, must pass its own validator.
  *
  * It takes a second and needs no Android SDK. The full check is `:snippets-check`, in
- * `mcp-templates-compile.yml` and `snippets-check.yml`: it compiles the answers and some pages.
+ * `.github/checks/snippets.sh`: it compiles the answers and some pages.
  */
 function kotlinBlocks(markdown: string): string[] {
-  return [...markdown.matchAll(/^[ \t]*```kotlin([^\n]*)\n([\s\S]*?)^[ \t]*```/gm)]
-    .filter(([, info]) => !info.includes("notest"))
-    .map(([, , code]) => code)
+  const block =
+    /(^[ \t]*<!-- notest legacy [^\n]*\n)?^[ \t]*```kotlin([^\n]*)\n([\s\S]*?)^[ \t]*```/gm;
+  return [...markdown.matchAll(block)]
+    // Code of the library a page helps to leave is marked "legacy".
+    .filter(([, legacy, info]) => !legacy && !info.includes("notest"))
+    .map(([, , , code]) => code)
     // Counter-examples are labeled, and Kotlin/JS has its own API.
     .filter((code) => !/\bWRONG\b/.test(code) && !/\bXR[A-Z]\w+|WebXR/.test(code));
 }
@@ -28,6 +31,7 @@ const ALSO_REFUSED = new Set([
   "api/change-without-render",
   "ar/anchor-detached-on-dispose",
   "ar/anchor-replaced",
+  "ar/camera-exposure-scale",
 ]);
 
 const ROOT = new URL("../../../", import.meta.url);

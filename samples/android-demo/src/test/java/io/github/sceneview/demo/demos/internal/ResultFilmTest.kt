@@ -7,11 +7,7 @@ import org.junit.Test
 import kotlin.math.abs
 
 class ResultFilmTest {
-    @Test
-    fun `the film is an 8 second sweep, whole frames at its rate`() {
-        assertEquals(8f, ResultFilm.SECONDS, 0f)
-        assertEquals(ResultFilm.frameCount.toFloat() / ResultFilm.FPS, ResultFilm.SECONDS, 1f / ResultFilm.FPS)
-    }
+    private val frames = (ResultFilm.SECONDS * ResultFilm.FPS).toInt()
 
     @Test
     fun `the clip is 720p, at the film's rate, and stops on its own after twice the sweep`() {
@@ -26,7 +22,7 @@ class ResultFilmTest {
     fun `it leaves the start, swings 40 degrees each way, and lands back on it`() {
         assertEquals(0f, ResultFilm.azimuthOffsetAt(0f), 1e-4f)
         assertEquals(0f, ResultFilm.azimuthOffsetAt(ResultFilm.SECONDS), 1e-3f)
-        val offsets = (0..ResultFilm.frameCount).map { ResultFilm.azimuthOffsetAt(it.toFloat() / ResultFilm.FPS) }
+        val offsets = (0..frames).map { ResultFilm.azimuthOffsetAt(it.toFloat() / ResultFilm.FPS) }
         assertEquals(ResultFilm.SWING_DEGREES, offsets.max(), 0.5f)
         assertEquals(-ResultFilm.SWING_DEGREES, offsets.min(), 0.5f)
         // One way first, then the other: out, through the start, out and back.
@@ -38,7 +34,7 @@ class ResultFilmTest {
         val step = 1f / ResultFilm.FPS
         val first = abs(ResultFilm.azimuthOffsetAt(step))
         val last = abs(ResultFilm.azimuthOffsetAt(ResultFilm.SECONDS - step))
-        val steps = (1..ResultFilm.frameCount).map {
+        val steps = (1..frames).map {
             abs(ResultFilm.azimuthOffsetAt(it * step) - ResultFilm.azimuthOffsetAt((it - 1) * step))
         }
         assertTrue("first frame turns $first°", first < 0.1f)

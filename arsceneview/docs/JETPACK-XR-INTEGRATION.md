@@ -86,7 +86,7 @@ subpackage. NO new Gradle module.**
    acceptable for an opt-in feature).
 3. **Single module, single publication, single version**. Same `4.x`
    stream as the rest of `arsceneview/`. Fits the existing release
-   pipeline (`release.yml` + `play-store.yml` already cover this
+   pipeline (`release.yml` already covers this
    artifact).
 4. **Reuses the existing `ARSceneView` / `ARSceneScope` familiarity**.
    Devs who know `AugmentedFaceNode` find `XrFaceNode` next to it. No

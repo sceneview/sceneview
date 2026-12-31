@@ -10,52 +10,39 @@ import kotlin.math.ln
 /** The YOLOX letterbox and decoding, on hand-made outputs: what runs round the model on the phone. */
 class YoloxCodecTest {
     @Test
-    fun `a 416 input has one row per cell of the three grids`() {
-        assertEquals(52 * 52 + 26 * 26 + 13 * 13, YoloxCodec.rowsFor(416))
-    }
-
-    @Test
     fun `the photo is drawn top left, BGR, unscaled 0-255, and the rest is grey`() {
         // A red pixel beside a blue one, into a 4 × 4 input: drawn 2× into the top two rows.
         val image = SceneImage(2, 1, intArrayOf(0xFFFF0000.toInt(), 0xFF0000FF.toInt()))
-        val input = FloatArray(3 * 16)
+        val input = FloatArray(4 * 4 * 3)
         val ratio = YoloxCodec.input(image, 4, input)
         assertEquals(2f, ratio, 0f)
-        val plane = 16
-        assertEquals("blue of the red pixel", 0f, input[0], 0f)
-        assertEquals("red of the red pixel", 255f, input[2 * plane], 0f)
-        assertEquals("blue of the blue pixel", 255f, input[3], 0f)
-        assertEquals("red of the blue pixel", 0f, input[2 * plane + 3], 0f)
-        for (at in 8 until 16) assertEquals("row ${at / 4} is padding", YoloxCodec.PAD, input[at], 0f)
+        assertArrayEquals("the red pixel", floatArrayOf(0f, 0f, 255f), input.copyOfRange(0, 3), 0f)
+        assertArrayEquals("the blue pixel", floatArrayOf(255f, 0f, 0f), input.copyOfRange(9, 12), 0f)
+        for (at in 24 until input.size) assertEquals("row ${at / 12} is padding", YoloxCodec.PAD, input[at], 0f)
     }
 
     @Test
-    fun `the LiteRT input holds each pixel's blue, green and red side by side`() {
+    fun `the input holds each pixel's blue, green and red side by side`() {
         // Four pixels of known colours, drawn 1:1 into a 2 × 2 input.
         val image = SceneImage(
             2, 2,
             intArrayOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt(), 0xFF102030.toInt()),
         )
-        val planar = FloatArray(3 * 4)
-        assertEquals(1f, YoloxCodec.input(image, 2, planar), 0f)
-        val interleaved = FloatArray(planar.size)
+        val input = FloatArray(2 * 2 * 3)
+        assertEquals(1f, YoloxCodec.input(image, 2, input), 0f)
 
-        YoloxCodec.channelsLast(planar, 2, interleaved)
-
-        // NCHW to NHWC with the channels kept in order: blue at pixel × 3, then green, then red.
         val expected = floatArrayOf(
             0f, 0f, 255f, // red
             0f, 255f, 0f, // green
             255f, 0f, 0f, // blue
             48f, 32f, 16f, // 0x102030: blue 0x30, green 0x20, red 0x10
         )
-        assertArrayEquals(expected, interleaved, 0f)
+        assertArrayEquals(expected, input, 0f)
     }
 
     @Test
     fun `the conversion's tensors read channels last in, one row of 85 per cell out`() {
-        val layout = YoloxCodec.channelsLastLayout(intArrayOf(1, 416, 416, 3), intArrayOf(1, 3549, 85))
-        assertEquals(YoloxCodec.TensorLayout(size = 416, columns = 85), layout)
+        assertEquals(416, YoloxCodec.channelsLastSize(intArrayOf(1, 416, 416, 3), intArrayOf(1, 3549, 85)))
     }
 
     @Test
@@ -72,7 +59,7 @@ class YoloxCodecTest {
             "a batch of two" to (intArrayOf(2, 416, 416, 3) to intArrayOf(2, 3549, 85)),
         )
         for ((what, shapes) in refused) {
-            val thrown = runCatching { YoloxCodec.channelsLastLayout(shapes.first, shapes.second) }.exceptionOrNull()
+            val thrown = runCatching { YoloxCodec.channelsLastSize(shapes.first, shapes.second) }.exceptionOrNull()
             assertTrue("$what was accepted", thrown is IllegalArgumentException)
         }
     }
@@ -113,7 +100,6 @@ class YoloxCodecTest {
         out.row(gx = 3, gy = 0, dx = 0.5f, dy = 0.5f, objectness = 0.4f, "tv" to 0.5f)
         val found = out.decode()
         assertEquals(listOf("couch", "chair"), found.map { it.name })
-        assertEquals(listOf("couch"), out.decode(keep = { it != "chair" }).map { it.name })
     }
 
     @Test
@@ -123,18 +109,15 @@ class YoloxCodecTest {
         assertEquals(SceneLabel.Plant, SceneLabel.ofDetector("potted plant"))
         assertNull(SceneLabel.ofDetector("person"))
         assertNull(SceneLabel.ofDetector("sports ball"))
-        for (label in SceneLabel.entries) assertEquals(label, SceneLabel.ofWire(label.wireName))
         assertTrue(SceneLabel.Door.isOpening && SceneLabel.Window.isOpening && !SceneLabel.Bed.isOpening)
     }
 
     /** A model output for a [size]² input, every row empty until written. */
     private class Output(val size: Int) {
-        val rows = YoloxCodec.rowsFor(size)
         val columns = 5 + YoloxCodec.COCO.size
-        val data = FloatArray(rows * columns)
+        val data = FloatArray(YoloxCodec.rowsFor(size) * columns)
 
         /** Writes the row of the stride-8 grid's cell ([gx], [gy]): an 8 px box, scores as given. */
-        @Suppress("LongParameterList")
         fun row(gx: Int, gy: Int, dx: Float, dy: Float, objectness: Float, vararg scores: Pair<String, Float>) {
             val at = (gy * (size / 8) + gx) * columns
             data[at] = dx
@@ -145,7 +128,7 @@ class YoloxCodecTest {
             for ((name, score) in scores) data[at + 5 + YoloxCodec.COCO.indexOf(name)] = score
         }
 
-        fun decode(ratio: Float = 1f, width: Int = size, height: Int = size, keep: (String) -> Boolean = { true }) =
-            YoloxCodec.decode(data, rows, columns, size, ratio, width, height, keep = keep)
+        fun decode(ratio: Float = 1f, width: Int = size, height: Int = size) =
+            YoloxCodec.decode(data, size, ratio, width, height)
     }
 }

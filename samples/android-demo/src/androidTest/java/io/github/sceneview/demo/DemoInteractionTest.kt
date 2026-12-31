@@ -424,12 +424,12 @@ class DemoInteractionTest {
         tapByDesc("Sunset"); screenshot("01a_lighting_image_sunset")
         tapByDesc("Overcast"); screenshot("01b_lighting_image_overcast")
         tapByDesc("Studio"); screenshot("01c_lighting_image_studio")
-        // Rotating turns the lighting only, so the control is live only once the
-        // painted sky is hidden — the Image rig's Sky switch is what hides it (the dock's slot
-        // went to Recenter).
-        tap(context.getString(R.string.demo_lighting_sky))
+        // The Image rig opens with the painted sky hidden on a clean infinity cyclorama, so
+        // Environment rotation is live right away; toggling the Sky switch reveals the HDR photo.
         dragSlider("Environment rotation", fraction = 0.35f)
         screenshot("01d_lighting_image_rotated")
+        tap(context.getString(R.string.demo_lighting_sky))
+        screenshot("01e_lighting_image_sky_on")
         tap(context.getString(R.string.demo_lighting_sky))
 
         // ── Studio rig — key angle, intensity, colour, fill and rim ───────────
@@ -696,13 +696,13 @@ class DemoInteractionTest {
         screenshot("49_twoDInThreeD_inspect")
 
         // Swatches live on a texture, outside the accessibility tree: tap their projected screen
-        // positions, never invoke a semantics click on the view. Both points are measured on the
-        // shared Pixel_7a AVD (1280 x 2856, portrait), with the media wall above the rocket since
-        // #4624: the window, then the Gold swatch, bottom right of the card at the rocket's right.
-        device.click((device.displayWidth * 0.5f).toInt(), (device.displayHeight * 0.63f).toInt())
+        // positions, never invoke a semantics click on the view. Both points are computed on the
+        // shared Pixel_7a AVD (1280 x 2856, portrait) for PanelsStageLayout: first the stand
+        // mixer center, then the Gold swatch center (lower-right circle) on the ViewNode card.
+        device.click((device.displayWidth * 0.433f).toInt(), (device.displayHeight * 0.584f).toInt())
         Thread.sleep(800)
         screenshot("50_twoDInThreeD_part_selected")
-        device.click((device.displayWidth * 0.89f).toInt(), (device.displayHeight * 0.677f).toInt())
+        device.click((device.displayWidth * 0.818f).toInt(), (device.displayHeight * 0.629f).toInt())
         Thread.sleep(800)
         check(resetEnabled()) { "Swatch tap must change a part" }
         screenshot("51_twoDInThreeD_restyled")
@@ -722,8 +722,7 @@ class DemoInteractionTest {
 
     @Test
     fun twoDInThreeD_mediaPlaybackAndFacing() {
-        // The media nodes share the rocket's scene (#4624); the old `?tab=media` token still
-        // lands on the same screen.
+        // Legacy `?tab=media` deep links still land on this unified studio showcase.
         openDemo("two-d-in-three-d", tab = "media")
         tapByDesc(context.getString(R.string.demo_two_d_in_three_d_pause))
         screenshot("52c_twoDInThreeD_media_paused")
@@ -786,7 +785,7 @@ class DemoInteractionTest {
         tap("Front"); screenshot("60c_cameraGestures_view_front")
         tap("Side"); screenshot("60d_cameraGestures_view_side")
         tap("Close"); screenshot("60e_cameraGestures_view_close")
-        tap("Hero"); screenshot("60f_cameraGestures_view_hero")
+        tap(context.getString(R.string.camera_gestures_view_hero)); screenshot("60f_cameraGestures_view_hero")
 
         // Dock: Move hands the same gestures to the focused object instead of the camera,
         // Cinematic hands the camera to the turntable, Recenter flies back to the hero shot of
@@ -853,38 +852,28 @@ class DemoInteractionTest {
     // ── 20/21. Image + Text Labels ─────────────────────────────
     // Retired image/text links open the Media gallery, covered in section 12.
 
-    // ── 22a. ViewNode — visible toggle + coord-tap on the in-scene card ──────
+    // ── 22a. Picking & Collision — part tap highlight, drag collision, recenter ─
 
     @Test
-    fun viewNode_visibleAndTapCounter() {
-        // #3329 — `picking-collision`'s two tabs are now one scene: the shapes and the
-        // Compose card share it, so there is no tab to switch to any more.
+    fun pickingCollision_partTapAndDrag() {
         openDemo("picking-collision")
-        screenshot("88_viewNode_visible_default")
+        screenshot("85_picking_default")
 
-        // ViewNode's card is rendered inside a Compose hierarchy attached to the 3D-textured
-        // quad, so UiAutomator still cannot *see* it — it has no node in the accessibility
-        // tree of the host window. It can be driven by raw coordinates though: since #2845
-        // SceneView converts the picking hit into a view pixel and dispatches the stream into
-        // that Compose tree, so a click on the quad is a real click on the card (which is
-        // `Card(onClick = …)`, with the "Tap me" Button inside it). We click three distinct
-        // positions so three genuine up-events fire (tapping the same pixel back-to-back can
-        // coalesce into a double-tap sequence on some gesture stacks); the counter must read 3.
-        // The card now floats at world y = 0.52 above the shape row, with the eye pulled back
-        // to 4.2 m (PickingLayout). Measured on the emulator at 1080x2400 for #3329: the card
-        // centre lands at 0.38 x h, spanning roughly +/-0.07 x h and +/-0.17 x w around it.
-        val cx = device.displayWidth / 2
-        val cy = (device.displayHeight * 0.38).toInt()
-        device.click(cx - 40, cy); Thread.sleep(500)
-        device.click(cx, cy + 40); Thread.sleep(500)
-        device.click(cx + 40, cy); Thread.sleep(700)
-        screenshot("89_viewNode_tapped_3")
+        val w = device.displayWidth
+        val h = device.displayHeight
+        // Tap stacked pieces of the Atelier Totem (Porcelain flame, Cobalt arch, Terracotta vessel).
+        device.click((w * 0.50).toInt(), (h * 0.34).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.47).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.60).toInt()); Thread.sleep(500)
+        screenshot("86_picking_after_part_taps")
 
-        tap("Compose card")
-        screenshot("90_viewNode_hidden")
+        // Slide the Cobalt arch sideways and release to knock neighboring stacked pieces.
+        device.swipe((w * 0.50).toInt(), (h * 0.47).toInt(), (w * 0.72).toInt(), (h * 0.47).toInt(), 18)
+        Thread.sleep(450)
+        screenshot("87_picking_after_collision")
 
-        tap("Compose card")
-        screenshot("91_viewNode_visible_back")
+        tap("Recenter")
+        screenshot("88_picking_after_recenter")
     }
 
     // ── 22b. Video ─────────────────────────────────────
@@ -932,35 +921,7 @@ class DemoInteractionTest {
         pinch(open = false, percent = 0.25f); screenshot("93e_modelViewer_zoom_out")
     }
 
-    // ── 23. Collision — reset-colors button + shape taps ──────────────────────
-
-    @Test
-    fun collision_shapeTapAndReset() {
-        // #3329 — one scene now: the shape row and the Compose card share it, and the
-        // row was pulled in to x = ±0.5 with the eye at 4.2 m so it stops being clipped
-        // by the portrait viewport edges (see PickingLayout).
-        openDemo("picking-collision")
-        screenshot("85_collision_default")
-
-        val w = device.displayWidth
-        val h = device.displayHeight
-        // Measured off the emulator at 1080x2400 while validating #3329 (not projected by
-        // hand — these are the pixels the shapes actually landed on):
-        //   spheres (world y = -0.05) → 0.54 x h
-        //   cubes   (world y = -0.30) → 0.61 x h
-        //   x = -0.5 → 0.19 | -0.25 → 0.34 | 0 → 0.50 | 0.25 → 0.65 | 0.5 → 0.81
-        val sphereY = (h * 0.54).toInt()
-        val cubeY   = (h * 0.61).toInt()
-        device.click((w * 0.19).toInt(), cubeY);   Thread.sleep(300)  // cube   0
-        device.click((w * 0.34).toInt(), sphereY); Thread.sleep(300)  // sphere 1
-        device.click((w * 0.50).toInt(), cubeY);   Thread.sleep(300)  // cube   2
-        device.click((w * 0.65).toInt(), sphereY); Thread.sleep(300)  // sphere 3
-        device.click((w * 0.81).toInt(), cubeY);   Thread.sleep(400)  // cube   4
-        screenshot("86_collision_after_taps")
-
-        tap("Reset Colors")
-        screenshot("87_collision_after_reset")
-    }
+    // ── 23. Picking & Collision covered in `pickingCollision_partTapAndDrag` above ──
 
     // ── 24. Model Thumbnails — the grid fills ─────────────────────────────────
 

@@ -275,6 +275,7 @@ class MeasureSnappingCharacterizationTest {
         assertNull(measureWallFootAt(Position(1.62f, floorY, -1.97f), listOf(front), floorY))
         assertNotNull(measureWallFootAt(Position(0f, floorY + 0.09f, -1.97f), listOf(front), floorY))
         assertNull(measureWallFootAt(Position(0f, floorY + 0.11f, -1.97f), listOf(front), floorY))
+        assertNotNull(measureWallFootAt(Position(0f, floorY - 0.09f, -1.97f), listOf(front), floorY))
         val stub = LiveWall(id = 3, ax = 0f, az = -1.97f, bx = 0.04f, bz = -1.97f, bornAt = 0f)
         assertNull(measureWallFootAt(Position(0.02f, floorY, -1.97f), listOf(stub), floorY))
     }

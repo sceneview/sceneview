@@ -1,11 +1,12 @@
 package io.github.sceneview.core.obj
 
+import io.github.sceneview.core.threemf.FloatArrayBuilder
 import io.github.sceneview.core.threemf.IntArrayBuilder
 import kotlin.math.abs
 
 /** Convex fan fast path, then winding-preserving ear clipping for simple concave polygons. */
 internal object ObjTriangulation {
-    fun triangulate(vertices: List<Int>, positions: ObjFloats, line: Int): IntArray {
+    fun triangulate(vertices: IntArray, positions: FloatArrayBuilder, line: Int): IntArray {
         if (vertices.size == 3) return intArrayOf(0, 1, 2)
         val points = project(vertices, positions)
         var area = 0.0
@@ -48,7 +49,7 @@ internal object ObjTriangulation {
     }
 
     /** Drop the dominant component of Newell's normal to support faces in any axis plane. */
-    private fun project(vertices: List<Int>, positions: ObjFloats): Points {
+    private fun project(vertices: IntArray, positions: FloatArrayBuilder): Points {
         val normal = DoubleArray(3)
         for (i in vertices.indices) {
             val a = vertices[i] * 3

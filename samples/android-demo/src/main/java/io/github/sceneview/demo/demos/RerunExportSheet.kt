@@ -2,9 +2,7 @@
 
 package io.github.sceneview.demo.demos
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
@@ -60,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,7 +68,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.core.content.FileProvider
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
@@ -133,7 +131,6 @@ private sealed interface Prepared {
  * scan has a plan to open (#4714): without one the row stays, disabled, and says why.
  */
 @Composable
-@Suppress("LongMethod")
 internal fun RerunExportSheet(
     source: RerunExportSource,
     onDismiss: () -> Unit,
@@ -192,7 +189,7 @@ internal fun RerunExportSheet(
         }
     }
     val share = { format: RerunExportFormat, title: String ->
-        scope.launch { prepare(format)?.let { share(context, it, format, title) } }
+        scope.launch { prepare(format)?.let { sharePreparedScan(context, it, title, format.mimeType) } }
         Unit
     }
 
@@ -235,40 +232,20 @@ internal fun RerunExportSheet(
                             .weight(1f)
                             .heightIn(min = SceneViewTokens.Layout.touchTarget)
                             .testTag(EXPORT_SAVE_TAG),
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.scan_export_save),
-                            style = Type.label,
-                            modifier = Modifier.padding(start = Space.sm),
-                        )
-                    }
+                    ) { ButtonLabel(Icons.Rounded.Download, stringResource(R.string.scan_export_save)) }
                     OutlinedButton(
                         onClick = { share(RerunExportFormat.Model, modelTitle) },
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = SceneViewTokens.Layout.touchTarget)
                             .testTag(EXPORT_SHARE_TAG),
-                    ) {
-                        Icon(Icons.Outlined.Share, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.scan_export_share),
-                            style = Type.label,
-                            modifier = Modifier.padding(start = Space.sm),
-                        )
-                    }
+                    ) { ButtonLabel(Icons.Outlined.Share, stringResource(R.string.scan_export_share)) }
                 }
             }
             if (RerunExportFormat.Measurements in formats) {
                 Column {
                     HorizontalDivider()
-                    val title = stringResource(RerunExportFormat.Measurements.label)
-                    FormatRow(
-                        format = RerunExportFormat.Measurements,
-                        title = title,
-                        state = states[RerunExportFormat.Measurements],
-                        onClick = { share(RerunExportFormat.Measurements, title) },
-                    )
+                    FormatRow(RerunExportFormat.Measurements, states[RerunExportFormat.Measurements], onShare = share)
                 }
             }
             if (onFloorPlan != null) {
@@ -283,15 +260,7 @@ internal fun RerunExportSheet(
                     MoreHeader(expanded = expanded, onToggle = { expanded = !expanded })
                     AnimatedVisibility(visible = expanded) {
                         Column {
-                            more.forEach { format ->
-                                val title = stringResource(format.label)
-                                FormatRow(
-                                    format = format,
-                                    title = title,
-                                    state = states[format],
-                                    onClick = { share(format, title) },
-                                )
-                            }
+                            more.forEach { format -> FormatRow(format, states[format], onShare = share) }
                         }
                     }
                 }
@@ -312,6 +281,13 @@ internal fun RerunExportSheet(
             }
         }
     }
+}
+
+/** What a button of the export and share sheets shows: its icon, then its label. */
+@Composable
+internal fun ButtonLabel(icon: ImageVector, text: String) {
+    Icon(icon, contentDescription = null)
+    Text(text = text, style = Type.label, modifier = Modifier.padding(start = Space.sm))
 }
 
 /** The model: its picture, "3D model", "GLB · 1.2 MB", and what preparing it says. */
@@ -342,8 +318,6 @@ private fun ModelRow(thumbnail: ImageBitmap?, size: Long?, state: Prepared?, onR
                 color = MaterialTheme.colorScheme.onSurface,
             )
             val format = stringResource(R.string.scan_export_model_format)
-            // "4.7 MB" in English like the rest of the sheet: the system formatter wrote "4,7 Mo" on a
-            // French phone.
             Text(
                 text = size?.let { "$format ·$NO_BREAK${formatFileSize(it).replace(' ', NO_BREAK)}" } ?: format,
                 style = Type.caption,
@@ -430,11 +404,9 @@ private fun FloorPlanRow(offer: PlanOffer, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.SquareFoot,
-            contentDescription = null,
+        RowIcon(
+            Icons.Rounded.SquareFoot,
             tint = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
@@ -458,12 +430,7 @@ private fun FloorPlanRow(offer: PlanOffer, onClick: () -> Unit) {
             )
         }
         if (ready) {
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm),
-            )
+            RowIcon(Icons.Rounded.ChevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (offer == PlanOffer.Measuring || offer == PlanOffer.StillMeasuring) {
             // The same small spinner as a format being prepared.
             CircularProgressIndicator(
@@ -476,7 +443,9 @@ private fun FloorPlanRow(offer: PlanOffer, onClick: () -> Unit) {
 
 /** One of the other formats: a tap prepares it, then opens the share sheet. */
 @Composable
-private fun FormatRow(format: RerunExportFormat, title: String, state: Prepared?, onClick: () -> Unit) {
+private fun FormatRow(format: RerunExportFormat, state: Prepared?, onShare: (RerunExportFormat, String) -> Unit) {
+    val title = stringResource(format.label)
+    val onClick = { onShare(format, title) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -487,32 +456,23 @@ private fun FormatRow(format: RerunExportFormat, title: String, state: Prepared?
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        Icon(
-            imageVector = format.icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm),
-        )
+        RowIcon(format.icon, tint = MaterialTheme.colorScheme.primary)
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = Type.body, color = MaterialTheme.colorScheme.onSurface)
             PreparedLine(state = state, onRetry = onClick)
         }
         when (state) {
             Prepared.Preparing -> Unit
-            is Prepared.Failed -> Icon(
-                Icons.Rounded.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm),
-            )
-            else -> Icon(
-                Icons.Outlined.Share,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm),
-            )
+            is Prepared.Failed -> RowIcon(Icons.Rounded.ErrorOutline, tint = MaterialTheme.colorScheme.error)
+            else -> RowIcon(Icons.Outlined.Share, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** A row's icon, at either end, in a touch target's square. */
+@Composable
+private fun RowIcon(icon: ImageVector, tint: Color) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).padding(Space.sm))
 }
 
 private val RerunExportFormat.label: Int
@@ -599,18 +559,6 @@ private fun anchorModels(context: Context, scene: RerunExportScene): Map<String,
 private fun copyTo(context: Context, file: File, uri: Uri) {
     val out = checkNotNull(context.contentResolver.openOutputStream(uri)) { "no output for $uri" }
     out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
-}
-
-/** [file] handed to the system's share sheet through the FileProvider. */
-private fun share(context: Context, file: File, format: RerunExportFormat, title: String) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = format.mimeType
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newRawUri(file.name, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 internal const val EXPORT_SHEET_TAG = "ar_rerun_export_sheet"

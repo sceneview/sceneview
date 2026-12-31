@@ -1,5 +1,3 @@
-@file:Suppress("MatchingDeclarationName")
-
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
@@ -50,23 +48,22 @@ fun <P> measureFigureNumbers(
     positions: List<Position>,
     liveHeight: Float? = null,
 ): MeasureFigureNumbers {
-    val segments = ArrayList<Float>()
-    for (i in 0 until positions.size - 1) segments += measureDistanceMeters(positions[i], positions[i + 1])
-    if (figure.closed && positions.size > 2) segments += measureDistanceMeters(positions.last(), positions.first())
+    val segments = measureOutlineEdges(positions, figure.closed).map { (a, b) -> measureDistanceMeters(a, b) }
+    val length = segments.sum()
     val height = figure.height ?: liveHeight?.takeIf { figure.raising }
     val outlineArea = when {
         !figure.closed || positions.size < MeasureBoard.MIN_OUTLINE_POINTS -> null
         figure.mode == MeasureMode.Room -> measureFloorArea(positions)
         else -> measurePolygonArea(positions)
     }
-    val wallArea = height?.let { measureWallArea(positions, figure.closed, it) }
+    val wallArea = height?.let { length * it }
     val volume = if (figure.mode == MeasureMode.Room && outlineArea != null && height != null) {
         outlineArea * height
     } else {
         null
     }
     // Each opening is marked on one of the figure's walls (MeasureOpenings.kt) and counted there.
-    val openingsArea = if (figure.mode != MeasureMode.Distance && figure.openings.isNotEmpty() && height != null) {
+    val openingsArea = if (figure.openings.isNotEmpty() && height != null) {
         measureFigureOpeningsArea(figure.openings, segments, height)
     } else {
         null
@@ -74,7 +71,7 @@ fun <P> measureFigureNumbers(
     return MeasureFigureNumbers(
         mode = figure.mode,
         segments = segments,
-        length = segments.sum(),
+        length = length,
         closed = figure.closed,
         outlineArea = outlineArea,
         height = height,
@@ -106,7 +103,7 @@ fun measureWallText(
 
 /**
  * Plain-text summary of every figure, for the share sheet: what a person pastes into a
- * message to a carpenter or into a quote. English, like the rest of the demo.
+ * message to a carpenter or into a quote.
  */
 fun measureShareText(
     figures: List<MeasureFigureNumbers>,

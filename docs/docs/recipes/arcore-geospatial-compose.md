@@ -13,6 +13,9 @@ SceneView 2.x used `ARScene`. In 4.x the composable is `ARSceneView`.
 
 ## Place a model at a WGS84 altitude
 
+![Turn the Geospatial API on, wait for tracking and a horizontal accuracy of 5 meters or better, then create one anchor: WGS84, Terrain or Rooftop](../assets/images/recipes/diagram-arcore-geospatial-compose-light.svg){ .sv-theme-light width=460 height=533 loading=lazy }![Turn the Geospatial API on, wait for tracking and a horizontal accuracy of 5 meters or better, then create one anchor: WGS84, Terrain or Rooftop](../assets/images/recipes/diagram-arcore-geospatial-compose-dark.svg){ .sv-theme-dark width=460 height=533 loading=lazy }
+{ .sv-diagram }
+
 !!! tip "WGS84 altitude vs. mean sea level"
     Pass latitude and longitude in degrees and altitude in **meters above the WGS84 ellipsoid**—a height taken from a map may be measured above mean sea level instead. The identity quaternion (`0f, 0f, 0f, 1f`) aligns the model's axes with east, up, and south. This example waits for a horizontal accuracy estimate of `<= 5.0` meters; tighten or loosen that threshold to fit your target object.
 

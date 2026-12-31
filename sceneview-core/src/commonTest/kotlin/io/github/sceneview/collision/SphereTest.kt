@@ -6,6 +6,15 @@ import kotlin.test.assertTrue
 
 class SphereTest {
 
+    @Test
+    fun outwardRayStartingOnSurfaceHitsAtOrigin() {
+        val hit = RayHit()
+        val ray = Ray(Vector3(1f, 0f, 0f), Vector3(1f, 0f, 0f))
+        assertTrue(Sphere().rayIntersection(ray, hit))
+        assertClose(0f, hit.getDistance())
+        assertClose(1f, hit.getPoint().x)
+    }
+
     // ── Constructors ────────────────────────────────────────────────────────
 
     @Test

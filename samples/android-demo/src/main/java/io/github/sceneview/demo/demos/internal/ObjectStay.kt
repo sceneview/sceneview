@@ -27,8 +27,7 @@ class ObjectStay {
     /** Whether the phone at [camera] has left its object at [nowMs]; as it last was while it is not known. */
     fun strayed(camera: DebugPose?, nowMs: Long): Boolean {
         val at = camera ?: return away
-        // A camera looks down its own -Z.
-        val ahead = at.rotate(0f, 0f, -1f)
+        val ahead = at.forward
         val x = at.x + ahead.x * AIM_M
         val z = at.z + ahead.z * AIM_M
         val started = startedAt ?: nowMs.also { startedAt = it }

@@ -38,8 +38,6 @@ internal class CosmosFlight(private val rig: CosmosRig) {
 
     fun reset() {
         hasFrom = false
-        progress = 1f
-        lastNanos = 0L
     }
 
     fun record(pose: FloatArray, time: Float, focal: Float = CosmosVoyageCamera.DEFAULT_FOCAL) {

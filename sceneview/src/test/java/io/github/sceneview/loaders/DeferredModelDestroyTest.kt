@@ -9,29 +9,32 @@ import org.junit.Test
 import java.util.Collections
 
 /**
- * Pure-JVM pins for #3981: leaving a scene whose model is still loading must never park the main
- * thread in gltfio's `asyncCancelLoad`, which joins the running texture decoders and then
- * `flushAndWait`s the engine — an ANR on an emulator.
+ * Destroying a model whose textures gltfio may still be decoding: its load is cancelled before the
+ * asset is freed, or the next `asyncUpdateLoad` writes into freed textures (#3868), and the calling
+ * thread never waits for that cancel, which joins the decoders and flushes the engine (#3981).
  *
  * `ModelLoader.destroyModel` hands the cancel-then-destroy of the model in flight to a deferral
- * driven by [AsyncLoadSettleGate]; what runs here is that gate and [destroyAfterCancellingLoad]
- * with a deferral that only records the pending work, standing in for the main-looper poll.
+ * driven by [AsyncLoadSettleGate]; what runs here is that gate, the [AsyncLoadSlot] and
+ * [destroyAfterCancellingLoad] with a deferral that only records the pending work, standing in for
+ * the main-looper poll. The native crash is reproduced by the instrumented
+ * `ModelDestroyDuringAsyncLoadTest`.
  */
 class DeferredModelDestroyTest {
 
     private val log = Collections.synchronizedList(mutableListOf<String>())
     private val registry = Collections.synchronizedList(mutableListOf<String>())
     private val asyncLoad = AsyncLoadSlot<String>(
-        beginLoad = { true },
+        beginLoad = { it != "refused" },
         cancelLoad = { log += "cancel($it)" },
         finishLoad = { log += "detach" },
+        restoreLoad = { log += "begin again($it)" },
     )
     private val settling = mutableListOf<() -> Unit>()
     private var loadFinished = false
 
-    private fun load(model: String) {
+    private fun load(model: String): Boolean {
         registry += model
-        asyncLoad.begin(model)
+        return asyncLoad.begin(model)
     }
 
     private fun destroy(model: String) = destroyAfterCancellingLoad(
@@ -83,11 +86,13 @@ class DeferredModelDestroyTest {
     }
 
     @Test
-    fun `a model no longer in flight is freed at once, without a cancel`() {
+    fun `a model that is not in flight is freed at once, without a cancel`() {
+        registry += "never loaded"
+        destroy("never loaded")
         load("a")
         load("b")
         destroy("a")
-        assertEquals(listOf("destroy(a)"), log)
+        assertEquals(listOf("destroy(never loaded)", "destroy(a)"), log)
         assertTrue(settling.isEmpty())
         assertSame("b", asyncLoad.inFlight)
     }
@@ -112,6 +117,36 @@ class DeferredModelDestroyTest {
         assertEquals(1, settling.size)
         settle()
         assertEquals(listOf("cancel(a)", "destroy(a)"), log)
+    }
+
+    @Test
+    fun `begin fills the slot before starting the native load`() {
+        // The native begin stores the asset pointer first thing: a destroy racing a begin that
+        // fails midway must still see the model as in flight.
+        var seenInFlight: String? = null
+        lateinit var slot: AsyncLoadSlot<String>
+        slot = AsyncLoadSlot(beginLoad = { seenInFlight = slot.inFlight; true }, cancelLoad = {})
+        assertTrue(slot.begin("a"))
+        assertEquals("a", seenInFlight)
+    }
+
+    @Test
+    fun `a refused begin keeps the slot when nothing else was loading, so its destroy cancels it`() {
+        assertFalse(load("refused"))
+        assertEquals("refused", asyncLoad.inFlight)
+    }
+
+    @Test
+    fun `a refused begin hands the slot back to the load still decoding`() {
+        // gltfio returns before draining the previous load's decoders when it refuses a begin
+        // (meshopt failure): "a" may still be decoding, so it must stay the item in flight.
+        load("a")
+        assertFalse(load("refused"))
+
+        assertSame("a", asyncLoad.inFlight)
+        destroy("refused")
+        assertEquals("freed at once", listOf("begin again(a)", "destroy(refused)"), log)
+        assertTrue(settling.isEmpty())
     }
 
     /** A gate over a scripted load, with the clock and the calls it made recorded. */

@@ -9,7 +9,7 @@ package io.github.sceneview.compose
  * app wants (a retry button, a placeholder, a toast).
  *
  * Handling it is optional. With no `onError` the failure is still written to the
- * platform log under the `SceneViewer` tag, exactly as before; nothing throws, and the
+ * platform log under the `SceneViewer` tag; nothing throws, and the
  * viewport keeps rendering.
  *
  * The constructor is public so an app can unit-test its own handler — a retry button
@@ -19,9 +19,8 @@ package io.github.sceneview.compose
  * sites keep compiling.
  *
  * @property message what failed, in English, naming the source — e.g.
- *   `loading asset 'models/helmet.glb'`. Intended for logs and bug reports, not for
- *   display to end users: it is not localised and its wording is not part of the API
- *   contract.
+ *   `loading asset 'models/helmet.glb'`. Both [message] and [cause] can contain a signed
+ *   URL. Remove sensitive details before sharing them. The wording can change.
  * @property cause the underlying platform exception when there was one. `null` when the
  *   platform reported a failure without one — a loader returning "no model" rather than
  *   throwing, or an error forwarded from a non-Kotlin renderer.

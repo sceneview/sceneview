@@ -36,6 +36,7 @@ import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,6 +99,85 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `a paused clip lets the scene sleep and reverse playback wakes it`() {
+        val model = model()
+        val scene = asleep(model)
+        model.playAnimation(0)
+        scene.draw(60)
+        model.setAnimationSpeed(0, 0f)
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        model.setAnimationSpeed(0, -1f)
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
+    fun `editing a paused clip in the public map wakes the scene`() {
+        val model = model()
+        val clip = ModelNode.PlayingAnimation(speed = 0f)
+        model.playingAnimations = mutableMapOf(0 to clip)
+        val scene = asleep(model)
+        clip.speed = 1f
+        assertEquals(180, scene.draw(180))
+        clip.speed = 0f
+        scene.draw(180)
+        assertEquals(0, scene.draw(180))
+
+        val replacement = clip.copy()
+        model.playingAnimations.entries.single().setValue(replacement)
+        scene.draw(180)
+        clip.speed = 1f
+        assertEquals(0, scene.draw(180))
+        replacement.speed = 1f
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
+    fun `removing the last paused clip gives framing and shadows a frame then rests`() {
+        val stops = listOf<(ModelNode) -> Unit>(
+            { it.stopAnimation(0) },
+            { it.playingAnimations.clear() },
+            { it.playingAnimations.keys.remove(0) },
+            { it.playingAnimations.entries.removeAll { entry -> entry.key == 0 } },
+            { it.playingAnimations = mutableMapOf() },
+        )
+        for ((index, stop) in stops.withIndex()) {
+            val model = model()
+            model.playAnimation(0, speed = 0f)
+            val scene = asleep(model)
+            stop(model)
+            assertTrue("stop $index", scene.draw(1) > 0)
+            assertTrue(autoFramingPlaybackSignature(listOf(model)).single().pausedClips.isEmpty())
+            scene.draw(180)
+            assertEquals(0, scene.draw(180))
+        }
+    }
+
+    @Test
+    fun `hiding a parent parks its animated model but never silences an app driver`() {
+        val parent = Node(engine)
+        val model = model().apply { this.parent = parent }
+        val scene = asleep(parent)
+        model.playAnimation(0)
+        scene.draw(60)
+        parent.isVisible = false
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        var calls = 0
+        model.onFrame = { calls++ }
+        assertEquals(180, scene.draw(180))
+        assertEquals(180, calls)
+        model.onFrame = null
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        parent.isVisible = true
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
     fun `play, stop, wait, play again`() {
         val model = model()
         val scene = asleep(model)
@@ -150,6 +230,38 @@ class SleepingSceneWakesTest {
 
         assertTrue(arrived)
         assertEquals(1f, node.position.x, 1e-3f)
+        assertEquals(0, scene.draw(ticks = 180))
+    }
+
+    @Test
+    fun `repeating a small model's target every frame finishes once and lets the scene sleep`() {
+        val node = Node(engine).apply { scale = Scale(0.001f) }
+        val scene = asleep(node)
+        var ends = 0
+        node.onSmoothEnd = { ends++ }
+        val target = Transform(scale = Scale(0.002f))
+        val recompose = { node.smoothTransform = Transform(target) }
+
+        recompose()
+        scene.draw(ticks = 1, onPresented = recompose)
+        assertTrue(node.scale.x > 0.001f && node.scale.x < 0.002f)
+        scene.draw(ticks = 240, onPresented = recompose)
+
+        assertEquals(1, ends)
+        assertEquals(target, node.transform)
+        assertNull(node.smoothTransform)
+        assertEquals(0, scene.draw(ticks = 180))
+    }
+
+    @Test
+    fun `half a percent more of a model shown small is a change like another`() {
+        val node = Node(engine).apply { scale = Scale(0.001f) }
+        val scene = asleep(node)
+
+        node.transform(scale = Scale(0.001005f), smooth = true)
+        scene.draw(ticks = 180)
+
+        assertEquals(0.001005f, node.scale.x, 1e-8f)
         assertEquals(0, scene.draw(ticks = 180))
     }
 
@@ -368,7 +480,7 @@ class SleepingSceneWakesTest {
         )
         manipulator.setViewport(1080, 1920)
         val moves = mapOf<String, (CameraGestureDetector.CameraManipulator) -> Unit>(
-            "zoom" to { it.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f) },
+            "zoom" to { it.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f) },
             "double tap" to { it.doubleTapZoom(0, 0, zoomIn = true) },
         )
         val wrappers = listOf(

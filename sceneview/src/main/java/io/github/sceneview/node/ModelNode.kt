@@ -11,6 +11,9 @@ import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
+import io.github.sceneview.collision.PartPicker
+import io.github.sceneview.collision.PickMesh
+import io.github.sceneview.collision.PickRay
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.MaterialLoader
@@ -22,6 +25,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelope
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.animationClipReplaces
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.camerasEntities
@@ -34,15 +38,14 @@ import io.github.sceneview.model.lightEntities
 import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.utils.intervalSeconds
+import java.util.Collections
 import java.util.WeakHashMap
-import kotlin.math.abs
+import kotlin.math.nextDown
 
 /**
  * Create the ModelNode from a loaded model instance.
  *
- * Use your own single [ModelLoader] instance to load your
- * glTF from different .glTF/.glb resource locations.
+ * Use your own single [ModelLoader] instance to load your GLB, glTF, STL, OBJ, PLY and 3MF files.
  *
  * @see ModelLoader
  */
@@ -62,7 +65,8 @@ open class ModelNode(
      */
     scaleToUnits: Float? = null,
     /**
-     * Center the model origin to this unit cube position.
+     * Makes this point of the model's bounding box the origin of the node: the model turns and
+     * is scaled about it, and [position] says where it goes. See [centerOrigin].
      *
      * - `null` = Keep the original model center point
      * - `Position(x = 0.0f, y = 0.0f, z = 0.0f)` = Center the model horizontally and vertically
@@ -149,9 +153,14 @@ open class ModelNode(
             unlatchBoundingBox()
         }
 
+        /** Whether it still draws the mesh of the model, the one [ModelPart]s are picked from. */
+        internal var hasModelGeometry = true
+            private set
+
         // A bound geometry also changes through `Geometry.update`, which rebinds this renderable
         // — new bounding box included — without going through `setGeometry` (#4344).
         override fun onGeometryApplied() {
+            hasModelGeometry = false
             unlatchBoundingBox()
         }
 
@@ -164,6 +173,7 @@ open class ModelNode(
             count: Int
         ) {
             super.setGeometryAt(primitiveIndex, type, vertices, indices, offset, count)
+            hasModelGeometry = false
             unlatchBoundingBox()
         }
 
@@ -196,20 +206,98 @@ open class ModelNode(
         override var name = super<ChildNode>.name
     }
 
-    data class PlayingAnimation(
+    /** [startTime] sets the initial offset. Changing [speed] continues from the displayed pose. */
+    class PlayingAnimation(
         val startTime: Long = System.nanoTime(),
-        var speed: Float = 1f,
+        speed: Float = 1f,
         val loop: Boolean = true
-    )
+    ) {
+        // A clip the app starts itself, even at the same index, belongs to the app.
+        internal var startedAutomatically = false
+        // Apps can retain the entry after stopping it or disposing the model, and share it.
+        internal val owners: MutableSet<ModelNode> = Collections.newSetFromMap(WeakHashMap())
+        private fun isPlayedBy(node: ModelNode) = node.playback.any { it.value === this }
+
+        // Played so far, never wrapped: clips of different lengths can share this entry.
+        private var seconds = 0.0
+        private var startsAtEnd: Boolean? = null
+        private var lastFrameNanos = if (speed == 0f) Long.MIN_VALUE else startTime
+
+        var speed: Float = speed
+            set(value) {
+                if (field.toBits() == value.toBits()) return
+                field = value
+                // There may be no frame at all between pause and resume.
+                if (value == 0f) lastFrameNanos = Long.MIN_VALUE
+                owners.forEach { if (isPlayedBy(it)) it.requestRender() }
+            }
+
+        internal fun resumeIfHidden(frameTimeNanos: Long) {
+            if (speed != 0f && lastFrameNanos == Long.MIN_VALUE) lastFrameNanos = frameTimeNanos
+        }
+
+        // The progress observer runs before the animator. Reading the time must not advance it.
+        internal fun timeAt(frameTimeNanos: Long, duration: Float): Double {
+            if (duration <= 0f) return 0.0
+            val played = playedAt(frameTimeNanos)
+            val time = if (startsAtEnd ?: (speed < 0f)) duration + played else played
+            if (!loop) return time.coerceIn(0.0, duration.toDouble())
+            if (played == 0.0) return time
+            val wrapped = time % duration
+            return if (wrapped < 0.0) wrapped + duration else wrapped
+        }
+
+        private fun playedAt(frameTimeNanos: Long) =
+            if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) seconds
+            else seconds + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
+
+        internal fun applied(frameTimeNanos: Long) {
+            seconds = playedAt(frameTimeNanos)
+            startsAtEnd = startsAtEnd ?: (speed < 0f)
+            lastFrameNanos = maxOf(lastFrameNanos, frameTimeNanos)
+        }
+
+        // Played again, it leaves from the pose it ended on, however late that frame came.
+        internal fun ended(time: Double) {
+            if (owners.any(::isPlayedBy)) return
+            seconds = time
+            startsAtEnd = false
+        }
+
+        // Keep the original data class API. Playback state belongs to this play only.
+        operator fun component1() = startTime
+        operator fun component2() = speed
+        operator fun component3() = loop
+        fun copy(startTime: Long = this.startTime, speed: Float = this.speed, loop: Boolean = this.loop) =
+            PlayingAnimation(startTime, speed, loop)
+
+        override fun equals(other: Any?) = other is PlayingAnimation && startTime == other.startTime &&
+            speed.toBits() == other.speed.toBits() && loop == other.loop
+        override fun hashCode() = (startTime.hashCode() * 31 + speed.hashCode()) * 31 + loop.hashCode()
+        override fun toString() = "PlayingAnimation(startTime=$startTime, speed=$speed, loop=$loop)"
+    }
 
     val renderableNodes = modelInstance.renderableEntities.map {
         RenderableNode(modelInstance, it)
     }
     val lightNodes = modelInstance.lightEntities.map {
-        LightNode(modelInstance, it).apply { parent = this@ModelNode }
+        LightNode(modelInstance, it)
     }
-    val cameraNodes = modelInstance.camerasEntities.map {
-        CameraNode(modelInstance, it).apply { parent = this@ModelNode }
+    /**
+     * Embedded cameras. Pass one as `cameraNode` with `cameraManipulator = null` to follow the file.
+     * A resize or [CameraNode.contentPadding] keeps the whole frame without stretching it. A wider
+     * view keeps the vertical field of view and shows more on the sides. A narrower one (often a
+     * portrait phone) keeps the width and shows more above and below. gltfio supplies a square
+     * reference frame when the file omits its aspect ratio. Orthographic cameras stay orthographic.
+     *
+     * Setting a focal length or field of view on the node replaces the file lens. Setting just
+     * `near` or `far` keeps the framing. These choices survive a resize or camera switch.
+     */
+    val cameraNodes = modelInstance.camerasEntities.map { entity ->
+        CameraNode(modelInstance, entity).apply {
+            val lenses = fileCameraLenses.getOrPut(modelInstance.asset) { HashMap() }
+            useFileLens(lenses.getOrPut(entity) { GltfCameraLens(camera) })
+        }
     }
     val emptyNodes = modelInstance.emptyNodeEntities.map {
         EmptyNode(modelInstance, it)
@@ -222,6 +310,83 @@ open class ModelNode(
      * The source [Model] ([FilamentAsset]) from the [ModelInstance].
      */
     val model get() = modelInstance.model
+
+    private val partPicking by lazy(LazyThreadSafetyMode.NONE) {
+        checkModelAlive("parts")
+        ModelPartPicking(this)
+    }
+
+    /**
+     * The parts of the model: one for each glTF mesh primitive, a piece of mesh drawn with one
+     * material. The same objects on every read. To change one, see [ModelPart]:
+     *
+     * ```kotlin
+     * node.parts.first { it.name == "Seat" }.setColor(Color.Red)
+     * node.parts.forEach { it.reset() }
+     * ```
+     *
+     * @throws IllegalStateException when first read once the model was destroyed.
+     */
+    val parts: List<ModelPart> get() = partPicking.parts
+
+    /**
+     * Called with the part of this model a finger tapped, the seat of a chair and not only the chair,
+     * and the point it touched there, in world space: where to pin a label.
+     *
+     * ```kotlin
+     * node.onPartTap = { hit -> hit.part.setColor(Color.Red) }
+     * ```
+     *
+     * The part is the one drawn under the finger: found on the triangles of the model, where the
+     * node and its animation have them as the finger lands. Nothing is called when the finger lands
+     * beside the model, inside its box, or on another touchable node drawn in front. The call comes with
+     * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
+     * given there is the one whose box is the nearest, which can be another one.
+     *
+     * Setting it has the file of the model read again in the background, for its triangles: they are
+     * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. A finger does the same
+     * for the other touchable models it may be on, since one can hide another. A tap that comes first
+     * is answered once those under the finger are read, or 2 seconds later with the boxes of those that
+     * are not. A new tap takes its place. The visible meshes and listeners at finger down
+     * determine the pick. Removing this listener or hiding the picked part cancels its tap.
+     *
+     * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
+     * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
+     * 24 MB of triangles. So it is when the file cannot be read again: a model created from a `Buffer`,
+     * for example. And so it is when two pieces of the model have the same box and no name of their own:
+     * moved, one could pass for the other. The log then says why, and `ModelLoader.keepPartTriangles` is
+     * the way out. Such a model hides nothing from this one, unless it has an `onPartTap` too. Morph
+     * targets and `EXT_mesh_gpu_instancing` are not followed.
+     *
+     * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
+     *
+     * @see ModelPart
+     */
+    var onPartTap: ((hit: ModelPartHit) -> Unit)? = null
+        set(value) {
+            if (value == null) partTapRegistration = null
+            else if (field == null) partTapRegistration = Any()
+            field = value
+            if (value != null) PickGeometries.request(model)
+        }
+
+    // Recomposition may update the lambda. Removing it ends the registration, even if the
+    // exact same lambda comes back before Android confirms the tap.
+    internal var partTapRegistration: Any? = null
+        private set
+
+    /** Where this model is drawn now, for a [pickPart] to come. */
+    internal fun partPose() = partPicking.pose()
+
+    /** What [ray] picks of this model, if anything before [maxDistance], where it is now or was in [pose]. */
+    internal fun pickPart(
+        ray: PickRay,
+        maxDistance: Double = PickMesh.MISS,
+        pose: ModelPartPicking.Pose? = null,
+    ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
+
+    internal fun occludes(ray: PickRay, reach: Double): Boolean =
+        !isModelDestroyed && partPicking.pick(ray, reach, anyHit = true).part != null
 
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).
@@ -238,9 +403,10 @@ open class ModelNode(
      *
      * gltfio frees the asset, its instance and its animator without clearing the instance's and
      * the animator's handles, so the node guards each of its members that reaches them:
-     * - **do nothing:** the node's frame, [stopAnimation];
+     * - **do nothing:** the node's frame, [stopAnimation], [ModelPart.setColor], [ModelPart.reset];
      * - **throw [IllegalStateException]:** [boundingBox], [halfExtent], [extents], [center],
-     *   [size], [worldSize], [worldBoundingBox], [scaleToUnitCube], [centerOrigin],
+     *   [size], [worldSize], [worldBoundingBox], [scaleToUnitCube], [centerOrigin], [parts],
+     *   [ModelPart.copyMaterialInstance], [ModelPart.setMaterialInstance],
      *   [animationCount], [playAnimation], [setAnimationSpeed], [skinCount], [skinNames],
      *   [materialVariantNames], [attachSkin], [detachSkin], [getJointCount]; on the sub-nodes, [ChildNode.name] (read once, when the
      *   sub-node is built), [ChildNode.extras], [ChildNode.morphTargetNames] and
@@ -357,6 +523,10 @@ open class ModelNode(
         return model.animationEnvelope(clip, samples)
     }
 
+    // The render loop walks the backing entries directly, without wrapping them for public edits.
+    private var animations = mutableMapOf<Int, PlayingAnimation>().observedBy(this, ::onAnimationChanged)
+    internal val playback: Map<Int, PlayingAnimation> get() = animations.storage
+
     /**
      * The animations in flight, by animation index. Filled by [playAnimation], emptied by
      * [stopAnimation] and by a non-looping animation reaching its end; it can also be written
@@ -367,25 +537,24 @@ open class ModelNode(
      * through a reference kept to the assigned map — an entry that appears behind the node's back
      * in a model that was at rest is only picked up once something else gives the node a frame.
      * The same goes for one map assigned to two models: each sees only what is added through its
-     * own property.
+     * own property. Use [setAnimationSpeed] or edit [PlayingAnimation.speed] to pause or resume.
      *
      * Main thread only, reads and writes alike: the map has never been thread-safe, and the model
      * decides at the end of each of its frames whether it still needs the next one.
      */
-    var playingAnimations: MutableMap<Int, PlayingAnimation> =
-        mutableMapOf<Int, PlayingAnimation>().observedBy(this, ::onAnimationAdded)
+    var playingAnimations: MutableMap<Int, PlayingAnimation>
+        get() = animations
         set(value) {
-            // Seen through a view that reports every entry added.
-            field = value.observedBy(this, ::onAnimationAdded)
-            if (value.isNotEmpty()) onAnimationAdded()
+            val hadClips = animations.isNotEmpty()
+            animations = value.observedBy(this, ::onAnimationChanged)
+            for (clip in value.values) clip.owners += this
+            if (hadClips || value.isNotEmpty()) onAnimationChanged(null)
         }
 
-    /**
-     * Gives the model its step in the frame, and asks for that frame: a scene at rest is parked,
-     * and a parked loop does not ask its nodes whether they started moving.
-     */
-    private fun onAnimationAdded() {
-        hasOwnFrameWork = true
+    // Removing even a paused clip changes the framing and ground shadow on the next frame.
+    private fun onAnimationChanged(added: PlayingAnimation?) {
+        added?.owners?.add(this)
+        if (playingAnimations.isNotEmpty()) hasOwnFrameWork = true
         requestRender()
     }
 
@@ -440,14 +609,15 @@ open class ModelNode(
     private val permanentlyValidEntities = mutableSetOf<Entity>()
 
     /** Skins are created with the instance; read once rather than over JNI on every frame. */
-    private val hasSkins: Boolean = modelInstance.skinCount > 0
+    internal val hasSkins: Boolean = modelInstance.skinCount > 0
 
     /**
      * Whether a frame has something to do on this model — what `hasOwnFrameWork` is set to at the
      * end of construction and of every frame it ran on. Any of:
      *
-     * - **an animation is in [playingAnimations]** — paused ones included;
-     * - **the model has a skin**: its bone matrices are recomputed on every frame, which is what
+     * - **an animation is in [playingAnimations]** — keep the step even when [isAnimating]
+     *   lets the scene sleep. A visibility change can then show the current pose on its first frame;
+     * - **the model has a skin**: its bone matrices are recomputed on every visible frame, which
      *   lets a skeleton posed by any means — a joint node moved, [animator] driven directly —
      *   reach the mesh. Nothing reports those writes, so a rigged model is ticked at rest too;
      * - **a renderable's bounding box is still being watched** by [sanitizeEmptyBoundingBoxes]:
@@ -522,7 +692,10 @@ open class ModelNode(
     init {
         // A replacement wrapper starts from the loaded root, not the last placement's
         // scale/origin correction. Weak keys leave the instance's lifetime with its owner.
-        transform = initialModelTransforms.getOrPut(modelInstance) { Transform(transform) }
+        // By asset and root, not by instance: gltfio hands out more than one Java object for
+        // the same native instance (`asset.instance` and the first of `createInstancedModel`).
+        transform = initialModelTransforms.getOrPut(modelInstance.asset) { HashMap() }
+            .getOrPut(modelInstance.root) { Transform(transform) }
         warnIfInstanceShared()
         attachToParents(this, nodes)
         // Sanitize renderable entities with empty AABBs to prevent Filament crash.
@@ -530,8 +703,10 @@ open class ModelNode(
         // and the object is not a shadow caster/receiver".
         sanitizeEmptyBoundingBoxes()
 
-        if (autoAnimate && animator.animationCount > 0) {
-            for (i in 0 until animator.animationCount) { playAnimation(i) }
+        if (autoAnimate) {
+            for (i in 0 until animator.animationCount) {
+                playingAnimations[i] = PlayingAnimation().apply { startedAutomatically = true }
+            }
         }
         scaleToUnits?.let { scaleToUnitCube(it) }
         centerOrigin?.let { centerOrigin(it) }
@@ -554,14 +729,25 @@ open class ModelNode(
     }
 
     /**
-     * Sets up a root transform on the current model to align its bounding box with the node
-     * origin.
+     * Makes a point of the model's bounding box the origin of this node, whatever the pivot the
+     * file was authored with.
      *
-     * Translates the node by `-(center + origin * halfExtent) * scale` so the point of the
-     * model's bounding box selected by [origin] lands exactly on the node's local origin,
-     * whatever the authored pivot of the asset. Composes additively with the current [position]
-     * (apply it once, after [scaleToUnitCube] — the constructor's `centerOrigin` parameter
-     * already does both in the right order).
+     * The model is moved inside the node, by `-(center + origin * halfExtent)`, and the node
+     * stays where it is. From then on:
+     * - the model turns ([rotation], a two-finger twist) and is scaled ([scale], a pinch,
+     *   [scaleToUnitCube]) about that point;
+     * - [position] and [worldPosition] say where that point is;
+     * - [transform] is the node's too: `Transform(position, quaternion, scale)`;
+     * - [worldTransform] still takes the coordinates of the file to the world, so [boundingBox],
+     *   [worldBoundingBox], the collision box and the child nodes you add keep their place on
+     *   the model. For such a model it is the parent's `worldTransform`, this node's
+     *   [transform], then the move.
+     *
+     * It can be called again, before or after a rotation or a scale: each call says where the
+     * origin is, it does not add to the call before.
+     *
+     * Until 4.84 it moved the node instead, once, for the rotation and the scale of that moment:
+     * a model whose pivot was elsewhere wandered about it when turned.
      *
      * @param origin Point of the model's bounding box to align with the node origin, in
      * normalized AABB coordinates (`0` = bounding-box center, `±1` = bounding-box faces):
@@ -571,7 +757,11 @@ open class ModelNode(
      * - left | top aligned: [-1, 1, 0]
      */
     fun centerOrigin(origin: Position = Position(x = 0.0f, y = 0.0f, z = 0.0f)) {
-        position += centerOriginTranslation(center, halfExtent, scale, origin)
+        val shift = centerOriginTranslation(center, halfExtent, Scale(1f), origin)
+        // A model already on the chosen point is left exactly as it was.
+        val moves = (shift.x != 0f || shift.y != 0f || shift.z != 0f) &&
+            shift.x.isFinite() && shift.y.isFinite() && shift.z.isFinite()
+        shiftOrigin(shift.takeIf { moves })
     }
 
     /**
@@ -603,7 +793,7 @@ open class ModelNode(
     }
 
     /**
-     * Sets the rate at which the `animation` is played.
+     * Changes the rate or direction from the current pose. Time spent paused does not count.
      *
      * @param animationIndex Zero-based index for the `animation` of interest.
      * @param speed The rate at which the `animation` plays. Reverses the `animation` if negative.
@@ -801,12 +991,17 @@ open class ModelNode(
         renderableNodes.forEach { it.setGlobalBlendOrderEnabled(enabled) }
     }
 
+    // Hiding the mesh does not switch off glTF lights or stop a view using a file camera.
+    // A hidden clip's next sample includes the time spent off screen.
+    private val isAnimating: Boolean
+        get() = playback.any { it.value.speed != 0f } &&
+            (isVisible || lightNodes.isNotEmpty() || cameraNodes.any { it.view?.camera?.entity == it.entity })
+
     init {
         // A glTF animation in flight keeps the scene rendering under `FrameRatePolicy.OnDemand`:
         // the skinning / morphing write-back happens in `onOwnFrame` below, which no transform setter
-        // goes through, so nothing else would invalidate. `playingAnimations` is a public mutable
-        // map — nothing reports a removal from it — so the scene asks on every tick (#3724).
-        addFrameActivityProvider { playingAnimations.isNotEmpty() }
+        // goes through, so nothing else would invalidate.
+        addFrameActivityProvider { isAnimating }
         // `autoAnimate` raised it already when it started something; a rigged or still-loading
         // model raises it here, and a static one leaves it down.
         hasOwnFrameWork = needsFrame
@@ -833,7 +1028,7 @@ open class ModelNode(
             // `rememberModelInstance` destroys the model when it leaves the composition, and the
             // node can detach from a child composition a frame later. The asset, its instance and
             // its animator are freed: nothing left to pop, animate or skin, and no frame to ask for.
-            playingAnimations.clear()
+            animations.storage.clear()
             hasOwnFrameWork = false
             return
         }
@@ -848,14 +1043,20 @@ open class ModelNode(
                 // Re-sanitize after popRenderable() which may make new entities available
                 // for rendering that could have empty AABBs.
                 sanitizeEmptyBoundingBoxes()
-                wasAnimating = playingAnimations.isNotEmpty()
-                animationComposition.record(playingAnimations) { covering, covered ->
-                    model.animationClipReplaces(covering, covered)
+                wasAnimating = isAnimating
+                if (wasAnimating) {
+                    animationComposition.record(playback) { covering, covered ->
+                        model.animationClipReplaces(covering, covered)
+                    }
+                    applyAnimations(
+                        animator, animations.storage, finishedAnimationIndices, frameTimeNanos
+                    )
+                } else if (animations.isNotEmpty()) {
+                    // A resume still starts on this frame when the pose itself can wait.
+                    playback.forEach { (_, clip) -> clip.resumeIfHidden(frameTimeNanos) }
                 }
-                applyAnimations(
-                    animator, playingAnimations, finishedAnimationIndices, frameTimeNanos
-                )
-                animator.updateBoneMatrices()
+                // A visible skeleton can also be posed directly by the app in onFrame.
+                if ((wasAnimating || hasSkins) && isVisible) animator.updateBoneMatrices()
             } finally {
                 // glTF animation (applyAnimations) writes the sub-nodes' transforms straight
                 // into the Filament TransformManager, bypassing the Node setters that normally
@@ -1057,7 +1258,10 @@ internal fun attachToParents(
     childrenOf.forEach { (parent, children) -> parent.childNodes = parent.childNodes + children }
 }
 
-private val initialModelTransforms = WeakHashMap<ModelInstance, Transform>()
+private val initialModelTransforms = WeakHashMap<FilamentAsset, HashMap<Int, Transform>>()
+
+/** A new wrapper of the same instance must not take its last viewport for the original frame. */
+private val fileCameraLenses = WeakHashMap<FilamentAsset, HashMap<Entity, GltfCameraLens>>()
 
 /**
  * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like
@@ -1118,29 +1322,22 @@ private fun applyAnimations(
     // — not boxed per frame; the Int key was boxed once at insert in playAnimation()). Finished
     // non-looping animations are collected into the reusable [finished] scratch and removed
     // after the walk, replacing the prior `iterator.remove()` mutation-during-iteration.
-    // Behaviour is identical: a finished animation still has its final pose applied this frame
-    // before it is dropped.
     playing.forEach { (index, animation) ->
         if (animation.speed == 0f) return@forEach
 
-        val elapsedTimeSeconds = frameTimeNanos.intervalSeconds(animation.startTime)
-        val adjustedTimeSeconds = elapsedTimeSeconds.toFloat() * abs(animation.speed)
-        val animationDuration = animator.getAnimationDuration(index)
-        val animationTime: Float = if (animation.speed > 0) {
-            adjustedTimeSeconds
-        } else {
-            animationDuration - adjustedTimeSeconds
-        }
-
-        animator.applyAnimation(index, animationTime)
-
-        if (!animation.loop && adjustedTimeSeconds >= animationDuration) {
-            finished.add(index)
-        }
+        val duration = animator.getAnimationDuration(index)
+        val time = animation.timeAt(frameTimeNanos, duration)
+        // Filament wraps at the exact duration, including the first pose in reverse.
+        animator.applyAnimation(index, if (duration > 0f) minOf(time.toFloat(), duration.nextDown()) else 0f)
+        animation.applied(frameTimeNanos)
+        val ended = if (animation.speed > 0f) time >= duration else time <= 0.0
+        if (!animation.loop && ended) finished.add(index)
     }
     if (finished.isNotEmpty()) {
         for (i in finished.indices) {
-            playing.remove(finished[i])
+            val index = finished[i]
+            val animation = playing.remove(index) ?: continue
+            animation.ended(animation.timeAt(frameTimeNanos, animator.getAnimationDuration(index)))
         }
         finished.clear()
     }

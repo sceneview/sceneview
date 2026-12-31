@@ -19,7 +19,6 @@ import kotlin.js.Promise
 @JsName("SceneViewer")
 class SceneViewJS {
     private var _sceneView: SceneView? = null
-    private var disposed = false
 
     /**
      * The [NodeHost] the handles created by this viewer call back into. A
@@ -39,55 +38,35 @@ class SceneViewJS {
         }
 
         override fun removeNodeInternal(node: io.github.sceneview.web.nodes.Node) {
-            // Purge the WHOLE subtree from the handle registry — removal
-            // cascades to descendants, and factory-created children
-            // (addCubeNode(parent = …)) hold entries too. Walk before the
-            // graph detach mutates the child sets.
-            dropHandlesRecursive(node)
             _sceneView?.removeNode(node)
         }
     }
 
-    private fun dropHandlesRecursive(node: io.github.sceneview.web.nodes.Node) {
-        nodeHandles.remove(node)
-        node.childNodes.forEach { child ->
-            (child as? io.github.sceneview.web.nodes.Node)?.let { dropHandlesRecursive(it) }
-        }
-    }
-
     /**
-     * Node → handle registry so [hitTest] returns the **same** JS handle
-     * instances the `add*Node` factories handed out (`===`-comparable), and
-     * repeated hits on one node do not mint new wrappers (#2024 P5c).
-     * Entries are dropped when a node is removed/destroyed through its handle.
+     * Node → handle, so [hitTest] returns the **same** JS handle instances the `add*Node` factories
+     * handed out (`===`-comparable, #2024 P5c). Weak: an entry never outlives its node.
      */
-    private val nodeHandles = mutableMapOf<io.github.sceneview.web.nodes.Node, NodeHandle>()
+    private val nodeHandles: dynamic = js("new WeakMap()")
 
     private fun handleFor(node: io.github.sceneview.web.nodes.Node): NodeHandle =
-        nodeHandles.getOrPut(node) { NodeHandle(node, nodeHost) }
+        (nodeHandles.get(node) as? NodeHandle)
+            ?: NodeHandle(node, nodeHost).also { nodeHandles.set(node, it) }
 
     internal fun attach(sv: SceneView) {
         _sceneView = sv
     }
 
     /**
-     * Load a glTF, GLB or 3MF model from a URL. For 3MF, the web loader accepts an
-     * uncompressed model part of up to 128 MiB, regardless of the downloaded archive size.
+     * Load glTF, GLB, 3MF, STL, OBJ or a PLY mesh. Only STL, OBJ and PLY use [unit]
+     * ("mm" by default, "cm", "m" or "in"). Use [addSplatNode] for a Gaussian PLY.
      * Returns a Promise that resolves with the URL when loaded, or rejects on
      * fetch/parse/resource failure, replacement or viewer disposal.
      */
     @JsName("loadModel")
-    fun loadModel(url: String): Promise<String> {
+    fun loadModel(url: String, unit: String? = null): Promise<String> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                // `onLoaded` is named: `loadModel` now has trailing `autoAnimate`
-                // / `scale` params (#2432), so a trailing-lambda would bind to the
-                // wrong parameter.
-                sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = { reject(it) })
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject, unit = unit)
         }
     }
 
@@ -253,13 +232,13 @@ class SceneViewJS {
     @JsName("addNode")
     fun addNode(): NodeHandle {
         val sv = _sceneView ?: throw IllegalStateException("SceneViewer not initialized")
-        val node = io.github.sceneview.web.nodes.Node(sv.engine, sv.newEntity())
+        val node = io.github.sceneview.web.nodes.Node(sv.engine, io.github.sceneview.web.bindings.newEntity())
         sv.addNode(node)
         return handleFor(node)
     }
 
     /**
-     * Loads a glTF/GLB model and returns a Promise that resolves with a
+     * Loads a model with the same formats and [unit] as [loadModel]. Resolves with a
      * [NodeHandle] once the model has finished loading — the JS mirror of
      * `SceneView.addModelNode(url)`. Rejects on load failure, node destruction,
      * viewer disposal, or if the viewer is uninitialised.
@@ -269,53 +248,28 @@ class SceneViewJS {
      * already in the scene.
      */
     @JsName("addModelNode")
-    fun addModelNode(url: String): Promise<NodeHandle> {
+    fun addModelNode(url: String, unit: String? = null): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                // `addModelNode` returns the pivot node synchronously and starts
-                // the async load; `onLoaded` fires (with the asset) once the
-                // model is in the scene. Resolve the handle then, wrapping the
-                // very node `addModelNode` returned. `onLoaded` is a NAMED param
-                // — `addModelNode` has trailing `parent`/`autoAnimate`/`scale`
-                // params, so a trailing lambda would bind to the wrong one.
-                //
-                // A nullable holder lets the `onLoaded` closure reference the
-                // pivot; it is assigned synchronously (before any async load can
-                // complete), so `pivot` is always non-null when `onLoaded` runs.
-                var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-                pivot = sv.addModelNodeInternal(
-                    url,
-                    onLoaded = { resolve(handleFor(pivot!!)) },
-                    onError = { reject(it) },
-                )
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            sv.addModelNodeInternal(
+                url, onLoaded = { node, _ -> resolve(handleFor(node)) }, onError = reject, unit = unit,
+            )
         }
     }
 
     /**
-     * Loads a Gaussian Splatting file (`.ply` INRIA / `.spz` Niantic) and returns a
+     * Loads a Gaussian Splatting file (INRIA `.ply`, Niantic `.spz`, or `.splat`) and returns a
      * Promise that resolves with the [NodeHandle] of its [io.github.sceneview.web.nodes.SplatNode]
      * once the cloud is parsed and in the scene — the JS mirror of
      * `SceneView.addSplatNode(url)` (#2646 P2). Rejects on fetch/parse failure, on a cloud
      * of more than 2^24 (16 777 216) splats — the limit of the order texture, named in the
-     * error — or on an uninitialised viewer.
+     * error — or if the viewer is uninitialised or disposed during loading.
      */
     @JsName("addSplatNode")
     fun addSplatNode(url: String): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            try {
-                sv.addSplatNode(
-                    url,
-                    onLoaded = { splat -> resolve(handleFor(splat)) },
-                    onError = { reject(it) },
-                )
-            } catch (e: Throwable) {
-                reject(e)
-            }
+            sv.addSplatNode(url, onLoaded = { resolve(handleFor(it)) }, onError = reject)
         }
     }
 
@@ -412,11 +366,8 @@ class SceneViewJS {
      */
     @JsName("dispose")
     fun dispose() {
-        if (!disposed) {
-            disposed = true
-            _sceneView?.destroy()
-            _sceneView = null
-        }
+        _sceneView?.destroy()
+        _sceneView = null
     }
 }
 
@@ -427,4 +378,4 @@ class SceneViewJS {
  * Gradle `buildConfig` plugin, so this literal is the single source of truth for the JS surface.
  * Bump it together with every other version location (see CLAUDE.md "Version Location Map").
  */
-const val SCENEVIEW_VERSION = "4.83.0"
+const val SCENEVIEW_VERSION = "4.88.0"

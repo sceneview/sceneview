@@ -2,12 +2,13 @@ package io.github.sceneview.physics
 
 import io.github.sceneview.math.Position
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Pure, platform-independent rigid-body physics state.
  *
  * Uses simple Euler integration — no external physics library dependencies.
- * Supports gravity, floor collision with restitution (bounce), and sleep detection.
+ * Supports gravity, floor collision with restitution (bounce), rolling resistance and sleep.
  *
  * Physics coordinate system: +Y is up, gravity pulls in -Y direction.
  *
@@ -21,7 +22,7 @@ import kotlin.math.abs
  *                straight down. Tilt it to simulate a sloped surface without moving the floor
  *                plane: express the slope's rotation in the floor's own frame and rotate this
  *                vector by its inverse, and a resting body accelerates along the slope while the
- *                `floorY` clamp keeps it on the plane. The magnitude is used as given, so
+ *                `floorY` clamp keeps it on the plane (#3621). The magnitude is used as given, so
  *                a zero vector means weightlessness.
  */
 data class PhysicsState(
@@ -59,8 +60,8 @@ data class PhysicsState(
     /**
      * Binary-compatibility shim for the pre-`gravity` `copy` descriptor. Same rationale as the
      * secondary constructor above; hidden from source so `copy(...)` always means the generated
-     * seven-parameter one. Carries [gravity] over, so an old-descriptor `copy` keeps a
-     * tilted gravity.
+     * seven-parameter one. Carries [gravity] over, so an old-descriptor `copy` no longer silently
+     * resets a tilted gravity to straight down.
      */
     @Deprecated(
         "Binary-compatibility overload. Use copy(), which also takes `gravity`.",
@@ -90,6 +91,9 @@ const val GRAVITY = -9.8f
 /** Velocities below this threshold are zeroed to stop micro-bouncing. */
 const val SLEEP_THRESHOLD = 0.05f
 
+/** Horizontal deceleration in m/s² during resting contact, as in Android's PhysicsBody. */
+private const val FLOOR_DECELERATION = 0.5f
+
 /**
  * True when [PhysicsState.gravity] has no horizontal component, i.e. the body can legitimately
  * come to rest on a horizontal floor. A tilted gravity keeps pushing a contacting body sideways,
@@ -108,11 +112,11 @@ internal val PhysicsState.isGravityVertical: Boolean
  * @return Updated physics state after one integration step.
  */
 fun simulateStep(state: PhysicsState, deltaSeconds: Float): PhysicsState =
-    step(state, deltaSeconds) { _, _, _, _ -> null }
+    simulateStep(state, deltaSeconds) { _, _, _, _ -> null }
 
 /**
  * Variant of [simulateStep] that consults a dynamic floor source — typically the depth-mesh
- * collider in `arsceneview/` — so virtual bodies bounce off real-world geometry.
+ * collider in `arsceneview/` (#1713) — so virtual bodies bounce off real-world geometry.
  *
  * The lookup is invoked once per step at the **projected** XZ centre (after gravity + velocity
  * integration, before the floor clamp). When it returns `null`, the simulation falls back to the
@@ -137,35 +141,37 @@ fun simulateStep(
     state: PhysicsState,
     deltaSeconds: Float,
     floorLookup: (x: Float, y: Float, z: Float, radius: Float) -> Float?,
-): PhysicsState = step(state, deltaSeconds, floorLookup)
-
-private inline fun step(
-    state: PhysicsState,
-    deltaSeconds: Float,
-    floorLookup: (x: Float, y: Float, z: Float, radius: Float) -> Float?
 ): PhysicsState {
     if (state.isAsleep) return state
 
     val dt = deltaSeconds.coerceIn(0f, 0.05f)
-    val velocity = state.velocity + state.gravity * dt
-    val position = state.position + velocity * dt
 
-    val dynamicSurface = floorLookup(position.x, position.y, position.z, state.radius)
+    val newVelocity = state.velocity + state.gravity * dt
+    val newPosition = state.position + newVelocity * dt
+
+    val dynamicSurface = floorLookup(newPosition.x, newPosition.y, newPosition.z, state.radius)
     val contactY = (dynamicSurface ?: state.floorY) + state.radius
-    if (position.y < contactY) {
-        val reboundVy = -velocity.y * state.restitution
-        // Sleep only on the static floor (see [simulateStep]) and under a vertical gravity: a tilted
-        // one still accelerates the body along the plane, and sleeping would freeze it on the slope.
-        val fallsAsleep = dynamicSurface == null && state.isGravityVertical &&
-            abs(reboundVy) < SLEEP_THRESHOLD
-        return state.copy(
-            position = position.copy(y = contactY),
-            velocity = velocity.copy(y = if (fallsAsleep) 0f else reboundVy),
-            isAsleep = fallsAsleep
-        )
+    if (newPosition.y < contactY) {
+        newPosition.y = contactY
+        newVelocity.y = -newVelocity.y * state.restitution
+
+        // A rebound too small to lift the body on the next step is resting contact.
+        // Gravity alone can otherwise keep the rebound above SLEEP_THRESHOLD forever.
+        val canSleep = dynamicSurface == null && state.isGravityVertical
+        if (canSleep && abs(newVelocity.y) <= maxOf(SLEEP_THRESHOLD, -state.gravity.y * dt)) {
+            val speed = sqrt(newVelocity.x * newVelocity.x + newVelocity.z * newVelocity.z)
+            val remaining = speed - FLOOR_DECELERATION * dt
+            if (remaining <= SLEEP_THRESHOLD) {
+                return state.copy(position = newPosition, velocity = Position(), isAsleep = true)
+            }
+            val scale = remaining / speed
+            newVelocity.x *= scale
+            newVelocity.y = 0f
+            newVelocity.z *= scale
+        }
     }
 
-    return state.copy(position = position, velocity = velocity)
+    return state.copy(position = newPosition, velocity = newVelocity)
 }
 
 /**

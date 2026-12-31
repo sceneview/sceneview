@@ -61,8 +61,10 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 |--------|-----|
 | \`modelLoader.loadModelAsync(path)\` in a composable | \`rememberModelInstance(modelLoader, path)\` |
 | Outside Compose | \`modelLoader.loadModelInstance(path)\` (suspend, nullable), or \`loadModelInstanceAsync(path) { instance -> }\` |
-| \`environmentLoader.loadEnvironment(path)\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\` |
+| \`environment = environmentLoader.createHDREnvironment(path)!!\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\`: read once, and a missing file no longer closes the app |
 | \`materialLoader.loadMaterial(path)\` from assets | \`materialLoader.createMaterial(path)\` |
+
+From 4.84, if you caught \`IOException\` to load a fallback, check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's read exception.
 
 ## 5. Lights
 
@@ -94,12 +96,11 @@ PlaneNode(size = Size(x = 4f, z = 4f)) { // the floor
 
 ## 7. Compose UI in the Scene
 
-\`ViewNode\` replaces \`ViewRenderable\`.
+\`ViewNode\` replaces \`ViewRenderable\`. From 4.87 it inherits the theme and faces the camera by default.
 
 \`\`\`kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
+SceneView {
+    ViewNode {
         Card { Text("Hello 3D world") }
     }
 }
@@ -108,7 +109,8 @@ SceneView(viewNodeWindowManager = windowManager) {
 ## 8. AR
 
 - \`ArFragment\` and XML layouts → the \`ARSceneView\` composable. It asks for the camera permission itself.
-- \`PlacementNode\`, \`onTapArPlane\` → \`AutoPlacementScene\` with \`AutoPlacementModel\`: \`get_sample("ar-model-viewer")\`.
+- \`onTapArPlane\` → \`ARSceneView(onPlaneTap = { hit, plane -> … })\`.
+- \`PlacementNode\` → \`AutoPlacementScene\` with \`AutoPlacementModel\`: \`get_sample("ar-model-viewer")\`.
 - \`node.worldPosition = hit.hitPose.position\` drifts → \`AnchorNode(anchor = anchor)\`, with the anchor from \`hit.createAnchorOrNull()\`.
 - Session settings are a lambda:
 

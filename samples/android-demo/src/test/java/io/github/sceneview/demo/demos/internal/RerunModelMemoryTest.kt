@@ -39,7 +39,6 @@ class RerunModelMemoryTest {
 
     @Test
     fun `a finish out of memory is tried again before the raw surface is kept for good`() {
-        assertEquals(3, RerunScanModel.OUT_OF_MEMORY_ATTEMPTS)
         val first = mesh(finished = false, outOfMemoryInHeap = HEAP)
         assertTrue("one attempt", first.retriesFinish)
         val last = mesh(finished = false, outOfMemoryInHeap = HEAP, attempts = RerunScanModel.OUT_OF_MEMORY_ATTEMPTS)

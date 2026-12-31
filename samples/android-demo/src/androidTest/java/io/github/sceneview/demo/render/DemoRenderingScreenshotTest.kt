@@ -389,8 +389,7 @@ class DemoRenderingScreenshotTest {
             // M3 loading indicator on the stage colour and the "Still loading…" card are both
             // non-flat content (#3554 — the first swangle recording captured both as
             // "settled"). The app states readiness itself — the viewport is named
-            // "Scene ready" only once a frame has reached the surface, the same handle
-            // `.maestro/android/flows/demo.yaml` waits on — so wait for that, for the stall
+            // "Scene ready" only once a frame has reached the surface — so wait for that, for the stall
             // card to be gone and for any model-load scrim to clear, then capture.
             if (!sceneLooksReady()) { Thread.sleep(POLL_INTERVAL_MS); continue }
             // Let the cover's 350 ms cross-fade and any intro settle before the capture.

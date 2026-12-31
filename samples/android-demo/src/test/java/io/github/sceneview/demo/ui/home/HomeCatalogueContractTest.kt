@@ -20,8 +20,6 @@ class HomeCatalogueContractTest {
             .substringBefore("} else {")
         assertTrue(homeRow.contains("HomeLiveBadge("))
         assertTrue(homeRow.contains("R.string.home_code_pill"))
-        assertFalse(homeRow.contains("R.string.home_samples"))
-        assertFalse(homeRow.contains("home-scene-samples"))
         val root = read("ui/RootScreen.kt")
         assertTrue(root.contains("homeDemoCatalogue(listedDemos)"))
         assertTrue(root.contains("demos = listedDemos"))
@@ -32,9 +30,7 @@ class HomeCatalogueContractTest {
         listOf("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt", "whatsnew/WhatsNewFeatureCard.kt").forEach { path ->
             val card = read(path)
             assertTrue(path, card.contains("MaterialTheme.colorScheme.surfaceContainer"))
-            listOf("HomeAmbient", "backgroundFor(", "DemoCategoryAccent", "FrostedCopy", "cardGlassAlpha").forEach {
-                assertFalse("$path derives a card background from its picture or category: $it", card.contains(it))
-            }
+            assertFalse("$path picks its background per demo", card.contains("backgroundFor("))
             assertFalse("$path makes the card surface translucent", card.substringBefore("internal fun StatusChip").contains("surfaceContainer.copy(alpha"))
         }
         assertTrue("AR must share the catalogue row", read("ui/home/HomeScreen.kt").contains("style = HomeRowStyle.Fused"))
@@ -44,7 +40,7 @@ class HomeCatalogueContractTest {
     fun `no catalogue card carries a freshness badge`() {
         listOf("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt", "ui/home/HomeScreen.kt").forEach { path ->
             val card = read(path)
-            listOf("FreshnessChip", "DemoFreshness", "freshness =", "AutoAwesome", "samples_chip_new", "samples_chip_updated").forEach {
+            listOf("DemoFreshness", "freshness =", "AutoAwesome").forEach {
                 assertFalse("$path renders freshness: $it", card.contains(it))
             }
         }
@@ -54,7 +50,6 @@ class HomeCatalogueContractTest {
     fun `Featured opens Samples without a hero or solicitation`() {
         val home = read("ui/home/HomeScreen.kt")
         assertFalse(home.contains("HomeFeaturedPager("))
-        assertFalse(home.contains("HomeHeroStage("))
         // Only the Face effects AR spotlight uses Banner + full-width span; every other row stays Fused.
         assertTrue(home.contains("internal const val AR_SPOTLIGHT_DEMO_ID = \"ar-face\""))
         assertTrue(home.contains("val spotlight = !searching && demo.id == AR_SPOTLIGHT_DEMO_ID"))

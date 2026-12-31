@@ -1,12 +1,16 @@
 package io.github.sceneview.loaders
 
 import android.util.Base64
+import io.github.sceneview.Aabb
+import io.github.sceneview.FramingShape
+import io.github.sceneview.utils.withoutQueryOrFragment
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 
 /**
  * A glTF model gltfio would abort the app on, rather than refuse: what [GltfLimits] found.
@@ -97,11 +101,9 @@ internal class GltfLimitException(val violations: List<String>) : IllegalArgumen
  * - iridescence and anisotropy textures: gltfio 1.72.1 binds neither, so it never decodes them;
  * - WebP image sizes, and anything that fails while a texture is decoded rather than built.
  *
- * Filament-free and JVM-testable (`org.json` is an Android API, so its test runs on Robolectric). A
- * payload that is not glTF, or whose JSON `org.json` cannot read, passes: gltfio reports it the way
- * it always has. One too large or too deeply nested to read at all — an `OutOfMemoryError` or a
- * `StackOverflowError` from the parse — is refused rather than handed to gltfio unchecked, and so is
- * one a check throws on: it is reported as a malformed glTF, never thrown to the caller.
+ * Filament-free and JVM-testable (`org.json` is an Android API, so its test runs on Robolectric).
+ * A GLB header or a root `asset` object identifies glTF even when `org.json` cannot read it.
+ * The loader also knows when the file extension or a conversion identified the format.
  */
 internal object GltfLimits {
 
@@ -111,6 +113,21 @@ internal object GltfLimits {
     /** Filament's `CONFIG_MAX_MORPH_TARGET_COUNT`: the most morph weights one renderable takes. */
     const val MAX_MORPH_TARGETS = 256
 
+    /** gltfio's UvMapSize. Extra vertex sets are skipped, but texture references index the map. */
+    const val MAX_UV_SETS = 8
+
+    /** AssetLoader::recursePrimitives visits all nodes, including roots outside every scene. */
+    fun referencedMeshes(json: JSONObject): Iterable<Int> {
+        val indices = mutableSetOf<Int>()
+        json.optJSONArray("nodes").forEachObject { _, node ->
+            val mesh = node.opt("mesh") ?: return@forEachObject
+            // cgltf uses atoi even for null (0) or 1e1 (1). When in doubt, keep all checks.
+            if (mesh !is Int) return 0 until (json.optJSONArray("meshes")?.length() ?: 0)
+            indices += mesh
+        }
+        return indices
+    }
+
     /**
      * Parses [source] once, for [Parsed.violations] to check as its external resources arrive.
      *
@@ -119,16 +136,20 @@ internal object GltfLimits {
      *
      * @param throwOutOfMemory for a caller that can free heap and try again: by default, running
      * out of memory is one of the [Parsed.violations].
+     * @param expectGltf after [toModelGlb], even a file identified only by extension must be checked.
      */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    fun parse(source: Buffer, throwOutOfMemory: Boolean = false): Parsed {
+    fun parse(source: Buffer, throwOutOfMemory: Boolean = false, expectGltf: Boolean = false): Parsed {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return Parsed.NOT_GLTF
         val chunks = glbChunks(bytes)
         val (jsonFrom, jsonLength) = chunks?.json ?: (bytes.position() to bytes.remaining())
         return try {
             Parsed(JSONObject(reducedJson(bytes, jsonFrom, jsonLength)), bytes, chunks?.bin, null)
         } catch (_: JSONException) {
-            Parsed.NOT_GLTF
+            // cgltf copies extras verbatim, so it can accept e.g. 1e309 where JSONObject failed.
+            if (expectGltf || bytes.isNativeGltf()) {
+                Parsed(null, null, null, "its glTF JSON could not be checked", malformedJson = true)
+            } else Parsed.NOT_GLTF
         } catch (outOfMemory: OutOfMemoryError) {
             if (throwOutOfMemory) throw outOfMemory
             Parsed(null, null, null, "its glTF JSON is too large to be checked (out of memory)")
@@ -160,18 +181,19 @@ internal object GltfLimits {
         private val glb: ByteBuffer?,
         private val bin: Pair<Int, Int>?,
         private val unreadable: String?,
+        val malformedJson: Boolean = false,
     ) {
 
         /** The same JSON, beside the BIN chunk of the copy [GltfMaterialCompatibility] wrote it to. */
         fun movedTo(copy: Buffer): Parsed {
             val bytes = copy.asLittleEndian()
-            return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable)
+            return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable, malformedJson)
         }
 
         /**
          * What exceeds Filament's limits, one sentence each.
          *
-         * @param maxTextureSize the GPU's largest texture side; `0` or less skips the textures.
+         * @param maxTextureSize the GPU's largest texture side. Zero or less skips measuring images.
          * @param resource the external resource a relative URI names, when it was loaded already:
          * its length is checked against its buffer's, and its images are measured.
          */
@@ -188,10 +210,10 @@ internal object GltfLimits {
                 gltf.checkPrimitives(violations)
                 gltf.checkSkins(violations)
                 gltf.checkAnimations(violations)
-                if (maxTextureSize > 0) gltf.checkTextures(maxTextureSize, violations)
+                gltf.checkTextures(maxTextureSize, violations)
                 violations
             } catch (e: RuntimeException) {
-                listOf("malformed glTF: ${e.message ?: e.javaClass.simpleName}")
+                listOf("malformed glTF: ${e.javaClass.simpleName}")
             }
         }
 
@@ -226,19 +248,52 @@ internal object GltfLimits {
             return byName.takeIf { declared }
         }
 
-        /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
+        /** Collect joint tips for the envelope, or a bounded set of supports for static meshes. */
         fun framingData(
             resource: (String) -> Buffer? = { null },
-            maxRigidVertices: Long = RIGID_VERTICES_ON_MAIN,
-        ): Pair<FloatArray?, GltfAnimationData?> {
+            offMain: Boolean = false,
+        ): Triple<FloatArray?, GltfAnimationData?, Map<Aabb, FramingShape>> {
+            val maxRigidVertices = if (offMain) RIGID_VERTICES_OFF_MAIN else RIGID_VERTICES_ON_MAIN
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) {
-                return restPoseBounds(resource, maxRigidVertices = maxRigidVertices) to null
+            if (!hasSkins || !GltfAnimationData.withinLimits(nodes, animations)) {
+                val rest = restPoseBounds(resource, maxRigidVertices = maxRigidVertices)
+                val shapes = if (animations == 0 && !hasSkins) {
+                    framingShapes(resource, if (offMain) 500_000L else 32_000L)
+                } else emptyMap()
+                return Triple(rest, null, shapes)
             }
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
             val bounds = restPoseBounds(resource, tips, maxRigidVertices)
-            return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
+            return Triple(bounds, readAnimationData(resource, if (bounds != null) tips else emptyMap()), emptyMap())
+        }
+
+        private fun framingShapes(resource: (String) -> Buffer?, budget: Long): Map<Aabb, FramingShape> {
+            val json = json ?: return emptyMap()
+            return try {
+                GltfFraming.read(json, budget, Gltf(json, glb, bin, resource)::addPositions)
+            } catch (_: JSONException) {
+                emptyMap()
+            } catch (_: RuntimeException) {
+                emptyMap()
+            } catch (_: OutOfMemoryError) {
+                emptyMap()
+            }
+        }
+
+        /** Only [ModelLoader.firstFrameBounds] asks for this pass. Loading a model never does. */
+        fun firstFrameBounds(resource: (String) -> Buffer? = { null }): FloatArray? {
+            val json = json ?: return null
+            return try {
+                val gltf = Gltf(json, glb, bin, resource)
+                GltfFirstFrame(json, gltf::frameFloats, gltf::usedVertices).bounds()
+            } catch (_: JSONException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
         }
 
         /** Whether it declares a skin: [restPoseBounds] then follows the joints. */
@@ -275,6 +330,18 @@ internal object GltfLimits {
 
         /** The animation part of [framingData], including joint tips when available. */
         fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).second
+
+        /** What tells the tapped part of this model, or `null` for a model without a mesh. */
+        fun pickGeometry(resource: (uri: String) -> Buffer? = { null }): GltfPickGeometry? {
+            val json = json ?: return null
+            return try {
+                GltfPickGeometry.read(json, Gltf(json, glb, bin, resource)::accessorFloats)
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
 
         private fun readAnimationData(
             resource: (uri: String) -> Buffer?,
@@ -316,6 +383,7 @@ internal object GltfLimits {
         val buffers = json.optJSONArray("buffers")
         val nodes = json.optJSONArray("nodes")
         val meshes = json.optJSONArray("meshes")
+        private val builtMeshes by lazy { referencedMeshes(json) }
 
         /**
          * The buffer `uri`s whose decoded name another buffer `uri` decodes to as well, and that no
@@ -354,17 +422,19 @@ internal object GltfLimits {
                         violations += "buffer $index has an empty uri, which names no resource"
                     }
                     GltfBufferUris.isUnfeedable(uri) -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to a name no resource can be fed under: " +
-                            "cgltf leaves it without data"
+                        violations += "buffer $index (${uri.withoutQueryOrFragment()}) decodes to a name " +
+                            "no resource can be fed under: cgltf leaves it without data"
                     }
                     uri in ambiguouslyDecoded -> if (index in viewed && declared > 0) {
-                        violations += "buffer $index ($uri) decodes to ${GltfBufferUris.cgltfKey(uri)}, as another " +
-                            "buffer uri does: cgltf leaves it without data"
+                        val key = GltfBufferUris.cgltfKey(uri)?.withoutQueryOrFragment()
+                        violations += "buffer $index (${uri.withoutQueryOrFragment()}) decodes to $key, " +
+                            "as another buffer uri does: cgltf leaves it without data"
                     }
                     else -> {
                         val length = bufferResource(uri)?.remaining()?.toLong() ?: return@forEachObject
                         if (length < declared) {
-                            violations += "buffer $index ($uri) is $length bytes, shorter than the $declared it declares"
+                            violations += "buffer $index (${uri.withoutQueryOrFragment()}) is $length bytes, " +
+                                "shorter than the $declared it declares"
                         }
                     }
                 }
@@ -509,7 +579,8 @@ internal object GltfLimits {
 
         /** Each primitive's attributes and morph targets agree on a vertex count; its indices are indices. */
         fun checkPrimitives(violations: MutableList<String>) {
-            meshes.forEachObject { meshIndex, mesh ->
+            for (meshIndex in builtMeshes) {
+                val mesh = meshes?.optJSONObject(meshIndex) ?: continue
                 mesh.optJSONArray("primitives").forEachObject { primitiveIndex, primitive ->
                     val name = "primitive $primitiveIndex of mesh $meshIndex"
                     val counts = primitive.optJSONObject("attributes").accessorCounts()
@@ -541,7 +612,7 @@ internal object GltfLimits {
          * The largest value of an index accessor, read as `cgltf_validate` does, or `null` when its
          * bytes are not at hand: tangents are computed on the CPU from these, vertex by vertex.
          */
-        private fun indexBound(indices: JSONObject): Long? {
+        private inline fun indexBound(indices: JSONObject, visit: (Long) -> Unit = {}): Long? {
             val bytes = bufferViewBytes(bufferView(indices.optInt("bufferView", -1)) ?: return null) ?: return null
             val size = componentSize(indices.optInt("componentType"))
             val count = indices.optLong("count", 0)
@@ -556,9 +627,21 @@ internal object GltfLimits {
                     2 -> bytes.getShort(at + 2 * i).toLong() and 0xFFFF
                     else -> bytes.getInt(at + 4 * i).toLong() and 0xFFFFFFFFL
                 }
+                visit(value)
                 if (value > bound) bound = value
             }
             return bound
+        }
+
+        /** Several primitives can reference different subsets of one POSITION accessor. */
+        fun usedVertices(indices: JSONObject, count: Int): BitSet? {
+            require(!indices.has("sparse"))
+            val used = BitSet()
+            checkNotNull(indexBound(indices) { v ->
+                require(v >= 0 && v < count)
+                used.set(v.toInt())
+            })
+            return used.takeUnless { it.cardinality() == count }
         }
 
         /** The skins gltfio builds: those of a node that also has a mesh. */
@@ -613,27 +696,31 @@ internal object GltfLimits {
             }
         }
 
-        /** The images gltfio decodes, see [GltfLimits]. */
+        /** Check UV references even when the GPU's texture size limit is unknown. */
         fun checkTextures(maxTextureSize: Int, violations: MutableList<String>) {
+            if (!json.has("textures")) return
+            val decoded = decodedImages(violations)
+            if (maxTextureSize <= 0) return
             val images = json.optJSONArray("images") ?: return
-            for (index in decodedImages()) {
+            for (index in decoded) {
                 val image = images.optJSONObject(index) ?: continue
                 val pixels = imageBytes(image) ?: continue
                 val (width, height) = imageSize(pixels) ?: continue
                 if (width > maxTextureSize || height > maxTextureSize) {
                     val name = image.optString("uri").takeIf { it.isNotEmpty() && !it.startsWith("data:") }
                         ?: image.optString("name").takeIf { it.isNotEmpty() }
-                    violations += "image $index${name?.let { " ($it)" }.orEmpty()} is ${width}x$height, " +
+                    val label = name?.let { " (${it.withoutQueryOrFragment()})" }.orEmpty()
+                    violations += "image $index$label is ${width}x$height, " +
                         "larger than the ${maxTextureSize}x$maxTextureSize textures this GPU supports"
                 }
             }
         }
 
-        /** The image of each texture a material of a mesh primitive binds, as gltfio picks it. */
-        private fun decodedImages(): Set<Int> {
+        /** Check each bound texture's UV set and collect the images gltfio decodes. */
+        private fun decodedImages(violations: MutableList<String>): Set<Int> {
             val materials = sortedSetOf<Int>()
-            nodes.forEachObject { _, node ->
-                val mesh = meshes?.optJSONObject(node.optInt("mesh", -1)) ?: return@forEachObject
+            for (meshIndex in builtMeshes) {
+                val mesh = meshes?.optJSONObject(meshIndex) ?: continue
                 mesh.optJSONArray("primitives").forEachObject { _, primitive ->
                     if (primitive.has("material")) materials += primitive.optInt("material")
                     primitive.optJSONObject("extensions")?.optJSONObject("KHR_materials_variants")
@@ -648,6 +735,11 @@ internal object GltfLimits {
                 val textureInfos = json.optJSONArray("materials")?.optJSONObject(material)?.textureInfos() ?: continue
                 for (info in textureInfos) {
                     val texture = textures?.optJSONObject(info.optInt("index", -1)) ?: continue
+                    // MaterialProvider::constrainMaterial indexes UvMap before loading the image.
+                    val set = info.optInt("texCoord")
+                    if (set !in 0 until MAX_UV_SETS) {
+                        violations += "material $material uses texture coordinate set $set outside 0..${MAX_UV_SETS - 1}"
+                    }
                     val extensions = texture.optJSONObject("extensions")
                     val source = extensions?.optJSONObject("EXT_texture_webp")?.optSource()
                         ?: extensions?.optJSONObject("KHR_texture_basisu")?.optSource()
@@ -708,20 +800,86 @@ internal object GltfLimits {
         fun accessorFloats(index: Int): FloatArray? {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
-            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
-            val bytes = bufferViewBytes(view) ?: return null
+            return floats(accessor, Int.MAX_VALUE)
+        }
+
+        /** Stream packed float positions in at most 12 KiB, even for a 300k vertex GLB. */
+        fun addPositions(index: Int, shape: FramingShape): Boolean {
+            val accessor = accessors?.optJSONObject(index) ?: return false
+            if (accessor.has("sparse")) return false
+            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return false
+            if (accessor.optInt("componentType") != FLOAT || view.optInt("byteStride", 12) != 12) {
+                // Interleaved or quantized data needs the same conversion as the rest pose.
+                val xyz = accessorFloats(index) ?: return false
+                for (i in xyz.indices step 3) shape.add(xyz[i], xyz[i + 1], xyz[i + 2])
+                return true
+            }
+            val bytes = bufferViewBytes(view) ?: return false
+            val offset = accessor.optLong("byteOffset", 0)
+            val count = accessor.getInt("count") // VEC3, already within GltfFraming's budget
+            if (offset !in 0..(bytes.limit() - count * 12).toLong()) return false
+            bytes.position(offset.toInt())
+            val positions = bytes.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val xyz = FloatArray(minOf(1024, count) * 3)
+            var remaining = count * 3
+            while (remaining > 0) {
+                val n = minOf(xyz.size, remaining)
+                positions.get(xyz, 0, n)
+                for (i in 0 until n step 3) shape.add(xyz[i], xyz[i + 1], xyz[i + 2])
+                remaining -= n
+            }
+            return true
+        }
+
+        /** The opening key needs just a prefix. A sparse morph often has no base buffer at all. */
+        fun frameFloats(index: Int, elements: Int): FloatArray? {
+            val accessor = accessors?.optJSONObject(index) ?: return null
+            val sparse = accessor.optJSONObject("sparse") ?: return floats(accessor, elements)
+            if (elements != Int.MAX_VALUE) return null // gltfio rejects sparse animation samplers.
+            val width = components(accessor.getString("type"))
+            val count = accessor.getLong("count")
+            if (width <= 0 || count !in 1..MAX_READ_COMPONENTS / width) return null
+            val out = if (accessor.has("bufferView")) floats(accessor, elements) ?: return null
+                else FloatArray(count.toInt() * width)
+            val n = sparse.getInt("count")
+            if (n <= 0 || n > count) return null
+            val indices = sparse.getJSONObject("indices")
+            val keys = decode(indices, n.toLong(), 1, indices.getInt("componentType"), false) ?: return null
+            val values = decode(sparse.getJSONObject("values"), n.toLong(), width,
+                accessor.getInt("componentType"), accessor.optBoolean("normalized")) ?: return null
+            for (i in keys.indices) {
+                val at = keys[i].toInt()
+                if (at < 0 || at >= count) return null
+                values.copyInto(out, at * width, i * width, (i + 1) * width)
+            }
+            return out
+        }
+
+        private fun floats(accessor: JSONObject, elements: Int): FloatArray? {
             val type = accessor.optString("type")
             val componentType = accessor.optInt("componentType", 0)
             val components = components(type).takeIf { type != "MAT2" && type != "MAT3" } ?: 0
+            return decode(accessor, minOf(accessor.optLong("count", 0), elements.toLong()),
+                components, componentType, accessor.optBoolean("normalized", false))
+        }
+
+        private fun decode(
+            accessor: JSONObject, count: Long, components: Int, componentType: Int, normalized: Boolean,
+        ): FloatArray? {
+            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
+            val bytes = bufferViewBytes(view) ?: return null
             val size = componentSize(componentType)
-            val count = accessor.optLong("count", 0)
-            if (components == 0 || size == 0 || count <= 0 || count * components > MAX_READ_COMPONENTS) return null
+            if (components == 0 || size == 0 || count !in 1..MAX_READ_COMPONENTS / components) return null
             val elementSize = size * components
             val stride = view.optInt("byteStride", 0).takeIf { it > 0 }?.toLong() ?: elementSize.toLong()
             val offset = accessor.optLong("byteOffset", 0)
             if (offset < 0 || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
-            val normalized = accessor.optBoolean("normalized", false)
             val out = FloatArray((count * components).toInt())
+            if (componentType == FLOAT && stride == elementSize.toLong()) {
+                bytes.position(offset.toInt())
+                bytes.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out)
+                return out
+            }
             for (e in 0 until count.toInt()) {
                 for (c in 0 until components) {
                     val at = (offset + e * stride + c * size).toInt()
@@ -841,27 +999,59 @@ internal object GltfLimits {
      * [dataUriInvalidAt]. The payload is counted as cgltf reads it, raw: cgltf never unescapes a
      * JSON string, so a backslash is a character its base64 decoder refuses. In the kept head, `\/`
      * is unescaped, for the image headers read from it, and other escapes are kept whole. A byte
-     * order mark before the JSON is dropped.
+     * order mark before the JSON is dropped. A rewrite needs the same comma handling with
+     * [keepDataUris] so it can write the original payloads in full.
      */
-    internal fun reducedJson(bytes: ByteBuffer, from: Int, length: Int): String {
+    internal fun reducedJson(bytes: ByteBuffer, from: Int, length: Int, keepDataUris: Boolean = false): String {
         val end = from + length
-        val out = Bytes(minOf(length, 1 shl 16))
+        val out = Bytes(if (keepDataUris) length else minOf(length, 1 shl 16))
+        var attributesAt = -1
+        var attributeNames: MutableSet<String>? = null
         var i = from
         if (length >= 3 && bytes.get(i) == 0xEF.toByte() && bytes.get(i + 1) == 0xBB.toByte() && bytes.get(i + 2) == 0xBF.toByte()) i += 3
         fun isDataUri(at: Int) = at + DATA.size <= end && DATA.indices.all { bytes.get(at + it) == DATA[it] }
         while (i < end) {
             val byte = bytes.get(i++)
+            // cgltf ignores a final comma. Android rejects it in objects and adds a null in arrays.
+            if (byte == COMMA) {
+                val next = bytes.skipModelSpaces(i)
+                if (next < end && bytes.get(next).toInt().toChar() in "}]") continue
+            }
+            // Android reads 010 as octal 8. cgltf reads decimal 10, which can select a different mesh.
+            if (byte == '0'.code.toByte() && i < end && bytes.get(i).toInt().toChar() in '0'..'9' &&
+                out.size > 0 && out.array[out.size - 1].toInt().toChar() in ":,[ \t\r\n"
+            ) continue
+            // It reads 0x1 as 1 too, where cgltf reads 0: another mesh again.
+            if (byte == 'x'.code.toByte() || byte == 'X'.code.toByte()) throw JSONException("Hexadecimal number")
             out.add(byte)
-            if (byte != QUOTE) continue
-            if (isDataUri(i)) {
+            if (byte != QUOTE) {
+                // Vertex attributes are a flat object of name/index pairs.
+                if (byte == '{'.code.toByte()) attributeNames = if (i - 1 == attributesAt) hashSetOf() else null
+                if (byte == '}'.code.toByte()) attributeNames = null
+                continue
+            }
+            val start = i - 1
+            if (!keepDataUris && isDataUri(i)) {
                 i = reduceDataUri(bytes, i, end, out)
                 continue
             }
-            // Any other string, copied as is: only its end matters.
+            // Copy other strings whole, including escaped quotes.
+            val nameStart = out.size - 1
             while (i < end) {
                 val c = bytes.get(i++)
-                out.add(c)
-                if (c == BACKSLASH && i < end) out.add(bytes.get(i++)) else if (c == QUOTE) break
+                if (c == BACKSLASH && i < end) i++ else if (c == QUOTE) break
+            }
+            // In one copy: a rewrite keeps whole `data:` strings, megabytes long.
+            out.addAll(bytes, start + 1, i - start - 1)
+            // JSONObject overwrites repeated keys. cgltf keeps both and allocates two buffers
+            // for one binding, so check the raw names before JSONObject loses that information.
+            if (attributeNames != null && bytes.hasAscii(bytes.skipModelSpaces(i), ":")) {
+                val name = String(out.array, nameStart, out.size - nameStart, Charsets.UTF_8)
+                if (!attributeNames.add(name)) throw JSONException("Repeated vertex attribute")
+            }
+            if (i - start == ATTRIBUTES.length && bytes.hasAscii(start, ATTRIBUTES)) {
+                val colon = bytes.skipModelSpaces(i)
+                if (bytes.hasAscii(colon, ":")) attributesAt = bytes.skipModelSpaces(colon + 1)
             }
         }
         return String(out.array, 0, out.size, Charsets.UTF_8)
@@ -972,6 +1162,12 @@ internal object GltfLimits {
         }
 
         fun addAll(bytes: ByteArray) = bytes.forEach(::add)
+
+        fun addAll(bytes: ByteBuffer, from: Int, length: Int) {
+            if (length > array.size - size) array = array.copyOf(maxOf(array.size * 2, size + length))
+            bytes.duplicate().apply { position(from) }.get(array, size, length)
+            size += length
+        }
 
         fun addAll(bytes: Bytes) {
             for (i in 0 until bytes.size) add(bytes.array[i])
@@ -1093,6 +1289,7 @@ internal object GltfLimits {
     private const val DATA_URI_HEAD_CHARS = 64 * 1024 // 48 KiB decoded, a multiple of 4 characters
     private const val DATA_URI_HEADER_MAX = 1024
     private val DATA = "data:".toByteArray()
+    private const val ATTRIBUTES = "\"attributes\""
     private const val QUOTE: Byte = 0x22
     private const val BACKSLASH: Byte = 0x5C
     private const val SLASH: Byte = 0x2F

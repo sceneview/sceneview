@@ -140,12 +140,6 @@ internal object RealScanRoom {
                 driftM = 0.009f, blotchM = 0.009f, blotchCellM = 0.05f, whiteM = 0.003f,
                 missedShare = 0.33f, missedCellM = 0.08f,
             )
-
-            /** The swell alone, as the room was first written. */
-            val SWELL = Depth(
-                driftM = SWELL_PEAK, blotchM = 0f, blotchCellM = 1f, whiteM = 0.002f,
-                missedShare = 0f, missedCellM = 1f,
-            )
         }
     }
 
@@ -267,7 +261,8 @@ internal object RealScanRoom {
 
     private fun Box.inflate(m: Float) = Box(x0 - m, y0 - m, z0 - m, x1 + m, y1 + m, z1 + m)
 
-    private fun concat(meshes: List<RerunMesh>): RerunMesh {
+    /** [meshes] in one, their vertices and triangles one after the other. */
+    fun concat(meshes: List<RerunMesh>): RerunMesh {
         val vertices = meshes.sumOf { it.vertexCount }
         val positions = FloatArray(vertices * 3)
         val normals = FloatArray(vertices * 3)
@@ -284,6 +279,23 @@ internal object RealScanRoom {
             i += mesh.indices.size
         }
         return RerunMesh(positions, normals, colors, indices)
+    }
+
+    /** [mesh]'s triangles whose three corners (vertex indices) [keep] accepts, their vertices renumbered. */
+    fun kept(mesh: RerunMesh, keep: (corners: IntArray) -> Boolean): RerunMesh {
+        val ids = LinkedHashMap<Int, Int>()
+        val indices = ArrayList<Int>()
+        for (t in 0 until mesh.triangleCount) {
+            val corners = mesh.indices.copyOfRange(t * 3, t * 3 + 3)
+            if (keep(corners)) for (v in corners) indices += ids.getOrPut(v) { ids.size }
+        }
+        val from = ids.keys.toIntArray()
+        return RerunMesh(
+            FloatArray(from.size * 3) { mesh.positions[from[it / 3] * 3 + it % 3] },
+            FloatArray(from.size * 3) { mesh.normals[from[it / 3] * 3 + it % 3] },
+            IntArray(from.size) { mesh.colors[from[it]] },
+            indices.toIntArray(),
+        )
     }
 
     // ── Key photos ─────────────────────────────────────────────────────────────

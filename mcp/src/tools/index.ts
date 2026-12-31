@@ -1,29 +1,14 @@
-/**
- * Public entrypoint for the SceneView MCP tool library.
- *
- * Consumers (stdio server in `../index.ts`, HTTP server in `../server.ts`)
- * should import from this file and never reach into `definitions.ts` /
- * `handler.ts` directly.
- */
-
-export { TOOL_DEFINITIONS } from "./definitions.js";
-export { API_DOCS, dispatchTool } from "./handler.js";
-export type {
-  DispatchContext,
-  ToolDefinition,
-  ToolResult,
-  ToolTextContent,
-} from "./types.js";
+/** What a program that embeds these tools imports: `sceneview-mcp/dist/tools/index.js`. */
 
 import { TOOL_DEFINITIONS } from "./definitions.js";
 import type { ToolDefinition } from "./types.js";
 
-/** Returns the full tool definition list (read-only copy). */
-export function getAllTools(): ToolDefinition[] {
-  return [...TOOL_DEFINITIONS];
-}
+export { LLMS_TXT as API_DOCS } from "../generated/llms-txt.js";
+export { TOOL_DEFINITIONS } from "./definitions.js";
+export { dispatchTool } from "./handler.js";
 
-/** Returns the tool definition for a given name, or `undefined`. */
-export function getToolDefinition(name: string): ToolDefinition | undefined {
-  return TOOL_DEFINITIONS.find((t) => t.name === name);
-}
+/** A list of its own: changing it changes nothing here. */
+export const getAllTools = (): ToolDefinition[] => [...TOOL_DEFINITIONS];
+
+export const getToolDefinition = (name: string): ToolDefinition | undefined =>
+  TOOL_DEFINITIONS.find((tool) => tool.name === name);

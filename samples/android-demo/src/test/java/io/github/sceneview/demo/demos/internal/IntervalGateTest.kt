@@ -25,16 +25,6 @@ class IntervalGateTest {
     }
 
     @Test
-    fun `the old Long MIN_VALUE sentinel never let the first sample through`() {
-        // What ArDebugRecorder computed before #4095: the subtraction overflows negative.
-        val last = Long.MIN_VALUE
-        assertFalse(bootNanos - last >= interval)
-        assertFalse(0L - last >= interval)
-        // The gate, from the same "nothing yet" state, opens.
-        assertTrue(IntervalGate.isDue(bootNanos, null, interval))
-    }
-
-    @Test
     fun `a gate samples at its interval over a session`() {
         val gate = IntervalGate(interval)
         var taken = 0

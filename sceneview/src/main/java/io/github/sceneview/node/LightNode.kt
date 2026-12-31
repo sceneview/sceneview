@@ -94,6 +94,8 @@ open class LightNode(
         get() = colorScratch.apply { lightManager.getColor(lightInstance, this) }.toColor()
         set(value) {
             lightManager.setColor(lightInstance, value.r, value.g, value.b)
+            // As the setter this one replaces: a scene at rest draws the new color.
+            onComponentChanged()
         }
 
     constructor(

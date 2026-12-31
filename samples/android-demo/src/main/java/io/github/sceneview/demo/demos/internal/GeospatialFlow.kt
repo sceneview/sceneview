@@ -123,31 +123,17 @@ data class GeospatialLocalizationTracker(
         }
         val accurate = horizontalAccuracyM <= LOCALIZED_HORIZONTAL_ACCURACY_M &&
             yawAccuracyDeg <= LOCALIZED_YAW_ACCURACY_DEG
-        return when (phase) {
-            GeospatialLocalization.Pretracking ->
-                if (accurate) {
-                    GeospatialLocalizationTracker(GeospatialLocalization.Localized)
-                } else {
-                    GeospatialLocalizationTracker(GeospatialLocalization.Localizing, nowMillis)
-                }
-
-            GeospatialLocalization.Localizing, GeospatialLocalization.TakingLong -> when {
-                accurate -> GeospatialLocalizationTracker(GeospatialLocalization.Localized)
-                nowMillis - localizingSinceMillis > LOCALIZING_TIMEOUT_MILLIS ->
-                    copy(phase = GeospatialLocalization.TakingLong)
-                else -> this
-            }
-
-            GeospatialLocalization.Localized -> {
-                val lost = horizontalAccuracyM >
-                    LOCALIZED_HORIZONTAL_ACCURACY_M + LOCALIZED_HYSTERESIS_M ||
-                    yawAccuracyDeg > LOCALIZED_YAW_ACCURACY_DEG + LOCALIZED_HYSTERESIS_DEG
-                if (lost) {
-                    GeospatialLocalizationTracker(GeospatialLocalization.Localizing, nowMillis)
-                } else {
-                    this
-                }
-            }
+        val lost = horizontalAccuracyM > LOCALIZED_HORIZONTAL_ACCURACY_M + LOCALIZED_HYSTERESIS_M ||
+            yawAccuracyDeg > LOCALIZED_YAW_ACCURACY_DEG + LOCALIZED_HYSTERESIS_DEG
+        return when {
+            phase == GeospatialLocalization.Localized ->
+                if (lost) GeospatialLocalizationTracker(GeospatialLocalization.Localizing, nowMillis) else this
+            accurate -> GeospatialLocalizationTracker(GeospatialLocalization.Localized)
+            phase == GeospatialLocalization.Pretracking ->
+                GeospatialLocalizationTracker(GeospatialLocalization.Localizing, nowMillis)
+            nowMillis - localizingSinceMillis > LOCALIZING_TIMEOUT_MILLIS ->
+                copy(phase = GeospatialLocalization.TakingLong)
+            else -> this
         }
     }
 }
@@ -374,10 +360,11 @@ private fun GeospatialFrame.meterSegments(): Int = when (localization) {
     GeospatialLocalization.Localized -> GEOSPATIAL_ACCURACY_SEGMENTS
     // Hysteresis can hold "improving" while the estimate is already inside the
     // thresholds; the meter must not claim a lock the title does not.
-    GeospatialLocalization.Localizing, GeospatialLocalization.TakingLong ->
-        accuracySegments(horizontalAccuracyM, yawAccuracyDeg)
-            .coerceAtMost(GEOSPATIAL_ACCURACY_SEGMENTS - 1)
-            .coerceAtLeast(1)
+    GeospatialLocalization.Localizing, GeospatialLocalization.TakingLong -> {
+        val fair = horizontalAccuracyM != null && horizontalAccuracyM <= FAIR_HORIZONTAL_ACCURACY_M &&
+            yawAccuracyDeg != null && yawAccuracyDeg <= FAIR_YAW_ACCURACY_DEG
+        if (fair) GEOSPATIAL_ACCURACY_SEGMENTS - 1 else 1
+    }
 }
 
 /** The card for this frame. Only meaningful when [overlay] is [GeospatialOverlay.Status]. */
@@ -440,20 +427,6 @@ fun GeospatialFrame.statusCard(strings: DemoStrings): GeospatialStatusCard {
         },
         drop = lastDrop,
     )
-}
-
-/**
- * Meter segments for a raw accuracy pair: three within the localized thresholds, two
- * within [FAIR_HORIZONTAL_ACCURACY_M] / [FAIR_YAW_ACCURACY_DEG], one otherwise, none
- * without a reading.
- */
-fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int = when {
-    horizontalAccuracyM == null || yawAccuracyDeg == null -> 0
-    horizontalAccuracyM <= LOCALIZED_HORIZONTAL_ACCURACY_M &&
-        yawAccuracyDeg <= LOCALIZED_YAW_ACCURACY_DEG -> 3
-    horizontalAccuracyM <= FAIR_HORIZONTAL_ACCURACY_M &&
-        yawAccuracyDeg <= FAIR_YAW_ACCURACY_DEG -> 2
-    else -> 1
 }
 
 /** Quantize display-only state at the visible step so pose noise does not redraw the card. */
@@ -549,19 +522,6 @@ fun earthErrorMessage(earthStateName: String?, strings: DemoStrings): String? = 
     else -> strings.get(R.string.ui_geospatial_stopped_on_an_internal_error_leave_the_demo_and_open_i)
 }
 
-/**
- * A pose in the AR session's world frame: position plus a rotation quaternion.
- */
-data class DropPose(
-    val x: Float,
-    val y: Float,
-    val z: Float,
-    val qx: Float,
-    val qy: Float,
-    val qz: Float,
-    val qw: Float,
-)
-
 /** How far ahead of the camera a terrain drop lands: close enough to see the model. */
 const val TERRAIN_DROP_DISTANCE_M: Float = 4f
 
@@ -600,7 +560,7 @@ fun dropPoseAhead(
     cameraYAxis: FloatArray,
     distance: Float,
     below: Float,
-): DropPose {
+): DebugPose {
     var forwardX = -cameraZAxis[0]
     var forwardZ = -cameraZAxis[2]
     var length = sqrt(forwardX * forwardX + forwardZ * forwardZ)
@@ -619,7 +579,7 @@ fun dropPoseAhead(
     forwardZ /= length
     // Rotating +Z by θ about +Y gives (sin θ, 0, cos θ); the model must face -forward.
     val theta = atan2(-forwardX, -forwardZ)
-    return DropPose(
+    return DebugPose(
         x = cameraX + forwardX * distance,
         y = cameraY - below,
         z = cameraZ + forwardZ * distance,

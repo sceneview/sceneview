@@ -11,10 +11,15 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
 import com.google.android.filament.TransformManager
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.cross
+import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.inverse
 import dev.romainguy.kotlin.math.lookAt
 import dev.romainguy.kotlin.math.lookTowards
+import dev.romainguy.kotlin.math.translation
 import io.github.sceneview.Entity
 import io.github.sceneview.EntityInstance
 import io.github.sceneview.FilamentEntity
@@ -56,12 +61,13 @@ import io.github.sceneview.transformState
 import io.github.sceneview.safeRecycleEntity
 
 /**
- * The TRS a [Node] caches for its world matrix, plus the Euler reading of that rotation.
+ * The world matrix a [Node] caches, its TRS, and the Euler reading of that rotation.
  *
  * Kept out of [Node] so the decomposition can be pinned on the JVM: a [Node] needs a Filament
  * engine, this does not (`NodeRotationConventionTest`, #3745).
  */
 internal class WorldDecomposition(
+    val transform: Transform,
     val position: Position,
     val quaternion: Quaternion,
     val scale: Scale,
@@ -79,6 +85,7 @@ internal fun decomposeWorld(world: Transform): WorldDecomposition {
     // extracted rotation (#3738, #3744).
     val quaternion = world.quaternion
     return WorldDecomposition(
+        transform = world,
         position = world.position,
         quaternion = quaternion,
         scale = world.scale,
@@ -90,12 +97,29 @@ internal fun decomposeWorld(world: Transform): WorldDecomposition {
     )
 }
 
+/** Use the same signed scale at both ends of a smooth move. A quaternion needs a right-handed basis. */
+internal inline fun <T> Transform.decomposeLocal(result: (Position, Quaternion, Scale) -> T): T {
+    val lengths = scale
+    val orientation = if (dot(cross(right, up), forward) < 0f) {
+        lengths.x = -lengths.x
+        copy(x = -x).quaternion
+    } else quaternion
+    return result(position, orientation, lengths)
+}
+
 /**
  * One axis of a world-to-local scale conversion: [target] divided by the [length] the axis is
  * stretched by, or [fallback] when that length is zero (or not finite) and no quotient exists.
  */
 private fun divideScaleAxis(target: Float, length: Float, fallback: Float): Float =
     if (length == 0f || !length.isFinite()) fallback else target / length
+
+/** [divideScaleAxis] on each axis. */
+private fun divideScale(target: Scale, lengths: Scale, fallback: Scale) = Scale(
+    divideScaleAxis(target.x, lengths.x, fallback.x),
+    divideScaleAxis(target.y, lengths.y, fallback.y),
+    divideScaleAxis(target.z, lengths.z, fallback.z),
+)
 
 /**
  * A Node represents a transformation within the scene graph's hierarchy.
@@ -227,13 +251,11 @@ open class Node protected constructor(
     var editableScaleRange = 0.1f..10.0f
 
     /**
-     * Sensitivity multiplier applied to pinch-to-scale gestures.
-     *
-     * `1.0` passes the raw detector factor directly; values below `1.0` make scaling more
-     * progressive by reducing the delta on each event. `0.5` (default) halves the per-frame
-     * delta, giving a noticeably smoother and more controlled feel.
+     * How far a pinch resizes the node for the way the fingers went. `1` (default): the node keeps
+     * its size between the fingers, twice as large when they are twice as far apart. `0.5`: 1.4 times
+     * as large, `2`: four times (the ratio of the fingers to this power). `0`: not at all.
      */
-    var scaleGestureSensitivity: Float = 0.5f
+    var scaleGestureSensitivity: Float = 1f
 
     /**
      * How a drag, twist or pinch editing this node coasts once the finger lifts.
@@ -301,25 +323,16 @@ open class Node protected constructor(
     // on every tick. After ~10 000 frames the scale drifted by ~1e-4 per axis and the mesh
     // visibly warped.
     //
-    // Fix: cache `_position`, `_quaternion`, `_scale` as pristine Kotlin values. Individual getters
-    // read the caches directly. Individual setters update the one cache they own and push the
-    // composed matrix to Filament via `applyCachedTransform()` WITHOUT reading it back — they never
-    // round-trip through matrix decomposition (#2335). Only the public `transform` setter, whose
-    // input is an arbitrary external matrix, decomposes (once) to re-seed all three caches.
-    //
-    // #2187/#2217 fixed the getters; #2335 closed the remaining drift on the per-component setter
-    // path, which still re-decomposed because it routed through the `transform` setter.
-    //
-    // Invariant: every write path keeps the caches synchronised with the Filament matrix — direct
-    // `transform = …` (decomposes), `position = …` / `quaternion = …` / `scale = …` /
-    // `rotation = …` (compose-only via `applyCachedTransform()`), `worldTransform = …`,
-    // smooth-animation ticks, and parenting reparents.
+    // Keep component writes pristine (#2335). Only a new matrix can replace all three values.
+    // A new transform starts at identity. For an existing entity or an external write,
+    // wait for the first local read or partial write before asking Filament for the pose.
     private var _position: Position = Position()
     private var _quaternion: Quaternion = Quaternion()
     private var _scale: Scale = Scale(1.0f)
+    private var localTransformDirty = false
 
-    // Local-space transform cache (#2405). `null` whenever the cache is dirty (initially, until
-    // the first read or write). The local matrix is read at 60–120 Hz — once per frame per
+    // Local-space transform cache (#2405). Keep the last matrix across invalidations so that
+    // an animation of a sibling cannot cause drift here. The local matrix is read once per frame per
     // animated node (`NodeAnimationDelegate.onFrame` reads `node.transform`), plus every
     // collision/query read — and each read otherwise paid a `TransformManager.getTransform()`
     // JNI round-trip (which itself allocates a `FloatArray(16)` + a `Mat4`).
@@ -337,27 +350,27 @@ open class Node protected constructor(
     // back. Every such writer must call [invalidateTransformCache] — see it for why.
     private var _transform: Transform? = null
 
+    /** Lets StageGround track edits without reading every glTF part back from Filament. */
+    internal var localTransformRevision = 0
+        private set
+
     // World-space TRS cache (#2264, completes the #2187 fix for world-space getters).
     //
-    // `_worldTransform` is `null` whenever the cache is dirty (initially, after a
+    // `null` whenever the cache is dirty (initially, after a
     // local transform write, or after `onWorldTransformChanged()` propagates from a
     // moving ancestor). On the next world-space read we re-fetch the matrix from
-    // Filament once and decompose its TRS into the three pristine caches — so
+    // Filament once and decompose its TRS — so
     // subsequent reads of `worldPosition / worldQuaternion / worldScale / worldRotation`
     // never re-decompose the matrix or JNI back into TransformManager.
-    private var _worldTransform: Transform? = null
-    private var _worldPosition: Position = Position()
-    private var _worldQuaternion: Quaternion = Quaternion()
-    private var _worldScale: Scale = Scale(1.0f)
-    private var _worldRotation: Rotation = Rotation()
+    private var _world: WorldDecomposition? = null
+    private val world: WorldDecomposition get() = _world ?: refreshWorldCache()
 
     /**
-     * Drops the cached mirror of this node's local Filament matrix.
+     * Marks this node's local matrix and its components stale.
      *
-     * [transform] reads are served from that mirror (#2405) and redundant writes are skipped
-     * against it (#3718), both of which assume the mirror still describes what Filament holds for
-     * [entity]. Anything that writes the entity's transform **without going through this node**
-     * breaks that assumption:
+     * The cached matrix serves [transform] reads (#2405) and filters redundant writes (#3718).
+     * Both assume it still describes what Filament holds for [entity]. These writers bypass
+     * the node and must invalidate its cache.
      *
      * - glTF animation — `Animator.applyAnimation()` writes every animated sub-node of a
      *   [ModelNode] straight into the `TransformManager`;
@@ -365,26 +378,68 @@ open class Node protected constructor(
      *   entity's transform ([CameraNode]);
      * - any application code calling `TransformManager.setTransform()` on [entity] itself.
      *
-     * Call this right after such a write. The next [transform] read then re-fetches from Filament,
-     * and the next write of the same value the node already believed it had pushed is no longer
-     * mistaken for a no-op. It costs one field assignment, is idempotent, and does **not** touch
-     * the world-space cache — [onWorldTransformChanged] does that, and an out-of-band writer that
-     * moves the node in world space needs both.
+     * Call this right after such a write. The next local read or component edit picks up the
+     * current pose. For a change in world space, call [onWorldTransformChanged] as well.
+     * Call it on the main thread, as anything that touches a node.
      */
     fun invalidateTransformCache() {
-        _transform = null
+        localTransformDirty = true
+        localTransformRevision++
     }
 
-    private fun refreshWorldCache(): Transform {
-        val world = transformManager.getWorldTransform(transformInstance)
-        _worldTransform = world
-        val decomposed = decomposeWorld(world)
-        _worldPosition = decomposed.position
-        _worldQuaternion = decomposed.quaternion
-        _worldScale = decomposed.scale
-        _worldRotation = decomposed.rotation
-        return world
+    private fun ensureLocalTransform() {
+        if (!localTransformDirty) return
+        val local = readLocalTransform()
+        // ModelNode invalidates every part, including those the clip never moved.
+        if (local != _transform) cacheLocalTransform(local)
+        localTransformDirty = false
     }
+
+    private fun readLocalTransform() = withoutOriginShift(transformManager.getTransform(transformInstance))
+
+    private fun cacheLocalTransform(local: Transform) {
+        _transform = local
+        local.decomposeLocal { position, quaternion, scale ->
+            _position = position
+            _quaternion = quaternion
+            _scale = scale
+        }
+    }
+
+    private fun refreshWorldCache(): WorldDecomposition =
+        decomposeWorld(transformManager.getWorldTransform(transformInstance)).also { _world = it }
+
+    /**
+     * Where the content of this node is moved inside it, in the content's own units, or `null`
+     * when it is not: `ModelNode.centerOrigin` sets it, so that a point of the model is the origin
+     * of the node.
+     *
+     * [position], [quaternion], [scale] and [transform] are the node's: they place and turn that
+     * origin. The matrix given to Filament is [transform] followed by this move, so
+     * [worldTransform] still takes the coordinates of the content, and of child nodes, to the
+     * world. With no move the two are the same, and nothing here costs more than a check.
+     */
+    internal var originShift: Float3? = null
+        private set
+
+    /** Sets [originShift] and moves the content accordingly: the node itself stays as it is. */
+    internal fun shiftOrigin(shift: Float3?) {
+        if (shift == originShift) return
+        val own = transform // read with the move it was written with
+        originShift = shift
+        // Keep the original components, including which scale axis the app mirrored.
+        transformManager.setTransform(transformInstance, withOriginShift(own))
+        onTransformChanged()
+    }
+
+    /** What Filament has for this node: [transform], then [originShift]. */
+    internal val contentTransform: Transform get() = withOriginShift(transform)
+
+    private fun withOriginShift(own: Transform): Transform =
+        originShift?.let { own * translation(it) } ?: own
+
+    private fun withoutOriginShift(content: Transform): Transform =
+        originShift?.let { content * translation(-it) } ?: content
 
     /**
      * Pushes the pristine [_position] / [_quaternion] / [_scale] caches to Filament without
@@ -398,8 +453,12 @@ open class Node protected constructor(
      * fix (#2335) by composing the matrix from the caches and pushing it straight to Filament, never
      * reading it back.
      */
-    private fun applyCachedTransform() {
-        val composed = Transform(_position, _quaternion, _scale)
+    private fun applyCachedTransform(positionOnly: Boolean = false) {
+        // A translation can keep the exact basis, even when it contains shear.
+        val previous = _transform
+        val composed = if (positionOnly && previous != null) {
+            Transform(previous).apply { position = _position }
+        } else Transform(_position, _quaternion, _scale)
         // Only write what changed (#3718). A per-frame producer keeps writing once its motion has
         // settled: a physics step re-pushes the resting position of every body, an animation
         // sampler re-pushes the last keyframe. The matrix is then byte-identical to the one
@@ -407,25 +466,19 @@ open class Node protected constructor(
         // except that the notification calls `requestRender()`, which alone held a settled scene
         // at full cadence for as long as the stepper ran.
         //
-        // `_transform` is the exact matrix this Node last pushed — which is Filament's own state
-        // ONLY as long as nothing writes the entity behind the Node's back. An out-of-band writer
-        // (glTF `Animator`, `Camera.lookAt`, a third-party `TransformManager.setTransform()`) makes
-        // the mirror stale, and skipping the write there would strand Filament on the out-of-band
-        // pose for good. Hence [invalidateTransformCache], which every such writer calls: a null
-        // cache means "unknown" and falls through to the write.
-        if (_transform == composed) return
-        transformManager.setTransform(transformInstance, composed)
+        // The setter called ensureLocalTransform() before editing, so this comparison is current.
+        if (previous == composed) return
+        transformManager.setTransform(transformInstance, withOriginShift(composed))
         // Populate the local-matrix cache with the exact matrix just pushed to Filament, so a
         // subsequent `transform` read is served without a `getTransform()` JNI round-trip (#2405).
         _transform = composed
+        localTransformRevision++
         onTransformChanged()
     }
 
     /**
-     * Position to locate within the coordinate system the parent.
-     *
-     * Default is `Position(x = 0.0f, y = 0.0f, z = 0.0f)`, indicating that the component is placed
-     * at the origin of the parent component's coordinate system.
+     * Position in the parent's coordinate system. A new node starts at the parent's origin.
+     * A node wrapping an existing entity starts at that entity's local position.
      *
      * **Horizontal (X):**
      * - left: x < 0.0f
@@ -459,10 +512,14 @@ open class Node protected constructor(
      * @see transform
      */
     open var position: Position
-        get() = _position
+        get() {
+            ensureLocalTransform()
+            return _position
+        }
         set(value) {
+            ensureLocalTransform()
             _position = value
-            applyCachedTransform()
+            applyCachedTransform(positionOnly = true)
         }
 
     /**
@@ -474,10 +531,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldPosition: Position
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldPosition
-        }
+        get() = originShift?.let { (world.transform * Float4(-it, 1f)).xyz } ?: world.position
         set(value) {
             position = parent?.getLocalPosition(value) ?: value
         }
@@ -488,8 +542,12 @@ open class Node protected constructor(
      * @see transform
      */
     open var quaternion: Quaternion
-        get() = _quaternion
+        get() {
+            ensureLocalTransform()
+            return _quaternion
+        }
         set(value) {
+            ensureLocalTransform()
             _quaternion = value
             applyCachedTransform()
         }
@@ -521,10 +579,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldQuaternion: Quaternion
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldQuaternion
-        }
+        get() = world.quaternion
         set(value) {
             quaternion = parent?.getLocalQuaternion(value) ?: value
         }
@@ -580,10 +635,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldRotation: Rotation
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldRotation
-        }
+        get() = world.rotation
         set(value) {
             worldQuaternion = Quaternion.fromEuler(value)
         }
@@ -596,8 +648,12 @@ open class Node protected constructor(
      * @see transform
      */
     open var scale: Scale
-        get() = _scale
+        get() {
+            ensureLocalTransform()
+            return _scale
+        }
         set(value) {
+            ensureLocalTransform()
             _scale = value
             applyCachedTransform()
         }
@@ -623,10 +679,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldScale: Scale
-        get() {
-            if (_worldTransform == null) refreshWorldCache()
-            return _worldScale
-        }
+        get() = world.scale
         set(value) {
             val parentNode = parent
             if (parentNode == null) {
@@ -634,29 +687,30 @@ open class Node protected constructor(
                 return
             }
             // Live parent matrix, like the other world-space setters (#2392).
-            val basisLengths = (parentNode.refreshWorldCache() * Transform(quaternion = quaternion)).scale
-            val current = scale
-            scale = Scale(
-                divideScaleAxis(value.x, basisLengths.x, current.x),
-                divideScaleAxis(value.y, basisLengths.y, current.y),
-                divideScaleAxis(value.z, basisLengths.z, current.z),
-            )
+            val basisLengths = (parentNode.refreshWorldCache().transform * Transform(quaternion = quaternion)).scale
+            scale = divideScale(value, basisLengths, fallback = scale)
         }
 
     /**
      * Local transform of the transform component (i.e. relative to the parent).
      *
-     * Setting this property always decomposes the matrix once to update the pristine
-     * [_position] / [_quaternion] / [_scale] caches (#2187), so subsequent reads of the
-     * individual properties never re-decompose the Filament 4×4 matrix.
+     * On a glTF part, [position], [quaternion] and [scale] start with the pose in the file
+     * and follow the model's animation. Setting just one keeps the other two.
+     *
+     * A matrix with a negative determinant is read with the reflection on the X scale.
+     * Changing [position] preserves shear. Changing rotation or scale drops shear, using
+     * the closest rotation and the lengths of the basis columns.
      *
      * @see TransformManager.getTransform
      * @see TransformManager.setTransform
      */
     open var transform: Transform
-        get() = _transform ?: transformManager.getTransform(transformInstance).also { _transform = it }
+        get() {
+            ensureLocalTransform()
+            return _transform ?: readLocalTransform().also { _transform = it }
+        }
         set(value) {
-            transformManager.setTransform(transformInstance, value)
+            transformManager.setTransform(transformInstance, withOriginShift(value))
             // Populate the local-matrix cache (#2405): Filament round-trips the matrix unchanged, so
             // the cached matrix is byte-identical to a subsequent `getTransform()` read. This keeps
             // the per-frame `node.transform` read free even while a smooth animation writes every tick.
@@ -664,13 +718,9 @@ open class Node protected constructor(
             // scratch matrix per frame would otherwise keep mutating the cache after the write —
             // serving reads that Filament never received and, worse, letting the redundant-write
             // guard in `applyCachedTransform()` compare against a matrix that was never pushed.
-            _transform = Transform(value)
-            // Synchronise the TRS caches from the new matrix so that any subsequent
-            // getter for `position`, `quaternion`, or `scale` reads the pristine value
-            // rather than re-decomposing the matrix (#2187).
-            _position = value.position
-            _quaternion = value.quaternion
-            _scale = value.scale
+            if (value != _transform) localTransformRevision++
+            cacheLocalTransform(Transform(value))
+            localTransformDirty = false
             onTransformChanged()
         }
 
@@ -680,9 +730,9 @@ open class Node protected constructor(
      * @see TransformManager.getWorldTransform
      */
     var worldTransform: Transform
-        get() = _worldTransform ?: refreshWorldCache()
+        get() = world.transform
         set(value) {
-            transform = parent?.getLocalTransform(value) ?: value
+            transform = withoutOriginShift(parent?.getLocalTransform(value) ?: value)
         }
 
     // ---- Parent / children ----
@@ -703,7 +753,6 @@ open class Node protected constructor(
     // check as `transformInstance` (#2978 review gap 1).
     private var _parentEntityValid = false
     private var _parentEntity: Entity? = null
-    private var _parentInstanceValid = false
     private var _parentInstance: EntityInstance? = null
     private var _parentInstanceGeneration = -1
 
@@ -727,9 +776,8 @@ open class Node protected constructor(
             // Unsorted: the next transaction commit may reindex it, never keep it (Engine.kt).
             if (state.unsorted) return parentEntity?.let { transformManager.getInstance(it) }
             val currentGeneration = state.generation
-            if (!_parentInstanceValid || _parentInstanceGeneration != currentGeneration) {
+            if (_parentInstanceGeneration != currentGeneration) {
                 _parentInstance = parentEntity?.let { transformManager.getInstance(it) }
-                _parentInstanceValid = true
                 _parentInstanceGeneration = currentGeneration
             }
             return _parentInstance
@@ -743,7 +791,7 @@ open class Node protected constructor(
                 // The reparent changed both parent caches; invalidate so the next read re-fetches
                 // the fresh entity/instance from Filament (#2403 / #2404).
                 _parentEntityValid = false
-                _parentInstanceValid = false
+                _parentInstanceGeneration = -1
                 // Reparenting changes this node's (and its descendants') world transform
                 // even though `transform` (local) is unchanged. Invalidate the world-space
                 // cache so subsequent reads re-fetch from Filament (#2264).
@@ -902,15 +950,12 @@ open class Node protected constructor(
      * performs on every geometry change (#3194): the value set here survives any later
      * `updateGeometry`. Call `RenderableNode.updateCollisionShape()` to opt back in.
      */
-    var collisionShape: CollisionShape? = null
+    var collisionShape: CollisionShape?
         get() = collider?.getShape()
         set(value) {
             hasCustomCollisionShape = true
-            field = value
             if (value != null) {
-                val collider = collider ?: Collider(
-                    this
-                ).also { collider = it }
+                val collider = collider ?: Collider(this).also { collider = it }
                 collider.setShape(value)
             } else {
                 collider = null
@@ -1196,7 +1241,9 @@ open class Node protected constructor(
     internal val onChildRemoved = mutableListOf<(child: Node) -> Unit>()
 
     init {
-        if (!transformManager.hasComponent(entity)) {
+        if (transformManager.hasComponent(entity)) {
+            localTransformDirty = true
+        } else {
             transformManager.create(entity)
         }
     }
@@ -1213,7 +1260,7 @@ open class Node protected constructor(
      * against the parent's live world transform to round-trip (#2392). Same live-matrix
      * read 4.15.2 did; the cached [worldTransform] getter stays the hot-path reader.
      */
-    private val freshWorldToLocal: Transform get() = inverse(refreshWorldCache())
+    private val freshWorldToLocal: Transform get() = inverse(refreshWorldCache().transform)
 
     /**
      * Converts a position in the world-space to a local-space of this node.
@@ -1232,7 +1279,7 @@ open class Node protected constructor(
      * @param localPosition the position in local-space to convert.
      * @return a new position that represents the local position in world-space.
      */
-    fun getWorldPosition(localPosition: Position) = refreshWorldCache() * localPosition
+    fun getWorldPosition(localPosition: Position) = refreshWorldCache().transform * localPosition
 
     /**
      * Converts a quaternion in the world-space to a local-space of this node.
@@ -1253,7 +1300,7 @@ open class Node protected constructor(
      * **live** Filament world transform — not a possibly-stale cache. It therefore
      * forces a [refreshWorldCache] first: an ancestor (or an engine-driven write) can
      * change this node's world transform without going through the [Node] setters that
-     * fire [onWorldTransformChanged], leaving `_worldQuaternion` decomposed from an
+     * fire [onWorldTransformChanged], leaving the cached quaternion decomposed from an
      * out-of-date matrix. Trusting that stale cache here broke `set worldQuaternion`
      * round-trips on parented nodes (#2392). Refreshing on this (write-time) path is
      * the same live-matrix read 4.15.2 did, and keeps the per-frame world-quaternion
@@ -1264,10 +1311,9 @@ open class Node protected constructor(
      */
     fun getLocalQuaternion(worldQuaternion: Quaternion): Quaternion {
         // Re-read the live world transform so the conversion never trusts a stale cache (#2392).
-        refreshWorldCache()
         return worldToLocalQuaternion(
             worldQuaternion = worldQuaternion,
-            parentWorldQuaternion = _worldQuaternion
+            parentWorldQuaternion = refreshWorldCache().quaternion
         )
     }
 
@@ -1280,15 +1326,17 @@ open class Node protected constructor(
      *
      * Like [getLocalQuaternion], this forces a [refreshWorldCache] first so the
      * conversion reflects this node's **live** Filament world transform rather than a
-     * possibly-stale `_worldQuaternion` (#2392).
+     * possibly-stale cache (#2392).
      *
      * @param quaternion the quaternion in local-space to convert.
      * @return a new quaternion that represents the local quaternion in world-space.
      */
     fun getWorldQuaternion(quaternion: Quaternion): Quaternion {
         // Re-read the live world transform so the conversion never trusts a stale cache (#2392).
-        refreshWorldCache()
-        return localToWorldQuaternion(localQuaternion = quaternion, parentWorldQuaternion = _worldQuaternion)
+        return localToWorldQuaternion(
+            localQuaternion = quaternion,
+            parentWorldQuaternion = refreshWorldCache().quaternion
+        )
     }
 
     /**
@@ -1324,14 +1372,8 @@ open class Node protected constructor(
      * @param worldScale the scale in world-space to convert.
      * @return a new scale that represents the world scale in local-space.
      */
-    fun getLocalScale(worldScale: Scale): Scale {
-        val nodeScale = refreshWorldCache().scale
-        return Scale(
-            divideScaleAxis(worldScale.x, nodeScale.x, worldScale.x),
-            divideScaleAxis(worldScale.y, nodeScale.y, worldScale.y),
-            divideScaleAxis(worldScale.z, nodeScale.z, worldScale.z),
-        )
-    }
+    fun getLocalScale(worldScale: Scale): Scale =
+        divideScale(worldScale, refreshWorldCache().scale, fallback = worldScale)
 
     /**
      * Converts a scale in the local-space of this node to world-space.
@@ -1342,15 +1384,12 @@ open class Node protected constructor(
      * @param scale the scale in local-space to convert.
      * @return a new scale that represents the local scale in world-space.
      */
-    fun getWorldScale(scale: Scale): Scale {
-        val nodeScale = refreshWorldCache().scale
-        return Scale(scale.x * nodeScale.x, scale.y * nodeScale.y, scale.z * nodeScale.z)
-    }
+    fun getWorldScale(scale: Scale): Scale = scale * refreshWorldCache().scale
 
     fun getLocalTransform(node: Node) = getLocalTransform(node.worldTransform)
     fun getLocalTransform(worldTransform: Transform) = freshWorldToLocal * worldTransform
-    fun getWorldTransform(node: Node) = getWorldTransform(node.transform)
-    fun getWorldTransform(localTransform: Transform) = refreshWorldCache() * localTransform
+    fun getWorldTransform(node: Node) = getWorldTransform(node.contentTransform)
+    fun getWorldTransform(localTransform: Transform) = refreshWorldCache().transform * localTransform
 
     // ---- Transform mutation ----
 
@@ -1419,7 +1458,7 @@ open class Node protected constructor(
         worldTransform: Transform,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = transform(parent?.getLocalTransform(worldTransform) ?: worldTransform, smooth, smoothSpeed)
+    ) = transform(withoutOriginShift(parent?.getLocalTransform(worldTransform) ?: worldTransform), smooth, smoothSpeed)
 
     /**
      * Change the node world transform.
@@ -1434,7 +1473,7 @@ open class Node protected constructor(
         scale: Scale = this.worldScale,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = worldTransform(Transform(position, quaternion, scale), smooth, smoothSpeed)
+    ) = worldTransform(withOriginShift(Transform(position, quaternion, scale)), smooth, smoothSpeed)
 
     /**
      * Change the node world transform.
@@ -1449,7 +1488,7 @@ open class Node protected constructor(
         scale: Scale = this.worldScale,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = worldTransform(Transform(position, rotation.toQuaternion(), scale), smooth, smoothSpeed)
+    ) = worldTransform(withOriginShift(Transform(position, rotation.toQuaternion(), scale)), smooth, smoothSpeed)
 
     /**
      * Rotates the node to face another node.
@@ -1736,7 +1775,7 @@ open class Node protected constructor(
         // Invalidate the world-space TRS cache (#2264). The next read of
         // worldTransform / worldPosition / worldQuaternion / worldScale /
         // worldRotation will re-fetch from Filament and refresh the caches.
-        _worldTransform = null
+        _world = null
         collider?.markWorldShapeDirty()
         childNodes.forEach { it.onWorldTransformChanged() }
     }

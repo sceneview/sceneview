@@ -18,13 +18,14 @@ samples/
 │   ├── model-viewer.md          # Show a 3D model with orbit camera
 │   ├── animated-model.md        # Load + control an animated model
 │   ├── editable-model.md        # Drag, rotate, pinch to edit a model
+│   ├── model-parts.md           # Tap a part of a model, recolor it, undo
 │   ├── multi-model.md           # Several models in one scene
 │   ├── procedural-geometry.md   # Create shapes without model files
 │   ├── text-labels.md           # Floating 3D text labels
 │   ├── physics.md               # Gravity, bounce, collision
 │   ├── environment-lighting.md  # HDR lighting and skybox (IBL)
 │   ├── ar-tap-to-place.md       # Place an object on a real surface
-│   ├── camera-exposure.md       # Fix washed-out / dark AR camera preview
+│   ├── camera-exposure.md       # Brighter or darker objects in AR
 │   └── blender-to-sceneview.md  # Author a model in Blender → ship it
 │
 ├── android-demo/                # Android showcase — Kotlin + Jetpack Compose (Filament)
@@ -102,13 +103,14 @@ Android + iOS code):
 | Model Viewer | `recipes/model-viewer.md` | Show a 3D model with orbit camera |
 | Animated Model | `recipes/animated-model.md` | Load + control an animated model |
 | Editable Model | `recipes/editable-model.md` | Drag, rotate, scale a model with gestures |
+| Model Parts | `recipes/model-parts.md` | Tap a part of a model, change its color, undo |
 | Multi-Model Scene | `recipes/multi-model.md` | Several models in one scene |
 | Procedural Geometry | `recipes/procedural-geometry.md` | Create shapes without model files |
 | Text Labels | `recipes/text-labels.md` | Floating text labels in 3D |
 | Physics | `recipes/physics.md` | Gravity, bounce, collision |
 | Environment Lighting | `recipes/environment-lighting.md` | HDR lighting and skybox (IBL) |
 | AR Placement | `recipes/ar-tap-to-place.md` | Place an object on a real surface |
-| AR Camera Exposure | `recipes/camera-exposure.md` | Fix a washed-out / dark AR camera preview |
+| Object Exposure in AR | `recipes/camera-exposure.md` | Brighter or darker objects in AR, and what helps a dark camera image |
 | Blender → SceneView | `recipes/blender-to-sceneview.md` | Author a model in Blender and ship it |
 
 ## iOS node types (SceneViewSwift)

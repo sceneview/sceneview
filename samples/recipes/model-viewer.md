@@ -8,7 +8,30 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `ModelNode(fileLocation)`.
+
 The hosted Toy Car (Guido Odendahl and Eric Chadwick, CC0 1.0) needs no local asset. To load your own GLB, put it in `src/main/assets/models/` and pass its asset path instead. To change Filament's materials or post-processing, or to weigh using Filament without SceneView, read [Filament in Jetpack Compose](https://sceneview.dev/docs/filament-jetpack-compose/).
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+
+@Composable
+fun ModelViewer() {
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
+    }
+}
+```
+
+Studio frames the car and adds a contact shadow. Drag to orbit, pinch to zoom and use two fingers to pan. Change the path without wrapping the call in `key(path)` to keep the current car until the next file loads.
+
+### Show a loading indicator and offer a retry
+
+A node adds no placeholder. `Loading` starts a request. `Available` means the model can appear while textures are still decoding. `Failed.error` carries the cause. The loader logs a summary, but the original exception can contain a private URL. Choose a message based on its type.
+
+The indicator here leaves with the node. If the screen keeps it separately, clear it when removing the node. A canceled request has no final callback. Only a deliberate retry changes the key here. For texture progress use [`rememberModelLoadState`](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -20,34 +43,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import io.github.sceneview.ModelLoadState
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelLoadState
-import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ModelViewer() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
+fun ModelWithRetry(path: String) {
     var retry by remember { mutableIntStateOf(0) }
-    val state = key(retry) { rememberModelLoadState(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb") }
-
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // SceneView provides orbit, pinch-zoom, and two-finger pan by default.
-        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
-            if (state is ModelLoadState.Ready) {
-                ModelNode(modelInstance = state.instance, scaleToUnits = 1f, autoAnimate = true)
-            }
+    var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        SceneView(stage = SceneStage.Studio) {
+            key(retry) { ModelNode(path, onState = { state = it }) }
         }
-        when (state) {
-            is ModelLoadState.Loading -> CircularProgressIndicator()
-            is ModelLoadState.Failed -> Button(onClick = { retry++ }) { Text("Retry") }
-            is ModelLoadState.Ready -> Unit
+        when (val request = state) {
+            AssetLoadState.Loading -> CircularProgressIndicator()
+            is AssetLoadState.Failed -> Button(onClick = { retry++ }) {
+                Text(if (request.error is java.io.IOException) "Retry loading" else "Retry")
+            }
+            else -> Unit
         }
     }
 }
@@ -135,7 +153,7 @@ so `modelInstance` changing is an ordinary state change.
 | Concept | Android | iOS |
 |---|---|---|
 | Scene container | `SceneView { }` | `SceneView { }` |
-| Model loading | `rememberModelLoadState(loader, path)` or `rememberModelInstance(loader, path)` | `ModelNode.load(path)` |
+| Model loading | `ModelNode(path)` from 4.88 or `rememberModelInstance(loader, path)` | `ModelNode.load(path)` |
 | Camera orbit | Built-in default on `SceneView` (or `rememberCameraManipulator()`) | `.cameraControls(.orbit)` |
 | Environment | `rememberEnvironment(environmentLoader) { ... }` | `.environment(.studio)` |
 | Scale to fit | `scaleToUnits = 1f` | `.scaleToUnits(1.0)` |

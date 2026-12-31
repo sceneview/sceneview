@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  * The finder reads three plain inputs, whatever produced them:
  * - the room's walls, each flagged when it was inferred rather than seen, with the stretches of
  *   it the scan saw nothing on ([RescanWall]);
- * - the holes in the floor, as outlines ([RescanHole]);
+ * - the holes in the floor, as rectangles ([RescanHole]);
  * - how densely the scan covered each patch of the room's footprint ([RescanCoverage]).
  *
  * [RescanSources] builds these from what the app has today (the room survey, the ground under the
@@ -107,46 +107,12 @@ class RescanWall(
 }
 
 /**
- * A hole in the floor: its [outline] on the floor plane, `[x0, z0, x1, z1, …]`, metres, and its
- * [area] in square metres (the outline's own by default; a coarser outline passes the true one).
+ * A hole in the floor: the rectangle round it on the floor plane, [bounds] `[minX, minZ, maxX, maxZ]`
+ * in metres, and its own [area] in square metres, less than the rectangle's when it is ragged.
  */
-class RescanHole(
-    val outline: FloatArray,
-    val area: Float = shoelace(outline),
-) {
-    init {
-        require(outline.size >= MIN_OUTLINE && outline.size % 2 == 0) { "an outline is 3 points or more" }
-    }
-
-    /** [outline]'s bounds, `[minX, minZ, maxX, maxZ]`. */
-    fun bounds(): FloatArray {
-        val b = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (i in outline.indices step 2) {
-            b[0] = min(b[0], outline[i])
-            b[1] = min(b[1], outline[i + 1])
-            b[2] = max(b[2], outline[i])
-            b[3] = max(b[3], outline[i + 1])
-        }
-        return b
-    }
-
-    /** Whether `(x, z)` lies inside [outline] (even-odd rule). */
-    fun contains(x: Float, z: Float): Boolean = insidePolygon(outline, x, z)
-
-    companion object {
-        private const val MIN_OUTLINE = 6
-
-        /** The area a closed [outline] encloses, square metres. */
-        fun shoelace(outline: FloatArray): Float {
-            var sum = 0.0
-            val n = outline.size / 2
-            for (i in 0 until n) {
-                val j = (i + 1) % n
-                sum += outline[i * 2].toDouble() * outline[j * 2 + 1] - outline[j * 2].toDouble() * outline[i * 2 + 1]
-            }
-            return abs(sum / 2.0).toFloat()
-        }
-    }
+class RescanHole(val bounds: FloatArray, val area: Float) {
+    /** Whether `(x, z)` lies inside [bounds]. */
+    fun contains(x: Float, z: Float): Boolean = x >= bounds[0] && x < bounds[2] && z >= bounds[1] && z < bounds[3]
 }
 
 /**
@@ -168,9 +134,6 @@ class RescanCoverage(
         require(cellM > 0f) { "cells have a size" }
         require(density.size == columns * rows) { "one density per cell" }
     }
-
-    /** The density of the cell at [column], [row]. */
-    fun at(column: Int, row: Int): Float = density[row * columns + column]
 
     /** The cell `[column, row]` holding `(x, z)`, `null` off the grid. */
     fun cellOf(x: Float, z: Float): IntArray? {
@@ -264,9 +227,11 @@ object RescanZones {
      */
     fun median(input: RescanInput): Float {
         val coverage = input.coverage ?: return 0f
-        val inside = insideMask(coverage, outlineOf(input.walls))
-        val covered = (0 until coverage.columns * coverage.rows).filter { inside[it] && coverage.density[it] > 0f }
-            .map { coverage.density[it] }
+        return medianOf(coverage, insideMask(coverage, outlineOf(input.walls)))
+    }
+
+    private fun medianOf(coverage: RescanCoverage, inside: BooleanArray): Float {
+        val covered = coverage.density.filterIndexed { at, density -> inside[at] && density > 0f }
         return if (covered.isEmpty()) 0f else covered.sorted()[covered.size / 2]
     }
 
@@ -315,7 +280,6 @@ object RescanZones {
         }
     }
 
-    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private fun floorZones(input: RescanInput): List<RescanZone> {
         val coverage = input.coverage
         val holes = input.holes.filter { it.area > 0f }
@@ -323,7 +287,7 @@ object RescanZones {
         val columns = coverage.columns
         val rows = coverage.rows
         val inside = insideMask(coverage, outlineOf(input.walls))
-        val median = median(input)
+        val median = medianOf(coverage, inside)
         if (median <= 0f) return holes.filter { it.area >= MIN_HOLE_M2 }.map { holeZone(input, listOf(it)) }
         val low = LOW_SHARE * median
         val empty = EMPTY_SHARE * median
@@ -342,32 +306,10 @@ object RescanZones {
         val short = BooleanArray(columns * rows) {
             inside[it] && (holeOf[it] >= 0 || (!held[it] && coverage.density[it] < low))
         }
-        val seen = BooleanArray(columns * rows)
         val used = BooleanArray(holes.size)
         val zones = ArrayList<RescanZone>()
-        val stack = ArrayDeque<Int>()
-        for (start in 0 until columns * rows) {
-            if (!short[start] || seen[start]) continue
-            // One patch: the short cells that touch, side by side.
-            val patch = ArrayList<Int>()
-            seen[start] = true
-            stack.addLast(start)
-            while (stack.isNotEmpty()) {
-                val at = stack.removeLast()
-                patch += at
-                val c = at % columns
-                val r = at / columns
-                for ((dc, dr) in NEIGHBOURS) {
-                    val nc = c + dc
-                    val nr = r + dr
-                    if (nc !in 0 until columns || nr !in 0 until rows) continue
-                    val next = nr * columns + nc
-                    if (short[next] && !seen[next]) {
-                        seen[next] = true
-                        stack.addLast(next)
-                    }
-                }
-            }
+        // One patch: the short cells that touch, side by side.
+        for (patch in connectedPieces(columns, rows) { short[it] }) {
             val emptyCells = patch.filter { coverage.density[it] < empty || holeOf[it] >= 0 }
             val patchHoles = patch.map { holeOf[it] }.filter { it >= 0 }.distinct()
             // A hole whose cells fall in several patches is one part, given by the first of them.
@@ -400,7 +342,7 @@ object RescanZones {
     private fun holeZone(input: RescanInput, holes: List<RescanHole>): RescanZone {
         val box = floatArrayOf(Float.MAX_VALUE, input.floorY, Float.MAX_VALUE, -Float.MAX_VALUE, input.floorY + FLOOR_ZONE_H_M, -Float.MAX_VALUE)
         for (hole in holes) {
-            val b = hole.bounds()
+            val b = hole.bounds
             box[0] = min(box[0], b[0])
             box[2] = min(box[2], b[1])
             box[3] = max(box[3], b[2])
@@ -422,20 +364,8 @@ object RescanZones {
         area: Float,
         share: Float = 0f,
     ): RescanZone {
-        var c0 = Int.MAX_VALUE
-        var r0 = Int.MAX_VALUE
-        var c1 = Int.MIN_VALUE
-        var r1 = Int.MIN_VALUE
-        for (at in cells) {
-            c0 = min(c0, at % coverage.columns)
-            c1 = max(c1, at % coverage.columns)
-            r0 = min(r0, at / coverage.columns)
-            r1 = max(r1, at / coverage.columns)
-        }
-        val box = floatArrayOf(
-            coverage.originX + c0 * coverage.cellM, input.floorY, coverage.originZ + r0 * coverage.cellM,
-            coverage.originX + (c1 + 1) * coverage.cellM, input.floorY + FLOOR_ZONE_H_M, coverage.originZ + (r1 + 1) * coverage.cellM,
-        )
+        val b = cellBounds(cells, coverage.columns, coverage.cellM, coverage.originX, coverage.originZ)
+        val box = floatArrayOf(b[0], input.floorY, b[1], b[2], input.floorY + FLOOR_ZONE_H_M, b[3])
         val reason = when (kind) {
             RescanKind.LowDensity -> String.format(
                 Locale.ROOT,
@@ -450,7 +380,7 @@ object RescanZones {
 
     /** The coverage cells whose centres lie in [hole], else the one under its middle. */
     private fun cellsOf(coverage: RescanCoverage, hole: RescanHole): List<Int> {
-        val b = hole.bounds()
+        val b = hole.bounds
         val c0 = floor((b[0] - coverage.originX) / coverage.cellM).toInt().coerceAtLeast(0)
         val c1 = floor((b[2] - coverage.originX) / coverage.cellM).toInt().coerceAtMost(coverage.columns - 1)
         val r0 = floor((b[1] - coverage.originZ) / coverage.cellM).toInt().coerceAtLeast(0)
@@ -502,35 +432,14 @@ object RescanZones {
                     insidePolygon(outline, x0 + t, z0 + m - t) && insidePolygon(outline, x0 + m - t, z0 + m - t)
             }
         }
-        // Outside is what the grid's edge reaches without crossing a covered cell.
-        val outside = BooleanArray(columns * rows)
-        val stack = ArrayDeque<Int>()
-        fun push(c: Int, r: Int) {
-            if (c !in 0 until columns || r !in 0 until rows) return
-            val at = r * columns + c
-            if (outside[at] || coverage.density[at] > 0f) return
-            outside[at] = true
-            stack.addLast(at)
-        }
-        for (c in 0 until columns) {
-            push(c, 0)
-            push(c, rows - 1)
-        }
-        for (r in 0 until rows) {
-            push(0, r)
-            push(columns - 1, r)
-        }
-        while (stack.isNotEmpty()) {
-            val at = stack.removeLast()
-            for ((dc, dr) in NEIGHBOURS) push(at % columns + dc, at / columns + dr)
-        }
+        val enclosed = ScanGround.filled(BooleanArray(columns * rows) { coverage.density[it] > 0f }, columns, rows)
         return BooleanArray(columns * rows) { at ->
             val c = at % columns
             val r = at / columns
-            !outside[at] && NEIGHBOURS.all { (dc, dr) ->
+            enclosed[at] && NEIGHBOURS.all { (dc, dr) ->
                 val nc = c + dc
                 val nr = r + dr
-                nc in 0 until columns && nr in 0 until rows && !outside[nr * columns + nc]
+                nc in 0 until columns && nr in 0 until rows && enclosed[nr * columns + nc]
             }
         }
     }
@@ -538,7 +447,9 @@ object RescanZones {
     private const val HALF = 0.5f
     private const val PERCENT = 100f
     private const val MIN_WALLS = 3
-    private val NEIGHBOURS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
+    /** The steps, column then row, from a grid's cell to the four side by side with it. */
+    internal val NEIGHBOURS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
 }
 
 /** Whether `(x, z)` lies inside the closed [polygon] `[x0, z0, x1, z1, …]` (even-odd rule). */
@@ -555,4 +466,49 @@ internal fun insidePolygon(polygon: FloatArray, x: Float, z: Float): Boolean {
         j = i
     }
     return inside
+}
+
+/**
+ * The cells of a [columns] × [rows] grid that [holds] keeps, grouped into connected pieces (cells
+ * side by side), in the order of each piece's first cell. A cell is its row-major index,
+ * `row * columns + column`.
+ */
+internal fun connectedPieces(columns: Int, rows: Int, holds: (Int) -> Boolean): List<List<Int>> {
+    val seen = BooleanArray(columns * rows)
+    val stack = ArrayDeque<Int>()
+    val pieces = ArrayList<List<Int>>()
+    for (start in seen.indices) {
+        if (seen[start] || !holds(start)) continue
+        val piece = ArrayList<Int>()
+        seen[start] = true
+        stack.addLast(start)
+        while (stack.isNotEmpty()) {
+            val at = stack.removeLast()
+            piece += at
+            for ((dc, dr) in RescanZones.NEIGHBOURS) {
+                val c = at % columns + dc
+                val r = at / columns + dr
+                if (c !in 0 until columns || r !in 0 until rows) continue
+                val next = r * columns + c
+                if (!seen[next] && holds(next)) {
+                    seen[next] = true
+                    stack.addLast(next)
+                }
+            }
+        }
+        pieces.add(piece)
+    }
+    return pieces
+}
+
+/**
+ * The rectangle round [cells] of a grid [columns] wide, `[minX, minZ, maxX, maxZ]` in metres, its
+ * cells [cellM] wide and the first one's corner at ([originX], [originZ]).
+ */
+internal fun cellBounds(cells: List<Int>, columns: Int, cellM: Float, originX: Float, originZ: Float): FloatArray {
+    val c0 = cells.minOf { it % columns }
+    val r0 = cells.minOf { it / columns }
+    val c1 = cells.maxOf { it % columns } + 1
+    val r1 = cells.maxOf { it / columns } + 1
+    return floatArrayOf(originX + c0 * cellM, originZ + r0 * cellM, originX + c1 * cellM, originZ + r1 * cellM)
 }

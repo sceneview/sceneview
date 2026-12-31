@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal
 
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -335,68 +334,6 @@ class ScanGuidance(private val tick: AlignTick = AlignTick()) {
         const val MS_PER_S = 1000f
         const val RIBBON_FLOATS = 4
     }
-}
-
-/**
- * The floor ribbon from the phone's feet to the guide's target: chevrons pointing at the target,
- * flowing towards it when motion is on. Pure, so its shape runs in a JVM test.
- */
-object ScanRibbon {
-    /**
-     * [ribbon] (`fx, fz, tx, tz`, [ScanGuidance.ribbon]) as chevrons on the floor at [y] into
-     * [mesh], shifted [phase] metres towards the target — `0` under reduced motion — and starting
-     * [START_M] ahead of the feet, which the phone never sees. Returns the chevrons drawn.
-     */
-    fun chevrons(mesh: DebugMesh, ribbon: FloatArray, y: Float, phase: Float = 0f): Int {
-        val dx = ribbon[2] - ribbon[0]
-        val dz = ribbon[3] - ribbon[1]
-        val length = ScanGuide.hypot(dx, dz)
-        if (length <= START_M + CHEVRON_M) return 0
-        val ux = dx / length
-        val uz = dz / length
-        // Across the ribbon, on the floor.
-        val sx = -uz * WIDTH_M / 2f
-        val sz = ux * WIDTH_M / 2f
-        val shift = phase - floor(phase / PERIOD_M) * PERIOD_M
-        var count = 0
-        var t = START_M + shift
-        while (t + CHEVRON_M <= length) {
-            val ax = ribbon[0] + ux * t
-            val az = ribbon[1] + uz * t
-            val tipX = ax + ux * CHEVRON_M
-            val tipZ = az + uz * CHEVRON_M
-            // A chevron: two arms, each a band of [STROKE_M], meeting at the tip.
-            for (arm in 0..1) {
-                val s = if (arm == 0) -1f else 1f
-                val ex = ax + s * sx
-                val ez = az + s * sz
-                val a = mesh.vertex(ex, y, ez)
-                val b = mesh.vertex(tipX, y, tipZ)
-                val c = mesh.vertex(tipX - ux * STROKE_M, y, tipZ - uz * STROKE_M)
-                val d = mesh.vertex(ex - ux * STROKE_M, y, ez - uz * STROKE_M)
-                mesh.quad(a, b, c, d)
-            }
-            count++
-            t += PERIOD_M
-        }
-        return count
-    }
-
-    /** The ribbon's width on the floor, metres: read from standing height. */
-    const val WIDTH_M = 0.24f
-
-    /** A chevron's depth along the ribbon, and its stroke. */
-    const val CHEVRON_M = 0.14f
-    const val STROKE_M = 0.05f
-
-    /** One chevron every this, metres. */
-    const val PERIOD_M = 0.35f
-
-    /** The ribbon starts this far ahead of the feet, metres. */
-    const val START_M = 0.3f
-
-    /** How fast the chevrons flow towards the target, metres a second: a slow walk. */
-    const val FLOW_M_PER_S = 0.5f
 }
 
 /**

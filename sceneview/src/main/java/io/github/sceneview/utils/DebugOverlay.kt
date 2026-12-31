@@ -1,14 +1,15 @@
 package io.github.sceneview.utils
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import android.os.SystemClock
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -18,185 +19,153 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.LocalFrameRateGate
+import io.github.sceneview.LocalSceneFrameActivity
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 
 /**
- * Real-time performance statistics for a running [io.github.sceneview.SceneView].
+ * One reading from [io.github.sceneview.SceneScope.DebugOverlay].
  *
- * Create with [rememberDebugStats] and update from the `onFrame` callback.
- *
- * The properties are **plain fields, not Compose state**, and reading one does not subscribe
- * the caller to it. That is deliberate. Writing snapshot state from `onFrame` — which is what
- * this class used to do, six writes per frame — makes the fps counter recompose its host on
- * every rendered frame, and under [io.github.sceneview.FrameRatePolicy.OnDemand] a screen that
- * only ever recomposes to show its own fps is measuring itself. Read these from a composable
- * that already ticks on its own, as [DebugOverlay] does four times a second; a counter needs no
- * more resolution than that, and a parked scene then costs nothing at all.
- *
- * @property fps             Smoothed frames-per-second estimate, over the last 30 frames.
- * @property frameTimeMs     Duration of the last rendered frame in milliseconds.
- * @property nodeCount       Total number of nodes in the scene graph (user-managed count).
+ * @property fps Mean of the last completed group of 30 frame rates, or of the first frames before
+ * that. 0 until two frames have been presented.
+ * @property frameTimeMs Interval between the last two presented frames, in milliseconds.
+ * @property nodeCount Content nodes, including descendants. The scene's own camera, lights,
+ * centering pivot and stage are outside this count.
+ * @property isIdle No presentation for over 1.2 seconds. Ignore both timing values while idle.
  */
 @ExperimentalSceneViewApi
-class DebugStats {
-    /** Smoothed frames-per-second estimate, over the last 30 frames. */
-    var fps: Float = 0f
-        private set
+class DebugStats internal constructor(
+    val fps: Float,
+    val frameTimeMs: Float,
+    val nodeCount: Int,
+    val isIdle: Boolean,
+)
 
-    /** Duration of the last rendered frame in milliseconds. */
-    var frameTimeMs: Float = 0f
-        private set
+// Longer than even the slowest permitted frame rate (1 fps).
+private const val IDLE_AFTER_MS = 1_200L
 
-    /** Total number of nodes in the scene (as last reported). */
-    var nodeCount: Int = 0
-        private set
-
+/** Only installed while an overlay is present. All accesses are on the main thread. */
+internal class DebugMeter {
+    var observers = 0
     private var lastFrameNanos = 0L
-    private var lastFrameUptimeMs = 0L
+    private var lastUptimeMs = -1L
     private var frameCount = 0
     private var fpsAccumulator = 0f
+    private var fps = 0f
+    private var frameTimeMs = 0f
+    private var wake: CompletableDeferred<Unit>? = null
 
-    /**
-     * Whether the scene has presented no frame for [IDLE_AFTER_MS] — it is parked, not slow.
-     *
-     * [fps] keeps the last value it measured, because there is no such thing as a rate over zero
-     * frames. Showing that number on a parked scene is the counter lying: it reads "60 fps" on a
-     * screen the renderer has not touched for a minute. Ask this first and say so.
-     */
-    fun isIdle(nowUptimeMillis: Long = SystemClock.uptimeMillis()): Boolean =
-        lastFrameUptimeMs == 0L || nowUptimeMillis - lastFrameUptimeMs > IDLE_AFTER_MS
-
-    /**
-     * Call this once per frame from the `onFrame` callback to update timing stats.
-     *
-     * ```kotlin
-     * val stats = rememberDebugStats()
-     * SceneView(onFrame = { frameNanos -> stats.onFrame(frameNanos, nodeCount = 12) }) { ... }
-     * ```
-     */
-    fun onFrame(frameTimeNanos: Long, nodeCount: Int = 0) {
-        val lastNanos = lastFrameNanos
-        if (lastNanos > 0) {
-            val deltaMs = (frameTimeNanos - lastNanos) / 1_000_000f
-            frameTimeMs = deltaMs
-            fpsAccumulator += if (deltaMs > 0f) 1000f / deltaMs else 0f
-            frameCount++
-
-            // Update FPS as a rolling average every 30 frames.
-            if (frameCount >= 30) {
+    // No snapshot writes or node walks in the render loop. Only the first frame after idle
+    // has a waiter to wake. Skipped frames never reach FrameRateGate.didRender.
+    fun presented(frameTimeNanos: Long, now: Long = SystemClock.uptimeMillis()) {
+        if (!idle(now)) {
+            frameTimeMs = (frameTimeNanos - lastFrameNanos) / 1_000_000f
+            if (frameTimeMs > 0f) fpsAccumulator += 1000f / frameTimeMs
+            if (++frameCount == 30) {
                 fps = fpsAccumulator / frameCount
                 frameCount = 0
                 fpsAccumulator = 0f
             }
+        } else {
+            // The interval spent parked was not a slow frame.
+            frameTimeMs = 0f
+            frameCount = 0
+            fpsAccumulator = 0f
         }
         lastFrameNanos = frameTimeNanos
-        lastFrameUptimeMs = SystemClock.uptimeMillis()
-        this.nodeCount = nodeCount
+        lastUptimeMs = now
+        wake?.complete(Unit)
+        wake = null
     }
 
-    companion object {
-        /**
-         * How long without a presented frame counts as parked.
-         *
-         * Comfortably longer than the slowest cadence a scene can legitimately be running at —
-         * [io.github.sceneview.FrameRatePolicy.maxFps] rejects anything below 1 fps at
-         * construction — so a slow scene is never mislabelled idle.
-         */
-        const val IDLE_AFTER_MS = 1_200L
-    }
-}
+    private fun idle(now: Long) = lastUptimeMs < 0L || now - lastUptimeMs > IDLE_AFTER_MS
 
-/**
- * Creates and remembers a [DebugStats] instance.
- *
- * Wire it into the `SceneView` `onFrame` callback:
- * ```kotlin
- * val stats = rememberDebugStats()
- * SceneView(onFrame = { stats.onFrame(it, nodeCount = 5) }) { ... }
- * DebugOverlay(stats)
- * ```
- */
-@ExperimentalSceneViewApi
-@Composable
-fun rememberDebugStats(): DebugStats = remember { DebugStats() }
-
-/**
- * A semi-transparent overlay that displays real-time performance metrics.
- *
- * Place this composable alongside (not inside) a `SceneView { }` composable, typically in a `Box`:
- *
- * ```kotlin
- * Box {
- *     SceneView(onFrame = { stats.onFrame(it) }) { ... }
- *     DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
- * }
- * ```
- *
- * Displays:
- * - **FPS** — smoothed frames per second, or `idle` when the scene is parked
- * - **Frame** — last frame time in milliseconds, replaced by `rendering on demand` when parked
- * - **Nodes** — total scene node count
- *
- * @param stats    The [DebugStats] instance updated from `onFrame`.
- * @param modifier Modifier for positioning and sizing the overlay.
- */
-@ExperimentalSceneViewApi
-@Composable
-fun DebugOverlay(
-    stats: DebugStats,
-    modifier: Modifier = Modifier
-) {
-    // This tick is the overlay's only recomposition driver: [DebugStats] holds plain fields and
-    // notifies nothing, precisely so that a scene rendering on demand is not kept recomposing by
-    // the counter watching it. Four readings a second is all a counter needs.
-    var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+    @OptIn(ExperimentalSceneViewApi::class)
+    suspend fun collect(nodeCount: () -> Int, now: () -> Long, show: (DebugStats) -> Unit) {
         while (true) {
-            delay(250)
-            tick++
+            val idle = idle(now())
+            // Until a first group of 30 is complete, the mean of the frames there are.
+            val mean = if (fps == 0f && frameCount > 0) fpsAccumulator / frameCount else fps
+            show(DebugStats(mean, frameTimeMs, nodeCount(), idle))
+            if (idle) {
+                // No timer, polling or requestRender on a parked scene.
+                (wake ?: CompletableDeferred<Unit>().also { wake = it }).await()
+            } else {
+                delay(250)
+            }
         }
     }
-    // Read tick to trigger recomposition
-    @Suppress("UNUSED_EXPRESSION")
-    tick
+}
 
-    val isIdle = stats.isIdle()
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+internal fun SceneDebugOverlay(modifier: Modifier, content: (@Composable (DebugStats) -> Unit)?) {
+    val gate = LocalFrameRateGate.current
+    val activity = LocalSceneFrameActivity.current
+    var reading by remember(gate, activity) {
+        mutableStateOf(DebugStats(0f, 0f, activity.nodeCount, isIdle = true))
+    }
+    LaunchedEffect(gate, activity) {
+        val meter = gate.debugMeter ?: DebugMeter().also { gate.debugMeter = it }
+        meter.observers++
+        try {
+            meter.collect({ activity.nodeCount }, SystemClock::uptimeMillis) { reading = it }
+        } finally {
+            if (--meter.observers == 0) gate.debugMeter = null
+        }
+    }
 
-    Column(
-        modifier = modifier
-            .background(Color(0xAA000000.toInt()))
-            .padding(8.dp)
-    ) {
-        val monoFamily = FontFamily.Monospace
-
-        BasicText(
-            text = if (isIdle) "FPS: idle" else "FPS: %.1f".format(stats.fps),
-            style = TextStyle(
-                color = when {
-                    isIdle -> Color.Cyan
-                    stats.fps >= 55f -> Color.Green
-                    stats.fps >= 30f -> Color.Yellow
-                    else -> Color.Red
-                },
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
+    if (content != null) {
+        Box(modifier) { content(reading) }
+        return
+    }
+    val stats = reading
+    Column(modifier.background(Color(0xCC000000)).padding(8.dp)) {
+        DebugLine(
+            text = when {
+                stats.isIdle -> "FPS: idle"
+                stats.fps == 0f -> "FPS: …"
+                else -> "FPS: %.1f".format(stats.fps)
+            },
+            color = when {
+                stats.isIdle -> Color.Cyan
+                stats.fps == 0f -> Color.White
+                stats.fps >= 55f -> Color.Green
+                stats.fps >= 30f -> Color.Yellow
+                else -> Color(0xFFFF8888)
+            }
         )
-        BasicText(
-            text = if (isIdle) "rendering on demand" else "Frame: %.1f ms".format(stats.frameTimeMs),
-            style = TextStyle(
-                color = if (isIdle) Color.Cyan else Color.White,
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
+        DebugLine(
+            text = if (stats.isIdle) "rendering on demand" else "Frame: %.1f ms".format(stats.frameTimeMs),
+            color = if (stats.isIdle) Color.Cyan else Color.White
         )
-        BasicText(
-            text = "Nodes: %d".format(stats.nodeCount),
-            style = TextStyle(
-                color = Color.White,
-                fontSize = 12.sp,
-                fontFamily = monoFamily
-            )
-        )
+        DebugLine(text = "Nodes: ${stats.nodeCount}", color = Color.White)
     }
 }
+
+@Composable
+private fun DebugLine(text: String, color: Color) = BasicText(
+    text = text,
+    style = TextStyle(color = color, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+)
+
+/** Gone in 4.88: the scene feeds its own overlay. */
+@Deprecated(
+    "Remove it with its onFrame call, and write DebugOverlay() inside SceneView { } or ARSceneView { }.",
+    level = DeprecationLevel.ERROR,
+)
+@ExperimentalSceneViewApi
+@Composable
+fun rememberDebugStats(): DebugStats = error("Write DebugOverlay() inside the scene.")
+
+/** Gone in 4.88: the scene feeds its own overlay. */
+@Suppress("UNUSED_PARAMETER")
+@Deprecated(
+    "Write DebugOverlay(), without stats, inside SceneView { } or ARSceneView { }.",
+    level = DeprecationLevel.ERROR,
+)
+@ExperimentalSceneViewApi
+@Composable
+fun DebugOverlay(stats: DebugStats, modifier: Modifier = Modifier): Unit =
+    error("Write DebugOverlay() inside the scene.")

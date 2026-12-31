@@ -1,9 +1,11 @@
 // Match the same small set of non-Compose APIs in source and bytecode.
 // Qualify by owner so unrelated extensions with the same name stay out.
 const extraCalls = new Set([
+  "io.github.sceneview.SceneCameraState.recenter",
   "io.github.sceneview.loaders.MaterialLoader.createColorInstance",
   "io.github.sceneview.loaders.EnvironmentLoader.createHDREnvironment",
   "io.github.sceneview.loaders.EnvironmentLoader.createKTX1Environment",
+  "io.github.sceneview.ar.ARTap.createAnchorOrNull",
   "io.github.sceneview.ar.arcore.HitResultKt.createAnchorOrNull",
   "io.github.sceneview.ar.arcore.TrackableKt.createAnchorOrNull",
 ]);

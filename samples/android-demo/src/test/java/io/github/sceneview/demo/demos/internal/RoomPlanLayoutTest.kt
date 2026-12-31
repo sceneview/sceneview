@@ -2,12 +2,9 @@ package io.github.sceneview.demo.demos.internal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
-import kotlin.math.hypot
 
 /**
  * Pins the dimensioned plan and the survey's words (#4540): labels that never overlap and stay
@@ -16,35 +13,9 @@ import kotlin.math.hypot
  */
 class RoomPlanLayoutTest {
 
-    /** A survey over the outline [corners] (x, y pairs, clockwise on the page); [unseen] walls are dashed estimates. */
-    private fun surveyOf(vararg corners: Float, unseen: Set<Int> = emptySet(), measured: Boolean = true): RoomSurvey {
-        val n = corners.size / 2
-        val walls = List(n) { i ->
-            val j = (i + 1) % n
-            val length = hypot(corners[j * 2] - corners[i * 2], corners[j * 2 + 1] - corners[i * 2 + 1])
-            val seen = i !in unseen
-            SurveyWall(
-                RoomSurveyor.tagOf(i), corners[i * 2], corners[i * 2 + 1], corners[j * 2], corners[j * 2 + 1],
-                SurveyFigure(length, if (seen) 0.03f else 0f, estimate = !seen),
-                if (seen) 1f else 0f, seen, if (seen) emptyList() else listOf(0f..length),
-            )
-        }
-        var twice = 0f
-        for (i in 0 until n) {
-            val j = (i + 1) % n
-            twice += corners[i * 2] * corners[j * 2 + 1] - corners[j * 2] * corners[i * 2 + 1]
-        }
-        val length = (0 until n).maxOf { corners[it * 2] }
-        val width = (0 until n).maxOf { corners[it * 2 + 1] }
-        return RoomSurvey(
-            walls, length, width,
-            SurveyFigure(length, 0.03f).takeIf { measured }, SurveyFigure(width, 0.03f),
-            SurveyFigure(abs(twice) / 2, 0.3f).takeIf { measured },
-            SurveyFigure(walls.sumOf { it.length.value.toDouble() }.toFloat(), 0.1f).takeIf { measured },
-            SurveyFigure(2.5f, 0.02f).takeIf { measured },
-            if (measured) emptyList() else listOf(SurveyGap.MissingWall, SurveyGap.Ceiling), 0f, 0.02f, 0f,
-        )
-    }
+    /** A scanned room over the outline [corners] (x, y pairs, clockwise on the page); [unseen] walls are dashed estimates. */
+    private fun surveyOf(vararg corners: Float, unseen: Set<Int> = emptySet(), measured: Boolean = true) =
+        planSurvey(*corners, spread = 0.03f, areaSpread = 0.3f, unseen = unseen, measured = measured)
 
     private val rectangle = surveyOf(0f, 0f, 5f, 0f, 5f, 4f, 0f, 4f)
     private val lShape = surveyOf(0f, 0f, 5f, 0f, 5f, 2.5f, 3f, 2.5f, 3f, 4f, 0f, 4f)
@@ -53,25 +24,8 @@ class RoomPlanLayoutTest {
     private val recess =
         surveyOf(0f, 0f, 2f, 0f, 2f, 0.4f, 2.6f, 0.4f, 2.6f, 0f, 5f, 0f, 5f, 3.7f, 4.7f, 3.7f, 4.7f, 4f, 0f, 4f)
 
-    /** Half the text's size per character: a fixed stand-in for a font. */
-    private val metrics = PlanMetrics(1f) { text, size -> text.length * size * 0.5f }
-
     private fun layout(survey: RoomSurvey, width: Float = 340f, height: Float = 300f, scales: List<Float>? = null) =
-        RoomPlanLayout.layout(survey, SurveyReport.planTexts(survey, WORDING), width, height, metrics, scales)
-
-    private fun assertClean(drawing: RoomPlanDrawing) {
-        val texts = drawing.texts
-        for (i in texts.indices) {
-            val a = texts[i]
-            val onPage = a.left >= 0f && a.top >= 0f && a.right <= drawing.width && a.bottom <= drawing.height
-            assertTrue("${a.text} leaves the page", onPage)
-            for (j in i + 1 until texts.size) assertFalse("${a.text} over ${texts[j].text}", a.overlaps(texts[j]))
-        }
-        for (line in drawing.lines) {
-            assertTrue(line.x0 >= 0f && line.x1 <= drawing.width + 0.5f)
-            assertTrue(line.y0 >= 0f && line.y1 <= drawing.height + 0.5f)
-        }
-    }
+        RoomPlanLayout.layout(survey, SurveyReport.planTexts(survey, WORDING), width, height, planMetrics, scales)
 
     @Test
     fun `every wall of a rectangle is dimensioned, the area in the middle, nothing overlapping`() {
@@ -244,7 +198,6 @@ class RoomPlanLayoutTest {
         assertTrue(rows.first().muted)
         assertEquals("Between facing walls", rows[1].label)
         assertEquals("≈ 4.00 m · not seen", SurveyReport.wallRows(survey, WORDING)[1].value)
-        assertNotNull(SurveyReport.areaHint(survey, WORDING))
     }
 
     @Test
@@ -258,35 +211,6 @@ class RoomPlanLayoutTest {
     }
 
     internal companion object {
-        val WORDING = SurveyWording(
-            heading = "%1\$s · %2\$s",
-            area = "Floor area",
-            dimensions = "Length × width",
-            perimeter = "Perimeter",
-            height = "Ceiling height",
-            volume = "Volume",
-            rooms = "Rooms",
-            room = "Room %1\$d",
-            total = "Total",
-            span = "Between facing walls",
-            walls = "Walls",
-            wall = "Wall %1\$s",
-            notSeen = "not seen",
-            notMeasured = "not measured",
-            estimated = "estimated",
-            estimateNote = "≈ and dashed walls are estimates.",
-            spreadNote = "± is the scatter of the scan, not an accuracy.",
-            notice = "Indicative plan — not a certified measurement.",
-            madeWith = "Made with SceneView.",
-            scaleBar = "%1\$s m",
-            gaps = mapOf(
-                SurveyGap.NoDepth to "This scan has no depth.",
-                SurveyGap.NoWalls to "Scan the walls.",
-                SurveyGap.WallEnd to "Walk along the wall to the corner.",
-                SurveyGap.MissingWall to "Scan the missing wall.",
-                SurveyGap.ObliqueWall to "This wall is not square to the others.",
-                SurveyGap.Ceiling to "Raise the phone to the ceiling.",
-            ),
-        )
+        val WORDING = planWording()
     }
 }

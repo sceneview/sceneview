@@ -49,32 +49,23 @@ internal data class DepthScale(
  *   `z`, so a far anchor weighs as much as a near one in percent.
  * - The least squares starts from a deterministic two-point consensus (64 anchor pairs), so a
  *   cluster of gross outliers cannot drag the first solve away from every true anchor.
- * - `hᵢ` is a Huber weight on that relative error, re-estimated for [Config.irlsIterations]
- *   rounds; from the second round on, anchors off by more than [Config.rejectRelativeError]
+ * - `hᵢ` is a Huber weight on that relative error, re-estimated for [IRLS_ROUNDS]
+ *   rounds; from the second round on, anchors off by more than [REJECT_RELATIVE_ERROR]
  *   are dropped (a feature point on a moving hand, a plane sample hidden behind a chair).
  * - `(ŝ, t̂)` is the previous frame's smoothed fit, a weak prior that keeps the scale from
  *   jumping when the anchors are few. The network re-normalises every image, so the prior is
- *   deliberately weak ([Config.priorWeight]).
+ *   deliberately weak ([PRIOR_WEIGHT]).
  *
  * Pure Kotlin, no Android type: unit-tested on the JVM with synthetic anchors.
  */
 internal object DepthScaleFit {
 
-    data class Config(
-        val minInliers: Int = 12,
-        val minDepthRatio: Float = 1.5f,
-        val rejectRelativeError: Double = 0.2,
-        val huberRelativeError: Double = 0.05,
-        val irlsIterations: Int = 3,
-        val priorWeight: Double = 0.05,
-    )
-
-    /** Why a fit was refused — surfaced in the debug overlay. */
+    /** Why a fit was refused. */
     enum class Rejection { TooFewAnchors, FlatDepthRange, NonPositiveScale, Singular }
 
     sealed interface Result {
         data class Fit(val scale: DepthScale) : Result
-        data class Rejected(val reason: Rejection, val inliers: Int) : Result
+        data class Rejected(val reason: Rejection) : Result
     }
 
     /**
@@ -84,45 +75,42 @@ internal object DepthScaleFit {
      * @param count how many entries of the arrays are filled.
      * @param prior the previous smoothed fit, or `null` at start-up.
      */
-    @Suppress("LongParameterList")
     fun fit(
         d: FloatArray,
         z: FloatArray,
         confidence: FloatArray,
         count: Int,
         prior: DepthScale? = null,
-        config: Config = Config(),
     ): Result {
-        if (count < config.minInliers) return Result.Rejected(Rejection.TooFewAnchors, count)
-        val weights = DoubleArray(count)
+        if (count < MIN_INLIERS) return Result.Rejected(Rejection.TooFewAnchors)
         val inlier = BooleanArray(count) { z[it] > 0f && confidence[it] > 0f && d[it].isFinite() }
-        consensus(d, z, confidence, inlier, count, config)?.let { seed ->
-            for (i in 0 until count) {
-                if (inlier[i] && relativeError(seed, d[i], z[i]) > config.rejectRelativeError) inlier[i] = false
-            }
-        }
-        for (i in 0 until count) weights[i] = if (inlier[i]) baseWeight(z[i], confidence[i]) else 0.0
+        consensus(d, z, confidence, inlier, count)?.let { dropOutliers(it, d, z, inlier) }
+        val weights = DoubleArray(count) { if (inlier[it]) baseWeight(z[it], confidence[it]) else 0.0 }
 
-        var solution = solve(d, z, weights, count, prior, config) ?: return rejected(Rejection.Singular, inlier)
-        repeat(config.irlsIterations) { round ->
+        var solution = solve(d, z, weights, count, prior) ?: return Result.Rejected(Rejection.Singular)
+        repeat(IRLS_ROUNDS) { round ->
             for (i in 0 until count) {
                 if (!inlier[i]) continue
                 val rel = relativeError(solution, d[i], z[i])
-                if (round > 0 && rel > config.rejectRelativeError) {
+                if (round > 0 && rel > REJECT_RELATIVE_ERROR) {
                     inlier[i] = false
                     weights[i] = 0.0
                 } else {
-                    val huber = if (rel <= config.huberRelativeError) 1.0 else config.huberRelativeError / rel
+                    val huber = if (rel <= HUBER_RELATIVE_ERROR) 1.0 else HUBER_RELATIVE_ERROR / rel
                     weights[i] = baseWeight(z[i], confidence[i]) * huber
                 }
             }
-            solution = solve(d, z, weights, count, prior, config) ?: return rejected(Rejection.Singular, inlier)
+            solution = solve(d, z, weights, count, prior) ?: return Result.Rejected(Rejection.Singular)
         }
         // Final pass: drop what the converged fit still disagrees with before judging validity.
-        for (i in 0 until count) {
-            if (inlier[i] && relativeError(solution, d[i], z[i]) > config.rejectRelativeError) inlier[i] = false
+        dropOutliers(solution, d, z, inlier)
+        return judge(solution, d, z, inlier, count)
+    }
+
+    private fun dropOutliers(solution: DoubleArray, d: FloatArray, z: FloatArray, inlier: BooleanArray) {
+        for (i in inlier.indices) {
+            if (inlier[i] && relativeError(solution, d[i], z[i]) > REJECT_RELATIVE_ERROR) inlier[i] = false
         }
-        return judge(solution, d, z, inlier, count, config)
     }
 
     private fun judge(
@@ -131,7 +119,6 @@ internal object DepthScaleFit {
         z: FloatArray,
         inlier: BooleanArray,
         count: Int,
-        config: Config,
     ): Result {
         var n = 0
         var zMin = Float.MAX_VALUE
@@ -146,9 +133,9 @@ internal object DepthScaleFit {
             sumSq += rel * rel
         }
         return when {
-            n < config.minInliers -> Result.Rejected(Rejection.TooFewAnchors, n)
-            zMax / zMin < config.minDepthRatio -> Result.Rejected(Rejection.FlatDepthRange, n)
-            solution[0] <= 0.0 -> Result.Rejected(Rejection.NonPositiveScale, n)
+            n < MIN_INLIERS -> Result.Rejected(Rejection.TooFewAnchors)
+            zMax / zMin < MIN_DEPTH_RATIO -> Result.Rejected(Rejection.FlatDepthRange)
+            solution[0] <= 0.0 -> Result.Rejected(Rejection.NonPositiveScale)
             else -> Result.Fit(
                 DepthScale(solution[0], solution[1], n, zMin, zMax, sqrt(sumSq / n)),
             )
@@ -157,19 +144,17 @@ internal object DepthScaleFit {
 
     /**
      * Deterministic two-point consensus: the `(s, t)` through a pair of anchors that agrees,
-     * within [Config.rejectRelativeError], with the most confidence. Seeds the least squares so
+     * within [REJECT_RELATIVE_ERROR], with the most confidence. Seeds the least squares so
      * a cluster of gross outliers (often the far ones, which `z²` weighs most) cannot drag the
      * first solve so far that every anchor looks wrong. `null` when no pair gives a positive
      * scale — the least squares then starts from every anchor.
      */
-    @Suppress("LongParameterList")
     private fun consensus(
         d: FloatArray,
         z: FloatArray,
         confidence: FloatArray,
         valid: BooleanArray,
         count: Int,
-        config: Config,
     ): DoubleArray? {
         var best: DoubleArray? = null
         var bestScore = 0.0
@@ -188,7 +173,7 @@ internal object DepthScaleFit {
             if (candidate[0] <= 0.0) return@repeat
             var score = 0.0
             for (k in 0 until count) {
-                if (valid[k] && relativeError(candidate, d[k], z[k]) <= config.rejectRelativeError) score += confidence[k]
+                if (valid[k] && relativeError(candidate, d[k], z[k]) <= REJECT_RELATIVE_ERROR) score += confidence[k]
             }
             if (score > bestScore) {
                 bestScore = score
@@ -197,9 +182,6 @@ internal object DepthScaleFit {
         }
         return best
     }
-
-    private fun rejected(reason: Rejection, inlier: BooleanArray) =
-        Result.Rejected(reason, inlier.count { it })
 
     private fun baseWeight(z: Float, confidence: Float): Double = confidence.toDouble() * z * z
 
@@ -210,14 +192,12 @@ internal object DepthScaleFit {
     }
 
     /** Closed-form 2×2 normal equations with the prior folded in. `null` when singular. */
-    @Suppress("LongParameterList")
     private fun solve(
         d: FloatArray,
         z: FloatArray,
         w: DoubleArray,
         count: Int,
         prior: DepthScale?,
-        config: Config,
     ): DoubleArray? {
         var sw = 0.0
         var swd = 0.0
@@ -242,11 +222,11 @@ internal object DepthScaleFit {
         var a22 = 1.0
         var b1 = swdy / sw
         var b2 = swy / sw
-        if (prior != null && config.priorWeight > 0.0) {
+        if (prior != null) {
             // λ is relative to each normal-equation diagonal, so it is dimensionless whatever the
             // network's output range is.
-            val lambdaS = config.priorWeight * a11
-            val lambdaT = config.priorWeight * a22
+            val lambdaS = PRIOR_WEIGHT * a11
+            val lambdaT = PRIOR_WEIGHT * a22
             a11 += lambdaS
             a22 += lambdaT
             b1 += lambdaS * prior.scale
@@ -257,6 +237,12 @@ internal object DepthScaleFit {
         return doubleArrayOf((b1 * a22 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det)
     }
 
+    private const val MIN_INLIERS = 12
+    private const val MIN_DEPTH_RATIO = 1.5f
+    private const val REJECT_RELATIVE_ERROR = 0.2
+    private const val HUBER_RELATIVE_ERROR = 0.05
+    private const val IRLS_ROUNDS = 3
+    private const val PRIOR_WEIGHT = 0.05
     private const val SINGULAR_EPSILON = 1e-9
     private const val CONSENSUS_HYPOTHESES = 64
     private const val CONSENSUS_SEED = 0x2545F4914F6CDD1DL

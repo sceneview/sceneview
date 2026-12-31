@@ -8,6 +8,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -24,12 +26,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.filament.Engine
 import com.google.ar.core.*
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.ModelScope
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.viewTransform
+import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.gesture.NodeEditingFeedbackState
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.NodeScaleEdit
 import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
@@ -46,9 +54,15 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.node.AnchorNode
+import io.github.sceneview.ar.node.dragHits
+import io.github.sceneview.ar.node.hasDepthAbove
+import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberDisplayedAsset
+import io.github.sceneview.rememberModelForNode
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.rememberOnGestureListener
 import java.io.File
@@ -68,6 +82,10 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
  * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
  * to the new anchor.
+ *
+ * The drag of an `AnchorNode` of your own leaves [anchor] as it was, detached, so that nothing is built
+ * again under `key(result.anchor)`. The node has the new one, to host or to save: read its `anchor`, or
+ * pass `onAnchorChanged`.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -102,6 +120,17 @@ class AutoPlacementResult internal constructor(
     internal var instantPlacement: InstantPlacement? by mutableStateOf(null)
     internal var anchorNode: AutomaticAnchorNode? = null
 
+    /** The app's own node, once dragged: the object is then on the anchor of that node. */
+    internal var ownNode: AnchorNode? = null
+    internal val objectAnchor: Anchor get() = ownNode?.anchor ?: anchor
+
+    /** While a finger holds the app's own node, the object has no anchor, and is not lost. */
+    internal val anchorTrackingState: TrackingState
+        get() {
+            val node = ownNode ?: return anchor.trackingState
+            return if (node.isMoving) TrackingState.TRACKING else node.trackingState
+        }
+
     internal fun releaseAnchor() {
         if (isAnchorReleased) return
         isAnchorReleased = true
@@ -134,6 +163,31 @@ class AutoPlacementResult internal constructor(
 
     internal fun replaceAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         anchor = next.anchor
+        ownNode = null
+        onNewAnchor(next, state)
+    }
+
+    internal fun followOwnNode(node: AnchorNode, hasMoved: Boolean, plane: Plane?, state: AutoPlacementState) {
+        val next = AutoPlacementResult(
+            anchor = node.anchor,
+            trackable = if (hasMoved) plane else trackable,
+            pose = node.pose,
+            kind = if (hasMoved && plane != null) plane.wallKindOrNull() else kind,
+        )
+        if (next.trackable == null) next.estimateTarget = estimateTarget
+        onNewAnchor(next, state)
+    }
+
+    /** Returns `false` when the node leaves without an anchor, or after this placement. */
+    internal fun keepAnchorOfOwnNode(): Boolean {
+        val node = ownNode ?: return false
+        ownNode = null
+        if (isAnchorReleased || node.trackingState == TrackingState.STOPPED) return false
+        anchor = node.anchor
+        return true
+    }
+
+    private fun onNewAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         trackable = next.trackable
         kind = next.kind
         pose = next.pose
@@ -181,9 +235,9 @@ class AutoPlacementResult internal constructor(
      */
     internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
         if (isAnchorReleased) return false
-        val anchorState = anchor.trackingState
+        val anchorState = anchorTrackingState
         if (anchorNode == null && anchorState == TrackingState.STOPPED) return false
-        if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
+        if (anchorState == TrackingState.TRACKING) trackedPose = objectAnchor.pose
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
         // The same support only: a bare world anchor would turn a measured placement into an
@@ -218,7 +272,7 @@ class AutoPlacementResult internal constructor(
     ) {
         if (!unresolved || isAnchorReleased) return
         if (state.isAdjusting || anchorNode?.interruptedMove == true ||
-            anchor.trackingState != TrackingState.TRACKING
+            anchorTrackingState != TrackingState.TRACKING
         ) return pauseRefinement()
         lastRefinementFrame?.let { previous ->
             // Frames can also stop arriving without a session pause callback.
@@ -230,7 +284,7 @@ class AutoPlacementResult internal constructor(
         if (!deadline && !resolutionRetry.isDue(now)) return
         val refined = pendingPoint?.takeIf { it.trackingState == TrackingState.TRACKING && isSettledOn(it) }
         if (!deadline && refined == null && now < nextPlaneProbeAt) return
-        val held = anchor.pose
+        val held = objectAnchor.pose
         var next = refined?.let {
             AutoPlacementCandidate(null, Pose(it.pose.translation, held.rotationQuaternion), null).createAnchor(session)
         }
@@ -589,7 +643,7 @@ internal fun floorCandidate(
     val ray = Ray(eye, screenRay.direction)
     // A previous tabletop is a useful estimate, but cannot confirm a floor for a seated user.
     val floorY = floor ?: PlacementMath.estimateFloorHeight(
-        eye.y, previous?.takeIf { it.planeOrNull != null }?.anchor?.pose?.ty(),
+        eye.y, previous?.takeIf { it.planeOrNull != null }?.objectAnchor?.pose?.ty(),
     )
     val distance = PlacementFeel.DEFAULT_DISTANCE_M
     val minDistance = distance * PlacementFeel.NEAR_SHARE
@@ -639,6 +693,75 @@ private fun orientedPlacementPose(pose: Pose, wallNormal: FloatArray?, camera: P
 
 @Composable
 fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementState() }
+
+/**
+ * Put one model on a floor or table, with coaching, grounding, drag, twist and pinch.
+ * The trailing [content] block adds children to the placed model in its own coordinates.
+ * `AutoPlacementScene("chair.glb") { Hotspot(Position(y = 0.45f), "Seat") }`
+ *
+ * Automatic sizing (the default) keeps authored sizes up to 10 m and fits larger models
+ * into 1 m. Pass [PlacementSize.RealWorld] as [size]
+ * to trust even very large files, or [PlacementSize.FitInto] for a preview.
+ *
+ * [fileLocation] accepts the same asset paths, files, URIs and URLs as
+ * [io.github.sceneview.SceneScope.ModelNode]. While a replacement loads or after it fails,
+ * the placed model keeps its own [size]. Gestures and [state] still move, turn and scale it.
+ * Its children, including hotspots, leave until the replacement succeeds.
+ * If the first load fails, a retry card replaces the camera.
+ * [onState] reports file loading. Removing the scene cancels a load without another callback.
+ * Observe [state] for placement, or use the [AutoPlacementScene]
+ * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.
+ */
+@Composable
+fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null,
+) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    var retry by remember { mutableIntStateOf(0) }
+    var failed by remember(fileLocation, retry) { mutableStateOf(false) }
+    // Key only an explicit retry. Keying by file would discard the placed model on every pick.
+    val displayed = key(retry) {
+        rememberDisplayedAsset(fileLocation, size, onState = {
+            failed = it is AssetLoadState.Failed
+            onState?.invoke(it)
+        }) { rememberModelForNode(modelLoader, fileLocation, it) }
+    }
+    if (failed && displayed == null) {
+        Box(modifier.fillMaxSize().background(CameraStartupCoverColor)) {
+            AROverlayCard(
+                title = stringResource(R.string.sceneview_model_failed_title),
+                body = stringResource(R.string.sceneview_model_failed_body),
+                action = stringResource(R.string.sceneview_arcore_retry),
+                onAction = { retry++ },
+                cardTag = "sceneview_model_failed",
+                actionTag = "sceneview_model_retry",
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
+        return
+    }
+    AutoPlacementScene(
+        assetReady = displayed != null,
+        modifier = modifier,
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        if (displayed != null) {
+            val (instance, shownSize, current) = displayed
+            PlacedModelContent(
+                placement, state, instance, shownSize?.scaleToUnits, trustsAuthoredSize = shownSize != null,
+                content = if (current) content else null,
+            )
+        }
+    }
+}
 
 /**
  * Places once on the first usable detected plane after [assetReady]. After
@@ -693,6 +816,13 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   the camera stays live while the screen animates out.
  * @param sceneContent nodes that do not wait for the placement — a resolved cloud anchor, a
  *   host's own markers — composed in the same scene whether or not the object stands.
+ * @param surfaceMirrorer pass `recorder.surfaceMirrorer` from [rememberSceneRecorder] for photos
+ *   or MP4 video. Capture includes the camera feed and any nodes [ARSceneView] renders, even
+ *   before placement. Compose draws [ARCoachingOverlay] above the scene, so it never appears
+ *   in the capture. The default `null` disables mirroring.
+ * @param objectExposure makes the lit objects brighter or darker, in stops, as in [ARSceneView]:
+ *   `0f` changes nothing, `1f` doubles their exposure, `-1f` halves it. The camera image stays the
+ *   same.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -724,6 +854,8 @@ fun AutoPlacementScene(
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    objectExposure: Float = 0f,
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -739,6 +871,13 @@ fun AutoPlacementScene(
     DisposableEffect(recenter) {
         state.recenterAction = { placement?.isWall == false && recenter.request(SystemClock.uptimeMillis()) }
         onDispose { state.recenterAction = null }
+    }
+    // Leaving dismisses the state (below). A state the app keeps above this scene comes back
+    // dismissed: without this it refused the request just under, and the camera stayed on
+    // "Getting ready" with nothing ever placed.
+    DisposableEffect(state) {
+        state.reopen()
+        onDispose { }
     }
     LaunchedEffect(state, assetReady) {
         if (assetReady) state.requestPlacement() else state.withdrawRequest()
@@ -787,6 +926,8 @@ fun AutoPlacementScene(
                 cameraStream = cameraStream,
                 isOpaque = isOpaque,
                 sessionConfiguration = sessionConfiguration,
+                surfaceMirrorer = surfaceMirrorer,
+                objectExposure = objectExposure,
                 // Keep ARCore depth stable across discovery, placement and adjustment (#5773).
                 planeRenderer = state.showsPlaneGuide,
                 planeFindingMode = autoPlacementPlaneFindingMode(surface),
@@ -880,7 +1021,7 @@ fun AutoPlacementScene(
                         arSessionGuarded("AutoPlacement replace anchor", false) {
                             current.replaceLostAnchor(session, state, now)
                         }
-                    val anchorState = placement?.anchor?.trackingState
+                    val anchorState = placement?.anchorTrackingState
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
@@ -918,7 +1059,10 @@ fun AutoPlacementScene(
                 sceneContent?.invoke(this)
                 placement?.let { result ->
                     key(result) {
-                        CompositionLocalProvider(LocalInstantPlacement provides result.instantPlacement) {
+                        CompositionLocalProvider(
+                            LocalInstantPlacement provides result.instantPlacement,
+                            LocalOwnNodePlacement provides remember(state) { OwnNodePlacement(result, state) },
+                        ) {
                             content(result)
                         }
                     }
@@ -1039,6 +1183,142 @@ fun AutoPlacementScene(
     content = content,
 )
 
+/** Keep the JVM signature used by apps compiled against 4.85. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `objectExposure`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun AutoPlacementScene(
+    assetReady: Boolean,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = false,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
+): Unit = AutoPlacementScene(
+    assetReady = assetReady,
+    modifier = modifier,
+    state = state,
+    surface = surface,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    groundShadows = groundShadows,
+    coaching = coaching,
+    coachingContentPadding = coachingContentPadding,
+    playbackDataset = playbackDataset,
+    onARCoreAvailability = onARCoreAvailability,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onSessionFailed = onSessionFailed,
+    onPlaced = onPlaced,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    cameraStream = cameraStream,
+    surfaceType = surfaceType,
+    isOpaque = isOpaque,
+    sessionConfiguration = sessionConfiguration,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionUpdated = onSessionUpdated,
+    onSessionFailure = onSessionFailure,
+    lifecycle = lifecycle,
+    sceneContent = sceneContent,
+    surfaceMirrorer = surfaceMirrorer,
+    objectExposure = 0f,
+    content = content,
+)
+
+/** Keep the JVM signature used by apps compiled before 4.85. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `surfaceMirrorer`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun AutoPlacementScene(
+    assetReady: Boolean,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = false,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
+): Unit = AutoPlacementScene(
+    assetReady = assetReady,
+    modifier = modifier,
+    state = state,
+    surface = surface,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    groundShadows = groundShadows,
+    coaching = coaching,
+    coachingContentPadding = coachingContentPadding,
+    playbackDataset = playbackDataset,
+    onARCoreAvailability = onARCoreAvailability,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onSessionFailed = onSessionFailed,
+    onPlaced = onPlaced,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    cameraStream = cameraStream,
+    surfaceType = surfaceType,
+    isOpaque = isOpaque,
+    sessionConfiguration = sessionConfiguration,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionUpdated = onSessionUpdated,
+    onSessionFailure = onSessionFailure,
+    lifecycle = lifecycle,
+    sceneContent = sceneContent,
+    surfaceMirrorer = null,
+    content = content,
+)
+
 /**
  * Binary-compatibility shim for the pre-`coachingContentPadding` descriptor of
  * [AutoPlacementScene] (v4.51). Code compiled against it gets no extra coaching padding, which
@@ -1152,8 +1432,9 @@ fun AutoPlacementScene(
  * - **Twist** turns the object about its base.
  * - **Double-tap** ([AutoPlacementState.toggleBaseScale]) animates back to 100 %; at 100 % it
  *   returns to the size last pinched to.
- * - **Selection** draws a thin white ring on the surface around the object's footprint while
- *   it is being adjusted; opt out with [AutoPlacementState.showsSelectionRing].
+ * - **Selection** draws a thin ring around the footprint during adjustment. On a wall,
+ *   [NodeEditingOverlay] also shows the twist angle and pinch percentage.
+ *   Opt out with [AutoPlacementState.showsSelectionRing].
  *   [AutoPlacementNode]'s free-form content draws no ring — it has no bounds to encircle.
  * - **Shadow**: a soft contact shadow grounds the object on the surface; opt out with
  *   [AutoPlacementState.showsContactShadow]. `groundShadows = true` adds the light-driven shadow,
@@ -1220,13 +1501,14 @@ private fun ARSceneScope.PlacedModelContent(
     modelInstance: ModelInstance,
     scaleToUnits: Float?,
     trustsAuthoredSize: Boolean,
-    assetRotation: Rotation,
-    onInvalidMove: (Boolean) -> Unit,
-    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit,
+    assetRotation: Rotation = Rotation(0f),
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
+    content: (@Composable ModelScope.() -> Unit)? = null,
 ) {
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
-        visibleDuringFade = entrance.value > 0f) {
+        visibleDuringFade = entrance.value > 0f, wallModel = placement.isWall) {
         // A model destroyed under the composition has nothing left to show, and building a node
         // over it (a re-key below) would throw: the pivot stays, the object leaves.
         if (modelInstance.isDestroyed) return@AutomaticPlacementPivot
@@ -1278,7 +1560,7 @@ private fun ARSceneScope.PlacedModelContent(
             ),
             isVisible = presence.value > 0f,
         ) {
-            NodeLifecycle(model, null)
+            ModelNodeLifecycle(model, content)
             PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }
@@ -1326,7 +1608,8 @@ private fun io.github.sceneview.NodeScope.PlacementFootprint(
         onDispose { unregister() }
     }
     if (!isWall) PlacementContactShadowNode(state, corners, model)
-    SelectionRingNode(state, footprint)
+    // The wall model's overlay owns the ring. A second torus would also inflate its bounds.
+    if (!isWall || model == null) SelectionRingNode(state, footprint)
 }
 
 /**
@@ -1554,6 +1837,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
     onInvalidMove: (Boolean) -> Unit,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
     visibleDuringFade: Boolean? = null,
+    wallModel: Boolean = false,
     content: @Composable io.github.sceneview.NodeScope.() -> Unit,
 ) {
     val invalidMove by rememberUpdatedState(onInvalidMove)
@@ -1575,6 +1859,10 @@ private fun ARSceneScope.AutomaticPlacementPivot(
     }
     NodeLifecycle(root) {
         val pivot = remember(engine, placement) { object : io.github.sceneview.node.Node(engine) {
+            // The pivot turns about the surface normal. The model below it has a fixed
+            // quarter turn and never receives the edit.
+            val feedback = if (wallModel) NodeEditingFeedbackState(this, scaleBaseline = 1f) else null
+
             /**
              * The logical scale; [scale] only differs from it during the 100 % rebound and
              * the animated double-tap resize.
@@ -1691,8 +1979,9 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             }
             onRotate = { _, _, _ -> rotating && state.isAdjusting }
             onScale = { detector, _, _ ->
-                // Locking real size mid-pinch stops it at once, not at the next pinch.
-                if (pinching && state.allowsScaling && state.isAdjusting) {
+                // Locking real size mid-pinch stops it at once, not at the next pinch. Once the
+                // fingers left, a glide has no span to measure: the object keeps the size they gave.
+                if (pinching && detector.isInProgress && state.allowsScaling && state.isAdjusting) {
                     val previous = logicalScale
                     val range = state.usableScaleRange
                     val rawScale = ScaleSnap.pinchRaw(pinchStartScale, pinchStartSpan, detector.currentSpan)
@@ -1709,12 +1998,17 @@ private fun ARSceneScope.AutomaticPlacementPivot(
                     if (step.enteredLimit) state.gestureHapticSink?.invoke(ARHapticEvent.LimitReached)
                     if (!step.snapped) rememberedScale = step.displayed
                     state.scaleFactor = step.displayed
+                    // This handler applies the snapped scale itself and consumes the default edit.
+                    feedback?.onScaleEdited(
+                        this, NodeScaleEdit(step.displayed / previous, Scale(step.displayed), true, null),
+                    )
                     scaleChanged((step.displayed * 100).roundToInt(), step.snapped, step.enteredSnap)
                 }
                 false
             }
         } }
         DisposableEffect(pivot, state) {
+            pivot.feedback?.let(pivot::addEditingListener)
             placement.anchorNode = root
             state.moveAction = { x, y ->
                 // Every refused button press is felt, not only the first one (throttled per event).
@@ -1756,6 +2050,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             // Gestures begun on empty space edit this object (twist, pinch; a drag bubbles to the anchor).
             state.editTarget = pivot
             onDispose {
+                pivot.feedback?.let(pivot::removeEditingListener)
                 if (placement.anchorNode === root) placement.anchorNode = null
                 if (state.editTarget === pivot) state.editTarget = null
                 state.moveAction = null
@@ -1774,6 +2069,14 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             }
         }
         NodeLifecycle(pivot, content)
+        pivot.feedback?.let { feedback ->
+            if (visible && state.showsSelectionRing) {
+                val selected = state.guide.ring
+                pivot.collisionSystem?.view?.let { view ->
+                    NodeEditingOverlay(feedback, view, Modifier.fillMaxSize(), selected = selected)
+                }
+            }
+        }
     }
 }
 
@@ -2054,11 +2357,11 @@ internal class AutomaticAnchorNode(
         return true
     }
 
-    override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+    internal override fun moveToHit(detector: MoveGestureDetector, e: MotionEvent, release: Pose?): Boolean {
         if (!state.isAdjusting) return false
         val frame = frame ?: return false
         // Same stale-frame case as PoseNode.onMove: a paused session throws from hitTest.
-        val hits = arSessionGuarded("AutoPlacement onMove", null) { frame.hitTest(e) } ?: return false
+        val hits = arSessionGuarded("AutoPlacement onMove", null) { dragHits(frame, e) } ?: return false
         val candidate = if (placement.isWall) {
             // Nearest wall under the finger — plane, extended plane or depth hit — and, on a plain
             // wall with none of those, the wall the object already stands on (#4070).
@@ -2084,11 +2387,15 @@ internal class AutomaticAnchorNode(
         if (candidate == null || !candidate.accepts(candidate.pose) ||
             !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate))
         ) {
-            invalidMove(true)
+            if (release == null) invalidMove(true)
             return false
         }
+        if (release != null) {
+            if (!release.sharesSurfaceWith(candidate.pose)) return false
+            if (!placement.isWall && hits.hasDepthAbove(release.ty())) return false
+        }
+        if (!super.onMove(detector, e, candidate.pose)) return false
         pending = candidate
-        pose = candidate.pose
         invalidMove(false)
         return true
     }

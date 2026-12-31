@@ -3,7 +3,7 @@ package io.github.sceneview.web
 /**
  * On-demand render gate for SceneView Web (#2332).
  *
- * The Filament render loop ([SceneView.renderLoop]) still ticks every
+ * While the viewer is visible or being captured, [SceneView.renderLoop] ticks every
  * `requestAnimationFrame` — input handling, camera/animation bookkeeping and
  * `engine.execute()` run unconditionally so nothing is ever missed — but the
  * *expensive* part, the GPU frame submit (`beginFrame` / `renderView` /
@@ -17,9 +17,9 @@ package io.github.sceneview.web
  * Two independent safety properties keep the #1 risk — a frozen / blank canvas
  * — off the table:
  *
- * 1. **The rAF loop itself is never gated.** Only the draw call is conditional,
- *    so a wrongly-`false` gate decision costs at most one stale frame; the very
- *    next tick re-evaluates and paints the instant anything moves.
+ * 1. **This gate only controls the draw call.** While the loop is awake,
+ *    the next tick re-evaluates and paints the instant anything moves.
+ *    Resuming the loop always requests a fresh frame.
  * 2. **It starts dirty and over-renders, never under-renders.** A fresh gate is
  *    [dirty], so the first frame always paints. After *any* change the gate owes
  *    the GPU [settleBudget] further frames (a short tail) so asynchronous

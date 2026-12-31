@@ -17,8 +17,7 @@ import org.junit.Test
  *
  * These tests drive the production [centerOriginTranslation] helper directly (the pure math
  * `ModelNode.centerOrigin` applies) — constructing a real `ModelNode` needs a Filament `Engine`,
- * which is unavailable on the JVM, so the formula is extracted and pinned here, mirroring the
- * `resolveModelNodePosition` precedent of `ModelNodeCenterOriginTest`.
+ * which is unavailable on the JVM, so the formula is extracted and pinned here.
  *
  * The fixture AABB is deliberately **non-centered** — `min = (0,0,0)`, `max = (2,4,2)`, i.e.
  * `center = (1,2,1)` — because `center != 0` is the discriminant between the correct formula and

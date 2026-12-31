@@ -21,7 +21,7 @@ import dev.romainguy.kotlin.math.inverse
  * @param viewPosition Normalized view coordinate:
  *   x = (0 = left, 0.5 = center, 1 = right)
  *   y = (0 = bottom, 0.5 = center, 1 = top)
- * @param z Depth between 1 (near) and 0 (infinity/far).
+ * @param z Depth between 0 (near plane) and 1 (far plane).
  * @param projectionMatrix The camera's culling projection matrix (finite far plane).
  * @param viewMatrix The camera's view matrix (inverse of model matrix).
  * @return The world-space position.
@@ -31,18 +31,18 @@ fun viewToWorld(
     z: Float = 1.0f,
     projectionMatrix: Mat4,
     viewMatrix: Mat4
-): Position {
+): Position = unproject(viewPosition, z, inverse(projectionMatrix * viewMatrix)).positionOrZero()
+
+private fun unproject(viewPosition: Float2, z: Float, worldFromClip: Mat4): Float4 {
     val clipSpacePosition = Float4(
         // Normalize between -1 and 1
         Float3(x = viewPosition.x, y = viewPosition.y, z = z) * 2.0f - 1.0f,
         w = 1.0f
     )
-    val worldPosition = inverse(projectionMatrix * viewMatrix) * clipSpacePosition
-    return when {
-        worldPosition.w almostEquals 0.0f -> Position()
-        else -> worldPosition.xyz / worldPosition.w
-    }
+    return worldFromClip * clipSpacePosition
 }
+
+private fun Float4.positionOrZero() = if (w almostEquals 0f) Position() else xyz / w
 
 /**
  * Convert a world-space position to a normalized view-space position.
@@ -91,9 +91,11 @@ fun viewToRay(
     projectionMatrix: Mat4,
     viewMatrix: Mat4
 ): Ray {
-    val startPosition = viewToWorld(viewPosition, z = 0.0f, projectionMatrix, viewMatrix)
-    val endPosition = viewToWorld(viewPosition, z = 1.0f, projectionMatrix, viewMatrix)
-    val direction = endPosition - startPosition
+    val worldFromClip = inverse(projectionMatrix * viewMatrix)
+    val startPosition = unproject(viewPosition, z = 0.0f, worldFromClip).positionOrZero()
+    val end = unproject(viewPosition, z = 1.0f, worldFromClip)
+    // At infinity (glTF without zfar), the homogeneous point already represents a direction.
+    val direction = if (end.w almostEquals 0f) end.xyz else end.xyz / end.w - startPosition
     return Ray(origin = startPosition, direction = direction)
 }
 

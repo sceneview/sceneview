@@ -2,6 +2,7 @@ package io.github.sceneview.ar.depth
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -20,6 +21,88 @@ class DepthOcclusionFilterTest {
         update(t, image(*mm), width = mm.size, height = 1, rowStrideBytes = mm.size * 2)
 
     private fun DepthOcclusionFilter.out(i: Int = 0): Int = output.getShort(i * 2).toInt() and 0xFFFF
+
+    /** One camera frame. Return the depth the model sees, or null for a cleared mask. */
+    private fun DepthOcclusionFilter.frame(
+        now: Long, depth: Long? = null, mm: Int = 400, raw: Boolean = false,
+    ): Int? {
+        onCameraFrame(now)
+        if (depth != null) update(if (raw) now else depth, image(mm), 1, 1, 2, depth)
+        return if (width == 0) null else out()
+    }
+
+    @Test
+    fun `steady depth 150 ms behind the camera keeps updating the mask`() {
+        val filter = DepthOcclusionFilter()
+        for (t in 0L..1_000_000_000L step 33_000_000L) {
+            assertEquals(400, filter.frame(t + 150_000_000L, t))
+            assertEquals(t, filter.lastTimestampNs)
+        }
+    }
+
+    @Test
+    fun `an image every 130 ms keeps the mask between images but starts new history`() {
+        val filter = DepthOcclusionFilter()
+        repeat(8) { i ->
+            val now = i * 130_000_000L
+            val mm = if (i % 2 == 0) 400 else 3000
+            assertEquals(mm, filter.frame(now, now, mm))
+            assertEquals(mm, filter.frame(now + 120_000_000L, now))
+            assertEquals(mm, filter.frame(now + 129_000_000L))
+        }
+    }
+
+    @Test
+    fun `missing or repeated depth clears the mask once after 300 ms of silence`() {
+        val received = 1_000_000_000L
+        val captured = received - 50_000_000L
+        val limit = received + 300_000_000L
+        for (missingOrRepeated in listOf(null, captured)) {
+            val filter = DepthOcclusionFilter()
+            assertEquals(400, filter.frame(received, captured))
+            repeat(120) { assertEquals(400, filter.frame(limit, missingOrRepeated)) }
+            assertNull(filter.frame(limit + 1, missingOrRepeated))
+            assertNull(filter.frame(limit + 2, captured))
+            // Only 1 ns between measurements. The expired chair must still be gone.
+            assertEquals(3000, filter.frame(limit + 3, captured + 1, 3000))
+        }
+    }
+
+    @Test
+    fun `raw reprojections keep the mask but cannot confirm their own jump`() {
+        val filter = DepthOcclusionFilter()
+        val step = 33_000_000L
+        assertEquals(400, filter.frame(step, step, raw = true))
+        for (i in 2L..8L) {
+            assertEquals(400, filter.frame(i * step, 2 * step, 3000, raw = true))
+        }
+        assertEquals(400, filter.frame(17 * step))
+        assertNull(filter.frame(18 * step))
+        assertEquals(3000, filter.frame(19 * step, 2 * step, 3000, raw = true))
+    }
+
+    @Test
+    fun `depth stamped just ahead of the camera still hides`() {
+        val filter = DepthOcclusionFilter()
+        for (t in 0L..1_000_000_000L step 33_000_000L) {
+            assertEquals(400, filter.frame(t, t + 20_000_000L))
+            assertEquals(t + 20_000_000L, filter.lastTimestampNs)
+        }
+    }
+
+    @Test
+    fun `a replay rewind or a resume cannot inherit the last view`() {
+        val filter = DepthOcclusionFilter()
+        val ms = 1_000_000L
+        assertEquals(400, filter.frame(2000 * ms, 1950 * ms))
+        assertEquals(400, filter.frame(2050 * ms))
+        assertNull(filter.frame(2020 * ms)) // Rewound but still ahead of the last arrival.
+        assertNull(filter.frame(10 * ms, 1950 * ms)) // Image from the previous playback.
+        assertEquals(3000, filter.frame(11 * ms, 11 * ms, 3000))
+        filter.discardHistory() // Resume at the same playback time.
+        assertNull(filter.frame(11 * ms, 11 * ms))
+        assertEquals(400, filter.frame(12 * ms, 12 * ms))
+    }
 
     @Test
     fun `the first image is taken as is`() {

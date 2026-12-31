@@ -39,7 +39,6 @@ val env = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")  // 
 val cameraManipulator = rememberCameraManipulator()  // optional: SceneView orbits by default; pass one to tune it (inertia = Inertia.None stops dead)
 val mainLight = rememberMainLightNode(engine) { intensity = 20_000f }  // lux, 10,000 by default
 val cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) }
-val viewNodeManager = rememberViewNodeManager()
 ```
 
 ---
@@ -52,12 +51,12 @@ until the finger lifts or the stream is canceled. The default (`false`) lets the
 intercept drags. Changes apply to the next touch stream. This option is specific to Android
 `SceneView` and works with both surface types.
 
-An `isEditable = true` node absorbs touches instead of moving the camera, including
-the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
+From 4.87, add `ViewNode { Text("Hello") }` inside either scene to put Compose UI in 3D.
+
+An `isEditable = true` node absorbs touches, on it or on a node inside it, instead of moving the camera,
+including the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
-val viewNodeManager = rememberViewNodeManager()
-
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
@@ -68,9 +67,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
-    viewNodeWindowManager = viewNodeManager,  // for ViewNode
+    onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // 4.88
     onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, node -> },
         onDoubleTap = { event, node -> },
         onLongPress = { event, node -> }
     ),
@@ -80,6 +78,34 @@ SceneView(
     // SceneScope — declare nodes here
 }
 ```
+
+**[Fly the camera](recipes/camera-path.md) (4.88).** Use `val player = rememberCameraPathPlayer(path)`
+and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws the view.
+Use `cameraPath = player.takeUnless { it.isFinished }` to glide back to orbit controls after an intro.
+
+**[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+`view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
+`null` on a miss in 3D or AR. For a centered 3D sketch use `through = Position()`.
+
+### Put a model in your screen
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+    ModelNode("models/chair.glb", scaleToUnits = 1f) // from 4.88
+}
+```
+
+The path also accepts `animationName`, `animationSpeed`, `animationLoop`, `onPartTap` and `apply`. A trailing block adds children. Pass `onState` by name for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear any indicator when removing the node. Canceled loads send no final event.
+
+For earlier versions or access to the instance, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
+
+Your background shows behind the model, a soft shadow lies under it, and the camera starts
+three-quarters above it. Without `stage`, the scene is opaque black, front-on.
+
+From 4.88, a light, an environment or a camera of your own replaces that part and keeps the rest.
+Before, any of them turned the stage off. If the scene has its own floor, write
+`SceneStage(groundShadow = false)`.
+If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
 
 ### Change the visible area without resizing
 
@@ -113,6 +139,10 @@ Android options.
 ---
 
 ## Automatic placement (recommended)
+
+From **4.88**, import `io.github.sceneview.ar.AutoPlacementScene` and call
+`AutoPlacementScene("models/chair.glb")`. Attach a note with `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`. Use the full form below for custom session
+settings, exposure, walls or earlier versions.
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking
 are ready. The default `SURFACE` flow checks the center ray and visible plane centers
@@ -148,6 +178,7 @@ fun ARPlacementScreen() {
         state = state,
         engine = engine,
         modelLoader = modelLoader,
+        objectExposure = 1f,  // Optional from 4.86. One stop brighter in a dim room.
     ) { placement ->
         instance?.let { AutoPlacementModel(placement, state, it) }
     }
@@ -176,6 +207,12 @@ attempts, the object stays put. Call `ARHapticFeedback(state)` for
 past the edge at the same height up to 5 m away on the lowest tracked upward-facing
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
+
+**After release (4.86).** You can drag a lamp from the floor onto a table. Flick it
+toward the edge and it stops at the last spot on the table, even if ARCore sees the
+floor behind it. The same drag limits apply after release. With
+`allowsOffPolygonFloorDrag` enabled, a chair sliding across the floor can keep going
+past the detected patch. A picture can slide along a wall and stops at a corner.
 
 **Shadows and depth.** A soft contact shadow grounds floor and tabletop models, including beyond
 the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass
@@ -206,6 +243,7 @@ is the camera's world height in meters, or `null` until tracking starts.
 Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
 `assetRotation`. The bottom-center stays on the contact point.
 
+- `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property).
 - `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
   after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
   measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
@@ -309,7 +347,7 @@ ARSceneView(
         // Override only to opt back into AMBIENT_INTENSITY for the cost profile.
     },
     sessionFeatures = setOf(),  // e.g., Session.Feature.FRONT_CAMERA
-    cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
+    objectExposure = 0f,        // 4.86+ · stops for lit objects, also on AutoPlacementScene
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
     // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
@@ -325,7 +363,7 @@ ARSceneView(
         }
     },
     // Return true only to consume the event: it then never reaches the nodes' gestures nor
-    // onGestureListener. For a custom tap-driven flow, use onSingleTapConfirmed.
+    // onGestureListener. For tap placement in 4.88 use ARSceneView(onTap = { hit -> … }).
     onTouchEvent = { event, hitResult -> false }
 ) {
     // ARSceneScope — declare AR nodes here
@@ -370,9 +408,11 @@ fun ARReplay(recording: Uri) {
 
 **Two different "recordings" — pick by what you capture:**
 
-- **`SceneRecorder`** (`sceneview`, works on `ARSceneView` too) — a **photo or MP4 of the rendered
-  scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
-  UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
+- **`SceneRecorder`** (`sceneview`) saves a **photo or MP4** of what Filament renders in
+  `SceneView`, `ARSceneView` or `PlacementScene`. From 4.85, you can also pass
+  `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene` to record the camera feed
+  before placement and the model as it appears. Coaching and other Compose overlays stay out of
+  the capture. No MediaProjection consent dialog or foreground service is needed.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor
   streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 
@@ -401,51 +441,42 @@ videos (API 29+).
 Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width = …, height = …)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
-### Camera exposure override
+### Object exposure in AR
 
-`cameraExposure` is Filament's **absolute exposure scale** (the single-`Float` `setExposure`
-overload — `1.0 ≈ ISO 100 ≈ EV 0`). It is **NOT a signed EV-stop bias**: negative values clamp
-to zero and render a fully black framebuffer. Realistic range is roughly `0.05`–`16`.
+From 4.86, `ARSceneView` and `AutoPlacementScene` take `objectExposure` in stops.
+Use `1f` to double exposure, `-1f` to halve it and `0f` to reset it.
 
-```kotlin
-// Brighten a too-dark camera preview
-ARSceneView(
-    cameraExposure = 2.0f   // > 1.0 = brighter, < 1.0 = darker, null = default (recommended)
-) { }
-
-// Darken a washed-out preview
-ARSceneView(
-    cameraExposure = 0.5f   // NEVER pass a negative value — it clamps to a black frame
-) { }
-```
-
-Prefer leaving it `null` — the default AR camera tuning is correct for both back- and
-front-camera sessions. Note: the end-of-life **iOS** package's `ARSceneView(cameraExposure:)` is a
-different mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
+Only lit objects change. Remove the deprecated `cameraExposure` before using stops.
+The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark camera image.
 
 ---
 
 ## Node types — 3D
 
+From 4.88, `SphereNode(color = Color.Red)` takes `androidx.compose.ui.graphics.Color`.
+Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for custom materials.
+
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop` |
-| `CubeNode` | `size: Size`, `materialInstance` |
-| `SphereNode` | `radius: Float`, `materialInstance` |
-| `CylinderNode` | `radius`, `height`, `materialInstance` |
-| `PlaneNode` | `size: Size`, `materialInstance` |
-| `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
+| `ModelNode` | `fileLocation` (4.88) or `modelInstance`, `autoAnimate`, `animationName`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `scale`, `isVisible`, `isEditable`, `onPartTap`, `apply`, `onState` (path only), `content` |
+| `SplatNode` | `fileLocation` (4.88) centers the subject. For the same framing with `splatCloud` set `centerOrigin = Position(0f)`. |
+| `CubeNode` | `size: Size`, `color` |
+| `SphereNode` | `radius: Float`, `color` |
+| `CylinderNode` | `radius`, `height`, `color` |
+| `PlaneNode` | `size: Size`, `color` |
+| `LightNode` | `LightNode(color = Color.Red)` (directional from 4.88), `type`, `intensity`, `apply = { castShadows(true) }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
-| `ViewNode` | `windowManager`, `unlit`, `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider`, `viewContent: @Composable () -> Unit` |
-| `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
+| `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
+| `TextNode` | `text`, `color`, `height`, `maxWidth`, `backgroundColor`, `typeface`, `rotation`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
-| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `materialInstance`: a line with a width |
+| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `color`: a line with a width |
 | `LineNode`, `PathNode` | 1-pixel hairlines, almost invisible on a phone: debugging only |
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (lit with normals) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
@@ -478,6 +509,10 @@ node.editingInertia = Inertia.None     // stop dead on release (default: a flick
 node.isTouchable = true
 node.onSingleTapConfirmed = { event -> true }
 node.onFrame = { frameTimeNanos -> }
+
+// One part of a model: the seat of a chair, not the whole chair
+modelNode.onPartTap = { hit -> hit.part.setColor(Color.Red) }  // hit.part.reset() undoes it
+modelNode.parts.forEach { println(it.name) }
 
 // Smooth movement
 node.transform(position = Position(2f, 0f, 0f), smooth = true, smoothSpeed = 5f)
@@ -513,9 +548,10 @@ Size(x = 1f, y = 0.5f, z = 0f)        // Float3 — dimensions in meters
 // Composable (preferred)
 val model = rememberModelInstance(modelLoader, "models/file.glb")
 
-// In a coroutine
+// In a coroutine, try a bundled model if the first load fails. Either call can return null.
 LaunchedEffect(modelLoader) {
     val instance = modelLoader.loadModelInstance("models/file.glb")
+        ?: modelLoader.loadModelInstance("models/fallback.glb")
 }
 
 // With a callback
@@ -525,9 +561,6 @@ modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
 val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
 val environment = hdr ?: rememberEnvironment(environmentLoader)
-
-// Material
-materialLoader.createColorInstance(Color.Red)
 ```
 
 ### Custom 3D content
@@ -539,14 +572,14 @@ export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ```kotlin
 import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
 // @OptIn(ExperimentalSceneViewApi::class)
-val snapshot = rememberModelSnapshot(engine)                  // one per screen: queue + cache
-val thumb = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
-thumb.bitmapOrNull()?.let { Image(it, contentDescription = null) }   // Loading / Ready / Failed
+ModelThumbnail("models/file.glb", contentDescription = "Chair") // Android 4.88
 
+// To export a bitmap
+val snapshot = rememberModelSnapshot(engine)
 LaunchedEffect(snapshot) {
     val bitmap: Bitmap? = snapshot.snapshot(
         "models/file.glb",
@@ -556,10 +589,15 @@ LaunchedEffect(snapshot) {
 }
 ```
 
-Framed whole on its bounding box, three-quarter view from slightly above, transparent
-background. Requests render one model at a time; each costs the main thread a model load
-(texture upload included), so a grid drops frames while it fills. Results are cached;
-failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Failed(reason)`.
+The image has a transparent background and a three-quarter view from slightly above.
+Cells share a renderer and cache. Pass `loading` and `error` to replace the placeholders.
+Requests render one model at a time. Texture uploads can still drop frames as a grid fills.
+
+### Frame stats (Android 4.88)
+
+With the same opt-in, put [`DebugOverlay()`](recipes/debug-overlay.md) in `SceneView` or
+`ARSceneView`. It counts descendants, shows `idle` when presentations stop and leaves
+your frame callbacks alone.
 
 ---
 
@@ -581,11 +619,16 @@ Stream ARCore frames into the [Rerun](https://rerun.io) viewer for
 scrub-and-replay debugging.
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
-    val bridge = rememberRerunBridge(rateHz = 10, enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(rateHz = 10, enabled = debuggable)
     ARSceneView(onSessionUpdated = { s, f -> bridge.logFrame(s, f) })
 }
 ```
@@ -624,7 +667,7 @@ allows `https://sceneview.dev`.
 
 | Feature | Android | Web (`sceneview-web`) |
 |---|---|---|
-| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Spatial audio** | [`SpatialAudioNode(source = …)`](recipes/spatial-audio.md) listens from the 3D or AR camera and pauses with the screen (4.88) | Not in the npm package: use the browser's Web Audio API |
 | **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---

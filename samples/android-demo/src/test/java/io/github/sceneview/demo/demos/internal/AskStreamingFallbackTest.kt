@@ -26,12 +26,12 @@ class AskStreamingFallbackTest {
             fallbackCalled = true
             flow { emit(AnswerChunk.Text("This must not be written")) }
         }
-        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskContext()).toList()
+        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskLiveContext()).toList()
         assertEquals(listOf(quota), chunks)
         assertFalse(fallbackCalled)
     }
 
-    private val context = AskContext()
+    private val context = AskLiveContext()
     private val fallback = StreamingAnswerProvider { _, _ -> flow {
         emit(AnswerChunk.Text("Script. "))
         emit(AnswerChunk.Done(Doodle.None, ""))
@@ -108,12 +108,11 @@ class AskStreamingFallbackTest {
     }
 
     @Test fun `script preserves text emphasis and human pacing`() = runTest {
-        val chunks = ScriptedStreamingAnswerProvider(
-            AnswerProvider { _, _ -> AskAnswer("Try *warm pasta*.", Doodle.Underline) },
-        ).stream("Food?", context).toList()
-        assertEquals("Try *warm pasta*.", chunks.filterIsInstance<AnswerChunk.Text>().joinToString("") { it.delta })
-        assertEquals(AnswerChunk.Done(Doodle.Underline, "warm pasta"), chunks.last())
-        assertEquals(360L, testScheduler.currentTime)
+        val chunks = ScriptedStreamingAnswerProvider(EnglishDemoStrings)
+            .stream("How far is that wall?", AskLiveContext(distanceAheadMeters = 2.37f)).toList()
+        assertEquals("About *8 ft* away!", chunks.filterIsInstance<AnswerChunk.Text>().joinToString("") { it.delta })
+        assertEquals(AnswerChunk.Done(Doodle.Pointer, "8 ft"), chunks.last())
+        assertEquals(540L, testScheduler.currentTime)
     }
 
     @Test fun `playback draws before done and keeps ticking through a network pause`() = runTest {

@@ -2,24 +2,27 @@
 
 **Intent:** "Add floating text labels in a 3D scene"
 
-**Prompt:** "Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits."
+**Prompt:** "Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene."
 
-**Demo:** `two-d-in-three-d`
+**Demo:** `lines-paths`
 
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
-import android.graphics.Typeface
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 
 @Composable
-fun TextLabels() {
+fun TextLabels(markerBitmap: Bitmap) {
     val engine = rememberEngine()
     val cameraNode = rememberCameraNode(engine)
 
@@ -27,26 +30,34 @@ fun TextLabels() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         cameraNode = cameraNode,
+        // Your screen shows behind the labels, and they cast no shadow.
+        stage = SceneStage(groundShadow = false),
     ) {
-        // Text label — faces the camera because it is given a cameraPositionProvider
+        // 1. This label follows the camera automatically.
+        TextNode("Spline · 4.23 m", height = 0.12f, position = Position(y = 0.41f))
+
+        // 2. This caption lies on the floor and fits in 80 cm even in translation.
         TextNode(
-            text = "Hello 3D!",
-            fontSize = 48f,
-            textColor = android.graphics.Color.WHITE,
-            backgroundColor = 0xCC000000.toInt(),
-            widthMeters = 0.6f,
-            heightMeters = 0.2f,
-            position = Position(y = 1f),
-            cameraPositionProvider = { cameraNode.worldPosition },
+            text = "Ground track · 3.80 m",
+            color = Color(0xFF6477A0),
+            backgroundColor = Color.Transparent,
+            height = 0.12f,
+            maxWidth = 0.80f,
+            position = Position(z = 0.66f),
+            rotation = Rotation(x = -90f),
         )
-        // Second label at a different position, in another typeface
-        TextNode(
-            text = "SceneView",
-            fontSize = 36f,
-            textColor = android.graphics.Color.CYAN,
-            typeface = Typeface.create("serif", Typeface.ITALIC),
-            position = Position(y = 2f),
+
+        // 3. Custom vector-drawn BillboardNode (e.g. rounded capsule + status dot + pointer)
+        BillboardNode(
+            bitmap = markerBitmap,
+            widthMeters = 0.50f,
+            heightMeters = 0.1875f,
+            position = Position(y = 0.15f),
             cameraPositionProvider = { cameraNode.worldPosition },
+            apply = {
+                isShadowCaster = false
+                isShadowReceiver = false
+            },
         )
     }
 }
@@ -83,10 +94,13 @@ struct TextLabels: View {
 
 | Concept | Android | iOS |
 |---|---|---|
-| Text node | `TextNode(text = "...", fontSize = 48f)` | `TextNode(text: "...", fontSize: 0.1)` |
-| Text color | `textColor = android.graphics.Color.WHITE` | `color: .white` |
+| Text node | `TextNode("Hello")` (Android 4.88+) | `TextNode(text: "...", fontSize: 0.1)` |
+| Text color | `color = Color.White` | `color: .white` |
 | Typeface | `typeface = Typeface.create("serif", Typeface.ITALIC)` | N/A |
-| Facing the camera | `cameraPositionProvider = { cameraNode.worldPosition }` | wrap the label in a `BillboardNode` |
-| Background | `backgroundColor = 0xCC000000.toInt()` | N/A (transparent by default) |
-| Size (meters) | `widthMeters`, `heightMeters` | Derived from font size |
+| Facing the camera | Omit `rotation` | wrap the label in a `BillboardNode` |
+| Parallel to the screen, for labels off to the side | `cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }` | N/A |
+| Scene-placed text | `rotation = Rotation(...)` | add `TextNode` without `BillboardNode` |
+| Custom shapes/pins | `BillboardNode(bitmap = customBitmap)` | compose custom entity tree |
+| Background | `backgroundColor = Color.Transparent` | N/A (transparent by default) |
+| Size (meters) | `height` including padding, optional `maxWidth` preserves the aspect ratio | Derived from font size |
 | Text rendering | Canvas → texture quad | `MeshResource.generateText` |

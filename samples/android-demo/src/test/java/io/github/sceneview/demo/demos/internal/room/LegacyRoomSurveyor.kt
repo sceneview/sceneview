@@ -1,11 +1,12 @@
 package io.github.sceneview.demo.demos.internal.room
 
-import io.github.sceneview.demo.demos.internal.PlanAreas
 import io.github.sceneview.demo.demos.internal.RoomSurvey
 import io.github.sceneview.demo.demos.internal.RoomSurveyInput
 import io.github.sceneview.demo.demos.internal.SurveyFigure
 import io.github.sceneview.demo.demos.internal.SurveyGap
 import io.github.sceneview.demo.demos.internal.SurveyWall
+import io.github.sceneview.demo.demos.internal.measureFloorArea
+import io.github.sceneview.math.Position
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -823,9 +824,9 @@ internal object LegacyRoomSurveyor {
         val pairV = pairSeen(edges, seen, vertical = false)
         val alongU = extentOf(edges, pos, seen, spread, vertical = true).takeIf { pairU }
         val alongV = extentOf(edges, pos, seen, spread, vertical = false).takeIf { pairV }
-        // The area is the outline's, read as the Measure demo reads a room (PlanAreas); its
+        // The area is the outline's, read as the Measure demo reads a room; its
         // scatter is each side's length times how far that side's wall could move.
-        val floorArea = PlanAreas.wallsArea(walls)
+        val floorArea = measureFloorArea(walls.map { Position(it.ax, 0f, it.ay) }).takeIf { walls.size >= 3 && it >= 1e-4f }
         var areaSpread = 0f
         for (i in 0 until n) {
             val next = (i + 1) % n

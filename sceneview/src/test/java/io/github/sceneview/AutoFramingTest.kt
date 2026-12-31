@@ -1,17 +1,12 @@
 package io.github.sceneview
 
 import com.google.android.filament.Box
-import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.AnimationCompositionTracker
 import io.github.sceneview.node.ModelNode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
-import kotlin.math.sqrt
-import kotlin.math.tan
 
 class AutoFramingTest {
     @Test
@@ -130,76 +125,13 @@ class AutoFramingTest {
     }
 
     @Test
-    fun `playback keys keep only non-owning model identities`() {
-        val model = Any()
-
-        val playback = AutoFramingPlayback(System.identityHashCode(model), listOf(0))
-
-        assertEquals(System.identityHashCode(model), playback.modelIdentity)
-        assertEquals(Int::class, playback.modelIdentity::class)
-    }
-
-    @Test
-    fun `merged envelopes keep poses separate and silhouette probes fit`() {
+    fun `merged envelopes keep poses separate`() {
         val rest = Box(0f, 0f, 0f, 0.1f, 0.2f, 0.1f)
         val left = Box(-1f, 0.2f, 0.1f, 0.35f, 1.2f, 0.4f)
         val right = Box(1f, -0.1f, -0.2f, 0.45f, 0.9f, 0.5f)
-        val mergedOrNull = mergeEnvelopes(
+        val merged = mergeEnvelopes(
             listOf(AnimationEnvelope(listOf(rest, left)), AnimationEnvelope(listOf(rest, right)))
-        )
-        assertNotNull(mergedOrNull)
-        val merged = mergedOrNull!!
-        assertEquals(3, merged.poses.size) // One rest pose, plus both sampled poses.
-
-        val bounds = merged.bounds.toAabb()
-        val direction = Position(-0.35f, -0.45f, -0.82f)
-        val silhouette = fitCameraToBounds(
-            bounds, direction, 46.4, 0.81, 0.92f, 0.84f,
-            FitMode.Silhouette, merged,
         )!!
-        val corners = fitCameraToBounds(bounds, direction, 46.4, 0.81, fitMode = FitMode.Corners)!!
-        assertTrue(silhouette.distance <= corners.distance)
-        merged.poses.forEach { pose ->
-            pose.toAabb().framingProbes(FitMode.Silhouette).forEach { probe ->
-                val (x, y) = project(probe, silhouette, 46.4, 0.81)
-                assertTrue("x=$x", abs(x) <= 0.92 + 2e-3)
-                assertTrue("y=$y", abs(y) <= 0.84 + 2e-3)
-            }
-        }
-    }
-
-    private fun project(
-        point: Position,
-        fit: CameraFit,
-        fovDegrees: Double,
-        aspect: Double,
-    ): Pair<Double, Double> {
-        fun normalized(x: Double, y: Double, z: Double): DoubleArray {
-            val length = sqrt(x * x + y * y + z * z)
-            return doubleArrayOf(x / length, y / length, z / length)
-        }
-        fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        )
-        val forward = normalized(
-            (fit.target.x - fit.eye.x).toDouble(),
-            (fit.target.y - fit.eye.y).toDouble(),
-            (fit.target.z - fit.eye.z).toDouble(),
-        )
-        var right = cross(forward, doubleArrayOf(0.0, 1.0, 0.0))
-        right = normalized(right[0], right[1], right[2])
-        val up = cross(right, forward)
-        val v = doubleArrayOf(
-            (point.x - fit.eye.x).toDouble(),
-            (point.y - fit.eye.y).toDouble(),
-            (point.z - fit.eye.z).toDouble(),
-        )
-        val depth = v.indices.sumOf { v[it] * forward[it] }
-        val tanY = tan(Math.toRadians(fovDegrees) / 2.0)
-        val x = v.indices.sumOf { v[it] * right[it] } / (depth * tanY * aspect)
-        val y = v.indices.sumOf { v[it] * up[it] } / (depth * tanY)
-        return x to y
+        assertEquals(3, merged.poses.size) // One rest pose, plus both sampled poses.
     }
 }

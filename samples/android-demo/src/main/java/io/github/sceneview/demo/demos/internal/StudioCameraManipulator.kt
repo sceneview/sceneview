@@ -1,9 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.lookAt
-import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.CinematicCameraProfile
 import io.github.sceneview.cinematicAzimuth
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -33,13 +31,11 @@ import kotlin.math.abs
  *   the single biggest difference between "a 3D view" and "a viewer", and it needs the angular
  *   velocity the gesture produced — a quantity the black box never exposes.
  * - **Flying somewhere.** Presets and tap-to-focus need to *animate* between two poses. With an
- *   opaque manipulator the only way there is to rebuild it at the destination, which teleports; the
- *   demo this replaces rebuilt its manipulator on every distance change for exactly that reason,
- *   and every change snapped.
+ *   opaque manipulator the only way there is to rebuild it at the destination, which teleports.
  *
- * Owning the spherical state costs about a hundred lines and buys all three, plus clamps that are
- * expressed in the units a reader thinks in (`MIN_ELEVATION_DEGREES`, not a polar-angle guard
- * bolted on after the fact — see [CameraRig]).
+ * Owning the spherical state buys all three, plus clamps that are expressed in the units a reader
+ * thinks in (`MIN_ELEVATION_DEGREES`, not a polar-angle guard bolted on after the fact — see
+ * [CameraRig]).
  *
  * ### Frame contract
  *
@@ -71,7 +67,7 @@ class StudioCameraManipulator(
      * Live camera state. A plain field, deliberately **not** Compose state: it changes every frame,
      * and a snapshot write per frame would recompose the whole overlay tree 60 times a second. The
      * HUD polls this from a `withFrameNanos` loop and only publishes when a *displayed* value
-     * changes — the same shape as the transform readout the old screen used, for the same reason.
+     * changes.
      */
     var pose: OrbitPose = initialPose
         private set
@@ -97,8 +93,8 @@ class StudioCameraManipulator(
     }
 
     /** `true` while a preset / focus flight is playing. */
-    val isFlying: Boolean get() = flightTo != null
-    internal val flightDestination: OrbitPose? get() = flightTo
+    val isFlying: Boolean get() = flight != null
+    internal val flightDestination: OrbitPose? get() = flight?.to
 
     /** Turntable switch. Enabling it restarts the eased ramp from rest. */
     var cinematic: Boolean = false
@@ -124,7 +120,6 @@ class StudioCameraManipulator(
     override val isFrameActive: Boolean
         get() = isFlying || cinematic || azimuthVelocity != 0f || elevationVelocity != 0f
 
-    private var viewportWidth = 1
     private var viewportHeight = 1
 
     private var lastX = 0
@@ -138,12 +133,14 @@ class StudioCameraManipulator(
     private var dragAzimuth = 0f
     private var dragElevation = 0f
 
-    private var flightFrom: OrbitPose? = null
-    private var flightTo: OrbitPose? = null
-    private var flightSeconds = 0f
-    private var flightDuration = 0f
+    /** A flight under way: from where to where, how long it lasts, and how long it has flown. */
+    private class Flight(val from: OrbitPose, val to: OrbitPose, val durationSeconds: Float) {
+        var seconds = 0f
+    }
 
-    /** Turntable clock. Paused — not reset — while the user has the camera. */
+    private var flight: Flight? = null
+
+    /** Turntable clock, from rest: reset when the turntable is switched and when a flight lands. */
     private var cinematicSeconds = 0f
 
     private val verticalFov = verticalFovDegreesForFocalLength(DEFAULT_FOCAL_LENGTH_MM)
@@ -163,10 +160,7 @@ class StudioCameraManipulator(
             requestRender()
             return
         }
-        flightFrom = pose
-        flightTo = CameraRig.clamp(destination, fitDistance())
-        flightSeconds = 0f
-        flightDuration = (durationMillis.coerceAtLeast(1)) / 1000f
+        flight = Flight(pose, CameraRig.clamp(destination, fitDistance()), durationMillis / 1000f)
         gesture = RigGesture.Fly
         requestRender()
     }
@@ -184,7 +178,6 @@ class StudioCameraManipulator(
     }
 
     override fun setViewport(width: Int, height: Int) {
-        viewportWidth = width.coerceAtLeast(1)
         viewportHeight = height.coerceAtLeast(1)
     }
 
@@ -219,7 +212,8 @@ class StudioCameraManipulator(
         if (dx == 0f && dy == 0f) return
 
         if (panning) {
-            pose = CameraRig.clamp(pose.copy(target = pannedTarget(dx, dy)), fitDistance())
+            val target = CameraRig.pannedTarget(pose, dx, dy, verticalFov, viewportHeight)
+            pose = CameraRig.clamp(pose.copy(target = target), fitDistance())
             return
         }
 
@@ -295,14 +289,14 @@ class StudioCameraManipulator(
         dragAzimuth = 0f
         dragElevation = 0f
 
-        val destination = flightTo
-        if (destination != null) {
-            flightSeconds += dt
-            val raw = (flightSeconds / flightDuration).coerceIn(0f, 1f)
+        val flying = flight
+        if (flying != null) {
+            flying.seconds += dt
+            val raw = (flying.seconds / flying.durationSeconds).coerceIn(0f, 1f)
             val eased = SceneViewTokens.Ease.expressive.transform(raw)
-            pose = CameraRig.lerp(flightFrom ?: pose, destination, eased)
+            pose = CameraRig.lerp(flying.from, flying.to, eased)
             if (raw >= 1f) {
-                pose = destination
+                pose = flying.to
                 cancelFlight()
                 // A flight is a re-framing, so the turntable resumes from rest at the new pose
                 // rather than snapping back up to cruising speed.
@@ -355,24 +349,10 @@ class StudioCameraManipulator(
 
     /** Ends a flight without moving the camera — a touch during a flight takes it over in place. */
     private fun cancelFlight() {
-        if (flightTo != null) {
-            flightFrom = null
-            flightTo = null
-            flightSeconds = 0f
+        if (flight != null) {
+            flight = null
             gesture = null
         }
-    }
-
-    /** World-space pivot after a [dx], [dy] two-finger drag, in the camera's own screen plane. */
-    private fun pannedTarget(dx: Float, dy: Float): Position {
-        val metresPerPixel = CameraRig.worldPerPixel(pose.distance, verticalFov, viewportHeight)
-        if (metresPerPixel <= 0f) return pose.target
-        val forward = normalize(pose.target - CameraRig.eye(pose))
-        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
-        val up = cross(right, forward)
-        // Dragging right drags the SCENE right, so the pivot travels left — the sign that makes
-        // the point under the fingers stay under the fingers.
-        return pose.target - right * (dx * metresPerPixel) - up * (dy * metresPerPixel)
     }
 
     private fun safeSensitivity(): Float = sensitivity()

@@ -22,9 +22,6 @@ internal object ResultFilm {
     /** The clip's frame rate: what the tests step the film at. */
     const val FPS = 30
 
-    /** The clip's frames at [FPS], the last one back on the start. */
-    val frameCount: Int get() = ceil(SECONDS * FPS).toInt()
-
     /**
      * The heading off the start [seconds] into the sweep, degrees: out to [SWING_DEGREES] one way,
      * through the start, out the other way and back, on an ease that leaves the start and lands on

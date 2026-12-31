@@ -20,10 +20,10 @@ internal object AskArLiveConfig {
     }
 
     fun provider(proxyUrl: String, strings: DemoStrings): StreamingAnswerProvider {
-        val scripted = ScriptedStreamingAnswerProvider(ScriptedAnswerProvider.provider(strings))
+        val scripted = ScriptedStreamingAnswerProvider(strings)
         if (proxyUrl.isBlank()) return scripted
         return try {
-            FallbackStreamingAnswerProvider(ProxyStreamingAnswerProvider(proxyUrl, CLIENT_TAG), scripted)
+            FallbackStreamingAnswerProvider(ProxyStreamingAnswerProvider(proxyUrl), scripted)
         } catch (_: IllegalArgumentException) {
             scripted
         }

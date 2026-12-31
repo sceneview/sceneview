@@ -58,6 +58,39 @@ class SmoothTransformTest {
     }
 
     @Test
+    fun smallModelsEaseIntoTheirNewSize() {
+        for (size in listOf(0.01f, 0.001f)) {
+            val end = Transform(scale = Scale(2 * size))
+            val start = SmoothTransformState(Transform(scale = Scale(size)), end, speed = 5f)
+            val first = updateSmoothTransform(start, 1.0 / 60)
+            assertEquals(size * (2 - exp(-5f / 60)), first.state.current.scale.x, 1e-7f)
+            assertFalse(first.arrived)
+            var state = first.state
+            repeat(180) { state = updateSmoothTransform(state, 1.0 / 60).state }
+            assertEquals(end, state.current)
+            assertNull(state.target)
+        }
+    }
+
+    @Test
+    fun lastStepOfAMeterGlideIsAtMostAMillimeter() {
+        val end = Transform(position = Position(x = 1f))
+        var state = SmoothTransformState(origin, end, speed = 5f)
+        var arrivals = 0
+        repeat(180) {
+            val result = updateSmoothTransform(state, 1.0 / 60)
+            if (result.arrived) {
+                arrivals++
+                assertEquals(1f, state.current.position.x, 0.001f)
+            }
+            state = result.state
+        }
+        assertEquals(1, arrivals)
+        assertEquals(end, state.current)
+        assertNull(state.target)
+    }
+
+    @Test
     fun higherSpeedConvergesFaster() {
         val slowState = SmoothTransformState(current = origin, target = target, speed = 1f)
         val fastState = SmoothTransformState(current = origin, target = target, speed = 20f)
@@ -115,10 +148,8 @@ class SmoothTransformTest {
     fun zeroDeltaTimeNoProgress() {
         val state = SmoothTransformState(current = origin, target = target, speed = 10f)
         val result = updateSmoothTransform(state, 0.0)
-        // With 0 delta, lerpFactor = 0 → interpolated == current → snaps (convergence)
-        // Actually slerp with factor 0 returns start, which equals current → convergence triggers
-        // This is fine — the point is no NaN or crash
-        assertFalse(result.state.current.position.x.isNaN())
+        assertEquals(state, result.state)
+        assertFalse(result.arrived)
     }
 
     // ── Frame-rate independence ───────────────────────────────────────────────────
@@ -216,6 +247,48 @@ class SmoothTransformTRSTest {
     }
 
     @Test
+    fun centimeterGlideFarFromTheOriginMovesThenFinishes() {
+        // The first step advances by one representable float. Alternating 60 and 61 Hz
+        // can make the glide oscillate several millimeters short of its target.
+        val start = Position(x = 10_249.99f)
+        val end = target.copy(position = Position(x = 10_250f))
+        var state = SmoothTransformTRSState(start, target = end, speed = 5f)
+        repeat(180) { frame ->
+            state = updateSmoothTransform(state, 1.0 / (60 + frame % 2)).state
+            if (frame == 0) assertTrue(state.position.x > start.x && state.position.x < end.position.x)
+        }
+        assertEquals(end.position, state.position)
+        assertNull(state.target)
+    }
+
+    @Test
+    fun smallMirroredAxisGrowsIndependentlyOfTheOtherAxes() {
+        val end = target.copy(position = Position(), scale = Scale(-0.002f, 1f, 5f))
+        var state = SmoothTransformTRSState(
+            Position(), scale = Scale(-0.001f, 1f, 5f), target = end, speed = 5f
+        )
+        state = updateSmoothTransform(state, 1.0 / 60).state
+        assertTrue(state.scale.x < -0.001f && state.scale.x > -0.002f)
+        repeat(180) { state = updateSmoothTransform(state, 1.0 / 60).state }
+        assertEquals(end.scale, state.scale)
+        assertNull(state.target)
+    }
+
+    @Test
+    fun oneDegreeTurnEasesToTheEquivalentQuaternionWithOppositeSign() {
+        val turn = Transform(rotation = Rotation(y = 1f)).quaternion
+        val end = target.copy(position = Position(), quaternion = -turn)
+        val start = originState(speed = 5f).copy(target = end)
+        var state = updateSmoothTransform(start, 1.0 / 60).state
+        assertTrue(state.quaternion.y > 0f && state.quaternion.y < turn.y)
+        repeat(180) { state = updateSmoothTransform(state, 1.0 / 60).state }
+        assertEquals(end.quaternion, state.quaternion)
+        assertNull(state.target)
+        // A step that lands on +turn must report arrival at -turn on that same frame.
+        assertTrue(updateSmoothTransform(start, 10.0).arrived)
+    }
+
+    @Test
     fun higherSpeedConvergesFaster() {
         val slowState = originState(speed = 1f).copy(target = target)
         val fastState = originState(speed = 20f).copy(target = target)
@@ -272,9 +345,8 @@ class SmoothTransformTRSTest {
     fun zeroDeltaTimeNoProgress() {
         val state = originState(speed = 10f).copy(target = target)
         val result = updateSmoothTransform(state, 0.0)
-        // With 0 delta, lerpFactor = 0 → interpolated == current → snaps (convergence).
-        // The point is no NaN or crash.
-        assertFalse(result.state.position.x.isNaN())
+        assertEquals(state, result.state)
+        assertFalse(result.arrived)
     }
 
     @Test

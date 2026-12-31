@@ -11,8 +11,6 @@ import kotlin.math.pow
  * Metres, Y up; shared exports rest at Y=0 and are centred in X/Z, without rescaling.
  */
 object RerunMeshGlb {
-    const val MIME_TYPE = "model/gltf-binary"
-
     /** The full mesh in the session's world space: what the replay's own 3D view draws. */
     fun write(mesh: RerunMesh, generator: String = "SceneView Rerun"): ByteArray =
         writeShared(mesh, generator, fullResolution = true, floorOrigin = false)
@@ -108,8 +106,7 @@ object RerunMeshGlb {
         return listOf(
             jsonOf(
                 "bufferView" to 0, "componentType" to FLOAT, "count" to n, "type" to "VEC3",
-                "min" to listOf(b[0], b[1], b[2]).map(Float::toDouble),
-                "max" to listOf(b[3], b[4], b[5]).map(Float::toDouble),
+                "min" to listOf(b[0], b[1], b[2]), "max" to listOf(b[3], b[4], b[5]),
             ),
             jsonOf("bufferView" to 1, "componentType" to FLOAT, "count" to n, "type" to "VEC3"),
             jsonOf(
@@ -140,15 +137,19 @@ object RerunMeshGlb {
             if (stride != null) it["byteStride"] = stride
         }
 
-    /** The container around [json] and a binary chunk of [binBytes] that [writeBin] puts in place. */
+    /**
+     * The container around [json], padded with spaces, and a binary chunk of [binBytes] that
+     * [writeBin] puts in place, padded with zeros — left out when there is nothing to put in it.
+     */
     internal fun glb(json: ByteArray, binBytes: Int, writeBin: ByteBuffer.() -> Unit): ByteArray {
         val jsonPadded = pad(json.size)
         val binPadded = pad(binBytes)
-        val total = HEADER + CHUNK_HEADER + jsonPadded + CHUNK_HEADER + binPadded
+        val total = HEADER + CHUNK_HEADER + jsonPadded + if (binBytes == 0) 0 else CHUNK_HEADER + binPadded
         val out = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN)
         out.putInt(GLB_MAGIC).putInt(2).putInt(total)
         out.putInt(jsonPadded).putInt(CHUNK_JSON).put(json)
         repeat(jsonPadded - json.size) { out.put(' '.code.toByte()) }
+        if (binBytes == 0) return out.array()
         out.putInt(binPadded).putInt(CHUNK_BIN)
         val start = out.position()
         out.writeBin()

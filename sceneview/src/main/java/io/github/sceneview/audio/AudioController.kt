@@ -33,7 +33,7 @@ interface AudioController {
     fun stop()
 
     /**
-     * Seeks to [positionMs] (milliseconds). Clamped to `[0, durationMs]`.
+     * Seeks to [positionMs] (milliseconds). Clamped to zero and, when known, the duration.
      *
      * On the Spatializer path the seek is best-effort (an `AudioTrack` only supports
      * loop-point seeks); on the MediaPlayer fallback the seek is sample-accurate.

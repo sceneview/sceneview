@@ -39,8 +39,7 @@ xcrun simctl openurl booted sceneview://demo/ar-rerun
 xcrun simctl openurl booted sceneview://demo/model-viewer
 ```
 
-This is what the `.claude/scripts/ios-device-qa.sh` capture flow (parallel to
-the Android one) uses to script through every demo for screenshot automation.
+This is what `.claude/scripts/ci-preview-ios.sh` uses to capture the demos.
 
 ### Universal Link
 

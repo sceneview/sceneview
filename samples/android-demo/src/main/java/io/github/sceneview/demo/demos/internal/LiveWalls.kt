@@ -37,8 +37,8 @@ data class LiveWall(
 
 /**
  * What the scan recognised of the room at one instant: its [walls], standing on the floor at
- * [floorY], [height] metres tall — the ceiling's height when it was seen ([ceilingSeen]), else the
- * one measured in the same session, else [WallRules.DEFAULT_HEIGHT_M]; never the top of a plane.
+ * [floorY], [height] metres tall — the ceiling's height when it was seen ([ceilingSeen]), else
+ * [WallRules.DEFAULT_HEIGHT_M]; never the top of a plane.
  */
 data class LiveWallSnapshot(
     val walls: List<LiveWall>,
@@ -103,9 +103,6 @@ class PlaneWallSource : LiveWallSource {
     private var keyFloorY = Float.NaN
     private var last = LiveWallSnapshot.Empty
 
-    /** The snapshot must be worked out again, whatever the planes: new, reset, or the height changed. */
-    private var stale = true
-
     /** A wall no plane holds up is waiting to go: the next update works it out even with the planes unchanged. */
     private var releasing = false
 
@@ -114,17 +111,6 @@ class PlaneWallSource : LiveWallSource {
 
     /** ARCore lost tracking since [trackedAt]: the time since does not count towards a wall's release. */
     private var lost = false
-
-    /**
-     * The room's height, floor to ceiling in metres, measured some other way in the same session
-     * (Measure's Room mode): the walls are drawn to it when no ceiling plane was seen; a ceiling
-     * seen wins. `null` when nothing was measured. It belongs to the session, so [reset] keeps it.
-     */
-    var measuredHeight: Float? = null
-        set(value) {
-            if (value != field) stale = true
-            field = value
-        }
 
     override fun update(planes: List<LivePlane>, floorY: Float, time: Float, tracking: Boolean): LiveWallSnapshot {
         if (!tracking) {
@@ -140,17 +126,16 @@ class PlaneWallSource : LiveWallSource {
         }
         trackedAt = time
         val newKey = keyOf(planes)
-        if (newKey.contentEquals(key) && floorY == keyFloorY && !stale && !releasing) {
+        if (newKey.contentEquals(key) && floorY == keyFloorY && !releasing) {
             // The same planes hold up every wall still: none of them has started waiting to go.
             tracks.forEach { it.heldAt = time }
             return last
         }
         key = newKey
         keyFloorY = floorY
-        stale = false
         merge(clusters(laidOnHosts(pieces(planes, floorY, ::onKnownWall))), time)
         val ceiling = ceilingOf(planes, floorY)
-        val height = WallRules.height(ceiling?.minus(floorY), measuredHeight).coerceIn(MIN_HEIGHT_M, MAX_HEIGHT_M)
+        val height = (ceiling?.minus(floorY) ?: WallRules.DEFAULT_HEIGHT_M).coerceIn(MIN_HEIGHT_M, MAX_HEIGHT_M)
         val next = LiveWallSnapshot(
             walls = shaped(shown(floorY + height)),
             floorY = floorY,
@@ -168,7 +153,6 @@ class PlaneWallSource : LiveWallSource {
         key = LongArray(0)
         keyFloorY = Float.NaN
         last = LiveWallSnapshot.Empty
-        stale = true
         releasing = false
         trackedAt = Float.NaN
         lost = false
@@ -299,12 +283,6 @@ class PlaneWallSource : LiveWallSource {
         const val MIN_HEIGHT_M = 0.6f
         const val MAX_HEIGHT_M = 4f
 
-        /**
-         * A ceiling lower than this over the floor is a table seen from below or a high shelf, not
-         * the ceiling: the survey's [RoomSurveyor.MIN_CEILING_M].
-         */
-        const val MIN_CEILING_M = RoomSurveyor.MIN_CEILING_M
-
         /** How long a wall no plane holds up any more stays, in seconds, waiting for its plane to come back. */
         const val RELEASE_S = 0.5f
 
@@ -344,11 +322,7 @@ class PlaneWallSource : LiveWallSource {
          * height, it may stand on the furniture before it ([WallRules.furnitureTop]), which hides the rest.
          * A plane [onWall] says lies along a wall that stood keeps standing a little past the thresholds.
          */
-        internal fun pieces(
-            planes: List<LivePlane>,
-            floorY: Float,
-            onWall: (Segment) -> Boolean = { false },
-        ): List<Segment> {
+        private fun pieces(planes: List<LivePlane>, floorY: Float, onWall: (Segment) -> Boolean): List<Segment> {
             return planes.mapNotNull { plane ->
                 if (plane.kind != LivePlane.Kind.Wall || plane.vertexCount < 3) return@mapNotNull null
                 var bottom = Float.MAX_VALUE
@@ -378,7 +352,7 @@ class PlaneWallSource : LiveWallSource {
         }
 
         /** Each piece fitted askew along a longer one ([WallRules.shardOf]) laid onto that one's line. */
-        internal fun laidOnHosts(pieces: List<Segment>): List<Segment> = pieces.map { piece ->
+        private fun laidOnHosts(pieces: List<Segment>): List<Segment> = pieces.map { piece ->
             pieces.filter { it !== piece && WallRules.shardOf(piece, it) }
                 .maxByOrNull { it.length }
                 ?.let { piece.projectedOn(it) }
@@ -413,11 +387,14 @@ class PlaneWallSource : LiveWallSource {
             return a.gapAlong(b) <= SAME_WALL_GAP_M
         }
 
-        /** The ceiling's height, from the lowest downward-facing plane high enough to be one. */
+        /**
+         * The ceiling's height, from the lowest downward-facing plane high enough to be one: under
+         * the survey's [RoomSurveyor.MIN_CEILING_M], it is a table seen from below or a high shelf.
+         */
         private fun ceilingOf(planes: List<LivePlane>, floorY: Float): Float? = planes
             .filter { it.kind == LivePlane.Kind.Ceiling && it.vertexCount >= 3 }
             .map { plane -> (0 until plane.vertexCount).map { plane.polygon[it * 3 + 1] }.average().toFloat() }
-            .filter { it - floorY >= MIN_CEILING_M }
+            .filter { it - floorY >= RoomSurveyor.MIN_CEILING_M }
             .minOrNull()
 
         /**
@@ -613,12 +590,7 @@ class Segment(
  * The walls as they are drawn: each eases towards what was recognised, so a new wall rises from
  * the floor and a growing one stretches, calmly — no wall jumps or flashes when ARCore refits a plane.
  */
-class LiveWallMotion(
-    /** How long a wall takes to rise, in seconds, to within 5 % of its height. */
-    private val riseSeconds: Float = RISE_SECONDS,
-    /** How long a wall's ends take to follow a refit, to within 5 %. */
-    private val stretchSeconds: Float = STRETCH_SECONDS,
-) {
+class LiveWallMotion {
     /** One wall as drawn now: its floor line, and how far it has risen, `0` to `1`. */
     class Shown(val id: Int, var ax: Float, var az: Float, var bx: Float, var bz: Float, var rise: Float)
 
@@ -642,8 +614,8 @@ class LiveWallMotion(
         // Nothing drawn and nothing to draw (no floor yet, or just reset): following the empty
         // snapshot's floor is no move, or the layer would rebuild its meshes every frame.
         val drawn = target.height != 0f || shown.isNotEmpty()
-        val ease = settle(dt, stretchSeconds)
-        val rise = settle(dt, riseSeconds)
+        val ease = settle(dt, STRETCH_SECONDS)
+        val rise = settle(dt, RISE_SECONDS)
         val ids = target.walls.mapTo(HashSet()) { it.id }
         // A wall merged into another goes with no fade: the one it joined grows over it.
         if (shown.removeAll { it.id !in ids }) moved = true
@@ -708,9 +680,14 @@ class LiveWallMotion(
     }
 
     companion object {
-        /** DESIGN.md `duration-long`: a wall rises as the eye can follow it, not as a flash. */
-        const val RISE_SECONDS = 0.7f
-        const val STRETCH_SECONDS = 0.35f
+        /**
+         * How long a wall takes to rise to within 5 % of its height. DESIGN.md `duration-long`: it
+         * rises as the eye can follow it, not as a flash.
+         */
+        private const val RISE_SECONDS = 0.7f
+
+        /** How long a wall's ends take to follow a refit, to within 5 %. */
+        private const val STRETCH_SECONDS = 0.35f
 
         /** Closer than this (metres, or of a rise), the wall is where it is going. */
         private const val DONE = 1e-3f
@@ -722,7 +699,7 @@ class LiveWallMotion(
         private const val LN_20 = 2.9957323f
 
         private fun settle(dt: Float, seconds: Float): Float =
-            if (seconds <= 0f) 1f else 1f - exp(-dt.coerceIn(0f, MAX_STEP_S) * LN_20 / seconds)
+            1f - exp(-dt.coerceIn(0f, MAX_STEP_S) * LN_20 / seconds)
 
         /** A stalled frame does not make the walls jump: at most this much time per step. */
         private const val MAX_STEP_S = 0.1f

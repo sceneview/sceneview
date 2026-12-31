@@ -1,6 +1,5 @@
 package io.github.sceneview
 
-import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.PausableComposition
 import androidx.compose.runtime.Recomposer
@@ -8,6 +7,7 @@ import androidx.compose.runtime.SideEffect
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.testing.NoNodes
 import io.github.sceneview.testing.ShadowFilamentEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -105,13 +105,5 @@ class RememberSceneLifecycleTest {
             destroyed += scene
             destroyThreads += Thread.currentThread()
         }
-    }
-
-    private class NoNodes : AbstractApplier<Unit>(Unit) {
-        override fun insertTopDown(index: Int, instance: Unit) = Unit
-        override fun insertBottomUp(index: Int, instance: Unit) = Unit
-        override fun remove(index: Int, count: Int) = Unit
-        override fun move(from: Int, to: Int, count: Int) = Unit
-        override fun onClear() = Unit
     }
 }

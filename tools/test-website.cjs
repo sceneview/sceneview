@@ -555,7 +555,7 @@ test('sponsor API failures retain the static fallback without stale terms or fac
 test('one Demos entry leads to a focused index of core demos, and company pages are in every footer', () => {
   const index = read('demos/index.html');
   assert.doesNotMatch(index, /http-equiv="refresh"/);
-  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/'])
+  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/', '/true-size/'])
     assert.ok(index.includes('href="' + href + '"'), 'demos index ' + href);
   assert.doesNotMatch(index, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   for (const file of ['playground.html', 'view.html', 'showcase.html', 'geometry-demo.html', 'scene-lab.html', 'rerun/index.html']) {
@@ -1459,7 +1459,8 @@ test('home scan videos: nothing plays (so nothing downloads) until a card stays 
 });
 test('home scan videos keep preload="none" and one source each in the markup', () => {
   const home = read('index.html');
-  const media = home.slice(home.indexOf('data-scan'), home.indexOf('<!-- 5 ·'));
+  const scanStart = home.indexOf('data-scan');
+  const media = home.slice(scanStart, home.indexOf('</section>', scanStart));
   const videos = media.match(/<video\b[^>]*>/g);
   assert.equal(videos.length, 4);
   for (const tag of videos) assert.match(tag, /preload="none"/);
@@ -1677,15 +1678,6 @@ test('the AR session viewer sample is a real scan, described on the page', () =>
   // One outline per plane that ended with a polygon, as the Android export writes them: a plane
   // merged into another ends with no vertex and has no outline to draw.
   const logged = [...new Set(rrd.toString('latin1').match(/world\/planes\/\d+/g))].sort();
-  const session = resolve('samples/android-demo/src/main/assets/rerun/example/example-session.jsonl');
-  if (require('node:fs').existsSync(session)) {
-    const last = new Map();
-    for (const line of readFileSync(session, 'utf8').split('\n')) {
-      const e = line.trim() && JSON.parse(line);
-      if (e && e.type === 'plane') last.set(e.entity, e.polygon);
-    }
-    assert.deepEqual(logged, [...last].filter(([, polygon]) => polygon.length >= 2).map(([entity]) => entity).sort());
-  }
   assert.equal(logged.length, 5);
   assert.match(page, /href="\/rerun\/\?url=\/assets\/demos\/garden-scan\.rrd&amp;m=\/assets\/demos\/garden-scan\.json"/);
   assert.equal(meta.title, 'Garden scan');
@@ -2000,4 +1992,182 @@ test('GA4 loader counts page views and stores nothing, in a real browser with li
     await sleep(300);
     try { rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}); } catch {}
   }
+});
+
+test('True Size uses the same dimensions for the camera, credits and downloadable models', async () => {
+  const { objects, measurement } = await import(resolve(root, 'true-size/scale.mjs'));
+  const html = read('true-size/index.html');
+  for (const item of objects) {
+    const glb = readFileSync(resolve(root, 'true-size/models', item.id + '.glb'));
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+    const doc = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+    const bounds = doc.meshes[0].primitives.map(p => doc.accessors[p.attributes.POSITION]);
+    for (const [k, size] of item.size.entries()) {
+      const extent = Math.max(...bounds.map(b => b.max[k])) - Math.min(...bounds.map(b => b.min[k]));
+      assert.ok(Math.abs(extent - size) < 0.00001, item.id);
+    }
+    const row = html.split('<li id="' + item.id + '">')[1].split('</li>')[0];
+    assert.ok(row.includes(measurement(item.value).join(' ')), item.id);
+    assert.ok(row.includes(doc.asset.extras.source), item.id);
+    assert.ok(row.includes('creativecommons.org/'), item.id);
+    assert.ok(existsSync(resolve(root, 'true-size/prints', item.id + '.webp')), item.id);
+  }
+  assert.ok(html.includes('utm_campaign%3Dtrue_size'));
+  assert.ok(existsSync(resolve(root, 'true-size/og.jpg')));
+});
+
+test('True Size keeps a continuous zoom and a 1.70 m figure while crossing the row', async () => {
+  const { objects, layout, tick, positionAt, last } = await import(resolve(root, 'true-size/scale.mjs'));
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1440, 900]]) {
+    const view = layout(width, height);
+    let previous, before;
+    for (let i = 0; i <= last * 200; i++) {
+      const v = view(i / 200);
+      assert.ok(Math.abs(v.figure.height * v.span / height - 1.70) < 1e-8);
+      assert.ok(Math.abs(positionAt(tick(v.value)) - v.position) < 0.0001);
+      if (i % 200 === 0) assert.ok(Math.abs(v.value - objects[i / 200].value) < 1e-8);
+      if (previous) {
+        assert.ok(v.value > previous.value && v.x >= previous.x && v.span >= previous.span);
+        assert.ok(Math.abs(v.figure.foot - previous.figure.foot) < 2);
+        assert.ok(Math.abs(v.figure.opacity - previous.figure.opacity) < 0.01);
+      }
+      // A sharp change of log zoom speed at a stop feels like a cut.
+      if (before) assert.ok(Math.abs(Math.log(v.span * before.span / previous.span ** 2)) < 0.0003);
+      before = previous;
+      previous = v;
+    }
+  }
+});
+
+test('/production.html loads YouTube only on click via youtube-nocookie, keeps a tight CSP and stays in sync with apps.json', () => {
+  const html = read('production.html');
+  const apps = JSON.parse(read('assets/data/apps.json')).filter(app => !app.homeOnly);
+
+  // Tight CSP: only youtube-nocookie.com for frames and same-origin media for self-hosted screen recordings.
+  const policy = html.match(/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*content="([^"]+)"/i)[1];
+  const directives = Object.fromEntries(policy.split(';').map(part => part.trim()).filter(Boolean).map(part => {
+    const [name, ...values] = part.split(/\s+/);
+    return [name, values];
+  }));
+  assert.deepEqual(directives['frame-src'], ['https://www.youtube-nocookie.com']);
+  assert.deepEqual(directives['media-src'], ["'self'"]);
+
+  // Zero iframes and zero third-party YouTube image/embed requests in initial markup.
+  assert.doesNotMatch(html, /<iframe\b/i);
+  assert.doesNotMatch(html, /i\.ytimg\.com|youtube-nocookie\.com\/embed/);
+
+  // Only proven apps carry videos; unproven apps stay text-only until verified on device.
+  for (const name of ['IKEA', 'Philips Hue', 'Bitkey']) {
+    assert.equal(apps.find(app => app.name === name).video, undefined, `${name} must not have an unproven video`);
+  }
+  const videos = apps.filter(app => app.video);
+  assert.ok(videos.length >= 1, 'at least one verified app video is showcased');
+  for (const app of videos) {
+    const v = app.video;
+    assert.match(html, new RegExp(`id="clip-${v.slug}"`), app.name);
+    assert.match(html, new RegExp(`href="#clip-${v.slug}"`), `${app.name} catalog card links to its clip`);
+    assert.ok(v.poster.startsWith('/assets/apps/') && v.poster.endsWith('.webp'), `${app.name} poster is self-hosted WebP`);
+    assert.ok(existsSync(resolve(root, v.poster.slice(1))), `${app.name} poster file exists`);
+    if (v.type === 'youtube') {
+      assert.match(v.id, /^[A-Za-z0-9_-]{11}$/, app.name);
+      assert.match(html, new RegExp(`data-yt-id="${v.id}"`), app.name);
+    } else if (v.type === 'video') {
+      assert.ok(v.src.startsWith('/assets/apps/'), `${app.name} self-hosted video is local`);
+      assert.ok(existsSync(resolve(root, v.src.slice(1))), `${app.name} video file exists`);
+    }
+  }
+
+  // Exercise assets/production-videos.js click-to-load, Escape close, and reduced-motion gating.
+  const handlers = {};
+  let focused = null;
+  let embed = null;
+  const playBtn = {
+    hidden: false,
+    dataset: { ytId: 'F2HbihZP8z0', ytTitle: 'Wikiloc AR Peak Identifier official video' },
+    focus() { focused = 'play'; },
+    closest: (sel) => sel === '.prod-clip' ? clip : sel === '.prod-stage' ? stage : null,
+  };
+  const unloadBtn = {
+    hidden: true,
+    closest: (sel) => sel === '.prod-clip' ? clip : null,
+  };
+  const stage = {
+    querySelector: (sel) => sel === 'iframe.prod-embed' ? embed : null,
+    append(el) { embed = el; },
+  };
+  const clip = {
+    id: 'clip-wikiloc',
+    dataset: {},
+    querySelector: (sel) => sel === 'iframe.prod-embed' ? embed : sel === '.prod-play' ? playBtn : sel === '.prod-unload' ? unloadBtn : null,
+    closest: (sel) => sel === '.prod-clip' ? clip : null,
+  };
+  const videoState = { paused: true, plays: 0, pauses: 0 };
+  const selfVideo = {
+    get paused() { return videoState.paused; },
+    play() { videoState.paused = false; videoState.plays++; return Promise.resolve(); },
+    pause() { videoState.paused = true; videoState.pauses++; },
+  };
+  const loopToggle = {
+    attrs: {},
+    textContent: 'Play',
+    setAttribute(k, v) { this.attrs[k] = v; },
+    closest: (sel) => sel === '.prod-clip' ? selfClip : null,
+  };
+  const selfClip = {
+    dataset: {},
+    querySelector: (sel) => sel === 'video.prod-video' ? selfVideo : sel === '.prod-loop-toggle' ? loopToggle : null,
+  };
+  let ioCallback = null;
+  const gtagCalls = [];
+  const doc = {
+    activeElement: null,
+    addEventListener(type, fn) { handlers[type] = fn; },
+    querySelector: (sel) => sel === '[data-app-videos]' ? { querySelectorAll: () => [selfClip] } : null,
+    createElement(tag) {
+      return {
+        tagName: tag.toUpperCase(),
+        focus() { focused = tag; },
+        remove() { embed = null; },
+      };
+    },
+  };
+  const win = {
+    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    gtag: (...args) => gtagCalls.push(args),
+  };
+  runInNewContext(read('assets/production-videos.js'), {
+    document: doc,
+    window: win,
+    IntersectionObserver: function(cb) { ioCallback = cb; return { observe() {} }; },
+  });
+
+  // Under prefers-reduced-motion: reduce, a self-hosted clip entering view stays paused.
+  ioCallback([{ target: selfClip, isIntersecting: true }]);
+  assert.equal(videoState.plays, 0);
+  assert.equal(loopToggle.attrs['aria-pressed'], 'false');
+
+  // Manual toggle plays and pauses the self-hosted clip.
+  handlers.click({ target: { closest: (sel) => sel === '.prod-loop-toggle' ? loopToggle : null } });
+  assert.equal(videoState.plays, 1);
+  assert.equal(loopToggle.attrs['aria-pressed'], 'true');
+  handlers.click({ target: { closest: (sel) => sel === '.prod-loop-toggle' ? loopToggle : null } });
+  assert.equal(videoState.pauses, 2);
+  assert.equal(selfClip.dataset.userPaused, 'true');
+
+  // Clicking the YouTube facade mounts youtube-nocookie.com only on demand.
+  handlers.click({ target: { closest: (sel) => sel === '.prod-play[data-yt-id]' ? playBtn : null } });
+  assert.ok(embed);
+  assert.equal(embed.src, 'https://www.youtube-nocookie.com/embed/F2HbihZP8z0?autoplay=1&rel=0');
+  assert.equal(playBtn.hidden, true);
+  assert.equal(unloadBtn.hidden, false);
+  assert.equal(focused, 'iframe');
+  assert.equal(gtagCalls[0][1], 'production_video_play');
+
+  // Escape while focused inside the clip removes the iframe and restores focus to Play.
+  doc.activeElement = clip;
+  handlers.keydown({ key: 'Escape', defaultPrevented: false });
+  assert.equal(embed, null);
+  assert.equal(playBtn.hidden, false);
+  assert.equal(unloadBtn.hidden, true);
+  assert.equal(focused, 'play');
 });

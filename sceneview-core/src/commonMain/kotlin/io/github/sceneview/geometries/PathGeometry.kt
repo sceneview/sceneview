@@ -26,7 +26,7 @@ fun generatePath(
             add(i)
             add(i + 1)
         }
-        if (closed && points.size >= 2) {
+        if (closed) {
             add(points.size - 1)
             add(0)
         }

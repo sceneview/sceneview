@@ -9,7 +9,6 @@ import io.github.sceneview.demo.demos.internal.RerunMarchingCubes
 import io.github.sceneview.demo.demos.internal.RerunMeshGlb
 import io.github.sceneview.demo.demos.internal.RerunSyntheticRoom
 import io.github.sceneview.demo.demos.internal.RerunTsdf
-import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
@@ -37,8 +36,7 @@ class CleanModelSyntheticTest {
         val beforeMs = (System.nanoTime() - beforeStart) / NANOS_PER_MS
 
         val shots = TexturedSyntheticRoom.photos()
-        val photos = ModelPhotos(TexturedSyntheticRoom.PHOTO_LENS, shots.map { shot -> ModelPhoto(shot.pose) { shot } })
-        val result = CleanModel.build(raw, photos, JvmAtlasEncoder)
+        val result = CleanModel.build(raw, SyntheticModel.photos(shots), JvmAtlasEncoder)
         val stats = result.stats
         val texture = checkNotNull(stats.texture) { "the room's photos should texture it" }
 
@@ -139,9 +137,7 @@ class CleanModelSyntheticTest {
 
     @Test
     fun `without photos the model keeps its vertex colours, cleaned and simplified`() {
-        val tsdf = RerunTsdf()
-        TexturedSyntheticRoom.frames().forEach { tsdf.integrate(it) }
-        val raw = RerunMarchingCubes.extractWhole(tsdf, RerunMarchingCubes.DEFAULT_MIN_WEIGHT).mesh
+        val raw = SyntheticModel.raw
         val result = CleanModel.build(raw, photos = null, encoder = null)
         assertEquals(null, result.stats.texture)
         assertEquals(null, checkNotNull(result.model).uv)
@@ -184,7 +180,7 @@ class CleanModelSyntheticTest {
                     y += positions[v * 3 + 1] * w[k]
                     z += positions[v * 3 + 2] * w[k]
                 }
-                val truth = truth(x, y, z, faces.normals, f) ?: continue
+                val truth = SyntheticModel.truth(x, y, z, faces.normals, f) ?: continue
                 samples += intArrayOf(shown(f, w), truth)
                 weights += a
                 where += part(x, y, z)
@@ -249,26 +245,6 @@ class CleanModelSyntheticTest {
         }
     }
 
-    /** The room's paint at the surface nearest ([x], [y], [z]) along face [f]'s normal. */
-    private fun truth(x: Float, y: Float, z: Float, normals: FloatArray, f: Int): Int? {
-        val nx = normals[f * 3]
-        val ny = normals[f * 3 + 1]
-        val nz = normals[f * 3 + 2]
-        val ox = x + nx * LIFT_M
-        val oy = y + ny * LIFT_M
-        val oz = z + nz * LIFT_M
-        var best = Float.POSITIVE_INFINITY
-        var color: Int? = null
-        for (s in TexturedSyntheticRoom.scene.shapes) {
-            val t = s.hit(ox, oy, oz, -nx, -ny, -nz)
-            if (t < best) {
-                best = t
-                color = s.color(ox - nx * t, oy - ny * t, oz - nz * t)
-            }
-        }
-        return color.takeIf { abs(best - LIFT_M) < MAX_MISS_M }
-    }
-
     private fun meanColor(colors: IntArray, indices: IntArray, f: Int): Int {
         var r = 0
         var g = 0
@@ -299,9 +275,7 @@ class CleanModelSyntheticTest {
             floatArrayOf(0.2f, 0.2f, 0.6f),
         )
         val ORIGIN = DebugPose(0f, 0f, 0f)
-        const val LIFT_M = 0.05f
         const val SHELL_M = 0.03f
-        const val MAX_MISS_M = 0.04f
         const val HALF = 0.5f
         const val KB = 1024
         const val CM_PER_M = 100f

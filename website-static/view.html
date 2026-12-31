@@ -23,7 +23,7 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>3D Model Viewer, Print Checker &amp; Converter — SceneView</title>
-  <meta name="description" content="Open STL, 3MF, OBJ, PLY, glTF, GLB, or ZIP 3D files locally in your browser with zero upload. Check dimensions, volume, open edges and 3D printer bed fit, or convert between GLB and STL.">
+  <meta name="description" content="View a .splat scan or open STL, 3MF, OBJ, PLY, glTF, GLB, or ZIP files locally in your browser. Check dimensions, volume, open edges and 3D printer bed fit, or convert between GLB and STL.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/view">
   <meta property="og:title" content="SceneView 3D Viewer — Inspect &amp; Convert STL, 3MF, OBJ &amp; GLB">
@@ -52,7 +52,7 @@
     "applicationCategory": "DesignApplication",
     "operatingSystem": "Web, Android, iOS",
     "isAccessibleForFree": true,
-    "description": "Open, inspect, measure, check 3D printer build-plate fit, and convert STL, 3MF, OBJ, PLY, glTF, GLB, and ZIP files 100% locally in your browser with zero file upload.",
+    "description": "View a .splat scan locally in your browser. Inspect, measure, and convert STL, 3MF, OBJ, PLY, glTF, GLB, and ZIP files with zero file upload.",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
@@ -88,16 +88,16 @@
           <p class="crumbs"><a href="/demos/">All demos</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Zero Upload · 100% Local in Your Browser</span></div>
           <h1 id="vp-empty-title" class="vp-title">Open, inspect &amp; convert any 3D model</h1>
-          <p class="vp-lead lead">Drop local <strong>.stl</strong>, <strong>.3mf</strong>, <strong>.obj</strong>, <strong>.ply</strong>, <strong>.glb</strong>, <strong>.gltf</strong>, or <strong>.zip</strong> files — or paste an https link — to measure, check bed fit, and convert GLB ↔ STL. Bambu Studio, OrcaSlicer and PrusaSlicer projects open plate by plate, or part by part.</p>
+          <p class="vp-lead lead">Drop a file or paste an HTTPS link. View a <strong>.splat</strong> scan, or measure and convert a mesh. Bambu Studio, OrcaSlicer and PrusaSlicer projects open plate by plate, or part by part.</p>
 
           <div class="vt-entry-grid">
             <div class="card vt-panel">
               <h2>1. Open local 3D file(s)</h2>
               <p class="note">Drop a model, <code>.zip</code> pack, or <code>.gltf</code> + <code>.bin</code>. Nothing is ever uploaded.</p>
               <div class="vt-drop" id="vt-drop">
-                <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .GLB · .GLTF · .ZIP</span>
+                <span class="vt-drop-formats">.STL · .3MF · .OBJ (+MTL) · .PLY · .GLB · .GLTF · .ZIP · .SPLAT</span>
                 <div><label class="btn btn--primary" for="vt-file">Choose 3D file(s)</label></div>
-                <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream">
+                <input id="vt-file" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.splat,.bin,.mtl,.png,.jpg,.jpeg,.webp,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream">
               </div>
               <div class="vt-sample-row">
                 <span class="note">Try instantly:</span>
@@ -194,7 +194,7 @@
             <li><a class="vp-sample card" data-sample="amazonbasics_portable_ac.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Famazonbasics_portable_ac.glb">
               <img src="/models/platforms/thumbnails/amazonbasics_portable_ac.webp" alt="" width="256" height="256" loading="lazy"><span>AmazonBasics portable AC<small>61 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="glass_kettle.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fglass_kettle.glb">
-              <img src="/models/platforms/thumbnails/glass_kettle.webp" alt="" width="256" height="256" loading="lazy"><span>Glass kettle<small>25 cm</small></span></a></li>
+              <img src="/models/platforms/thumbnails/glass_kettle.webp" alt="" width="256" height="256" loading="lazy"><span>Glass kettle<small>21 cm</small></span></a></li>
             <li><a class="vp-sample card" data-sample="glass_door_fridge.glb" href="?url=https%3A%2F%2Fsceneview.dev%2Fmodels%2Fplatforms%2Fglass_door_fridge.glb">
               <img src="/models/platforms/thumbnails/glass_door_fridge.webp" alt="" width="256" height="256" loading="lazy"><span>Glass-door fridge<small>2.18 m</small></span></a></li>
           </ul>
@@ -324,8 +324,8 @@
             <h1 id="vp-name" class="vp-name">3D model</h1>
             <p id="vp-source" class="vp-source"></p>
             <div class="vt-pills">
-              <span class="vt-pill" id="vt-format-pill">3D</span>
-              <span class="vt-pill" id="vt-size-pill"></span>
+              <span class="vt-pill" id="vt-format-pill" hidden></span>
+              <span class="vt-pill" id="vt-size-pill" hidden></span>
             </div>
           </div>
           <button type="button" class="btn btn--secondary" id="vt-switch-file">Open another file</button>
@@ -518,7 +518,7 @@
     </div>
   </main>
 
-  <div id="vt-drop-overlay" class="vt-drop-overlay" hidden>Drop .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip files to open locally</div>
+  <div id="vt-drop-overlay" class="vt-drop-overlay" hidden>Drop .stl, .3mf, .obj, .ply, .glb, .gltf, .splat, or .zip files to open locally</div>
   <div id="vp-toast" class="vp-toast" role="status" aria-live="polite"></div>
 
   <footer class="site-footer">
@@ -544,7 +544,7 @@
     'use strict';
 
     // Same pair /open/ loads: the site's Filament build and the sceneview.js viewer.
-    var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.83.0'];
+    var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js'];
     // The 3D AR Viewer app declares a verified App Link on https://ar.sceneview.dev/open?url=
     // (VIEW + BROWSABLE, autoVerify), so an Android intent can hand it the model.
     var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
@@ -567,7 +567,7 @@
     // https only. The single exception is this page's own origin, so the samples it
     // hosts also load when the site is served over plain http on a dev machine.
     function checkModelUrl(raw) {
-      if (!raw) return { error: 'Paste the link to a .glb, .gltf, .3mf, .stl, .obj, .ply or .zip file.' };
+      if (!raw) return { error: 'Paste the link to a .glb, .gltf, .3mf, .stl, .obj, .ply, .splat or .zip file.' };
       if (raw.length > MAX_URL_LENGTH) return { error: 'This link is too long.' };
       var candidate = raw;
       if (!/^[a-z][a-z0-9+.-]*:/i.test(candidate)) candidate = 'https://' + candidate;
@@ -596,7 +596,7 @@
 
     function humanizeModelName(raw) {
       var clean = String(raw || '')
-        .replace(/\.(?:glb|gltf|3mf|stl|obj|ply|zip|usdz)$/i, '')
+        .replace(/\.(?:glb|gltf|3mf|stl|obj|ply|splat|zip|usdz)$/i, '')
         .replace(/(?:_homepage)?_(?:meshopt|draco|compressed)$/i, '')
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .replace(/[_-]+/g, ' ')
@@ -732,7 +732,7 @@
       };
       if (code === 'format') return {
         title: 'Format not supported',
-        text: '“' + fileName + '” is not a file this viewer can open. Use a .glb, .gltf, .3mf, .stl, .obj, .ply or .zip link.'
+        text: '“' + fileName + '” is not a file this viewer can open. Use a .glb, .gltf, .3mf, .stl, .obj, .ply, .splat or .zip link.'
       };
       if (code === 'tools') return {
         title: 'The page did not load completely',
@@ -858,8 +858,8 @@
     var generation = page.__SVOpenGeneration = (page.__SVOpenGeneration || 0) + 1;
     function isStale() { return generation !== page.__SVOpenGeneration; }
 
-    // The engine starts while the file downloads — the two are independent.
-    var engineReady = loadViewerScripts()
+    // Start the mesh viewer during download. Scans load their own renderer in view-tools.js.
+    var engineReady = ext === 'splat' ? null : loadViewerScripts()
       .then(function () {
         // `studio` stages the model in a lit photo studio from the first frame; a cached
         // script that predates it ignores the option and keeps the flat clear colour.
@@ -873,7 +873,7 @@
       .then(function (viewer) { followTheme(viewer); return viewer; })
       .catch(function () { throw fail('engine'); });
     // Silence an unhandled rejection until the download settles and we await it.
-    engineReady.catch(function () {});
+    if (engineReady) engineReady.catch(function () {});
     page.__SVActiveViewerPromise = engineReady;
 
     SVSceneGate.wait('vp-canvas').then(function () {
@@ -945,6 +945,7 @@
       var share = shareUrlFor(modelUrl.href, usdzUrl);
       $('vp-actions').hidden = false;
       $('vp-copy').addEventListener('click', function () { copyText(share); });
+      if (formatId === 'splat') return;
       wireAr(share);
       wireArmv(formatId);
     }

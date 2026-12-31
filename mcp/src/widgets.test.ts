@@ -111,28 +111,6 @@ describe("3D viewer widget HTML", () => {
     );
   });
 
-  it("converts a 3MF in the browser rather than handing it to the glTF renderer (#3482)", () => {
-    const html = WIDGET_3D_VIEWER_HTML;
-    // The converter is the compiled KMP core, loaded from the CDN — never a
-    // second parser written into this widget.
-    expect(html).toContain("sceneview-web.js");
-    expect(html).toContain("window.sceneview.threeMfToGlb(payload.buffer)");
-    expect(html).toContain("window.sceneview.isThreeMf(payload.buffer)");
-    // The MIME type routes a payload to the converter just as the extension does.
-    expect(html).toContain('indexOf("model/3mf")');
-    // The result reaches Filament as a GLB blob, and the format pill says so.
-    expect(html).toContain('new Blob([glb], { type: "model/gltf-binary" })');
-    expect(html).toContain('formatEl.textContent = "3MF"');
-  });
-
-  it("does not download the converter for a plain GLB", () => {
-    // The lazy-load gate: a `.glb` / `.gltf` URL short-circuits before any
-    // fetch, so the common preview costs one download and no extra script.
-    expect(WIDGET_3D_VIEWER_HTML).toContain(
-      "if (!isThreeMfUrl && isKnownGltf) return Promise.resolve(url);"
-    );
-  });
-
   it("treats a load a later render() replaced as no error (#4566)", () => {
     const html = WIDGET_3D_VIEWER_HTML;
     // sceneview.js rejects a superseded loadModel() with an AbortError: a theme
@@ -276,7 +254,7 @@ describe("view_3d_model tool", () => {
     expect(def?.inputSchema.required).toEqual(["modelUrl"]);
     // 3MF is a first-class input, not a footnote: the assistant only reaches for
     // this tool on a `.3mf` if the schema says it is accepted (#3482).
-    expect(def?.description).toContain("3MF");
+    for (const format of ["3MF", "STL", "OBJ", "PLY"]) expect(def?.description).toContain(format);
     const properties = (def as NonNullable<typeof def>).inputSchema.properties as Record<
       string,
       { description: string }
@@ -315,6 +293,17 @@ describe("view_3d_model tool", () => {
     expect(result.content[0]?.text).toContain("AR mode");
   });
 
+  it("passes the mesh unit to the widget and rejects unknown units", async () => {
+    const modelUrl = "https://sceneview.dev/download?id=123";
+    for (const unit of ["mm", "cm", "m", "in"]) {
+      const result = await dispatchTool("view_3d_model", { modelUrl, unit });
+      expect(result.structuredContent).toMatchObject({ modelUrl, unit });
+    }
+    const bad = await dispatchTool("view_3d_model", { modelUrl, unit: "ft" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("mm, cm, m or in");
+  });
+
   it("keeps posterUrl only when given (outputSchema forbids extra keys)", async () => {
     const result = await dispatchTool("view_3d_model", {
       modelUrl: "https://sceneview.dev/chair.glb",
@@ -342,6 +331,28 @@ describe("view_3d_model tool", () => {
       expect(result.structuredContent).toBeUndefined();
       expect(result.content[0]?.text).toContain("https://sceneview.dev");
     }
+  });
+
+  it.each(["data:model/gltf-binary;base64,Z2xURg==", "blob:https://sceneview.dev/id"])(
+    "requires a public HTTPS model URL even for %s",
+    async (modelUrl) => {
+      const result = await dispatchTool("view_3d_model", { modelUrl });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+    }
+  );
+
+  it("bounds rejected URLs even when the preview link would repeat them", async () => {
+    for (const prefix of ["data:model/gltf-binary;base64,", "https://example.org/a.glb?q="]) {
+      const modelUrl = prefix + "x".repeat(10_000);
+      const result = await dispatchTool("view_3d_model", { modelUrl });
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("…");
+      expect(result.content[0]?.text.length).toBeLessThan(1_000);
+    }
+    const modelUrl = "https://example.org/a.glb";
+    const result = await dispatchTool("view_3d_model", { modelUrl });
+    expect(result.content[0]?.text).toContain(`/view?url=${encodeURIComponent(modelUrl)}`);
   });
 
   it("refuses a missing modelUrl", async () => {

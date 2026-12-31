@@ -18,16 +18,23 @@ internal class Raster(val minU: Float, val minV: Float, val cell: Float, val nu:
         return if (i in 0 until nu && j in 0 until nv) j * nu + i else -1
     }
 
-    fun centreU(index: Int): Float = minU + (index % nu + HALF) * cell
-    fun centreV(index: Int): Float = minV + (index / nu + HALF) * cell
+    fun onBorder(k: Int): Boolean = k % nu == 0 || k / nu == 0 || k % nu == nu - 1 || k / nu == nv - 1
+}
 
-    private companion object {
-        const val HALF = 0.5f
-    }
+/** Calls [action] on each cell that shares a side with cell [k], in a grid of [columns] × [rows]. */
+internal inline fun forNeighbours(k: Int, columns: Int, rows: Int, action: (Int) -> Unit) {
+    val i = k % columns
+    val j = k / columns
+    if (i > 0) action(k - 1)
+    if (i < columns - 1) action(k + 1)
+    if (j > 0) action(k - columns)
+    if (j < rows - 1) action(k + columns)
 }
 
 /** One side of the outline: on [line] when a wall was seen there, else deduced — normal ([nu], [nv]) into the room, at [offset]. */
 internal class Side(val line: WallLine?, val nu: Float, val nv: Float, val offset: Float, val floorEdge: Boolean = false) {
+    constructor(line: WallLine) : this(line, line.nu, line.nv, line.offset)
+
     fun parallel(other: Side): Boolean = abs(nu * other.nv - nv * other.nu) < WallLine.PARALLEL_SIN
 }
 
@@ -37,7 +44,6 @@ internal class Side(val line: WallLine?, val nu: Float, val nv: Float, val offse
  * `false` when the sides could not be read off the walls and the outline is the region's own
  * edge, [miss] then saying why, and [tracedArea] the area the sides held when they closed.
  */
-@Suppress("LongParameterList")
 internal class Outline(
     val u: FloatArray,
     val v: FloatArray,
@@ -57,6 +63,20 @@ private sealed interface Trace {
     class Missed(val why: TraceMiss) : Trace
 }
 
+/** A closed walk, counter-clockwise: [at] holds its corners' `u, v` pairs, and an index past the last goes round again. */
+private class Loop(val at: FloatArray) {
+    val size: Int = at.size / 2
+
+    fun u(e: Int): Float = at[e % size * 2]
+    fun v(e: Int): Float = at[e % size * 2 + 1]
+    fun point(e: Int): FloatArray = floatArrayOf(u(e), v(e))
+}
+
+/** [count] steps of a [Loop] on from [start], all along the wall its [label] says, or all along none. */
+private class Run(var label: Int, var start: Int, var count: Int) {
+    val stretch: IntRange get() = start..start + count
+}
+
 /**
  * Where the room is, and the polygon that bounds it. The walls are drawn as barriers on a raster
  * of the floor; the room is what the camera's path reaches over seen floor without crossing a
@@ -65,7 +85,6 @@ private sealed interface Trace {
  * walls it runs along. A side no wall was seen along is deduced: closed where the floor was seen
  * to end, in the room's directions when one fits.
  */
-@Suppress("TooManyFunctions")
 internal object RoomOutline {
     /** No outline is read on more cells than this: the raster's memory stays bounded. */
     const val MAX_CELLS = 500_000
@@ -140,7 +159,6 @@ internal object RoomOutline {
      * The outline of the room in [cloud] bounded by [lines], on [cell]-metre cells; `null` when
      * the raster would exceed [MAX_CELLS] or no floor was found to start from.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "LongParameterList")
     fun of(
         cloud: FrameCloud,
         lines: List<WallLine>,
@@ -148,9 +166,9 @@ internal object RoomOutline {
         trailV: FloatArray,
         floorThickness: Float,
         cell: Float,
-        members: BooleanArray,
     ): Outline? {
-        val raster = rasterOf(cloud, lines, trailU, trailV, floorThickness, cell) ?: return null
+        val floor = cloud.floor(max(FLOOR_BAND_M, floorThickness))
+        val raster = rasterOf(cloud, lines, trailU, trailV, floor, cell) ?: return null
         val n = raster.size
         val barrier = BooleanArray(n)
         for (line in lines) {
@@ -163,20 +181,20 @@ internal object RoomOutline {
                 }
             }
         }
-        var evidence = BooleanArray(n)
         val floorSeen = BooleanArray(n)
-        val band = max(FLOOR_BAND_M, floorThickness)
-        for (i in 0 until cloud.count) {
-            val h = cloud.h[i]
-            val floorSurfel = abs(h) <= band && cloud.ny[i] >= RoomLevels.UP
-            val standing = h in EVIDENCE_FROM_M..EVIDENCE_TO_M && !members[i]
-            if (!floorSurfel && !standing) continue
+        for (i in floor) {
             val k = raster.index(cloud.u[i], cloud.v[i])
-            if (k < 0) continue
-            evidence[k] = true
-            if (floorSurfel) floorSeen[k] = true
+            if (k >= 0) floorSeen[k] = true
         }
-        evidence = closing(evidence, raster, CLOSING_CELLS)
+        // The room runs on under what stands in it: any surfel but a wall's.
+        val members = BooleanArray(cloud.count)
+        for (line in lines) for (i in line.members) members[i] = true
+        val evidence = floorSeen.copyOf()
+        for (i in 0 until cloud.count) {
+            if (members[i] || cloud.h[i] !in EVIDENCE_FROM_M..EVIDENCE_TO_M) continue
+            val k = raster.index(cloud.u[i], cloud.v[i])
+            if (k >= 0) evidence[k] = true
+        }
         // A side open onto the next room: closed between the ends of the walls it runs between.
         val open = openSides(lines, raster, floorSeen, trailU, trailV)
         for (side in open) {
@@ -190,62 +208,15 @@ internal object RoomOutline {
             }
         }
         // The room: what the camera's path reaches over seen floor without crossing a wall.
-        val inside = insideOf(raster, evidence, barrier, trailU, trailV) ?: return null
+        val inside = insideOf(raster, closing(evidence, raster, CLOSING_CELLS), barrier, trailU, trailV) ?: return null
         // Everything a way from outside reaches is not the room; what is left of it, around the inside, is.
-        val outside = BooleanArray(n)
-        val queue = IntArray(n)
-        var head = 0
-        var tail = 0
-        for (k in 0 until n) {
-            val i = k % raster.nu
-            val j = k / raster.nu
-            val border = i == 0 || j == 0 || i == raster.nu - 1 || j == raster.nv - 1
-            if (border && !inside[k] && !barrier[k]) {
-                outside[k] = true
-                queue[tail++] = k
-            }
-        }
-        while (head < tail) {
-            stopIfInterrupted()
-            val k = queue[head++]
-            forNeighbours(raster, k) { m ->
-                if (!outside[m] && !inside[m] && !barrier[m]) {
-                    outside[m] = true
-                    queue[tail++] = m
-                }
-            }
-        }
-        val region = BooleanArray(n)
-        head = 0
-        tail = 0
-        for (k in 0 until n) {
-            if (inside[k]) {
-                region[k] = true
-                queue[tail++] = k
-            }
-        }
-        while (head < tail) {
-            stopIfInterrupted()
-            val k = queue[head++]
-            forNeighbours(raster, k) { m ->
-                if (!region[m] && !outside[m] && !barrier[m]) {
-                    region[m] = true
-                    queue[tail++] = m
-                }
-            }
-        }
+        val outside = reached(raster, { raster.onBorder(it) && !inside[it] && !barrier[it] }) { !inside[it] && !barrier[it] }
+        val region = reached(raster, { inside[it] }) { !outside[it] && !barrier[it] }
         val loop = traceOf(raster, region) ?: return null
         val regionArea = region.count { it } * cell * cell
-        val floorAt = ArrayList<Float>()
-        for (i in 0 until cloud.count) {
-            if (abs(cloud.h[i]) <= band && cloud.ny[i] >= RoomLevels.UP) {
-                floorAt += cloud.u[i]
-                floorAt += cloud.v[i]
-            }
-        }
         val miss: TraceMiss
         var tracedArea: Float? = null
-        when (val trace = sidesOf(loop, raster, lines, cloud, floorAt.toFloatArray(), open)) {
+        when (val trace = sidesOf(loop, raster, lines, cloud, floor, open)) {
             is Trace.Missed -> miss = trace.why
             is Trace.Sides -> {
                 val area = signedArea(trace.u, trace.v)
@@ -259,8 +230,31 @@ internal object RoomOutline {
             }
         }
         // The sides did not close into a polygon that holds the room: its own edge.
-        val (su, sv, sides) = alongRegion(loop, lines) ?: return null
+        val (su, sv, sides) = alongRegion(loop.at, lines) ?: return null
         return Outline(su, sv, sides, raster, region, traced = false, regionArea, miss, tracedArea)
+    }
+
+    /** The cells reached from those that [seed], from one to the next where they are [open]. */
+    private inline fun reached(raster: Raster, seed: (Int) -> Boolean, open: (Int) -> Boolean): BooleanArray {
+        val reached = BooleanArray(raster.size)
+        val queue = IntArray(raster.size)
+        var head = 0
+        var tail = 0
+        for (k in reached.indices) {
+            if (!seed(k)) continue
+            reached[k] = true
+            queue[tail++] = k
+        }
+        while (head < tail) {
+            stopIfInterrupted()
+            forNeighbours(queue[head++], raster.nu, raster.nv) { m ->
+                if (!reached[m] && open(m)) {
+                    reached[m] = true
+                    queue[tail++] = m
+                }
+            }
+        }
+        return reached
     }
 
     /**
@@ -271,7 +265,6 @@ internal object RoomOutline {
      * stopped short of it. Not where the camera's path goes on past the ends — that is still
      * the room.
      */
-    @Suppress("CyclomaticComplexMethod", "NestedBlockDepth", "LongParameterList")
     private fun openSides(
         lines: List<WallLine>,
         raster: Raster,
@@ -357,19 +350,14 @@ internal object RoomOutline {
      * cross itself. `null` under three corners.
      */
     fun alongRegion(loop: FloatArray, lines: List<WallLine>): Triple<FloatArray, FloatArray, List<Side>>? {
-        val simplified = simplify(loop, SIMPLIFY_M)
-        val m = simplified.size / 2
+        val simplified = simplify(Loop(loop), SIMPLIFY_M)
+        val m = simplified.size
         if (m < 3) return null
-        val su = FloatArray(m) { simplified[it * 2] }
-        val sv = FloatArray(m) { simplified[it * 2 + 1] }
-        val sides = (0 until m).map { i ->
-            val next = (i + 1) % m
-            val side = sideThrough(su[i], sv[i], su[next], sv[next])
-            val line = lines.firstOrNull {
-                it.nu * side.nu + it.nv * side.nv >= SAME_FACING && abs(it.offset - side.offset) <= SAME_SIDE_M
-            }
-            if (line == null) side else Side(line, line.nu, line.nv, line.offset)
-        }
+        val su = FloatArray(m) { simplified.u(it) }
+        val sv = FloatArray(m) { simplified.v(it) }
+        val edges = (0 until m).map { sideThrough(su[it], sv[it], su[(it + 1) % m], sv[(it + 1) % m]) }
+        val walls = lines.map { Side(it) }
+        val sides = edges.map { edge -> walls.firstOrNull { it.sameLine(edge) } ?: edge }
         if (sides.none { it.line != null }) return Triple(su, sv, sides)
         val cu = su.copyOf()
         val cv = sv.copyOf()
@@ -381,18 +369,17 @@ internal object RoomOutline {
         }
         if (signedArea(cu, cv) <= 0f || !simple(cu, cv)) {
             // The walls do not hold the corners: the region's own edge, sides deduced.
-            return Triple(su, sv, (0 until m).map { sideThrough(su[it], sv[it], su[(it + 1) % m], sv[(it + 1) % m]) })
+            return Triple(su, sv, edges)
         }
         return Triple(cu, cv, sides)
     }
 
-    @Suppress("LongParameterList", "ReturnCount")
     private fun rasterOf(
         cloud: FrameCloud,
         lines: List<WallLine>,
         trailU: FloatArray,
         trailV: FloatArray,
-        floorThickness: Float,
+        floor: IntArray,
         cell: Float,
     ): Raster? {
         var lo0 = Float.POSITIVE_INFINITY
@@ -412,10 +399,7 @@ internal object RoomOutline {
                 take(line.pointU(range.endInclusive), line.pointV(range.endInclusive))
             }
         }
-        val band = max(FLOOR_BAND_M, floorThickness)
-        for (i in 0 until cloud.count) {
-            if (abs(cloud.h[i]) <= band && cloud.ny[i] >= RoomLevels.UP) take(cloud.u[i], cloud.v[i])
-        }
+        for (i in floor) take(cloud.u[i], cloud.v[i])
         if (lo0 > hi0) return null
         if (trailU.isNotEmpty()) {
             val tu0 = trailU.min() - REACH_M
@@ -441,7 +425,6 @@ internal object RoomOutline {
      * floor not seen votes for the seen floor nearest to it, within [NEAREST_FLOOR_M] and without
      * crossing a wall.
      */
-    @Suppress("ReturnCount", "CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth")
     private fun insideOf(
         raster: Raster,
         evidence: BooleanArray,
@@ -464,7 +447,7 @@ internal object RoomOutline {
             while (head < tail) {
                 stopIfInterrupted()
                 val k = queue[head++]
-                forNeighbours(raster, k) { m ->
+                forNeighbours(k, raster.nu, raster.nv) { m ->
                     if (label[m] < 0 && evidence[m] && !barrier[m]) {
                         label[m] = components
                         queue[tail++] = m
@@ -525,7 +508,7 @@ internal object RoomOutline {
                         }
                         continue
                     }
-                    forNeighbours(raster, k) { m ->
+                    forNeighbours(k, raster.nu, raster.nv) { m ->
                         if (origin[m] < 0 && !barrier[m]) {
                             origin[m] = o
                             search[tail++] = m
@@ -542,22 +525,12 @@ internal object RoomOutline {
             }
         } else {
             for (k in 0 until n) if (label[k] < 0 && evidence[k] && !barrier[k]) flood(k)
-            if (components == 0) return null
             for (c in 0 until components) votes[c] = sizes[c]
         }
         if (components == 0) return null
         // Most of the path; between equals, the larger floor.
         val best = (0 until components).maxWith(compareBy({ votes[it] }, { sizes[it] }))
         return BooleanArray(n) { label[it] == best }
-    }
-
-    private inline fun forNeighbours(raster: Raster, k: Int, action: (Int) -> Unit) {
-        val i = k % raster.nu
-        val j = k / raster.nu
-        if (i > 0) action(k - 1)
-        if (i < raster.nu - 1) action(k + 1)
-        if (j > 0) action(k - raster.nu)
-        if (j < raster.nv - 1) action(k + raster.nu)
     }
 
     /** [mask] closed over [radius] cells: holes in a sparsely seen floor filled, its edge kept. */
@@ -596,12 +569,11 @@ internal object RoomOutline {
     }
 
     /**
-     * The region's outer edge as a loop of cell corners (`u, v` pairs), counter-clockwise: each
+     * The region's outer edge as a loop of cell corners, counter-clockwise: each
      * step one cell side, the region on its left. Where two cells of it touch only at a corner,
      * the edge keeps to the cell it is on.
      */
-    @Suppress("ReturnCount", "CyclomaticComplexMethod", "LoopWithTooManyJumpStatements")
-    private fun traceOf(raster: Raster, region: BooleanArray): FloatArray? {
+    private fun traceOf(raster: Raster, region: BooleanArray): Loop? {
         val nu = raster.nu
         val start = region.indexOfFirst { it }
         if (start < 0) return null
@@ -637,7 +609,7 @@ internal object RoomOutline {
             }
             if (++steps > MAX_STEPS) return null
         } while (ci != si || cj != sj || di != 1 || dj != 0)
-        return points.toFloatArray()
+        return Loop(points.toFloatArray())
     }
 
     /** The cell ahead and to the left of a walk arriving at corner ([ci], [cj]) heading ([di], [dj]). */
@@ -661,103 +633,53 @@ internal object RoomOutline {
      * labels smoothed, then each stretch no wall runs along either cut off (a corner the raster
      * rounded) or deduced. [TraceMiss.TooFewSides] when fewer than three sides are left.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "NestedBlockDepth")
     private fun sidesOf(
-        loop: FloatArray,
+        loop: Loop,
         raster: Raster,
         lines: List<WallLine>,
         cloud: FrameCloud,
-        floorAt: FloatArray,
+        floor: IntArray,
         open: List<FloatArray>,
     ): Trace {
-        val m = loop.size / 2
+        val m = loop.size
         if (m < 4) return Trace.Missed(TraceMiss.TooFewSides)
-        val labels = IntArray(m)
-        for (e in 0 until m) {
-            val next = (e + 1) % m
-            val au = loop[e * 2]
-            val av = loop[e * 2 + 1]
-            val bu = loop[next * 2]
-            val bv = loop[next * 2 + 1]
-            val mu = (au + bu) / 2
-            val mv = (av + bv) / 2
-            val du = (bu - au) / raster.cell
-            val dv = (bv - av) / raster.cell
-            // The region is on the left: its inward normal is (−dv, du).
-            val iu = -dv
-            val iv = du
-            var best = UNLABELED
-            var bestD = Float.MAX_VALUE
-            for (l in lines.indices) {
-                val line = lines[l]
-                if (iu * line.nu + iv * line.nv < LABEL_FACING) continue
-                val d = line.oOf(mu, mv) - line.offset
-                if (d < -LABEL_BEHIND_M || d > LABEL_AHEAD_M + raster.cell) continue
-                val t = line.tOf(mu, mv)
-                val lo = min(line.from, line.barrier.firstOrNull()?.start ?: line.from)
-                val hi = max(line.to, line.barrier.lastOrNull()?.endInclusive ?: line.to)
-                if (t < lo - LABEL_ALONG_M || t > hi + LABEL_ALONG_M) continue
-                if (abs(d) < bestD) {
-                    bestD = abs(d)
-                    best = l
-                }
-            }
-            labels[e] = best
-        }
+        val labels = IntArray(m) { labelOf(loop, it, lines, raster.cell) }
         if (labels.all { it == UNLABELED }) return Trace.Missed(TraceMiss.NoWallAlong)
         // Runs: start where the label changes, so no run wraps around the loop's start.
         val shift = (0 until m).firstOrNull { labels[it] != labels[(it + m - 1) % m] }
             ?: return Trace.Missed(TraceMiss.TooFewSides)
-        val runLabel = ArrayList<Int>()
-        val runStart = ArrayList<Int>()
-        val runCount = ArrayList<Int>()
+        val runs = ArrayList<Run>()
         for (k in 0 until m) {
             val e = (shift + k) % m
-            if (runLabel.isNotEmpty() && runLabel.last() == labels[e]) {
-                runCount[runCount.size - 1] = runCount.last() + 1
-            } else {
-                runLabel += labels[e]
-                runStart += e
-                runCount += 1
-            }
+            if (runs.lastOrNull()?.label == labels[e]) runs.last().count++ else runs += Run(labels[e], e, 1)
         }
         // Short runs take the label of their longer neighbour.
         val minRun = max(1, (MIN_RUN_M / raster.cell + HALF).toInt())
-        while (runLabel.size > 2) {
-            var shortest = -1
-            for (r in runLabel.indices) {
-                if (runCount[r] < minRun && (shortest < 0 || runCount[r] < runCount[shortest])) shortest = r
-            }
-            if (shortest < 0) break
-            val prev = (shortest + runLabel.size - 1) % runLabel.size
-            val next = (shortest + 1) % runLabel.size
-            val into = if (runLabel[prev] == runLabel[next] || runCount[prev] >= runCount[next]) prev else next
-            if (into == prev) {
-                runCount[prev] = runCount[prev] + runCount[shortest]
+        while (runs.size > 2) {
+            val shortest = runs.indices.filter { runs[it].count < minRun }.minByOrNull { runs[it].count } ?: break
+            val run = runs[shortest]
+            val prev = runs[(shortest + runs.size - 1) % runs.size]
+            val next = runs[(shortest + 1) % runs.size]
+            if (prev.label == next.label || prev.count >= next.count) {
+                prev.count += run.count
             } else {
-                runCount[next] = runCount[next] + runCount[shortest]
-                runStart[next] = runStart[shortest]
+                next.count += run.count
+                next.start = run.start
             }
-            runLabel.removeAt(shortest)
-            runStart.removeAt(shortest)
-            runCount.removeAt(shortest)
-            mergeEqual(runLabel, runStart, runCount)
+            runs.removeAt(shortest)
+            mergeEqual(runs)
         }
-        foldAlongWalls(loop, m, lines, runLabel, runStart, runCount)
-        if (runLabel.size < 3) return Trace.Missed(TraceMiss.TooFewSides)
+        foldAlongWalls(loop, lines, runs)
+        if (runs.size < 3) return Trace.Missed(TraceMiss.TooFewSides)
         // Each run as a side: a wall's own line, or a deduced one.
-        data class Run(val label: Int, val start: Int, val count: Int)
-        val runs = runLabel.indices.map { Run(runLabel[it], runStart[it], runCount[it]) }
-        fun point(e: Int) = floatArrayOf(loop[(e % m) * 2], loop[(e % m) * 2 + 1])
         val sides = ArrayList<Side>()
         val junctions = ArrayList<FloatArray>()
         var pushed = 0f
         for ((r, run) in runs.withIndex()) {
-            val first = point(run.start)
-            val last = point(run.start + run.count)
+            val first = loop.point(run.start)
+            val last = loop.point(run.start + run.count)
             if (run.label != UNLABELED) {
-                val line = lines[run.label]
-                sides += Side(line, line.nu, line.nv, line.offset)
+                sides += Side(lines[run.label])
                 junctions += first
                 continue
             }
@@ -768,7 +690,7 @@ internal object RoomOutline {
                 val a = lines[prev.label]
                 val b = lines[next.label]
                 if (!a.parallel(b)) {
-                    val corner = meet(Side(a, a.nu, a.nv, a.offset), Side(b, b.nu, b.nv, b.offset))
+                    val corner = meet(Side(a), Side(b))
                     val mu = (first[0] + last[0]) / 2
                     val mv = (first[1] + last[1]) / 2
                     if (corner != null && hypot(corner[0] - mu, corner[1] - mv) <= CORNER_NEAR_M) continue
@@ -777,97 +699,87 @@ internal object RoomOutline {
             // A stretch that turns a corner — two walls unseen side by side — is one side per straight
             // piece, as many as the walls on either end need: none between parallel ones, the floor's
             // edge bulging out of line on its own being no corner.
-            val pieces = straightPieces(loop, run.start, run.count, m, cutsBetween(prev.label, next.label, lines))
+            val pieces = straightPieces(loop, run.stretch, cutsBetween(prev.label, next.label, lines))
             for ((p, piece) in pieces.withIndex()) {
-                val from = point(piece[0])
-                val to = point(piece[0] + piece[1])
+                val from = loop.point(piece.first)
+                val to = loop.point(piece.last)
                 val ends = ArrayList<FloatArray>()
                 if (p == 0 && prev.label != UNLABELED) nearestEnd(lines[prev.label], from)?.let { ends += it }
                 if (p == pieces.lastIndex && next.label != UNLABELED) nearestEnd(lines[next.label], to)?.let { ends += it }
-                val side = deduced(loop, piece[0], piece[1], m, lines, ends)
+                val side = deduced(loop, piece, lines, ends)
                 val across = acrossOpening(side, from, to, open, raster.cell)
-                if (across == null) pushed += beyond(loop, piece[0], piece[1], m, side)
+                if (across == null) pushed += beyond(loop, piece, side)
                 sides += across ?: side
                 junctions += from
             }
         }
         // Parallel neighbours: one wall when they are one line, else a deduced step between them.
         val merged = ArrayList<Side>()
-        val mergedAt = ArrayList<FloatArray>()
-        for (i in sides.indices) {
-            val side = sides[i]
-            if (merged.isNotEmpty()) {
-                val last = merged.last()
-                if (last.parallel(side)) {
-                    val same = last.nu * side.nu + last.nv * side.nv >= SAME_FACING
-                    if (same && abs(last.offset - side.offset) <= SAME_SIDE_M) {
-                        if (last.line == null && side.line != null) merged[merged.size - 1] = side
-                        continue
-                    }
-                    merged += stepBetween(last, side, junctions[i])
-                    mergedAt += junctions[i]
+        for ((side, at) in sides.zip(junctions)) {
+            val last = merged.lastOrNull()
+            if (last != null && last.parallel(side)) {
+                if (last.sameLine(side)) {
+                    if (last.line == null && side.line != null) merged[merged.size - 1] = side
+                    continue
                 }
+                merged += stepBetween(last, side, at)
             }
             merged += side
-            mergedAt += junctions[i]
         }
         // The loop closes: the last side against the first.
         while (merged.size >= 2 && merged.last().parallel(merged.first())) {
             val last = merged.last()
             val first = merged.first()
-            val same = last.nu * first.nu + last.nv * first.nv >= SAME_FACING
-            if (same && abs(last.offset - first.offset) <= SAME_SIDE_M) {
-                merged.removeAt(merged.size - 1)
-                mergedAt.removeAt(mergedAt.size - 1)
-                if (first.line == null && last.line != null) merged[0] = last
-            } else {
-                merged += stepBetween(last, first, mergedAt[0])
-                mergedAt += mergedAt[0]
+            if (!last.sameLine(first)) {
+                merged += stepBetween(last, first, junctions[0])
                 break
             }
+            merged.removeAt(merged.size - 1)
+            if (first.line == null && last.line != null) merged[0] = last
         }
         dropDegenerate(merged)
         if (merged.size < 3) return Trace.Missed(TraceMiss.TooFewSides)
-        val n = merged.size
-        var cu = FloatArray(n)
-        var cv = FloatArray(n)
-        for (i in 0 until n) {
-            val corner = meet(merged[(i + n - 1) % n], merged[i]) ?: return Trace.Missed(TraceMiss.SidesApart)
-            cu[i] = corner[0]
-            cv[i] = corner[1]
-        }
+        val (cu, cv) = cornersOf(merged) ?: return Trace.Missed(TraceMiss.SidesApart)
         // A side closed on the floor's edge stands on the raster's cell: moved onto the floor's last surfels.
-        if (merged.any { it.floorEdge }) {
-            val refined = ArrayList<Side>(n)
-            for (i in 0 until n) {
-                val side = merged[i]
-                refined += if (side.floorEdge) {
-                    val beside = listOfNotNull(merged[(i + n - 1) % n].line, merged[(i + 1) % n].line)
-                    onFloorEdge(side, cu[i], cv[i], cu[(i + 1) % n], cv[(i + 1) % n], floorAt, cloud, beside, raster.cell)
-                } else {
-                    side
-                }
-            }
-            val ru = FloatArray(n)
-            val rv = FloatArray(n)
-            var met = true
-            for (i in 0 until n) {
-                val corner = meet(refined[(i + n - 1) % n], refined[i])
-                if (corner == null) {
-                    met = false
-                    break
-                }
-                ru[i] = corner[0]
-                rv[i] = corner[1]
-            }
-            if (met) {
-                cu = ru
-                cv = rv
-                merged.clear()
-                merged += refined
+        val n = merged.size
+        val refined = merged.mapIndexed { i, side ->
+            if (!side.floorEdge) return@mapIndexed side
+            val beside = listOfNotNull(merged[(i + n - 1) % n].line, merged[(i + 1) % n].line)
+            onFloorEdge(side, cu[i], cv[i], cu[(i + 1) % n], cv[(i + 1) % n], floor, cloud, beside, raster.cell)
+        }
+        val (ru, rv) = cornersOf(refined) ?: return Trace.Sides(cu, cv, merged, pushed)
+        return Trace.Sides(ru, rv, refined, pushed)
+    }
+
+    /** The wall of [lines] the step [e] of the [loop] runs along: its index, or [UNLABELED]. */
+    private fun labelOf(loop: Loop, e: Int, lines: List<WallLine>, cell: Float): Int {
+        val mu = (loop.u(e) + loop.u(e + 1)) / 2
+        val mv = (loop.v(e) + loop.v(e + 1)) / 2
+        // The region is on the left: its inward normal is (−dv, du).
+        val iu = -(loop.v(e + 1) - loop.v(e)) / cell
+        val iv = (loop.u(e + 1) - loop.u(e)) / cell
+        var best = UNLABELED
+        var bestD = Float.MAX_VALUE
+        for ((l, line) in lines.withIndex()) {
+            if (iu * line.nu + iv * line.nv < LABEL_FACING) continue
+            val d = line.oOf(mu, mv) - line.offset
+            if (d < -LABEL_BEHIND_M || d > LABEL_AHEAD_M + cell) continue
+            val t = line.tOf(mu, mv)
+            val lo = min(line.from, line.barrier.firstOrNull()?.start ?: line.from)
+            val hi = max(line.to, line.barrier.lastOrNull()?.endInclusive ?: line.to)
+            if (t < lo - LABEL_ALONG_M || t > hi + LABEL_ALONG_M) continue
+            if (abs(d) < bestD) {
+                bestD = abs(d)
+                best = l
             }
         }
-        return Trace.Sides(cu, cv, merged, pushed)
+        return best
+    }
+
+    /** Each side's corner with the side before it; `null` when two neighbours are parallel. */
+    private fun cornersOf(sides: List<Side>): Pair<FloatArray, FloatArray>? {
+        val at = sides.indices.map { meet(sides[(it + sides.size - 1) % sides.size], sides[it]) ?: return null }
+        return FloatArray(at.size) { at[it][0] } to FloatArray(at.size) { at[it][1] }
     }
 
     /**
@@ -876,14 +788,13 @@ internal object RoomOutline {
      * [EDGE_PERCENTILE], within a cell or so of where the raster put it. Left where it is when too
      * little was seen there.
      */
-    @Suppress("LongParameterList")
     private fun onFloorEdge(
         side: Side,
         au: Float,
         av: Float,
         bu: Float,
         bv: Float,
-        floorAt: FloatArray,
+        floor: IntArray,
         cloud: FrameCloud,
         beside: List<WallLine>,
         cell: Float,
@@ -893,30 +804,27 @@ internal object RoomOutline {
         val lo = min(ta, tb) + cell
         val hi = max(ta, tb) - cell
         if (hi <= lo) return side
-        val near = ArrayList<Float>()
-        for (k in 0 until floorAt.size / 2) {
-            val u = floorAt[k * 2]
-            val v = floorAt[k * 2 + 1]
-            val t = -u * side.nv + v * side.nu
-            if (t < lo || t > hi) continue
-            val d = u * side.nu + v * side.nv
-            if (d >= side.offset - cell && d <= side.offset + EDGE_BAND_CELLS * cell) near += d
-        }
-        if (near.size < MIN_EDGE_SURFELS) return side
-        near.sort()
-        var edge = near[(near.size * EDGE_PERCENTILE).toInt()]
-        for (line in beside) {
-            val reach = ArrayList<Float>()
-            for (i in line.members) {
-                val d = cloud.u[i] * side.nu + cloud.v[i] * side.nv
-                if (d >= side.offset - cell && d <= side.offset + EDGE_BAND_CELLS * cell) reach += d
+        val from = side.offset - cell
+        val to = side.offset + EDGE_BAND_CELLS * cell
+        // Only what is kept goes in a list: a scan has hundreds of thousands of floor surfels.
+        fun edgeOf(surfels: IntArray, keep: (Int) -> Boolean): Float? {
+            val at = ArrayList<Float>()
+            for (i in surfels) {
+                val d = cloud.oOf(i, side.nu, side.nv)
+                if (d in from..to && keep(i)) at += d
             }
-            if (reach.size < MIN_EDGE_SURFELS) continue
-            reach.sort()
-            edge = min(edge, reach[(reach.size * EDGE_PERCENTILE).toInt()])
+            if (at.size < MIN_EDGE_SURFELS) return null
+            at.sort()
+            return at[(at.size * EDGE_PERCENTILE).toInt()]
         }
+        var edge = edgeOf(floor) { cloud.tOf(it, side.nu, side.nv) in lo..hi } ?: return side
+        for (line in beside) edge = min(edge, edgeOf(line.members) { true } ?: continue)
         return Side(null, side.nu, side.nv, edge, floorEdge = true)
     }
+
+    /** Whether [other] stands on this side's line and faces its way: the two are one wall. */
+    private fun Side.sameLine(other: Side): Boolean =
+        nu * other.nu + nv * other.nv >= SAME_FACING && abs(offset - other.offset) <= SAME_SIDE_M
 
     /**
      * Sides left with no length between their corners — a piece of furniture's end met square on
@@ -938,8 +846,7 @@ internal object RoomOutline {
                 val length = (b[0] - a[0]) * side.nv - (b[1] - a[1]) * side.nu
                 if (length >= DEGENERATE_M) continue
                 if (prev.parallel(next)) {
-                    val same = prev.nu * next.nu + prev.nv * next.nv >= SAME_FACING
-                    if (!same || abs(prev.offset - next.offset) > SAME_SIDE_M) continue
+                    if (!prev.sameLine(next)) continue
                     // One line on both sides of it: one wall.
                     val keep = if (prev.line == null && next.line != null) next else prev
                     val lo = minOf(i, (i + 1) % n)
@@ -962,27 +869,18 @@ internal object RoomOutline {
      * end comes back along the wall's far face before the edge turns away, and that fold is no
      * side of the room. Such a stretch takes the wall's label and the three runs become one.
      */
-    @Suppress("LongParameterList")
-    private fun foldAlongWalls(
-        loop: FloatArray,
-        m: Int,
-        lines: List<WallLine>,
-        label: ArrayList<Int>,
-        start: ArrayList<Int>,
-        count: ArrayList<Int>,
-    ) {
+    private fun foldAlongWalls(loop: Loop, lines: List<WallLine>, runs: ArrayList<Run>) {
         var r = 0
-        while (label.size > 2 && r < label.size) {
-            val prev = (r + label.size - 1) % label.size
-            val next = (r + 1) % label.size
-            val line = lines.getOrNull(label[prev])
-            val folded = label[r] == UNLABELED && line != null && label[next] == label[prev] && (0..count[r]).all { k ->
-                val e = (start[r] + k) % m
-                abs(line.oOf(loop[e * 2], loop[e * 2 + 1]) - line.offset) <= SAME_SIDE_M
-            }
+        while (runs.size > 2 && r < runs.size) {
+            val run = runs[r]
+            val prev = runs[(r + runs.size - 1) % runs.size]
+            val next = runs[(r + 1) % runs.size]
+            val line = lines.getOrNull(prev.label)
+            val folded = run.label == UNLABELED && line != null && next.label == prev.label &&
+                run.stretch.all { abs(line.oOf(loop.u(it), loop.v(it)) - line.offset) <= SAME_SIDE_M }
             if (folded) {
-                label[r] = label[prev]
-                mergeEqual(label, start, count)
+                run.label = prev.label
+                mergeEqual(runs)
                 r = 0
             } else {
                 r++
@@ -990,15 +888,14 @@ internal object RoomOutline {
         }
     }
 
-    private fun mergeEqual(label: ArrayList<Int>, start: ArrayList<Int>, count: ArrayList<Int>) {
+    /** Neighbouring [runs] of one label become one, the last and the first included. */
+    private fun mergeEqual(runs: ArrayList<Run>) {
         var r = 0
-        while (label.size > 1 && r < label.size) {
-            val next = (r + 1) % label.size
-            if (next != r && label[r] == label[next]) {
-                count[r] = count[r] + count[next]
-                label.removeAt(next)
-                start.removeAt(next)
-                count.removeAt(next)
+        while (runs.size > 1 && r < runs.size) {
+            val next = (r + 1) % runs.size
+            if (runs[r].label == runs[next].label) {
+                runs[r].count += runs[next].count
+                runs.removeAt(next)
                 if (next < r) r--
             } else {
                 r++
@@ -1051,14 +948,9 @@ internal object RoomOutline {
      * A side no wall was seen along: in the room's direction nearest its chord when one fits, at
      * the outermost of the floor seen there and the ends of the walls beside it ([ends]).
      */
-    @Suppress("LongParameterList")
-    private fun deduced(loop: FloatArray, start: Int, count: Int, m: Int, lines: List<WallLine>, ends: List<FloatArray>): Side {
-        val au = loop[(start % m) * 2]
-        val av = loop[(start % m) * 2 + 1]
-        val bu = loop[((start + count) % m) * 2]
-        val bv = loop[((start + count) % m) * 2 + 1]
-        val du = bu - au
-        val dv = bv - av
+    private fun deduced(loop: Loop, stretch: IntRange, lines: List<WallLine>, ends: List<FloatArray>): Side {
+        val du = loop.u(stretch.last) - loop.u(stretch.first)
+        val dv = loop.v(stretch.last) - loop.v(stretch.first)
         val len = max(hypot(du, dv), 1e-6f)
         // Inward: the left of the walk.
         var nu = -dv / len
@@ -1073,57 +965,37 @@ internal object RoomOutline {
                 nv = line.nv
             }
         }
-        val squares = floatArrayOf(0f, 90f, 180f, 270f)
         if (bestDiff == FAMILY_FIT_DEG) {
-            for (a in squares) {
-                val diff = WallLines.angleDiff(chord, a)
+            for (square in floatArrayOf(0f, 90f, 180f, 270f)) {
+                val diff = WallLines.angleDiff(chord, square)
                 if (diff < bestDiff) {
                     bestDiff = diff
-                    val rad = Math.toRadians(a.toDouble())
-                    nu = Math.cos(rad).toFloat().let { if (abs(it) < 1e-6f) 0f else it }
-                    nv = Math.sin(rad).toFloat().let { if (abs(it) < 1e-6f) 0f else it }
+                    val normal = WallLines.normalAt(square)
+                    nu = normal.first
+                    nv = normal.second
                 }
             }
         }
-        var offset = outermost(loop, start, count, m, nu, nv)
+        var offset = stretch.minOf { loop.u(it) * nu + loop.v(it) * nv }
         for (end in ends) offset = min(offset, end[0] * nu + end[1] * nv)
         return Side(null, nu, nv, offset, floorEdge = true)
     }
 
     /**
-     * The area between the [loop]'s [count] steps from [start] and the deduced [side] standing
-     * outside them: floor the side holds that was not seen, up to the walls' ends it reached.
+     * The area between the [stretch] of the [loop] and the deduced [side] standing outside it: floor
+     * the side holds that was not seen, up to the walls' ends it reached.
      */
-    private fun beyond(loop: FloatArray, start: Int, count: Int, m: Int, side: Side): Float {
-        var twice = 0f
-        var pu = 0f
-        var pv = 0f
-        fun to(u: Float, v: Float, k: Int) {
-            if (k > 0) twice += pu * v - u * pv
-            pu = u
-            pv = v
+    private fun beyond(loop: Loop, stretch: IntRange, side: Side): Float {
+        fun footOf(p: FloatArray): FloatArray {
+            val d = p[0] * side.nu + p[1] * side.nv - side.offset
+            return floatArrayOf(p[0] - d * side.nu, p[1] - d * side.nv)
         }
-        for (k in 0..count) {
-            val e = (start + k) % m
-            to(loop[e * 2], loop[e * 2 + 1], k)
-        }
+        val along = stretch.map { loop.point(it) }
         // Back along the side, from the stretch's last point's foot on it to its first point's.
-        for (e in intArrayOf((start + count) % m, start % m)) {
-            val d = loop[e * 2] * side.nu + loop[e * 2 + 1] * side.nv - side.offset
-            to(loop[e * 2] - d * side.nu, loop[e * 2 + 1] - d * side.nv, 1)
-        }
-        to(loop[(start % m) * 2], loop[(start % m) * 2 + 1], 1)
+        val around = along + listOf(footOf(along.last()), footOf(along.first()), along.first())
+        var twice = 0f
+        for ((a, b) in around.zipWithNext()) twice += a[0] * b[1] - b[0] * a[1]
         return abs(twice) / 2
-    }
-
-    /** The outermost of the [loop]'s points [count] steps on from [start] along the inward normal ([nu], [nv]). */
-    private fun outermost(loop: FloatArray, start: Int, count: Int, m: Int, nu: Float, nv: Float): Float {
-        var offset = Float.POSITIVE_INFINITY
-        for (k in 0..count) {
-            val e = (start + k) % m
-            offset = min(offset, loop[e * 2] * nu + loop[e * 2 + 1] * nv)
-        }
-        return offset
     }
 
     /**
@@ -1137,60 +1009,47 @@ internal object RoomOutline {
     }
 
     /**
-     * The stretch of [loop] [count] steps long from [start], cut where it turns a corner: at most
-     * [cuts] times, each at the point furthest from its piece's chord when that is more than
-     * [TURN_M] off it and leaves both pieces [CORNER_RUN_M] long at least. As `[start, count]`
-     * pairs, in order along the loop.
+     * The [stretch] of [loop], cut where it turns a corner: at most [cuts] times, each at the point
+     * furthest from its piece's chord when that is more than [TURN_M] off it and leaves both pieces
+     * [CORNER_RUN_M] long at least. In order along the loop, each piece ending where the next starts.
      */
-    private fun straightPieces(loop: FloatArray, start: Int, count: Int, m: Int, cuts: Int): List<IntArray> {
-        val pieces = arrayListOf(intArrayOf(start, count))
-        fun u(e: Int) = loop[(e % m) * 2]
-        fun v(e: Int) = loop[(e % m) * 2 + 1]
-        var left = cuts
-        while (left-- > 0) {
+    private fun straightPieces(loop: Loop, stretch: IntRange, cuts: Int): List<IntRange> {
+        val pieces = arrayListOf(stretch)
+        repeat(cuts) {
             var best = -1
-            var bestK = -1
+            var cut = -1
             var farD = TURN_M
             for ((p, piece) in pieces.withIndex()) {
-                val from = piece[0]
-                val steps = piece[1]
-                val du = u(from + steps) - u(from)
-                val dv = v(from + steps) - v(from)
+                val (fromU, fromV) = loop.point(piece.first)
+                val (toU, toV) = loop.point(piece.last)
+                val du = toU - fromU
+                val dv = toV - fromV
                 val len = hypot(du, dv)
-                for (k in 1 until steps) {
-                    val pu = u(from + k) - u(from)
-                    val pv = v(from + k) - v(from)
+                for (e in piece.first + 1 until piece.last) {
+                    val pu = loop.u(e) - fromU
+                    val pv = loop.v(e) - fromV
                     val d = if (len > 1e-6f) abs(pu * dv - pv * du) / len else hypot(pu, pv)
-                    if (d <= farD) continue
-                    if (hypot(pu, pv) < CORNER_RUN_M) continue
-                    if (hypot(u(from + steps) - u(from + k), v(from + steps) - v(from + k)) < CORNER_RUN_M) continue
+                    if (d <= farD || hypot(pu, pv) < CORNER_RUN_M) continue
+                    if (hypot(toU - loop.u(e), toV - loop.v(e)) < CORNER_RUN_M) continue
                     farD = d
                     best = p
-                    bestK = k
+                    cut = e
                 }
             }
-            if (best < 0) break
+            if (best < 0) return pieces
             val piece = pieces[best]
-            pieces[best] = intArrayOf(piece[0], bestK)
-            pieces.add(best + 1, intArrayOf(piece[0] + bestK, piece[1] - bestK))
+            pieces[best] = piece.first..cut
+            pieces.add(best + 1, cut..piece.last)
         }
         return pieces
     }
 
     /** A deduced side through [at], square to two parallel sides it steps between, facing the room. */
     private fun stepBetween(a: Side, b: Side, at: FloatArray): Side {
-        // Square to a, facing the way the walk goes on: from a's level towards b's.
-        var nu = -a.nv
-        var nv = a.nu
         val toward = (b.offset - a.offset) * (if (a.nu * b.nu + a.nv * b.nv >= 0f) 1f else -1f)
-        // Which way along a the walk heads is a's tangent with the room on the left: (nv, −nu) rotated.
-        val walkU = a.nv
-        val walkV = -a.nu
-        // A step inward (towards b further into the room) faces back along the walk, outward faces ahead.
-        if ((nu * walkU + nv * walkV) * (if (toward < 0f) -1f else 1f) > 0f) {
-            nu = -nu
-            nv = -nv
-        }
+        // The outline walks a along (nv, −nu): a step into the room faces back along that walk, a step out ahead.
+        val nu = if (toward < 0f) a.nv else -a.nv
+        val nv = if (toward < 0f) -a.nu else a.nu
         return Side(null, nu, nv, at[0] * nu + at[1] * nv)
     }
 
@@ -1234,7 +1093,6 @@ internal object RoomOutline {
         return true
     }
 
-    @Suppress("LongParameterList")
     private fun crosses(
         ax: Float, ay: Float, bx: Float, by: Float,
         cx: Float, cy: Float, dx: Float, dy: Float,
@@ -1248,15 +1106,15 @@ internal object RoomOutline {
         return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
     }
 
-    /** [loop] (`u, v` pairs, closed) simplified to within [tolerance] metres. */
-    private fun simplify(loop: FloatArray, tolerance: Float): FloatArray {
-        val n = loop.size / 2
+    /** [loop] simplified to within [tolerance] metres. */
+    private fun simplify(loop: Loop, tolerance: Float): Loop {
+        val n = loop.size
         if (n < 4) return loop
         // Split at the two points furthest apart, simplify each half.
         var far = 0
         var farD = 0f
         for (i in 1 until n) {
-            val d = hypot(loop[i * 2] - loop[0], loop[i * 2 + 1] - loop[1])
+            val d = hypot(loop.u(i) - loop.u(0), loop.v(i) - loop.v(0))
             if (d > farD) {
                 farD = d
                 far = i
@@ -1267,35 +1125,26 @@ internal object RoomOutline {
         keep[far] = true
         fun dp(from: Int, to: Int) {
             if (to - from < 2) return
-            val ax = loop[from * 2]
-            val ay = loop[from * 2 + 1]
-            val bx = loop[(to % n) * 2]
-            val by = loop[(to % n) * 2 + 1]
+            val (ax, ay) = loop.point(from)
+            val (bx, by) = loop.point(to)
             val len = max(hypot(bx - ax, by - ay), 1e-6f)
             var worst = -1
             var worstD = tolerance
             for (i in from + 1 until to) {
-                val px = loop[(i % n) * 2]
-                val py = loop[(i % n) * 2 + 1]
-                val d = abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len
+                val d = abs((bx - ax) * (ay - loop.v(i)) - (ax - loop.u(i)) * (by - ay)) / len
                 if (d > worstD) {
                     worstD = d
                     worst = i
                 }
             }
             if (worst < 0) return
-            keep[worst % n] = true
+            keep[worst] = true
             dp(from, worst)
             dp(worst, to)
         }
         dp(0, far)
         dp(far, n)
-        val out = ArrayList<Float>()
-        for (i in 0 until n) if (keep[i]) {
-            out += loop[i * 2]
-            out += loop[i * 2 + 1]
-        }
-        return out.toFloatArray()
+        return Loop((0 until n).filter { keep[it] }.flatMap { listOf(loop.u(it), loop.v(it)) }.toFloatArray())
     }
 
     private const val HALF = 0.5f

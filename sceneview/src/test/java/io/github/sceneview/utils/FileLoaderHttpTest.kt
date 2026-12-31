@@ -25,6 +25,7 @@ class FileLoaderHttpTest {
             path == "/model" -> respond("200 OK", bytes)
             path == "/chunked" -> respond("200 OK", bytes, length = null)
             path == "/oversized" -> respond("200 OK", length = Int.MAX_VALUE.toLong() + 1)
+            path == "/short" -> respond("200 OK", byteArrayOf(1, 2), length = 4)
             path == "/redirect" -> respond("302 Found", location = "/model")
             path.startsWith("/hops/") -> {
                 val statuses = listOf(
@@ -84,6 +85,7 @@ class FileLoaderHttpTest {
             runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/hops/6", null) }
         }
         assertTrue(error.message.orEmpty().contains("Too many redirects"))
+        assertEquals(error.message, error.readFailureReason())
     }
 
     @Test
@@ -112,6 +114,14 @@ class FileLoaderHttpTest {
     }
 
     @Test
+    fun truncatedDownloadReportsBothByteCounts() {
+        val error = assertThrows(IOException::class.java) {
+            runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/short", null) }
+        }
+        assertEquals("Expected 4 bytes but received 2", error.readFailureReason())
+    }
+
+    @Test
     fun cancellationStopsTheDownloadBetweenChunks() {
         var chunks = 0
         assertThrows(CancellationException::class.java) {
@@ -126,7 +136,7 @@ class FileLoaderHttpTest {
     }
 }
 
-private class LoopbackServer(handle: OutputStream.(String) -> Unit) : Closeable {
+internal class LoopbackServer(handle: OutputStream.(String) -> Unit) : Closeable {
     private val listener = ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
     val baseUrl = "http://127.0.0.1:${listener.localPort}"
 
@@ -159,7 +169,7 @@ private class LoopbackServer(handle: OutputStream.(String) -> Unit) : Closeable 
     }
 }
 
-private fun OutputStream.respond(
+internal fun OutputStream.respond(
     status: String,
     body: ByteArray = ByteArray(0),
     length: Long? = body.size.toLong(),

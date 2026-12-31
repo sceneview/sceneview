@@ -5,7 +5,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Where the Star scene's camera is looking: the whole system, the star up close, or the
@@ -18,13 +17,11 @@ internal enum class CosmosFocus {
 }
 
 /**
- * The ringed world of the Cosmos Star scene: its orbit, its geometry, the camera poses that
- * frame it and the eased flight between them. Pure functions of time and viewport aspect, like
- * [CosmosFraming], so the whole choreography is covered by JVM tests and the QA captures are
- * reproducible.
+ * The ringed world of the Cosmos Star scene: its sizes and its orbit, its ring and trail meshes,
+ * the tap test, and the easing of a flight between two of [CosmosRig]'s poses. Pure functions,
+ * so the whole choreography is covered by JVM tests and the QA captures are reproducible.
  *
- * Units are the star's: the plasma star is a unit sphere at the origin. Quaternions are
- * `(x, y, z, w)` float arrays, converted to kotlin-math at the node.
+ * Units are the star's: the plasma star is a unit sphere at the origin.
  */
 internal object CosmosSystem {
 
@@ -57,45 +54,8 @@ internal object CosmosSystem {
 
     const val DEG = (PI / 180.0).toFloat()
 
-    // The functions below wrap a fresh [CosmosRig] and return arrays the caller owns: for taps
-    // and tests. The render loop keeps one rig and calls it directly, allocation-free.
-
-    /**
-     * The orbit plane's orientation: rolled about the view axis so the orbit's long axis runs
-     * along the viewport's diagonal (a portrait phone has more room corner to corner than
-     * across), then tipped toward the camera.
-     */
-    fun orbitFrame(aspect: Float): FloatArray = CosmosRig().orbitFrame(aspect).copyOf()
-
     /** The planet's angle along its orbit at [time], in radians. */
     fun orbitAngle(time: Float): Float = (ORBIT_PHASE_DEGREES + ORBIT_DEGREES_PER_SECOND * time) * DEG
-
-    /** The orbit trail's node: the orbit frame turned to the planet's angle. */
-    fun trailRotation(time: Float, aspect: Float): FloatArray = CosmosRig().trailRotation(time, aspect).copyOf()
-
-    /** The planet's centre in world space at [time]. */
-    fun planetPosition(time: Float, aspect: Float): FloatArray = CosmosRig().planetPosition(time, aspect).copyOf()
-
-    /** The planet's orientation: its spin axis leans off the orbit normal and holds still. */
-    fun planetRotation(time: Float, aspect: Float): FloatArray = CosmosRig().planetRotation(time, aspect).copyOf()
-
-    /** The orbit plane's normal in world space. */
-    fun orbitNormal(aspect: Float): FloatArray = CosmosRig().orbitNormal(aspect).copyOf()
-
-    // ─── Camera ─────────────────────────────────────────────────────────────────────────────
-
-    /** Camera pose (eye, target, up — nine floats, as [CosmosFraming.pose]) for [focus]. */
-    fun pose(focus: CosmosFocus, time: Float, aspect: Float): FloatArray =
-        CosmosRig().pose(focus, time, aspect).copyOf()
-
-    /** The whole system, framed so every point of the orbit, rings included, fits. */
-    fun systemPose(time: Float, aspect: Float): FloatArray = CosmosRig().systemPose(time, aspect).copyOf()
-
-    /** Beside the ringed world, following it round its orbit (see [CosmosRig.planetPose]). */
-    fun planetPose(time: Float, aspect: Float): FloatArray = CosmosRig().planetPose(time, aspect).copyOf()
-
-    /** A pose between [from] and [to] at [t], the eye going round the star (see [CosmosRig.blend]). */
-    fun blend(from: FloatArray, to: FloatArray, t: Float): FloatArray = CosmosRig().blend(from, to, t).copyOf()
 
     /**
      * The design system's `ease-expressive`, cubic-bezier(0.2, 0, 0, 1): a quick start that
@@ -127,7 +87,6 @@ internal object CosmosSystem {
      * the star; null for empty space. A target smaller than [minRadiusPx] on screen is hit
      * within that radius, so the planet stays easy to tap from the far view.
      */
-    @Suppress("LongParameterList")
     fun hit(
         pose: FloatArray,
         time: Float,
@@ -140,7 +99,7 @@ internal object CosmosSystem {
         if (width <= 0f || height <= 0f) return null
         val aspect = width / height
         val targets = listOf(
-            CosmosFocus.Planet to (planetPosition(time, aspect) to RING_OUTER),
+            CosmosFocus.Planet to (CosmosRig().planetPosition(time, aspect) to RING_OUTER),
             CosmosFocus.Star to (floatArrayOf(0f, 0f, 0f) to 1f),
         )
         for ((focus, target) in targets) {
@@ -159,14 +118,13 @@ internal object CosmosSystem {
      * across the viewport, and the depth along the view axis; null behind the camera.
      */
     fun project(pose: FloatArray, aspect: Float, p: FloatArray): FloatArray? {
-        val f = normalized(floatArrayOf(pose[3] - pose[0], pose[4] - pose[1], pose[5] - pose[2]))
-        val r = normalized(cross(f, floatArrayOf(pose[6], pose[7], pose[8])))
-        val u = cross(r, f)
-        val rel = floatArrayOf(p[0] - pose[0], p[1] - pose[1], p[2] - pose[2])
-        val depth = dot(rel, f)
+        val axes = FloatArray(9).also { cameraBasis(pose, it) }
+        fun along(axis: Int) = (p[0] - pose[0]) * axes[axis] +
+            (p[1] - pose[1]) * axes[axis + 1] + (p[2] - pose[2]) * axes[axis + 2]
+        val depth = along(6)
         if (depth <= 1e-3f) return null
         val tanH = TAN_HALF_VERTICAL_FOV * aspect
-        return floatArrayOf(dot(rel, r) / (depth * tanH), dot(rel, u) / (depth * TAN_HALF_VERTICAL_FOV), depth)
+        return floatArrayOf(along(0) / (depth * tanH), along(3) / (depth * TAN_HALF_VERTICAL_FOV), depth)
     }
 
     /** A flat ring still gets a box with some thickness, so culling never sees a degenerate one. */
@@ -226,58 +184,11 @@ internal object CosmosSystem {
             xyz[i * 3] = radius * cos(a)
             xyz[i * 3 + 2] = -radius * sin(a)
             // Starts just behind the planet's rings, not through them.
-            val fade = (1f - u) * (1f - u) * smoothstepUp(0.1f, 0.22f, u)
+            val fade = (1f - u) * (1f - u) * smoothstep(0.1f, 0.22f, u)
             rgb[i * 3] = 0.3f * fade
             rgb[i * 3 + 1] = 0.55f * fade
             rgb[i * 3 + 2] = 1.1f * fade
         }
         return RibbonBuilder(points).apply { addCurve(xyz, rgb, halfWidth = 0.009f, seed = 0f) }.build()
     }
-
-    // ─── Small vector and quaternion helpers ──────────────────────────────────────────────
-
-    /** Rotation of [angle] radians about the unit axis ([x], [y], [z]). */
-    fun axisAngle(x: Float, y: Float, z: Float, angle: Float): FloatArray {
-        val s = sin(angle / 2f)
-        return floatArrayOf(x * s, y * s, z * s, cos(angle / 2f))
-    }
-
-    /** Hamilton product: rotate by [b], then by [a]. */
-    fun mul(a: FloatArray, b: FloatArray): FloatArray = floatArrayOf(
-        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-    )
-
-    /** [v] rotated by the unit quaternion [q]. */
-    fun rotate(q: FloatArray, v: FloatArray): FloatArray {
-        // v' = v + 2w(q × v) + 2 q × (q × v)
-        val qv = floatArrayOf(q[0], q[1], q[2])
-        val t = cross(qv, v).let { floatArrayOf(it[0] * 2f, it[1] * 2f, it[2] * 2f) }
-        val c = cross(qv, t)
-        return floatArrayOf(v[0] + q[3] * t[0] + c[0], v[1] + q[3] * t[1] + c[1], v[2] + q[3] * t[2] + c[2])
-    }
-}
-
-// ─── Plain vector helpers (file-private: the camera maths above is all they serve) ──────────
-
-private fun cross(a: FloatArray, b: FloatArray) = floatArrayOf(
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-)
-
-private fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-private fun hypot3(x: Float, y: Float, z: Float) = sqrt(x * x + y * y + z * z)
-
-private fun normalized(v: FloatArray): FloatArray {
-    val l = hypot3(v[0], v[1], v[2]).coerceAtLeast(1e-9f)
-    return floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
-}
-
-private fun smoothstepUp(edge0: Float, edge1: Float, x: Float): Float {
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
 }

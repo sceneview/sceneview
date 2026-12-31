@@ -11,6 +11,7 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.node.CloudAnchorNode
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -84,18 +85,25 @@ import kotlinx.coroutines.launch
  * counter jump more than 24 hours ahead is rejected, so `Long.MAX_VALUE`
  * cannot lock a key against local writes.
  *
- * A peer joining late sees only writes made after it joined; existing anchors
- * and nodes are not replayed. Full late-join synchronisation is tracked in
- * [#4435](https://github.com/sceneview/sceneview/issues/4435).
+ * ### Joining a session (4.86)
  *
- * ### Mixed versions (4.53.0 and older)
+ * On [start] and when a peer connects, the session requests state in its
+ * `hello`. Each peer running 4.86 or later answers once per request with its
+ * shared anchor ID, numbered placements and remembered removals, one write
+ * per line. [placedNodes] updates as they arrive. A live drag or removal
+ * competes with history by the same counter and original writer ID.
+ * Within the limits above, the scene converges once a copy of the winning
+ * write for each key arrives. Evicted removals cannot be sent by key.
+ * There is no completion event. If the last copy leaves before delivery,
+ * the session cannot recover that write.
  *
- * Older peers ignore counters and removals they do not understand. Their
- * placements are accepted in arrival order for compatibility, so a key
- * concurrently written by old and new peers is not guaranteed to converge;
- * removals remain visible on the older peer until an ordinary placement
- * reaches it. Late-join behaviour is unchanged across versions: only writes
- * made after the peer joined are received.
+ * History only fills a missing [sharedCloudAnchorId]. Call [resolve] on the
+ * main thread and wait for success before rendering in the shared frame.
+ * A failed resolve leaves the ID and nodes available for another attempt.
+ *
+ * Peers through 4.85 exchange live updates only. Peers through 4.53.0 also
+ * ignore removals and send placements without counters. Those placements
+ * apply in arrival order and cannot be safely replayed.
  *
  * ### Security & trust model (#2569)
  *
@@ -109,6 +117,9 @@ import kotlinx.coroutines.launch
  *   (cleartext during discovery), so absent a `shouldAcceptConnection`
  *   out-of-band check a new connection can still *advertise* another peer's
  *   id. Only the authentication-digits comparison authenticates a peer.
+ *   A replay identifies its sender the same way. The original writer
+ *   ([PlacedNode.ownerPeerId]) is reported by that sender for conflict
+ *   resolution. Never use it to authorize an action.
  * - **Rosters are bounded.** [CollaborativeState] caps participants and placed
  *   nodes ([CollaborativeState.MAX_PARTICIPANTS] / [CollaborativeState.MAX_NODES])
  *   so a malicious peer cannot grow memory without limit via forged keys.
@@ -185,6 +196,10 @@ public constructor(
     /** One disposable I/O generation. Recreated by every successful start(). */
     private inner class Runtime {
         val scope = CoroutineScope(ioDispatcher + SupervisorJob())
+        val syncId = UUID.randomUUID().toString()
+        val hello = CollaborativeWireFormat.hello(localPeerId, displayName, syncId)
+        // One request per participant, under stateLock. A repeated hello is cheap.
+        val answered = mutableMapOf<String, String>()
         val outbox = LinkedHashMap<String, ByteArray>()
         val outboxSignal = Channel<Unit>(capacity = Channel.CONFLATED)
         val inbox = Channel<Inbound>(capacity = Channel.UNLIMITED)
@@ -283,9 +298,14 @@ public constructor(
             onTransportMessage(run, peerId, bytes)
         }
 
-        // Drop participants whose transport link died.
+        // Nearby drops broadcasts while discovery is still looking for a peer.
+        var knownPeers = transport.peers.value
         transport.peers
-            .onEach { live -> retainParticipants(run, live) }
+            .onEach { live ->
+                retainParticipants(run, live)
+                if (live.any { it !in knownPeers }) enqueue(run, OUTBOX_HELLO, run.hello)
+                knownPeers = live
+            }
             .launchIn(run.scope)
 
         // Reader loop — merges inbound lines one at a time, in arrival order.
@@ -317,7 +337,7 @@ public constructor(
             }
         }
 
-        enqueue(run, OUTBOX_HELLO, CollaborativeWireFormat.hello(localPeerId, displayName))
+        enqueue(run, OUTBOX_HELLO, run.hello)
     }
 
     /**
@@ -638,8 +658,11 @@ public constructor(
             val line = CollaborativeWireFormat.node(
                 localPeerId, nodeKey, modelKey, translation, quaternion, scale, logicalClock,
             )
+            // The caller may reuse these arrays for the next frame. The same
+            // counter must always replay the transform that went on the wire.
             val placement = CollaborativeMessage.NodeState(
-                localPeerId, nodeKey, modelKey, translation, quaternion, scale, logicalClock,
+                localPeerId, nodeKey, modelKey, translation.copyOf(), quaternion.copyOf(),
+                scale.copyOf(), logicalClock,
             )
             // Reflected at once, through the same merge as an inbound line.
             if (!state.applyLocal(placement)) {
@@ -710,36 +733,45 @@ public constructor(
     private fun merge(run: Runtime, peerId: String, bytes: ByteArray) {
         if (runtime !== run) return
         val line = bytes.toString(Charsets.UTF_8)
-        val message = CollaborativeWireFormat.parse(line)
-        if (message == null) {
-            logVerbose("dropped unparseable line from $peerId")
-            return
-        }
-        // Security (#2569): identity is bound to the CONNECTION the
-        // message arrived on (the transport peer id) — never to the
-        // peer-controlled "peer" body field. No message type is legitimately
-        // relayed on another peer's behalf, so a mismatch
-        // is impersonation (forged pose, bye-eviction, roster flooding
-        // under thousands of distinct forged keys) and is dropped whole.
-        if (message.peerId != peerId) {
+        val direct = CollaborativeWireFormat.parse(line)
+        // Bind both ordinary messages and replay envelopes to the connection (#2569).
+        if (direct != null && direct.peerId != peerId) {
             logWarning(
                 "dropped spoofed message: transport peer '$peerId' " +
-                    "claimed to be '${message.peerId}'",
+                    "claimed to be '${direct.peerId}'",
             )
             return
         }
-        synchronized(stateLock) {
+        val message = direct ?: CollaborativeWireFormat.parseReplay(line, peerId, run.syncId) ?: return
+        val request = if (message is CollaborativeMessage.Hello) CollaborativeWireFormat.syncId(line) else null
+        val writes = synchronized(stateLock) {
             if (runtime !== run) return
             val nodeKey = message.nodeKeyOrNull()
             val previousNodeClock = nodeKey?.let { state.nextNodeClock(it) }
-            val changed = state.applyRemote(message, epochMillis())
+            val changed = state.applyRemote(message, epochMillis(), replay = direct == null)
             if (nodeKey != null && previousNodeClock != null) {
                 preserveObservedNodeClock(nodeKey, previousNodeClock, changed)
             }
-            if (!changed) return
-            publishParticipants()
-            publishNodes()
-            state.sharedAnchor?.let { _sharedCloudAnchorId = it.cloudAnchorId }
+            if (changed) {
+                publishParticipants()
+                publishNodes()
+                state.sharedAnchor?.let { _sharedCloudAnchorId = it.cloudAnchorId }
+            }
+            if (message is CollaborativeMessage.Bye) run.answered.remove(peerId)
+            if (message !is CollaborativeMessage.Hello || !state.hasParticipant(peerId)) return
+            // A pose can precede the hello. A restart can also reuse the same
+            // name and connection, so a roster change alone is not a request.
+            val fresh = request != null && run.answered.put(peerId, request) != request
+            if (!changed && !fresh) return
+            if (fresh) state.replayWrites() else emptyList()
+        }
+        enqueue(run, OUTBOX_HELLO, run.hello)
+        // Every holder answers. Stream on the I/O scope outside stateLock,
+        // without replacing pending live writes in the per-key outbox.
+        if (request == null) return
+        for (write in writes) {
+            val reply = CollaborativeWireFormat.replay(localPeerId, request, write)
+            if (!sendOutboundLine(run, reply.toByteArray())) break
         }
     }
 
@@ -749,6 +781,7 @@ public constructor(
             // observer may already be waiting here while stop/start replaces
             // the state object with the next runtime's fresh roster.
             if (runtime !== run) return
+            run.answered.keys.retainAll(livePeerIds)
             if (state.retainParticipants(livePeerIds)) publishParticipants()
         }
     }
@@ -921,11 +954,11 @@ public constructor(
     private fun completeHostedAnchor(run: Runtime, cloudAnchorId: String, name: String): Boolean =
         synchronized(lifecycleLock) {
             if (runtime !== run) return@synchronized false
-            _sharedCloudAnchorId = cloudAnchorId
             synchronized(stateLock) {
                 state.applyLocal(
                     CollaborativeMessage.SharedAnchor(localPeerId, cloudAnchorId, name),
                 )
+                _sharedCloudAnchorId = cloudAnchorId
             }
             enqueue(
                 run,
@@ -945,21 +978,17 @@ public constructor(
                 onRejected()
                 return@synchronized false
             }
-            _sharedCloudAnchorId = cloudAnchorId
             synchronized(stateLock) {
                 state.applyLocal(
                     CollaborativeMessage.SharedAnchor(localPeerId, cloudAnchorId, "session"),
                 )
+                _sharedCloudAnchorId = cloudAnchorId
             }
             true
         }
 
     private fun logWarning(msg: String) {
         try { Log.w(tag, msg) } catch (_: RuntimeException) { /* unit test stub */ }
-    }
-
-    private fun logVerbose(msg: String) {
-        try { Log.v(tag, msg) } catch (_: RuntimeException) { /* unit test stub */ }
     }
 
     /**

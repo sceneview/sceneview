@@ -26,7 +26,7 @@ internal class GeometryDemoState(
     roughness: Float = DEFAULT_ROUGHNESS,
     spinning: Boolean = true,
 ) {
-    /** The shapes on screen. A hidden shape keeps its slot — see [GeometryLayout]. */
+    /** The shapes on screen. A hidden shape keeps its place — see [GeometryLayout]. */
     var visibleShapes: Set<GeometryShape> by mutableStateOf(visibleShapes)
         private set
 
@@ -135,15 +135,15 @@ internal enum class GeometryFinish { Studio, Uniform }
 
 /**
  * The finish [GeometryFinish.Studio] puts on each shape, built on the *Materials* library so the
- * stage shows the range a product render has: a mirror, two polished metals, a satin one, a
- * glaze and two clear-coated lacquers.
+ * stage shows the range a product render has: a mirror, two polished metals, a satin one, an
+ * anodised one and two glazes.
  *
- * The round shapes take the metals, because a curved mirror is what shows the most of the
- * studio. The cube and the plane take the clear coat, whose second, sharp highlight runs across
- * flat faces a metal would only fill with one tone — in the two brand tints the stage was
- * designed for, since the library's `primary` car paint renders at about 2:1 on
- * `stage-background` and read as a dark hole. The library's brushed aluminium (roughness 0.55)
- * is taken down to a satin 0.3: at 0.55 a cylinder this size reads as grey plastic.
+ * The round shapes take the metals, because a curved mirror is what shows the most of the studio.
+ * The plane lies flat and would mirror the dark ceiling as one tone, so it takes a glaze, which
+ * keeps its own color. The cube and the plane wear the two brand tints the stage was designed for:
+ * the library's `primary` car paint renders at about 2:1 on `stage-background` and read as a dark
+ * hole. The library's brushed aluminium (roughness 0.55) is taken down to a satin 0.3: at 0.55 a
+ * cylinder this size reads as grey plastic.
  */
 internal val GeometryShape.studioFinish: StudioMaterial
     get() = when (this) {
@@ -153,13 +153,14 @@ internal val GeometryShape.studioFinish: StudioMaterial
         GeometryShape.Cone -> MaterialStudio.material("ceramic")
         GeometryShape.Torus -> MaterialStudio.material("gold")
         GeometryShape.Capsule -> MaterialStudio.material("copper")
-        GeometryShape.Plane -> anodised(SceneViewColors.TintSoft)
+        GeometryShape.Plane ->
+            MaterialStudio.material("ceramic").copy(color = SceneViewColors.TintSoft, colorIsLinear = false)
     }
 
 /** Roughness of the cylinder's satin aluminium. */
 private const val SATIN_ROUGHNESS = 0.3f
 
-/** Roughness of the anodised cube and plane: smooth enough to carry the studio across a flat face. */
+/** Roughness of the anodised cube: smooth enough to carry the studio across a flat face. */
 private const val ANODISED_ROUGHNESS = 0.22f
 
 private fun MaterialStudio.material(id: String): StudioMaterial = library.first { it.id == id }

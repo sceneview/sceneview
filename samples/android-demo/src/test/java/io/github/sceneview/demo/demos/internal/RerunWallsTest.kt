@@ -88,22 +88,16 @@ class RerunWallsTest {
     }
 
     @Test
-    fun `a clean room is meshed at full detail, in one pass`() {
+    fun `a clean room is meshed at full detail in one pass, in fewer triangles at a coarser stride`() {
         val tsdf = fused(0f, 1)
         val one = RerunMarchingCubes.extract(tsdf, minWeight = 1f)
         val whole = RerunMarchingCubes.extractWhole(tsdf, minWeight = 1f)
+        val coarse = RerunMarchingCubes.extract(tsdf, minWeight = 1f, stride = 2)
         println("clean: ${whole.mesh.triangleCount} tris ${cover(whole.mesh)}")
         assertFalse(one.capped)
         assertTrue(whole.mesh.triangleCount == one.mesh.triangleCount)
         assertTrue("walls ${cover(whole.mesh)}", cover(whole.mesh).walls >= 0.97f)
-    }
-
-    @Test
-    fun `a coarser stride meshes the same room in fewer triangles`() {
-        val tsdf = fused(0f, 1)
-        val fine = RerunMarchingCubes.extract(tsdf, minWeight = 1f)
-        val coarse = RerunMarchingCubes.extract(tsdf, minWeight = 1f, stride = 2)
-        assertTrue(coarse.mesh.triangleCount < fine.mesh.triangleCount / 3)
+        assertTrue(coarse.mesh.triangleCount < one.mesh.triangleCount / 3)
         assertTrue("walls ${cover(coarse.mesh)}", cover(coarse.mesh).walls >= 0.97f)
     }
 

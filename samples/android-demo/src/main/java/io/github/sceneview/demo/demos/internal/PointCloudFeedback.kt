@@ -23,7 +23,7 @@ internal object PointCloudFeedback {
 
     /**
      * `true` when the point cloud has been stuck at zero points, **while tracking**, for at
-     * least [stuckAfterMs] — i.e. long enough that "move the device" is more helpful than
+     * least [STUCK_AFTER_MS] — i.e. long enough that "move the device" is more helpful than
      * staying silent, but not so trigger-happy that it flashes on every normal frame gap.
      *
      * Returns `false` while tracking is lost — that path already has its own (louder) banner,
@@ -35,18 +35,16 @@ internal object PointCloudFeedback {
      * @param zeroPointsSinceMs Monotonic time the count first dropped to (or started at) zero;
      *                         `null` means it hasn't happened yet, or already recovered.
      * @param nowMs            Current monotonic time.
-     * @param stuckAfterMs     Threshold in ms. Defaults to [STUCK_AFTER_MS].
      */
     fun zeroPointsStuck(
         isTracking: Boolean,
         pointCount: Int,
         zeroPointsSinceMs: Long?,
         nowMs: Long,
-        stuckAfterMs: Long = STUCK_AFTER_MS,
     ): Boolean = isTracking &&
         pointCount == 0 &&
         zeroPointsSinceMs != null &&
-        (nowMs - zeroPointsSinceMs) > stuckAfterMs
+        (nowMs - zeroPointsSinceMs) > STUCK_AFTER_MS
 
     /** Below this many accumulated points the cloud still reads as sparse (#4624). */
     const val SPARSE_BELOW: Int = 150
@@ -55,9 +53,9 @@ internal object PointCloudFeedback {
     enum class Status { Empty, Sparse, Built }
 
     /** [Status] for [pointCount] points in the accumulated cloud. */
-    fun status(pointCount: Int, sparseBelow: Int = SPARSE_BELOW): Status = when {
+    fun status(pointCount: Int): Status = when {
         pointCount <= 0 -> Status.Empty
-        pointCount < sparseBelow -> Status.Sparse
+        pointCount < SPARSE_BELOW -> Status.Sparse
         else -> Status.Built
     }
 }

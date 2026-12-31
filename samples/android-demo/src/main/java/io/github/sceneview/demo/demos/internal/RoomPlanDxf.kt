@@ -86,7 +86,7 @@ object RoomPlanDxf {
         if (survey.hasPlan) {
             drawing.outline(survey)
             drawing.dimensions(survey, labels)
-            for (opening in openings) drawing.opening(survey, opening, label(opening, words, wording.units))
+            for (opening in openings) drawing.opening(survey, opening, label(opening, words, wording))
             drawing.room(survey, wording)
         }
         drawing.legend(words.legend)
@@ -98,10 +98,10 @@ object RoomPlanDxf {
      * to the centimetre, as the plan page's card, walls list, PDF and text write a door or a window
      * (#4783), not in the 5 cm steps of a wall's dimension; to the inch in feet and inches.
      */
-    private fun label(opening: Opening, words: Words, units: MeasureUnitSystem): String {
-        fun length(metres: Float) = when (units) {
+    private fun label(opening: Opening, words: Words, wording: SurveyWording): String {
+        fun length(metres: Float) = when (wording.units) {
             MeasureUnitSystem.Metric ->
-                "%.2f".format(Locale.US, (metres.coerceAtLeast(0f) * CENTIMETRES_PER_METRE).roundToInt() / CENTIMETRES_PER_METRE)
+                "%.2f".format(wording.locale, (metres.coerceAtLeast(0f) * CENTIMETRES_PER_METRE).roundToInt() / CENTIMETRES_PER_METRE)
             MeasureUnitSystem.Imperial -> SurveyFormat.feetAndInchesMark(metres)
         }
         val size = length(opening.width) + (opening.height?.let { " × " + length(it) } ?: "")
@@ -152,7 +152,6 @@ object RoomPlanDxf {
      * The plan's y runs down the page from its top edge at [top] metres; the drawing's runs up.
      * Everything is laid out in millimetres, and written in [unit].
      */
-    @Suppress("TooManyFunctions") // one small function per DXF object
     private class Drawing(private val top: Float, private val unit: DrawingUnit) {
         private var handles = 0
         private fun handle() = (++handles).toString(HEX).uppercase(Locale.US)
@@ -320,7 +319,7 @@ object RoomPlanDxf {
         fun room(survey: RoomSurvey, wording: SurveyWording) {
             val room = SurveyReport.areas(survey, wording).rooms.firstOrNull() ?: return
             val centre = widest(survey)
-            val area = room.area?.let { SurveyReport.area(it, wording.units) }
+            val area = room.area?.let { SurveyReport.area(it, wording.units, wording.locale) }
             if (area == null) {
                 text(TEXT, centre, ROOM_TEXT, room.name)
             } else {
@@ -339,7 +338,7 @@ object RoomPlanDxf {
             }
         }
 
-        /** The point of the plan furthest from its walls, as the PDF places the area there. */
+        /** The point of the plan furthest from its walls. */
         private fun widest(survey: RoomSurvey): V {
             var bestX = survey.planLength / 2
             var bestY = survey.planWidth / 2
@@ -348,7 +347,7 @@ object RoomPlanDxf {
                 for (i in 1 until POLE_STEPS) {
                     val px = survey.planLength * i / POLE_STEPS
                     val py = survey.planWidth * j / POLE_STEPS
-                    if (!inside(survey, px, py)) continue
+                    if (!survey.contains(px, py)) continue
                     val reach = survey.walls.minOf { distance(px, py, it) }
                     if (reach > best) {
                         best = reach
@@ -358,15 +357,6 @@ object RoomPlanDxf {
                 }
             }
             return at(bestX, bestY)
-        }
-
-        private fun inside(survey: RoomSurvey, px: Float, py: Float): Boolean {
-            var crossings = 0
-            for (wall in survey.walls) {
-                if ((wall.ay > py) == (wall.by > py)) continue
-                if (wall.ax + (py - wall.ay) * (wall.bx - wall.ax) / (wall.by - wall.ay) > px) crossings++
-            }
-            return crossings % 2 == 1
         }
 
         private fun distance(px: Float, py: Float, wall: SurveyWall): Float {
@@ -733,7 +723,6 @@ object RoomPlanDxf {
             pair(0, "ENDTAB")
         }
 
-        @Suppress("LongParameterList") // a symbol table record's fixed head
         private fun StringBuilder.record(
             type: String,
             owner: String,

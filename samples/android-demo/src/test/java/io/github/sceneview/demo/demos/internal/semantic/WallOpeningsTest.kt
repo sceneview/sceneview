@@ -15,38 +15,35 @@ class WallOpeningsTest {
     @Test
     fun `a door down to the floor and a window up the wall are found where they are`() {
         val scan = HoledRoomScan
-        val openings = CloudWallOpenings().find(scan.cloud) { scan.objects.surfaceOf(it) }
+        val openings = CloudWallOpenings().survey(scan.cloud) { scan.objects.surfaceOf(it) }.openings
         val summary = openings.joinToString {
             "${it.label} w=%.2f h=%.2f sill=%.2f at (%.2f, %.2f) %.2f".format(
-                it.width, it.height, it.sill, it.box.centerX, it.box.centerZ, it.confidence,
+                it.box.length, it.box.height, it.box.baseY, it.box.centerX, it.box.centerZ, it.confidence,
             )
         }
         val door = openings.singleOrNull { it.label == SceneLabel.Door } ?: error("no single door: $summary")
-        assertEquals("door width: $summary", 0.9f, door.width, TOLERANCE)
-        assertEquals("door height: $summary", 2.05f, door.height, TOLERANCE)
-        assertTrue("door sill: $summary", door.sill <= CloudWallOpenings.DOOR_SILL_M)
+        assertEquals("door width: $summary", 0.9f, door.box.length, TOLERANCE)
+        assertEquals("door height: $summary", 2.05f, door.box.height, TOLERANCE)
+        assertTrue("door sill: $summary", door.box.baseY <= CloudWallOpenings.DOOR_SILL_M)
         assertEquals("door along the north wall: $summary", 0.45f, door.box.centerX, TOLERANCE)
         assertEquals("door in the north wall: $summary", -2f, door.box.centerZ, TOLERANCE)
 
         val window = openings.singleOrNull { it.label == SceneLabel.Window } ?: error("no single window: $summary")
-        assertEquals("window width: $summary", 1.2f, window.width, TOLERANCE)
-        assertEquals("window height: $summary", 1.2f, window.height, TOLERANCE)
-        assertEquals("window sill: $summary", 0.9f, window.sill, TOLERANCE)
+        assertEquals("window width: $summary", 1.2f, window.box.length, TOLERANCE)
+        assertEquals("window height: $summary", 1.2f, window.box.height, TOLERANCE)
+        assertEquals("window sill: $summary", 0.9f, window.box.baseY, TOLERANCE)
         assertEquals("window in the east wall: $summary", 2f, window.box.centerX, TOLERANCE)
         assertEquals("window along the east wall: $summary", 0f, window.box.centerZ, TOLERANCE)
         assertEquals("nothing else: $summary", 2, openings.size)
+        // Without surfels, the replay shows them once the whole scan is drawn.
+        assertTrue("an opening with surfels or views", openings.all { it.surfels.isEmpty() && it.views == 0 })
     }
 
     @Test
     fun `the closed synthetic room has no openings`() {
         val scan = SyntheticRoomScan
-        val openings = CloudWallOpenings().find(scan.cloud) { scan.objects.surfaceOf(it) }
+        val openings = CloudWallOpenings().survey(scan.cloud) { scan.objects.surfaceOf(it) }.openings
         assertTrue(openings.joinToString { "${it.label} ${it.box.describe()}" }, openings.isEmpty())
-    }
-
-    @Test
-    fun `a cloud with no walls has no openings`() {
-        assertTrue(CloudWallOpenings().find(DenseCloud(FloatArray(0), IntArray(0))) { error("no surfel") }.isEmpty())
     }
 
     @Test

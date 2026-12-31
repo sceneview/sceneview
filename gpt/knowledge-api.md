@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.83.0)
+  Source of truth: /llms.txt  (SceneView 4.88.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.83.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.88.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -23,7 +23,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
 - [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
 - [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
-- [Tap to place a 3D model in AR](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/): legacy `PlacementScene` or `ARSceneView` + `placementHit`, and when raw ARCore fits better
+- [Tap to place a 3D model in AR](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/): `ARSceneView` + `placementHit`, and when raw ARCore fits better
 - [Detect and visualize ARCore planes](https://sceneview.dev/docs/recipes/ar-plane-detection-compose/): `planeFindingMode`, `planeRenderer`, `rememberDetectedPlanes`, a custom `PlaneNode` per plane
 - [ARCore Geospatial anchors by latitude and longitude](https://sceneview.dev/docs/recipes/arcore-geospatial-compose/): WGS84, Terrain and Rooftop anchors in Compose, setup and billing
 - [AR furniture placement app](https://sceneview.dev/docs/recipes/ar-furniture-placement-compose/): real-size GLB furniture, a Compose catalog, dragging, rotation, contact shadows, and when Unity + AR Foundation or raw ARCore fits better (Google's Scene Viewer closes on open since late October 2026)
@@ -32,20 +32,34 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   <!-- recipes-index:start -->
   - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
   - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
-  - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
+  - [AR Placement (automatic or by tap)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
+  - [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
   - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
-  - [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+  - [Object Exposure in AR (not the camera image)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR screen in Jetpack Compose where I tap to place a 3D model, with a slider that makes the model brighter or darker, from -2 to +2 stops, and leaves the camera image as it is.
+  - [Camera Paths with Playback Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-path.md): Build a Jetpack Compose camera flight through 3D rings with SceneView. Place the camera keyframes at the ring centers, add a pause and play button, and let me drag a slider to inspect any frame. (demo: `camera-path`)
   - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
+  - [Custom Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-geometry.md): Draw a trefoil knot in Jetpack Compose with SceneView. Generate a ribbon mesh in Kotlin, give it smooth normals, and update its width with a slider without reloading the geometry. (demo: `custom-geometry`)
+  - [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and node count with DebugOverlay inside a Jetpack Compose SceneView. Let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
-  - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+  - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
+  - [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Hotspots on a 3D Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/hotspots.md): Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest. (demo: `product-configurator`)
+  - [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
+  - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
   - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
   - [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
   - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
+  - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
   - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
-  - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
+  - [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops. (demo: `spatial-audio`)
+  - [Gaussian Splat Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/splat-preview.md): Build a Jetpack Compose Gaussian splat viewer with SceneView. Load a PLY, SPZ or SPLAT file, frame the subject, and use a slider to limit the number of splats without decoding the file again. (demo: `splat-preview`)
+  - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
+  - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
   <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and filament-kmp, Kool, KorGE, Korender or Filament compared
@@ -71,7 +85,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
 - [Use SceneView with AI assistants](https://sceneview.dev/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
 - [AI-assisted development](https://sceneview.dev/docs/ai-development/): the prompts and workflows that produce code which compiles
-- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
+- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded HTTPS link to a .glb, .gltf, .3mf or .splat>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
 
 ## Optional
 
@@ -101,47 +115,46 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.83.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.88.0` (CI builds every
 Kotlin block of this file). For a blank app, use the hosted Toy Car (Guido Odendahl
 and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
 reachable GLB/glTF URLs with author, license and loading code; no key is needed.
 
-**A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
+**A 3D model the user turns with a finger (from 4.88).** The default camera orbits on one-finger drag, zooms on
 pinch and pans on two-finger drag: no gesture code is needed.
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-    ) {
-        // ModelNode is a member of this block: no import for it
-        // null while the file loads, then the model appears
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1f)
-        }
-    }
+    SceneView { ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f) }
 }
 ```
 
 **Loading state and errors.**
 
-`rememberModelInstance` returns `null` while loading or after a failure; use
-`rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status.
-Incrementing `retry` changes the composition `key` and starts a fresh load of the same path;
-recomposition alone does not retry.
+From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
+report `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `Failed` on Main.
+`Available` means the node can use the file. Textures may still be decoding and AR placement
+may still be pending. Use `is AssetLoadState.Failed` and read `error` for the cause. Include
+`else` in a `when` expression for future states. A canceled request has no final event.
+Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
+and automatic placement offers a retry if the first model fails.
+
+When the path changes, `onState` follows the new request. During loading and after a failure,
+the previous model or scan keeps its own `scaleToUnits` and `centerOrigin` and still responds
+to `position`, `rotation` and `scale`. As usual, `scaleToUnits` takes precedence over `scale`.
+A model keeps its animation and `apply` settings and still responds to `isVisible` and
+`isEditable`. Children (including hotspots) leave composition. Both the `onPartTap` parameter
+and a listener set in `apply` stop until the new file loads. In AR, `AutoPlacementScene(path)` keeps
+the placed model's `size` and still accepts gestures.
+
+For texture progress and a model instance at the end, use `rememberModelLoadState`.
+Keep the scene visible and overlay its status. Increment `retry` to retry that file.
+For a picker, keep one unkeyed `ModelNode(selectedPath)` or `rememberModelInstance(modelLoader, selectedPath)`
+call so the last successful model stays on screen during a switch.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -182,7 +195,8 @@ fun ModelViewerWithLoading() {
 ### AR model placement
 
 `AutoPlacementScene` places the model automatically at its authored size and accepts gestures
-anywhere on screen. After 600 ms of tracked search without a usable surface, `SURFACE`
+anywhere on screen. Both forms initially fit models over 10 m into 1 m unless you pass
+`size = PlacementSize.RealWorld`. After 600 ms of tracked search without a usable surface, `SURFACE`
 tries an estimated floor. If no floor height is known, it assumes 1.3 m below the camera.
 The model can ease onto a detected plane or a refined world anchor.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
@@ -191,6 +205,9 @@ Drags stay inside detected polygons within 3 m by default. On a known floor, set
 `state.allowsOffPolygonFloorDrag = true` to slide past the edges up to 5 m away. Estimated
 floors allow dragging up to 5 m regardless of the flag. A soft contact shadow is on by default
 and follows the object past the edges.
+
+From 4.88, use `AutoPlacementScene(path, state = state)`. For earlier versions or a custom
+session, pass the instance to `AutoPlacementModel` as follows.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -281,9 +298,10 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (an empty list for the instanced loads), as they do for a file a converter cannot parse (an HTML
 error page saved as `.stl`).
-`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognizes `PLY_SPLAT` and `SPZ`,
-but they require `SplatNode` / `SplatParser`, not mesh loading: they are excluded from
-`supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
+`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognizes `PLY_SPLAT`, `SPZ` and
+`SPLAT` (by its `.splat` extension). Use `rememberSplatCloud` and `SplatNode` for these three.
+They are excluded from `supportedFormats` and refused by `ModelConverter` / `ModelLoader` with
+the same typed error.
 
 For raw bytes in shared Kotlin code, use `ModelConverter.toGlb(bytes, format, unit)` from
 `io.github.sceneview.core.model`, after `ModelFormat.sniff(fileName, bytes)`. Recognizable bytes
@@ -333,31 +351,31 @@ Full signature:
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
-    surfaceType: SurfaceType = SurfaceType.Surface,
+    surfaceType: SurfaceType? = null,   // null: a SurfaceView, or a TextureView when `stage` makes the scene see-through
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean = true,
+    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; true: black or your sky, and the rest of the `stage`
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
     autoCenterContent: Boolean = true,   // library-level auto-center — see note below
     autoFitContent: Boolean = false,     // auto-frame camera to content — see "Auto-fit camera framing"
     framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15 — air around auto-fit content, additive fraction (NOT iOS's multiplier)
-    fitMode: FitMode? = null, // null = coverage-aware Silhouette + clip/composed envelope, Corners otherwise
+    fitMode: FitMode? = null, // null = static mesh shapes, sampled character poses or box fallback
     animationEnvelope: AnimationEnvelope? = null, // world-space poses overriding the automatic envelope
     contentPadding: PaddingValues = PaddingValues(0.dp),   // animate this, never resize the composable
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
-    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    environment: Environment = rememberEnvironment(environmentLoader),   // the neutral studio; yours lights the stage too, and its sky, if any, is the background
     mainLightNode: LightNode? = rememberMainLightNode(engine),  // automatically adapted for LDR panoramas
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = remember { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once, never rebuilt
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = remember(cameraNode) { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once; one orbit per camera
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,   // In-app video recording (no MediaProjection) — see "Capture the scene"
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -367,9 +385,44 @@ fun SceneView(
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null, // observes presented frames; does not keep the loop awake
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
+    stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
+    cameraState: SceneCameraState? = null, // rememberSceneCameraState() for camera.recenter()
+    cameraPath: CameraPathPlayer? = null, // from 4.88, plays and scrubs in world space
+    onTap: ((hit: SceneTap) -> Unit)? = null, // Android 4.88
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
+
+**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: from 4.88, static meshes with shape data aim for 87% fill, 92% under 160 dp. The box fallback keeps the 72% and 78% targets. Longer objects can start smaller to leave room for a turn. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
+
+**Studio shadows from 4.88.** A soft ellipse appears on the first visible frame and weakens with height above the shared floor. Once a rigid object's shape has held for 250 ms and its textures are ready, the stage captures its silhouette from below. The ellipse blends into the silhouette over 220 ms. A model can keep turning about the vertical during capture. Lifting it weakens its shadow immediately. A theme change in the same scene reuses the captured heights. A changing shape, a skinned or playing model, a sized splat scan or a failed capture keeps the ellipse. Up to six objects have separate shadows. More share one.
+
+The default is `SceneStage.None`: a scene that does not ask for the stage renders as in every earlier version. Write `stage = SceneStage.Studio` in new code that shows a model in a screen, a card or a list.
+
+**From 4.88, what you pass replaces its own part of the stage and nothing else:**
+
+| You pass | Your screen behind | Ground shadow | Three-quarter framing |
+|---|---|---|---|
+| `mainLightNode`, `fillLightNode`, `null` included | yes | yes | yes |
+| `environment` with no sky, or the built-in one | yes | yes | yes |
+| `environment` with a sky (a panorama, a color) | that sky | yes | yes |
+| `cameraNode = rememberCameraNode(engine)`, to read its pose or set its `focalLength` | yes | yes | yes, with your lens |
+| a `cameraNode` you placed, or a `cameraManipulator` | yes | yes | yours |
+| `cameraManipulator = null` | yes | yes | yes, without gestures; the camera is yours once your code moves it |
+| `isOpaque = true`, or `surfaceType = SurfaceType.Surface` | black | yes | yes |
+
+To remove a part and put nothing in its place, turn it off: a scene with its own floor or `ShadowGround()` takes `SceneStage(groundShadow = false)`. From 4.84 to 4.87, any of `environment`, `isOpaque`, a light, `cameraNode` or `cameraManipulator`, `null` included, turned the whole stage off. `ARSceneView` has no stage.
+
+```kotlin
+SceneView(stage = SceneStage.Studio) { ModelNode(instance) }           // staged
+SceneView { ModelNode(instance) }                                      // SceneStage.None: opaque black, front-on
+SceneView(stage = SceneStage.Studio, cameraNode = camera) { … }        // your camera; your screen and the shadow stay
+SceneView(stage = SceneStage(groundShadow = false)) { … }              // parts: transparentBackground, groundShadow, framing
+SceneView(stage = SceneStage(darkBackground = true)) { … }             // the screen behind is dark, whatever the system theme
+SceneView(stage = SceneStage.Studio, surfaceType = SurfaceType.Surface) { … } // keep the SurfaceView: staged, background opaque
+```
+
+`darkBackground` is `null` by default and follows the system theme: on a dark screen a faint light comes with the shadow. An app that forces its theme passes it.
 
 **Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
@@ -377,13 +430,13 @@ fun SceneView(
 
 Three policies:
 
-- **`FrameRatePolicy.OnDemand()`** (default) — draw while something is happening, then park. The library tracks the change itself, so there is nothing to compute at the call site: a touch in flight, a camera manipulator still coasting or easing, a playing glTF animation, a smooth transform, a decoding video, a `ViewNode`, a sorting `SplatNode`, an async model or environment load, an active `surfaceMirrorer`, a pending auto-center/auto-fit, a non-null `onAnimationFrame` driver, a node added / moved / removed, a visibility, geometry or material change, a surface resize, a lifecycle resume. While any of those holds, the scene renders at the display's full cadence and votes for the display's maximum refresh rate; once they all stop it draws a short tail of settle frames and then **parks** — the loop suspends on the snapshot instead of polling, so an idle scene schedules no work at all, and the frame-rate vote is withdrawn so a variable-refresh-rate panel can drop to its idle mode.
-- **`FrameRatePolicy.Continuous()`** — the pre-v4.38.0 behavior verbatim: a frame every vsync, display-max vote held the whole time. Use it when the scene is driven by something the library cannot see and you do not want to invalidate by hand (an external simulation writing into Filament each frame, a custom `Renderer` hook, a texture updated off-thread).
-- **`maxFps`** — an optional ceiling on **either** mode (`OnDemand(maxFps = 30)`, `Continuous(maxFps = 30)`), never a mode of its own: the type asks two independent questions, *when* may a frame be drawn and *how fast at most*. A capped scene never presents faster than `maxFps` and votes for `maxFps` rather than the display maximum (never above what the panel can do) — for a deliberate cadence, e.g. a 30 fps product turntable on a 120 Hz panel. A cap can only be met on a whole number of vsyncs, so the requested period is rounded **up** to whole vsyncs of the real display: `maxFps = 90` on a 120 Hz panel therefore runs at 60, because 90 is not reachable there and 120 would break the promise. `maxFps` is `null` (the display's cadence, the default) or strictly positive (`require` at construction).
+- **`FrameRatePolicy.OnDemand()`** (default) — draws while active (touch, camera inertia, glTF animation, smooth transform, decoding video, `ViewNode`, sorting `SplatNode`, async load, `surfaceMirrorer`, auto-center/fit, non-null `onAnimationFrame`, scene/node/material edits, resize, resume), then settles and parks without polling or holding a refresh-rate vote; anything the library cannot see (raw Filament writes, external simulations, custom `Renderer` hooks, off-thread textures) requires calling `requestRender()` by hand or switching to `Continuous()`.
+- **`FrameRatePolicy.Continuous()`** — draws every vsync; use when the scene is driven by something the library cannot see and you do not want to invalidate by hand (external simulation writing into Filament each frame, custom `Renderer` hook, off-thread texture).
+- **`maxFps`** — optional cap (`OnDemand(maxFps = 30)` / `Continuous(maxFps = 30)`) rounded up to whole display vsyncs (e.g., `90` on a `120` Hz panel runs at `60`). Must be `null` or positive.
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
-- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). So does a move of the library's camera manipulators from your own code (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button); before 4.83.1 it needed a `requestRender()`, and a `CameraManipulator` class you write yourself still does. A material value that is already on screen draws nothing, so a `SideEffect` may repeat it. Write only the final value: a default color then the real one on every recomposition are two changes, and keep the scene awake. A texture (`setBaseColorMap`, `setTexture`) always draws, so set it from `LaunchedEffect(texture)`, not on every recomposition.
+- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). Since 4.83.1 the built-in camera manipulators also request a frame for programmatic moves (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` and, from 4.86, `recenter`). When you call your own manipulator directly, request a frame yourself. `SceneCameraState.recenter()` requests one for you when the camera handles the call. A material value that is already on screen draws nothing, so a `SideEffect` may repeat it. Write only the final value: a default color then the real one on every recomposition are two changes, and keep the scene awake. A texture (`setBaseColorMap`, `setTexture`) always draws, so set it from `LaunchedEffect(texture)`, not on every recomposition.
 - **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with Filament's own `setParameter`; a pose written through `node.animator`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
 
 Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy` or screenshot you request the frame and then wait for your next `onFrame`:
@@ -405,7 +458,7 @@ Button(onClick = {
 
 Measured on a parked demo screen (#3718): dragging an *Environment rotation* slider 302° → 100° and an *Exposure* slider 1.00 → 2.72 produced **0** frames and left the viewport lit the old way. Both writes went into an `IndirectLight`. This is the single most likely defect in generated `OnDemand` code.
 
-**`ARSceneView` has no `frameRatePolicy` parameter and never parks** — do not generate one. A live camera feed is never idle. Its loop skips only the GPU submit, on a vsync where ARCore returns a duplicate `Frame.timestamp` and nothing in the virtual scene changed; `session.update()` runs every vsync, so tracking, anchors and plane detection are unaffected.
+**`ARSceneView` has no `frameRatePolicy` parameter.** With a live camera and a surface, `session.update()` runs every vsync. Only the GPU submit can be skipped, when ARCore returns a duplicate `Frame.timestamp` and nothing in the virtual scene changed. Without a surface, both `SceneView` and `ARSceneView` finish pending resource destruction and wait for the next surface.
 
 **A `ViewNode` and a `VideoNode` are driven from outside the library** — an Android `View` hierarchy redrawing on its own schedule, a `MediaPlayer` decoding — so neither can be tracked through the scene graph. Both report themselves active from the one observable fact, every buffer their `SurfaceTexture` receives: an animating view or a playing video holds the full cadence, a finished view or a paused video parks with the rest of the scene (a paused player's **seek** or frame-step is one such buffer, and it is drawn). Neither is "permanently active" — do not generate a warning saying a `ViewNode` costs a screen its idle saving.
 
@@ -422,9 +475,9 @@ presented frame and never keeps the scene awake by itself. The existing overload
 compatibility and hidden from source calls. This callback is Android `SceneView`-specific: `ARSceneView` uses
 its ARCore session loop, and other platforms have separate render loops and callback APIs.
 
-**A camera pose written from `onFrame` is overwritten on the next frame while a `cameraManipulator` is installed:** the loop updates the manipulator, calls its `getTransform()` exactly once, passes that pose through the camera-swap continuity resolver, and applies the resolved transform when it differs from `cameraNode.transform`. Pass `cameraManipulator = null` while a script owns the camera (as `applyCinematicOrbit` requires), or install a manipulator whose `getTransform()` returns the scripted pose—for example, a wrapper around the default manipulator that returns `cameraNode.transform` while the script owns it.
+**Play a camera path** with `val player = rememberCameraPathPlayer(path)` and `SceneView(cameraPath = player)`. The player advances before `onAnimationFrame`, so read `player.seconds` there to animate other objects in sync. For manual camera control such as `applyCinematicOrbit`, pass `cameraManipulator = null` or the manipulator overwrites the pose on the next frame.
 
-**`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. Only a change it writes asks for another frame: a node, a light, or a new material value (materials from 4.83.1). So a motion written there plays until its first half second without a change (a blink that stays on, a fade that starts later), then the scene parks, `onFrame` stops with it, and nothing resumes: drive motion from `onAnimationFrame`. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because it is a driver (`PhysicsNode` steps its simulation there) and a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, a settled `PhysicsNode` reports itself idle, `rememberModelAnimationState` observes for free.
+**`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. Only a change it writes asks for another frame: a node, a light, or a new material value (materials from 4.83.1). So a motion written there plays until its first half second without a change (a blink that stays on, a fade that starts later), then the scene parks, `onFrame` stops with it, and nothing resumes: drive motion from `onAnimationFrame`. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, `PhysicsNode` steps internally and reports itself idle once the body sleeps, `rememberModelAnimationState` observes for free.
 
 A **new or resized surface** (first attach, app foregrounded, foldable folded/unfolded, split-screen resize) holds no pixels of its own, so the library always presents into it before parking again — you never have to handle a configuration change yourself. An **async model load** finalizes correctly too: `ModelLoader.isLoading` is one of the tracked sources, because Filament finishes texture uploads from inside the frame loop. Do not generate `modelLoader.progress < 1f` for this: `progress` reports Filament's progress over the last async resource load and is **0**, not 1, for a loader that was never asked for one — a procedural scene would read as "still loading" forever and never park.
 
@@ -464,6 +517,9 @@ fun My3DScreen() {
 
 Full signature:
 ```kotlin
+import com.google.ar.core.HitResult as ARHitResult
+import io.github.sceneview.collision.HitResult
+
 @Composable
 fun ARSceneView(
     modifier: Modifier = Modifier,
@@ -504,10 +560,9 @@ fun ARSceneView(
     mainLightNode: LightNode? = rememberMainLightNode(engine),
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    cameraExposure: Float? = null,  // Filament absolute exposure scale (1.0 ≈ ISO 100). NOT EV stops; negative = black framebuffer (#1179). Prefer null.
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    viewNodeWindowManager: ViewNode.WindowManager? = null,  // Not read: in AR, rememberViewNodeManager() alone is enough.
+    viewNodeWindowManager: ViewNode.WindowManager? = null,  // optional shared window override from 4.87
     onSessionCreated: ((session: Session) -> Unit)? = null,
     onSessionResumed: ((session: Session) -> Unit)? = null,
     onSessionPaused: ((session: Session) -> Unit)? = null,
@@ -527,6 +582,9 @@ fun ARSceneView(
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,   // Non-null = ARCore cannot serve the session; null = it can again.
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,  // Non-null = session held back until the camera is granted (same instance the overlay gets: recovery, permanentlyDenied, request(), openSettings()); null = granted, AR starting. Hide your own loading chrome while non-null, or it covers the card (#4452). Not called once the scene leaves composition.
     planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps implicit depth off.
+    objectExposure: Float = 0f,  // 4.86+ · stops for lit objects only. 1f doubles exposure, -1f halves it.
+    onTap: ((hit: ARTap) -> Unit)? = null, // Android 4.88
+    onPlaneTap: ((hit: ARHitResult, plane: Plane) -> Unit)? = null, // Android 4.88
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
@@ -613,6 +671,124 @@ fun MyARScreen() {
 }
 ```
 
+### ARFallbackSceneView — view in your room on a phone without ARCore (experimental)
+
+Where `ARSceneView` reports `ARCoreAvailability.Unsupported`, show `ARFallbackSceneView`
+(`io.github.sceneview.ar.fallback`, in `arsceneview`) instead of "AR isn't available": the back
+camera behind the model, the model on an **assumed** floor, turned with the phone's orientation
+sensors. Camera2 only, no extra dependency. Full page:
+https://sceneview.dev/docs/ar-fallback/
+
+What breaks if forgotten:
+
+- **It is not AR.** The phone's position is not measured (the model follows the person's steps)
+  and the size depends on a guessed `phoneHeight` (1.4 m). Never call it AR and never use it to
+  check that furniture fits. Keep the default `overlay`, which says so, unless your screen does.
+- No planes, anchors, hit tests or light estimation: the content is `NodeScope` content, the
+  same you give an `AnchorNode`.
+- `Unsupported` only. With `NotInstalled`, `NeedsUpdate`, `CheckFailed` or `SessionFailed` AR
+  can still start: keep `ARSceneView` and its overlays (do not pass
+  `arCoreAvailabilityOverlay = null`).
+- The app must be "AR Optional" in its manifest (above), or these phones cannot install it.
+- The view takes the touches of its whole surface: `gestures = ARFallbackGestures(scale = false)`
+  keeps the real size. For touches of your own pass `ARFallbackGestures.None` and put the
+  handler **in `overlay`**, before the default one; a `pointerInput` on `modifier` gets nothing:
+
+  ```kotlin notest fragment of the call above
+  overlay = {
+      Box(Modifier.matchParentSize().pointerInput(Unit) {
+          detectTapGestures { tap -> fallback.floorPointAt(tap.x, tap.y)?.let { fallback.position = it } }
+      })
+      ARFallbackOverlay(it)
+  },
+  ```
+- `state.camera == ARFallbackCameraState.NoCamera` (no back camera, or turned off by a device
+  policy) never recovers: show a plain `SceneView` instead.
+
+```kotlin
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.NodeScope
+import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.getUpdatedPlanes
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberModelInstance
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ViewInMyRoom() {
+    // `null` while ARCore can serve the session; `Unsupported` is final for this phone.
+    var arCore by remember { mutableStateOf<ARCoreAvailability?>(null) }
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+
+    if (arCore == ARCoreAvailability.Unsupported) {
+        val fallback = rememberARFallbackState()
+        Box(Modifier.fillMaxSize()) {
+            ARFallbackSceneView(modifier = Modifier.fillMaxSize(), state = fallback) { Chair() }
+            BasicText(
+                text = "Recenter",
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).clickable { fallback.recenter() },
+            )
+        }
+    } else {
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            onARCoreAvailability = { arCore = it },
+            onSessionUpdated = { _, frame ->
+                if (anchor == null) {
+                    anchor = frame.getUpdatedPlanes()
+                        .firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                        ?.let { it.createAnchorOrNull(it.centerPose) }
+                }
+            },
+        ) {
+            anchor?.let { AnchorNode(anchor = it) { Chair() } }
+        }
+    }
+}
+
+// The same content in both: its origin is the point on the floor.
+@Composable
+fun NodeScope.Chair() {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+        // Bottom-aligned: the model's feet are on the origin, whatever its authored pivot.
+        ModelNode(modelInstance = instance, centerOrigin = Position(0f, -1f, 0f))
+        // No real surface is known under the model: the shadow is what makes it stand. Over a
+        // camera picture one wide, soft shadow leaves the model floating: keep it as the penumbra
+        // and add a dark, tight one under the feet, both sized from the model's footprint.
+        ContactShadow(size = Size(x = 1.2f, y = 0f, z = 1.2f))
+        ContactShadow(size = Size(x = 0.5f, y = 0f, z = 0.5f), intensity = 0.64f)
+    }
+}
+```
+
+`ARFallbackSceneView(modifier, state, engine, modelLoader, materialLoader, environment,
+mainLightNode, gestures, lifecycle, overlay, content)`; `rememberARFallbackState(phoneHeight)`.
+`ARFallbackState`: `tracking` (`Rotation` with a gyroscope, `Tilt` without: the model stays in
+front of the camera, `None`), `camera` (`Starting`, `Running`, `PermissionDenied`,
+`Unavailable`, `NoCamera`), `phoneHeight`, `position`, `rotationDegrees`, `scale`, `floorPointAt(x, y)`,
+`recenter()` (offer it as a button), `requestCameraPermission()`, `openAppSettings()`,
+`retryCamera()`.
+
 ### Tracking-failure messages (user-facing strings)
 
 `TrackingFailureReason` carries the *why* of a tracking loss — surface it to the user with an actionable hint, not a silent black screen. This snippet is self-contained (the `android-demo` sample ships the same mapping, backed by string resources, as `demo/common/TrackingFailureMessages.kt` — copy that file if you want string resources):
@@ -647,6 +823,20 @@ Text(hint ?: "Point your camera at a flat surface")
 | `NONE` / `null`            | (helper returns `null` — caller picks the idle hint)      |
 
 Ported from arcore-android-sdk's `common/helpers/TrackingStateHelper.java`.
+
+### Object exposure in AR — brighter or darker objects
+
+From 4.86, use `objectExposure` on `ARSceneView` or `AutoPlacementScene`. It follows Compose state.
+One stop (`1f`) doubles exposure before tone mapping, `-1f` halves it and `0f` restores the camera node's original ISO.
+The camera image, unlit materials, the glow of emissive ones and contact shadows stay the same.
+
+```kotlin
+ARSceneView(objectExposure = 1f) { /* nodes */ }
+```
+
+- **All white:** remove `cameraExposure`. The deprecated overload still uses Filament's absolute scale. Start at zero stops. If you used the 4.85 slider recipe, replace its camera node and effect with `objectExposure = stops`.
+- **The object is dark because the room is dark:** the light follows ARCore's estimate. Keep it constant with `sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }`, also on `AutoPlacementScene`.
+- **The camera image itself is too dark:** ARCore sets the phone's camera by itself and has no exposure setting. Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or give the view a `ColorGrading` with `.toneMapper(ToneMapper.Filmic()).luminanceScaling(true).exposure(1f)`, which brightens the camera image and the objects together. Complete code: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### PlaneDiscoveryGuide — plane-discovery onboarding overlay (#2241, v4.19+)
 
@@ -845,8 +1035,8 @@ say. If the callback only configures unrelated features, pass `depthMode = Confi
 to keep depth available. Hiding marks leaves explicitly configured depth alone.
 
 **Hit tests share the ARCore session.** Even implicit depth can add `DepthPoint` results to
-`frame.hitTest(x, y)`. For plane placement, use `frame.hitTest(x, y).firstOrNull { it.trackable is Plane }`
-and check tracking and polygon bounds. The default drag handler skips implicit depth hits.
+`frame.hitTest(x, y)`. For a plane tap use `onPlaneTap`. From 4.88 it checks tracking and
+polygon bounds and skips depth points. The default drag handler skips implicit depth hits.
 Pass `depthMode = Config.DepthMode.DISABLED` to avoid depth hits.
 
 **Model occlusion requires an explicit depth mode** plus `sceneUnderstanding = SceneUnderstanding(occlusion = true)`
@@ -907,7 +1097,7 @@ ARSceneView(
 
 Never remove the node, drop `isEditable` or tear the session down to "hide the planes": that is what freezes the placed object. Occluding virtual content behind real geometry is a separate topic (depth occlusion, `sceneUnderstanding`), not something the plane marks do.
 
-Showcase demo: `sceneview://demo/ar-surfaces` (the retired `ar-plane-renderer-v2` id still resolves to it).
+Showcase demo: `sceneview://demo/ar-plane-node` (the retired `ar-surfaces` and `ar-plane-renderer-v2` ids still resolve to it).
 
 ### ARFogNode — environment-aware AR fog (v4.10.0+, #1717)
 
@@ -976,8 +1166,39 @@ when the node is created. A later value is ignored without an error or a log: a 
 wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode` alone runs it at
 every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
-- or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect, as in "Animated model with pause and resume";
+- or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect;
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
+
+### DebugOverlay — frame rate and node count (Android 4.88, experimental)
+
+```kotlin
+@Composable fun DebugOverlay(
+    modifier: Modifier = Modifier,
+    content: (@Composable (DebugStats) -> Unit)? = null,
+)
+```
+
+Write `SceneView { DebugOverlay() }` or `ARSceneView { DebugOverlay() }` with
+`@OptIn(ExperimentalSceneViewApi::class)`. This is a scope member, with no import.
+It counts content nodes and descendants, including nodes inside models. The view's own lights,
+camera, centering pivot and stage are excluded. It samples presented frames four times per second
+and sleeps after showing `idle` (over 1.2 seconds without a frame). A live AR camera normally
+keeps drawing. For a translucent surface use `SurfaceType.TextureSurface` so Compose stays on top.
+
+Use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }` for custom UI. Each reading
+(`io.github.sceneview.utils.DebugStats`) has `fps: Float`, `frameTimeMs: Float` (interval between
+presentations), `nodeCount: Int` and `isIdle: Boolean`. Ignore the timing values when idle.
+This replaces the 4.87 sibling overlay, `rememberDebugStats()` and its manual `onFrame` call.
+
+```kotlin
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProfiledARScene() {
+    ARSceneView {
+        DebugOverlay { stats -> Text(if (stats.isIdle) "idle" else "${stats.nodeCount} nodes") }
+    }
+}
+```
 
 ### Node — empty pivot/group
 ```kotlin
@@ -995,16 +1216,43 @@ Usage — group nodes:
 ```kotlin
 SceneView {
     Node(position = Position(y = 1f)) {
-        rememberModelInstance(modelLoader, "models/chair.glb")?.let {
-            ModelNode(modelInstance = it, position = Position(x = -1f))
-        }
+        ModelNode("models/chair.glb", position = Position(x = -1f)) // from 4.88
         CubeNode(size = Size(0.1f), position = Position(x = 1f))
     }
 }
 ```
 
 ### ModelNode — 3D model
+
+From 4.88, `ModelNode("robot.glb", animationName = "Walk", onPartTap = { it.part.setColor(Color.Red) })`
+takes the same options as the instance form, plus `onState`. Use `apply` to configure each new
+node once. Use `rememberModelInstance` to share the instance with the screen, override file units
+or resolve external resources yourself.
+Both forms give the trailing block a `ModelScope`, a subtype of `NodeScope`. Existing
+`NodeScope` extensions and `@Composable NodeScope.() -> Unit` values still work.
+Both first parameters are non-null.
+
 ```kotlin
+// From 4.88
+@Composable fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    animationName: String? = null,
+    animationLoop: Boolean = true,
+    animationSpeed: Float = 1f,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+    apply: ModelNode.() -> Unit = {},
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null
+)
+
 @Composable fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -1018,67 +1266,142 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
-Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `scaleToUnits`, `centerOrigin`.
 
 Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
-- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
-- `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
+- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. That point becomes the origin of the node (v4.85+): `rotation`, `scale` and the editing gestures turn and scale the model about it, and `position` says where it goes. A turntable is `ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f), rotation = Rotation(y = angle))`. `worldTransform` still takes the file's coordinates to the world, so `boundingBox`, `worldBoundingBox` and child nodes keep their place on the model, while `transform` is the node's own `Transform(position, quaternion, scale)`. Until 4.84 the node was moved once instead, and a model whose pivot was elsewhere wandered when turned.
+- Creating a node with `autoAnimate = true` and `animationName = null` loops all clips at normal speed. From 4.88, changing to `animationName = "Walk"` stops the automatic clips and plays only Walk. Other clips started explicitly with `playAnimation` keep playing.
+- A new name replaces the previous named clip and reads `animationLoop` once. Returning to `null` stops it without restarting the others. From 4.88, change `animationSpeed` to pause (`0f`), resume (`1f`), or reverse (`-1f`) from the current pose.
+- A hidden model catches up on the first visible frame. It lets `OnDemand` sleep unless it has embedded lights or an active file camera. Both `node.setAnimationSpeed(clip, 1f)` and `node.playingAnimations[clip]?.speed = 1f` wake the scene.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
-Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
+**Tap a part, change it, undo.** `onPartTap` and `ModelPart` are available from 4.84. This example uses a path from 4.88.
+```kotlin
+import io.github.sceneview.node.ModelPart
+
+var selected by remember { mutableStateOf<ModelPart?>(null) }
+
+Column {
+    SceneView(modifier = Modifier.weight(1f)) {
+        ModelNode(
+            "https://sceneview.dev/models/platforms/SheenChair.glb",
+            scaleToUnits = 1f,
+            onPartTap = { selected = it.part },
+        )
+    }
+    Text(selected?.name ?: "Tap a part")
+    Button(onClick = { selected?.setColor(Color.Red) }) { Text("Red") }
+    Button(onClick = { selected?.reset() }) { Text("Undo") }
+}
+```
+- A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
+  `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
+- `onPartTap = { hit -> }` gets a `ModelPartHit`: `hit.part`, `hit.worldPosition`, the point touched on the
+  part, in world space, to pin a label there, and `hit.isExact`, `false` when the part was told by its box.
+- Picked on the triangles of the model, where the node and its animation (skins included) have them as
+  the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
+  tap beside the model or on a visible, touchable node in front. The `node` of `onSingleTapConfirmed` is the one
+  whose box is the nearest: it can be another model.
+- An app that asks for no part pays nothing. Setting `onPartTap` has the file of the model read again in
+  the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is destroyed.
+  A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
+  another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
+  by their boxes. If a new tap comes meanwhile, only that one is answered. From 4.88, pausing
+  the scene or the AR session cancels pending part taps, even during the read. The visible
+  meshes and listeners at finger down determine the pick. Hiding or destroying the target
+  cancels the tap without passing it to a model behind it.
+- Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
+  triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
+  again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
+  longer in `FileCache`. For these last three, set `modelLoader.keepPartTriangles = true` before loading
+  the model; the log asks for it when it is needed. Morph targets and `EXT_mesh_gpu_instancing` are not
+  followed.
+- `setColor(color: Color, keepTexture: Boolean = false)`: exactly this color, in place of the base color
+  texture; `keepTexture = true` multiplies the texture.
+- `copyMaterialInstance()`: draws the part with a copy of its material and returns the copy, for any
+  other parameter: `part.copyMaterialInstance().setRoughnessFactor(0.1f)`. Do not keep it: `reset()`
+  destroys it. `setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))`:
+  another material, which stays yours to destroy. `reset()`: the model's material back.
+- A change stays on this part of this instance: not on the parts that share its glTF material. For all
+  of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
+- Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
+  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
+  return a `ModelPartHit?`, and at once: `hit.isExact` is `false` from the first ray that meets the model
+  until its triangles are read, and for good where they cannot be.
+
+Reactive animation by path from 4.88 (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest).
 ```kotlin
 var isWalking by remember { mutableStateOf(false) }
 
 SceneView {
-    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let {
-        ModelNode(
-            modelInstance = it,
-            autoAnimate = false,
-            animationName = if (isWalking) "Walk" else "Survey",
-            animationLoop = true,
-            animationSpeed = 1f
-        )
-    }
+    ModelNode(
+        "https://sceneview.dev/models/platforms/Fox.glb",
+        animationName = if (isWalking) "Walk" else "Survey",
+        animationLoop = true,
+        animationSpeed = 1f,
+        scaleToUnits = 1f,
+    )
 }
 // When animationName changes, the previous animation stops and the new one starts.
 ```
 
 ModelNode class properties (available via `apply` block):
+- `parts: List<ModelPart>` — one per glTF mesh primitive, to recolor one or undo it (see above)
 - `renderableNodes: List<RenderableNode>` — submesh nodes
-- `lightNodes: List<LightNode>` — embedded lights
-- `cameraNodes: List<CameraNode>` — embedded cameras
+- `lightNodes: List<LightNode>` — embedded lights, each under its node of the file
+- `cameraNodes: List<CameraNode>` — pass an embedded camera as `cameraNode` with `cameraManipulator = null` to follow its pose. From 4.88 it keeps the file's perspective or orthographic lens and clipping planes. A narrower view shows more above and below to fit the full shot. The reference frame is square when the file omits its aspect ratio.
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
+- A model whose animation moves its parts into place on the first frame (Android, from 4.86):
+  `scaleToUnits`, `centerOrigin` and collision read the rest pose. Use the box of the first frame. It is
+  `null` while the file is read, and stays so without animation or with Draco or meshopt compression:
+  ```kotlin
+  import dev.romainguy.kotlin.math.max
+
+  val train = rememberModelInstance(modelLoader, "models/train.glb")
+  val firstFrame by produceState<Aabb?>(null) {
+      value = modelLoader.firstFrameBounds("models/train.glb")
+  }
+  val box = firstFrame
+  if (train != null && box != null) {
+      Node(scale = Scale(1f / max(box.extents))) { // one meter long
+          ModelNode(modelInstance = train, position = -box.center)
+      }
+  }
+  ```
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
   its lowest Y is the floor contact, its X/Z extent the footprint
 - `animationCount: Int`; `animator.getAnimationName(index)` and `animator.getAnimationDuration(index)` (seconds)
   describe each clip
-- `materialInstances: List<List<MaterialInstance>>` — one list per submesh; `name` is the material's name in the file
+- `materialInstances: List<List<MaterialInstance>>` — one list per submesh; `name` is the material's name in the file.
+  Parts with the same glTF material share the instance: to change one part, use `parts`
 - `isShadowCaster: Boolean`
 - `isShadowReceiver: Boolean`
-- `materialVariantNames: List<String>`
+- `materialVariantNames: List<String>`. On the loaded instance use `instance.materialVariantNames` and `instance.applyMaterialVariant(index)` for a glTF material variant.
 - `skinCount: Int`, `skinNames: List<String>`
 - `playAnimation(animationIndex: Int, speed: Float = 1f, loop: Boolean = true)`
 - `playAnimation(animationName: String, speed: Float = 1f, loop: Boolean = true)`
 - `stopAnimation(animationIndex: Int)`, `stopAnimation(animationName: String)`; `playingAnimations.clear()` stops every animation
 - `setAnimationSpeed(animationIndex: Int, speed: Float)`, `setAnimationSpeed(animationName: String, speed: Float)`
 - `scaleToUnitCube(units: Float = 1.0f)`
-- `centerOrigin(origin: Position = Position(0f, 0f, 0f))` — cross-platform parity: iOS
-  `ModelNode.centerOrigin(normalized:)`, Web `NodeHandle.centerOrigin(x, y, z)` (#2763),
-  identical `-(center + origin * halfExtent) * scale` formula on all three.
+- `centerOrigin(origin: Position = Position(0f, 0f, 0f))` — makes that point of the bounding
+  box the origin of the node (v4.85+: the model is moved inside the node by
+  `-(center + origin * halfExtent)`, `node.position` is not changed, a second call replaces the
+  first). Web `NodeHandle.centerOrigin(x, y, z)` works the same way from 4.85. On iOS,
+  `ModelNode.centerOrigin(normalized:)` selects the same point but moves the entity.
 - `onFrameError: ((Exception) -> Unit)?` — callback for frame errors (default: logs via Log.e)
 - `isModelDestroyed: Boolean` — `true` once the model was destroyed (`ModelLoader.destroyModel`,
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
   instance: `Model.isDestroyed`, `ModelInstance.isDestroyed`.
 
-Recolor one part, pause or scrub a clip from the class instance. Keep the node in a plain remembered holder, e.g. `apply = { nodeRef[0] = this }`. Call these functions from a click or effect on the main thread.
+Recolor everything drawn with a material, pause or scrub a clip from the class instance. Keep the node in a plain remembered holder, e.g. `apply = { nodeRef[0] = this }`. Call these functions from a click or effect on the main thread.
 
 ```kotlin
 import io.github.sceneview.material.setBaseColorFactor
@@ -1090,8 +1413,7 @@ fun paint(node: ModelNode, materialName: String) {
         .forEach { it.setBaseColorFactor(colorOf(0.8f, 0.1f, 0.1f)) } // linear RGB
 }
 
-// Holds the clip at `seconds`. setAnimationSpeed(clip, 0f) freezes the pose too, but the clip's time
-// is the time since playAnimation × speed: it jumps when the speed changes.
+// Seek to a specific pose. To pause where you are, use node.setAnimationSpeed(clip, 0f).
 fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
     node.playingAnimations.clear()
     node.animator.applyAnimation(clip, seconds)
@@ -1106,20 +1428,19 @@ fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
 }
 ```
 
-For a single looping clip at speed 1, use `autoAnimate = false` and `playAnimation(clip)`.
-On Pause, compute seconds from `(System.nanoTime() - node.playingAnimations.getValue(clip).startTime) / 1_000_000_000f`
-and call `pauseAt`; keep those seconds for `resumeFrom`. Clearing the map alone stops playback;
-calling `playAnimation` again restarts the clip. See `get_sample("animated-model")`.
+For a pause button, use `setAnimationSpeed(clip, 0f)` and `setAnimationSpeed(clip, 1f)` from 4.88.
+`startTime` sets the initial offset. It cannot tell you the position after a speed change.
+Clearing the map stops playback. Calling `playAnimation` again restarts the clip. See `get_sample("animated-model")`.
 
 To show the clip's name and progress: `val animation = rememberModelAnimationState(modelNode)`
 (`@ExperimentalSceneViewApi`), then `animation.currentAnimationName`, `animation.progress` (0..1) and `animation.isPlaying`.
 
 **After the model is destroyed:** gltfio frees the asset, its instance and its animator without
 clearing their handles, so the node guards each of its members that reaches them.
-- Do nothing: the node's frame, `stopAnimation`, the `ModelNode` composable (the node leaves the
+- Do nothing: the node's frame, `stopAnimation`, `ModelPart.setColor`, `ModelPart.reset`, the `ModelNode` composable (the node leaves the
   scene), `rememberModelAnimationState` (reads idle), the scene inspector and the editing overlay.
 - Throw `IllegalStateException` instead of a native crash: `boundingBox`, `halfExtent`, `extents`,
-  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`,
+  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`, `parts`, `ModelPart.copyMaterialInstance`, `ModelPart.setMaterialInstance`,
   `animationCount`, `playAnimation`, `setAnimationSpeed`, `skinCount`, `skinNames`,
   `materialVariantNames`, `attachSkin`, `detachSkin`, `getJointCount`; on the sub-nodes, `ChildNode.name` (read once, when the sub-node is built),
   `ChildNode.extras`, `ChildNode.morphTargetNames` and `RenderableNode.getMaterialInstanceAt`; the
@@ -1136,21 +1457,77 @@ clearing their handles, so the node guards each of its members that reaches them
 
 Check `isModelDestroyed` first when the model's lifetime is not yours.
 
+### Hotspot — annotations on a 3D model
+
+Android from 4.88. `Hotspot` is a member of `ModelScope`. Call it directly inside
+`ModelNode(…) { }` in `SceneView` or `ARSceneView`, or inside `AutoPlacementScene(path) { }`.
+A nested `Node { }` has its own `NodeScope`.
+Keep the hotspot on the model, with coordinates in the model file.
+No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
+
+```kotlin
+@Composable fun Hotspot(
+    position: Position,
+    text: String,
+    number: Int? = null,                    // a plain dot without it
+    part: String? = null,
+    onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
+)
+```
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+    rememberModelInstance(modelLoader, url)?.let { watch ->
+        ModelNode(watch, scaleToUnits = 1f) {
+            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
+            Hotspot(Position(-0.72f, 1.65f, 1.13335f), "Bezel")
+        }
+    }
+}
+```
+
+- Find the point with `onPartTap` on a stationary model. When `hit.isExact`, copy
+  `hit.part.node.getLocalPosition(hit.worldPosition)` for a model-local position. Scaling,
+  centering, rotating and moving the model preserve it.
+- To follow a moving piece, use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)`
+  and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
+  follows that node's transform. It does not follow individual vertices during skinning or morphs.
+- TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. Replacing a model
+  with an open note calls the old model's `onOpenChange(false)`. With `onClick`, a tap, a
+  key or TalkBack runs your code, no note opens and `text` is only what TalkBack reads: to open a
+  sheet, write `Hotspot(position, "Crown", onClick = { showSheet = true })`. A note can also select
+  its part: `onOpenChange = { open -> if (open) select("Crown") }`. For a price or a name in plain
+  sight, declare a `TextNode` away from the point, which the dot covers:
+  `TextNode("$129", position = position + Position(y = 0.3f))`. The button observes
+  presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
+- Only this model's triangles hide the point, including glass. A model without readable triangles
+  (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning
+  in Logcat. [Copy the complete recipe](https://sceneview.dev/docs/recipes/hotspots/) or ask the MCP
+  server for `get_sample("hotspots")`.
+
 ### LightNode — light source
 **CRITICAL: `apply` is a named parameter (`apply = { ... }`), NOT a trailing lambda.**
 
 ```kotlin
 @Composable fun LightNode(
-    type: LightManager.Type,
+    type: LightManager.Type = LightManager.Type.DIRECTIONAL,
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace(). null = white
+    color: androidx.compose.ui.graphics.Color,
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+From 4.88, `LightNode(color = Color.Red)` adds a directional light of 50,000 lux, five times the default
+`mainLightNode`, and takes its place. SceneView converts Compose
+colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
+takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
@@ -1158,9 +1535,9 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ```kotlin
 SceneView {
-    // Simple — use explicit params (recommended):
     LightNode(
         type = LightManager.Type.SUN,
+        color = Color(0xFFFFF3E7),
         intensity = 30_000f,
         direction = Direction(0f, -1f, 0f),
         apply = { castShadows(true) }
@@ -1179,12 +1556,35 @@ SceneView {
 
 **Other shadow options on Filament 1.77.x (Android):** set them on the node, `nodeApply = { updateShadowOptions { mapSize = 2048 } }`: every field you leave alone keeps its value. `apply = { shadowOptions(…) }` is safe on a SceneView `LightNode` too. Do not call Filament's own `lightManager.setShadowOptions(…)` or give `shadowOptions(…)` to a `LightManager.Builder` you create: in the Java bindings of 1.77, `ShadowOptions()` starts with every field at 0 and the setter reorders the `transform` quaternion, so the directional shadow disappears (google/filament#10565, fixed in 1.79). `Renderer.FrameRateOptions()` and `Renderer.DisplayInfo()` also start at 0 in 1.77: read the current value from the renderer before changing it. `Engine.isValid` is a SceneView extension that replaces the `Engine.isValid()` method removed in 1.77.
 
+### Colored shapes — Android Compose, from 4.88
+
+```kotlin
+import androidx.compose.ui.graphics.Color
+
+SceneView {
+    SphereNode(color = Color.Red)
+    CubeNode(size = Size(0.5f), color = Color.LightGray, metallic = 1f, roughness = 0.2f,
+        position = Position(x = 1.5f))
+}
+```
+
+`SphereNode()` and `SphereNode(color = Color.Unspecified)` draw the same shaded light gray sphere.
+`LineNode` and `PathNode` are unlit. `GeometryNode` uses lighting whenever the mesh has normals.
+Color and finish changes wake the scene and keep the mesh. SceneView releases the material.
+Read `node.materialInstance` again after crossing between opaque and translucent or adding or
+removing normals. The old instance has been destroyed.
+
+For a shared or custom material, replace the color and finish with `materialInstance: MaterialInstance?`.
+Explicit `materialInstance = null` keeps the old flat gray on creation. For vertex data, migrate
+`ShapeNode(color = data, materialInstance = paint)` to `ShapeNode(vertexColor = data, materialInstance = paint)`.
+
 ### CubeNode — box geometry
 ```kotlin
 @Composable fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,        // Size(1f, 1f, 1f)
     center: Position = Cube.DEFAULT_CENTER, // Position(0f, 0f, 0f)
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1194,13 +1594,22 @@ SceneView {
 ```
 
 ### SphereNode — sphere geometry
+
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
+
 ```kotlin
 @Composable fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,  // 1.0f
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,    // 24
-    slices: Int = Sphere.DEFAULT_SLICES,    // 24
-    materialInstance: MaterialInstance? = null,
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1215,8 +1624,9 @@ SceneView {
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
-    materialInstance: MaterialInstance? = null,
+    sideCount: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1231,8 +1641,9 @@ SceneView {
     radius: Float = Cone.DEFAULT_RADIUS,           // 1.0f
     height: Float = Cone.DEFAULT_HEIGHT,           // 2.0f
     center: Position = Cone.DEFAULT_CENTER,
-    sideCount: Int = Cone.DEFAULT_SIDE_COUNT,      // 24
-    materialInstance: MaterialInstance? = null,
+    sideCount: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1247,9 +1658,10 @@ SceneView {
     majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,   // 1.0f (ring centre)
     minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,   // 0.3f (tube thickness)
     center: Position = Torus.DEFAULT_CENTER,
-    majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,  // 32
-    minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,  // 16
-    materialInstance: MaterialInstance? = null,
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1266,7 +1678,8 @@ SceneView {
     center: Position = Capsule.DEFAULT_CENTER,
     capStacks: Int = Capsule.DEFAULT_CAP_STACKS,    // 8
     sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,  // 24
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1285,7 +1698,8 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1293,33 +1707,10 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `PlaneNode`: `uvScale`.
+`PlaneNode` reads `uvScale` only at creation.
 **`size` orients the quad, `normal` does not.** `Size(x = 5f, z = 5f)` lies flat: a floor.
 `Size(x = 5f, y = 3f)` stands upright: a wall, which also needs `normal = Direction(z = 1f)` to be
 lit like one. `Size(1f)` sets the three axes and tilts the quad by 45 degrees.
-
-### Geometry nodes — material creation
-Geometry nodes accept `materialInstance: MaterialInstance?`. Create materials via `materialLoader`:
-```kotlin
-SceneView {
-    val red = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.6f)
-    }
-    // Unlit (flat color, ignores scene lighting) — for HUD overlays, debug
-    // gizmos, billboards, stylized rendering. No metallic/roughness/reflectance.
-    val unlitGreen = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color.Green)
-    }
-    // Several nodes can share one material instance.
-    CubeNode(size = Size(0.5f), center = Position(0f, 0.25f, 0f), materialInstance = red)
-    SphereNode(radius = 0.3f, materialInstance = red)
-    CylinderNode(radius = 0.2f, height = 1.0f, materialInstance = red)
-    ConeNode(radius = 0.3f, height = 0.8f, materialInstance = red)
-    TorusNode(majorRadius = 0.5f, minorRadius = 0.15f, materialInstance = red)
-    CapsuleNode(radius = 0.2f, height = 0.6f, materialInstance = red)
-    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = unlitGreen) // a floor
-}
-```
 
 ### ImageNode — image on plane (3 overloads)
 ```kotlin
@@ -1364,32 +1755,34 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `ImageNode`: `size`, `center`, `normal`.
 
 ### TextNode — 3D text label
 ```kotlin
 @Composable fun TextNode(
     text: String,
-    fontSize: Float = 48f,
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
-The label is drawn into a 512 × 128 px bitmap; for another resolution build the node class yourself
-(`io.github.sceneview.node.TextNode(…, bitmapWidth, bitmapHeight)`).
-`typeface` takes any `android.graphics.Typeface`, e.g. `Typeface.create("serif", Typeface.ITALIC)`.
-The label turns toward the camera **only** when `cameraPositionProvider` is given
-(`cameraPositionProvider = { cameraNode.worldPosition }`); without one it keeps the orientation
-of its parent. There is no `rotation` parameter. See "Facing the camera" below.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
+For example, `TextNode("Exit", color = Color.Red, height = 0.08f)`. Remove the old pixel
+`fontSize`, use `height` and optional `maxWidth` in place of `heightMeters` and `widthMeters`,
+and replace `textColor = argb` with `color = Color(argb)`. The imperative
+`io.github.sceneview.node.TextNode` constructor still takes pixel and ARGB values.
 
 ### BillboardNode — image that can face the camera
 ```kotlin
@@ -1412,19 +1805,23 @@ derives the height, and `heightMeters` alone derives the width. Supplying both u
 dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalized to unit length).
 
 #### Facing the camera — `cameraPositionProvider` on `BillboardNode`, `TextNode` and `ViewNode`
-One parameter, one meaning on the three: `cameraPositionProvider: (() -> Position)? = null`.
-- `null` (default): the node does not turn. Nothing faces the camera unless you ask.
+`ViewNode { … }` (from 4.87) and `TextNode("Hello")` (from 4.88) face the active scene camera. Pass `rotation = Rotation(y = 30f)`
+to fix the orientation. With `rotation = null`, the panel follows the scene camera or your
+custom `cameraPositionProvider: () -> Position`.
+`TextNode` also accepts an explicit `null` provider to face local +Z.
+`BillboardNode` and the deprecated `ViewNode(windowManager = …)` take a nullable
+provider. It defaults to `null` and a non-null provider overrides their rotation.
 - Set: a **full look-at**. The front of the quad points at the position you return and its top
   edge stays toward world `+Y` — yaw and pitch, never roll. Pass
   `{ cameraNode.worldPosition }` with the `cameraNode` you gave `SceneView`.
 - Yaw only (an upright sign): level the reported position with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - Parallel to the screen (a card off the view axis that must stay a rectangle, where facing the
-  eye shows a parallelogram): report a point offset from the node the way the camera is offset
-  from what it looks at, `{ node.worldPosition + (cameraNode.worldPosition - target) }`.
+  eye shows a parallelogram): report a point straight behind the camera, far away next to the size
+  of the scene, `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 - It follows the camera, the node **and its parent**: a label on a turntable keeps facing you.
-- Reactive: swap it or set it to `null` on recomposition, or through the node's
-  `cameraPositionProvider` property. `null` stops the turning and leaves the node as last turned.
+- Change the target on recomposition. Clearing the node's `cameraPositionProvider` property
+  directly leaves it as last turned.
 - While it is set the node owns its orientation: a `rotation` or `quaternion` written by hand is
   overwritten. Set the provider through the parameter, not inside `apply`.
 - Free while nothing moves: it does not keep a `FrameRatePolicy.OnDemand` scene awake.
@@ -1434,11 +1831,25 @@ Renders a `SplatCloud` (the KMP data model: flat `positions`/`scales`/`rotations
 arrays) as camera-facing gaussian discs — instanced quads, per-splat data in RGBA16F textures,
 premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap) are split into multiple draws internally.
 ```kotlin
+// From 4.88
+@Composable fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 @Composable fun SplatNode(
     splatCloud: SplatCloud,          // io.github.sceneview.core.splat.SplatCloud (must be non-empty)
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
     splatCount: Int = splatCloud.count,  // render only the first N texels — LOD / reveal hook
     shownSplats: BooleanArray? = null,   // false = splat hidden, without rebuilding the node; pass a new array, applied at the next sort
+    scaleToUnits: Float? = null,         // from 4.85: size of the subject's longest side, in meters; scale is then ignored
+    centerOrigin: Position? = null,      // from 4.85: point of the subject's box that becomes the origin of the node, -1..1 per axis; Position(0f, -1f, 0f) stands it there
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1446,18 +1857,31 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 
-// Loads a .spz (v2–v4) or .ply off the main thread. null while loading or if it can't be read.
+// Loads .spz (v2–v4), INRIA .ply or, from 4.84, .splat off the main thread. null while loading or if it can't be read.
 // fileLocation: asset path ("splats/scan.spz"), absolute path, or file:// content:// http(s):// URI
 @Composable fun rememberSplatCloud(fileLocation: String): SplatCloud?
+// Android coroutine variant, from 4.84. Throws SplatParseException on invalid or over-budget data.
+suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 // Builds a cloud from your own arrays; creator runs again when a key changes.
 @Composable fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
 ```
 
+Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
+
+The path form centers the subject so Studio can frame it. Pass `centerOrigin = null` for the
+file's origin. Each call decodes its own scan. The cloud overload keeps the original pivot.
+Use `SplatNode(cloud, centerOrigin = Position(0f))` when switching to it to keep the same framing.
+On 4.84 to 4.87 use `rememberSplatCloud("scan.splat")?.let { SplatNode(splatCloud = it) }`.
+
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.spz")   // SplatCloud? — null while loading
-SceneView {
-    cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+
+@Composable
+fun ScanScreen() {
+    SceneView(stage = SceneStage.Studio) { SplatNode("splats/scan.spz") } // from 4.88
 }
 ```
 
@@ -1465,10 +1889,62 @@ Each splat renders as an oriented ellipse: its rotation and 3-axis scale are pro
 screen-space 2D covariance, as in the reference 3DGS renderer. Color is SH degree 0 only, and it
 displays as stored (the material cancels the View's tone mapping). The back-to-front sort follows
 the scene camera by itself, in `SceneView` and `ARSceneView` alike; pass `cameraPositionProvider`
-only to sort for another viewpoint. Build a `SplatCloud` from arrays, or parse a file with
-the KMP `SplatParser.fromPly(bytes)` / `.fromSpz(bytes)` / `.parse(bytes)` (auto-detect) in
-`io.github.sceneview.core.splat`. `.spz` versions 2 and 3 (gzip) and 4 (ZSTD streams, the
-current Niantic format) are all read, in pure Kotlin on every target.
+only to sort for another viewpoint.
+
+**Size and floor, from 4.85.** A scan comes at the size and place the phone gave it. `scaleToUnits`
+and `centerOrigin` work as on `ModelNode`: the chosen point becomes the origin of the node, so
+`rotation`, `scale` and the editing gestures turn and scale the scan about it, and `position` says where
+it goes.
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun ScanOnTheFloor() {
+    val cloud = rememberSplatCloud("splats/scan.spz")
+    // SceneView centers what it shows by default, a scan with one of the two included
+    SceneView(modifier = Modifier.fillMaxSize(), autoCenterContent = false) {
+        cloud?.let {
+            // 1 m for its longest side, standing on y = 0
+            SplatNode(splatCloud = it, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
+        }
+    }
+}
+```
+The box is the subject's: the outermost 0.5 % of the splats at each end of each axis are left out,
+as a scan always holds some lost far away or under its floor. They are still drawn. A scan that kept
+its surroundings (a street, the sky) is measured with them: crop it first. For a Y-down file shown
+with `Rotation(x = 180f)`, the bottom is `centerOrigin = Position(0f, 1f, 0f)`.
+A scan given either parameter is touched, centered and fitted by that box, as a model is by its own:
+`SceneView` includes it in `autoCenterContent` and `autoFitContent`, and `apply = { isEditable = true }`
+lets two fingers turn and scale it. Without them it has no `collisionShape` and `SceneView` leaves it
+where it is, as before 4.85. `node.boundingBox` and `node.center` tell that box in the coordinates of
+the file, `node.worldBoundingBox` in the world. `worldTransform` still takes the file's coordinates to
+the world, while `transform` is the node's own `Transform(position, quaternion, scale)`.
+Before 4.85, set `scale` and `position` yourself.
+
+**Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
+`SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
+(gzip) and v4 (ZSTD). From 4.84, `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
+Pass a decoded file name or an absolute URL (case insensitive, URL query and fragment ignored).
+For a relative URL, pass its path. A literal `#` in a document name is preserved.
+For `content://` Android also checks the provider's display name. With no name, call
+`SplatParser.fromSplat(bytes)` explicitly. A length divisible by 32 alone is ambiguous.
+`fromPly(bytes)` and `fromSpz(bytes)` remain available.
+
+A `.splat` record holds six little-endian floats (xyz, linear scales), RGBA bytes and a
+byte-encoded wxyz quaternion. SceneView keeps the source axes as for INRIA PLY, normalizes
+the rotation to xyzw and uses RGBA directly. For a Y-down, Z-forward capture use
+`SplatNode(splatCloud = it, rotation = Rotation(x = 180f))` in either format.
+Invalid or partial records throw `SplatParseException`. Pass `maxDecodedBytes` as the last
+argument to `parse(bytes, fileName, maxDecodedBytes)`, `fromSplat` or `fromSpz` to cap
+decoding (default 1 GiB for SPLAT and SPZ). SPLAT needs 56 decoded bytes per point in
+addition to the 32 input bytes. Android budgets the file, cloud, sorting and texture
+uploads against the remaining app heap. A missing whole record cannot be detected.
 
 **Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
 and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
@@ -1478,7 +1954,7 @@ responsive. A phone that keeps up draws the whole cloud a few frames later, exac
 phone that does not settles on what it sustains — a lighter picture of the whole scan — and is
 checked again about once a second while the scene renders. `splatCount` and `shownSplats` still
 apply, among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
-on screen.
+on screen; because it ramps up across frames (starting at 0 before frame 1), read it in `SceneView(onFrame = { … })`, not inside `apply = { … }`.
 ```kotlin
 val cloud = rememberSplatCloud("splats/scan.spz")
 SceneView {
@@ -1491,9 +1967,9 @@ SceneView {
 ```
 
 **Web (#2646 P2):** the same rendering ships in `sceneview-web`:
-`viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
-color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
-rejects with the limit in the message). The painter's sort re-runs on camera
+`viewer.addSplatNode(url)` (`.ply` / `.spz` / `.splat`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
+color on the bundle's Filmic view. The limit is 2^24 splats. Larger raw files are rejected
+before decoding. Disposing the viewer rejects pending splat loads. The painter's sort re-runs on camera
 motion automatically (the web node feeds it the live camera position). Detail adapts to the
 device, with nothing to set: the node starts with 8 192 splats, measures how late its frames are
 (a WebGL 2 sync object per frame), and adds splats while the page stays responsive; a device that
@@ -1551,7 +2027,7 @@ sealed interface MediaPlayerState {
     class Failed(val cause: Exception) : MediaPlayerState   // FileNotFoundException, MediaPlayerException(what, extra), …
 }
 ```
-Read once by `VideoNode`: `chromaKeyColor`, `size`.
+Read once by `VideoNode`: `chromaKeyColor`.
 
 The video is prepared off the main thread (`prepareAsync`), never during composition. The node
 appears once the video is prepared; until then, and if it fails, `VideoNode(videoPath)` emits
@@ -1587,90 +2063,78 @@ fun PromoVideo(loadingStill: Bitmap, unavailableStill: Bitmap) {
 ```
 
 Never call the blocking `MediaPlayer.prepare()` or `MediaPlayer.create(…)` inside `remember { }`:
-both parse the file on the main thread, during composition. A streamed URL needs the
-`android.permission.INTERNET` permission.
+both parse the file on the main thread, during composition. A streamed URL uses the `INTERNET`
+permission `sceneview` declares.
 
 ### ViewNode — Compose UI in 3D
-**Needs a window manager.** Give the one from `rememberViewNodeManager()` to the node and, in 3D, to `SceneView(viewNodeWindowManager = …)`.
+From **4.87**, use the same call in `SceneView` and `ARSceneView`. No node import or manager setup.
+```kotlin
+var golden by remember { mutableStateOf(false) }
+SceneView {
+    ViewNode {
+        Button(onClick = { golden = !golden }) { Text(if (golden) "Use blue" else "Use gold") }
+    }
+}
+```
+
 ```kotlin
 @Composable fun ViewNode(
-    windowManager: ViewNode.WindowManager,
-    unlit: Boolean = false,
-    invertFrontFaceWinding: Boolean = false,
-    position: Position = Position(x = 0f),
-    rotation: Rotation = Rotation(x = 0f),
-    scale: Scale = Scale(1f),              // the quad is 1 m per 250 px of content at scale 1
+    position: Position? = null, // local origin except at the AR root
+    rotation: Rotation? = null,
+    scale: Scale = Scale(1f),
     isVisible: Boolean = true,
-    cameraPositionProvider: (() -> Position)? = null,  // set = the quad faces this position
+    unlit: Boolean = true,
+    invertFrontFaceWinding: Boolean = false,
+    cameraPositionProvider: () -> Position = { … }, // scene camera
     apply: ViewNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
-    viewContent: @Composable () -> Unit    // the Compose UI to render
+    viewContent: @Composable () -> Unit
 )
 ```
 Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
-`rotation` is ignored while `cameraPositionProvider` is set and applies again when it goes back to
-`null` — same semantics as `BillboardNode` and `TextNode`, see "Facing the camera" above.
 
-Usage:
+- The trailing lambda is **Compose UI**. Use `content = { … }` for optional 3D children.
+  The UI follows changes to the surrounding Material theme, custom composition locals, density
+  and layout direction.
+  The unlit material keeps the scene lights from tinting it. Use `unlit = false` for a lit surface.
+- At scale 1, **`SceneView` uses 250 dp per meter** and **`ARSceneView` uses 600 dp per meter**
+  at the root and under anchors. In AR, a 300 dp card is 50 cm wide and 48 dp spans 8 cm.
+  Each panel wraps its content independently. Give expanding layouts a width, e.g.
+  `Modifier.width(160.dp)`. `fillMaxWidth()` can take the entire display width.
+  Set `apply = { pxPerUnits = 500f }` to use a fixed number of pixels per meter.
+- **Facing** defaults to the scene camera. Pass `rotation = Rotation(y = 30f)` to hold a fixed
+  angle, even with a custom camera target. Pass `rotation = null` to resume facing the camera.
+- At the **AR root**, a panel without `position` appears one meter in front of the camera on
+  the panel's first tracked frame and stays at that world position. A new session places it again.
+  With the **front camera**, pass a `position` such as `Position(z = -1f)`: ARCore never reports that
+  camera as tracked, so the panel would stay hidden. Its image is mirrored: add
+  `invertFrontFaceWinding = true` to keep text readable.
+  Children start at the parent's origin. Use `AnchorNode(anchor) { ViewNode { Text("Here") } }`
+  for a tracked point.
+- The first panel opens a shared window. It stays attached until the scene pauses or leaves,
+  even as panels come and go. To supply your own, pass `viewNodeWindowManager = manager` to the scene.
+- **Before 4.87**, use `val manager = rememberViewNodeManager()` and `ViewNode(windowManager = manager)`.
+  Pass the same manager to `SceneView` for its lifecycle. This overload is deprecated in 4.87.
+  It keeps its isolated composition (reapply the theme), 250 **pixels** per meter, lighting
+  and fixed rotation by default. Panels sharing a legacy manager take the largest panel's size.
+  At the AR root it starts at the world origin. In the new form, pass `position = Position(z = 0f)`
+  for that.
+  A `cameraPositionProvider` that was sometimes `null` becomes a `rotation` that is sometimes `null`:
 ```kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
-        Card { Text("Hello 3D World!") }
-    }
-}
+// Before 4.87: cameraPositionProvider = if (faceCamera) ({ cameraNode.worldPosition }) else null
+var faceCamera by remember { mutableStateOf(true) }
+ViewNode(
+    rotation = if (faceCamera) null else Rotation(y = 30f),
+    cameraPositionProvider = { cameraNode.worldPosition },
+) { Text("Gold") }
 ```
-
-Three gotchas that bite every `ViewNode`:
-
-- **`viewContent` composes in its own off-screen window, so it inherits NONE of
-  your `CompositionLocal`s** — `MaterialTheme`, `LocalContentColor`, your own
-  locals. Without re-applying them inside, a themed card silently falls back to
-  Material 3 defaults and stops matching the rest of your UI. Wrap the content:
-  `ViewNode(windowManager) { MyAppTheme { Card { … } } }`.
-- **The window is `WRAP_CONTENT`**, so the content is measured `AT_MOST(display)`:
-  `fillMaxWidth()` resolves to the whole display width and puts a meters-wide quad
-  in the scene — it does not collapse to zero. Give the content an explicit size
-  (`Modifier.width(320.dp)`).
-- **One `WindowManager` sizes itself to its LARGEST child.** When several
-  `ViewNode`s share one manager, every quad is re-measured to the biggest content,
-  so a node whose content grows silently resizes and shifts all the others (a
-  streaming text panel drags its neighbors around while it types). Give every node
-  sharing a manager the same explicit size — width *and* height — or give each node
-  its own manager, at the cost of one system window per node.
-- **The rendered UI IS interactive**: a tap the content consumes never reaches the scene, a
-  drag started on the card still orbits the camera — see immediately below.
-
-**The rendered UI IS interactive** (since #2845). A `ViewNode` draws its Compose content into a
-texture, so Android never dispatches touches to it; instead the node converts the scene's picking
-hit into a view pixel and forwards the whole `DOWN → MOVE → UP` stream into the embedded
-hierarchy. `Button.onClick`, press states, ripples and inner scrolling all work:
-```kotlin
-val windowManager = rememberViewNodeManager()
-var tapCount by remember { mutableStateOf(0) }
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
-        Button(onClick = { tapCount++ }) { Text("Tapped $tapCount times") }
-    }
-}
-```
-
-Two consequences to keep in mind:
-
-- **A consumed tap never reaches the scene; a drag does.** Like a view on screen, a tap the
-  embedded hierarchy consumes is invisible to `onGestureListener` and to the camera manipulator —
-  and a Material `Surface`/`Card` consumes touches even when nothing inside is clickable. Once the
-  pointer passes the touch slop (or a second finger lands) the card gets `ACTION_CANCEL` and the
-  scene takes the gesture, so a drag that starts on a card orbits the camera (#4033). Content
-  that wants the drag — a scrolling list, a slider — keeps it: Compose claims it through
-  `requestDisallowInterceptTouchEvent`. An event the content does **not** consume falls through
-  untouched, so picking still works: `onSingleTapUp = { _, node -> if (node is ViewNode) … }`.
-- **Opt out with `apply = { isTouchForwardingEnabled = false }`** for a purely decorative overlay
-  whose quad must never steal a gesture.
-- **The quad is double-sided, the touch mapping is not.** The material un-mirrors its UVs on the
-  back face, so a `ViewNode` orbited from behind still reads correctly on screen while a touch
-  picked there lands on the horizontally mirrored pixel. Detecting the facing needs the camera,
-  which the touch callback does not receive. Do not rely on back-face interaction.
+- A `Popup` or `DropdownMenu` opens a separate Android window outside the panel.
+- A `TextField` cannot open the soft keyboard.
+- `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.
+- **Touch** works through the picking ray (#2845). A tap consumed by the UI stays there.
+  A drag orbits the scene unless the UI claims it, for example to scroll a list. A Material
+  `Surface` or `Card` consumes taps even with no clickable children. For scene-level picking
+  pass `apply = { isTouchForwardingEnabled = false }`. The node maps back-face touches too.
 
 ### LineNode — single line segment
 
@@ -1682,7 +2146,7 @@ Two consequences to keep in mind:
 @Composable fun LineNode(
     start: Position = Line.DEFAULT_START,
     end: Position = Line.DEFAULT_END,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1699,7 +2163,7 @@ Two consequences to keep in mind:
 @Composable fun PathNode(
     points: List<Position> = Path.DEFAULT_POINTS,
     closed: Boolean = false,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1725,7 +2189,8 @@ rings so the seam has no crease.
     capStyle: Tube.CapStyle = Tube.CapStyle.Flat, // None | Flat (disc) | Round (hemisphere); ignored when closed
     radii: List<Float>? = null,                   // one radius per point, metres; null = `radius` everywhere
     capacity: Int = 0,                            // 0 = exactly points.size; > 0 = reserve max(capacity, points.size)
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1753,7 +2218,6 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 // A brush stroke: thick in the middle, tapering to round ends, growing without reallocating.
-val paint = remember(materialLoader) { materialLoader.createColorInstance(colorOf(r = 0.96f, g = 0.36f, b = 0.16f)) }
 val stroke = List(40) { i -> Position(x = i * 0.01f, y = 0.05f * sin(i * 0.2f)) }
 val widths = List(stroke.size) { i -> 0.004f + 0.006f * sin(PI.toFloat() * i / (stroke.size - 1)) }
 TubeNode(
@@ -1762,39 +2226,62 @@ TubeNode(
     radialSegments = 12,
     capStyle = Tube.CapStyle.Round,
     capacity = 256,                               // room to grow before any reallocation
-    materialInstance = paint
+    color = Color(0.96f, 0.36f, 0.16f)
 )
 ```
 
 The exact-size rule above holds for every geometry node (`SphereNode`, `PathNode`, `ShapeNode`, `GeometryNode`, …):
 an update that keeps the vertex count, the per-submesh index counts and the attribute layout
 (normals / UVs / colors present or not) rewrites the existing buffers; anything else — more
-`slices`, one more path point, a shape gaining a `color` — allocates new buffers, re-points every
+`slices`, one more path point, a shape gaining vertex colors — allocates new buffers, re-points every
 node bound to that `Geometry` and destroys the old ones right after. Both are safe; only the second
 allocates. Both go through the same one-upload-in-flight rule (see "Custom geometry" threading
 below): a rebuild asked for while the previous upload is still with Filament waits for it, and
 until it goes out `vertexBuffer`, `indexBuffer`, `primitivesOffsets` and `boundingBox` keep
 describing the buffers still on screen — `vertices` and `primitivesIndices` are already the new
-ones. A `Geometry` passed to several `GeometryNode`s is shared: one `geometry.update(...)`
-updates them all, and it is destroyed with the last node bound to it. An update with no vertex, or
-a path with fewer than 2 points, throws `IllegalArgumentException`.
+ones. One `geometry.update(...)` updates all the nodes sharing that geometry. An update with
+no vertex, or a path with fewer than 2 points, throws `IllegalArgumentException`.
 
-### MeshNode — custom geometry
+### GeometryNode — custom geometry (Android, from 4.86)
+
+Inside `SceneView { }` or `ARSceneView { }`, pass your vertices and indices to `rememberGeometry`.
+Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` for `Geometry.Vertex`.
+
 ```kotlin
-@Composable fun MeshNode(
-    primitiveType: RenderableManager.PrimitiveType,
-    vertexBuffer: VertexBuffer,
-    indexBuffer: IndexBuffer,
-    boundingBox: Box? = null,
-    materialInstance: MaterialInstance? = null,
-    apply: MeshNode.() -> Unit = {},
+@Composable fun rememberGeometry(
+    vertices: List<Geometry.Vertex>,
+    indices: List<Int>,
+    primitiveType: RenderableManager.PrimitiveType = RenderableManager.PrimitiveType.TRIANGLES
+): Geometry
+
+@Composable fun GeometryNode(
+    geometry: Geometry,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f,
+    roughness: Float = 0.4f,
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    apply: GeometryNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `MeshNode`: `primitiveType`, `boundingBox`.
-Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
+
+Pass new lists to `rememberGeometry` for edits. The node draws all submeshes with one material
+and keeps its children and gesture edits when you change the geometry or material.
+With `color`, adding vertex normals enables lighting and removing them restores flat color.
+An explicit `materialInstance = null` starts with flat gray and keeps the current material on update. The last node or `rememberGeometry`
+holding the geometry releases its buffers.
+
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.google.android.filament.MaterialInstance
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.SceneScope
+import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -1802,28 +2289,9 @@ import kotlin.math.sin
 @Composable
 fun SceneScope.Cloth(columns: Int, phase: Float, material: MaterialInstance) {
     val vertices = remember(columns, phase) { clothVertices(columns, phase) }
-    // Key the Geometry on the vertex COUNT, not on the values: same count = same buffers.
-    // MeshNode borrows the buffers and is NOT re-pointed if an update replaces them, so a
-    // count change must build a new Geometry (as here). Prefer GeometryNode otherwise.
-    val geometry = remember(engine, columns) {
-        Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-            .vertices(vertices)
-            .indices(clothIndices(columns))
-            .build(engine)
-    }
-    // Animate by rewriting the existing buffers — no reallocation, no leak.
-    SideEffect { geometry.update(engine, vertices) }
-    // MeshNode does NOT own buffers it was handed: free them yourself. Destruction is
-    // immediate, so declare this BEFORE the MeshNode — it is then disposed after it.
-    DisposableEffect(geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
-
-    MeshNode(
-        primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-        vertexBuffer = geometry.vertexBuffer,
-        indexBuffer = geometry.indexBuffer,
-        boundingBox = geometry.boundingBox,
-        materialInstance = material,
-    )
+    val indices = remember(columns) { clothIndices(columns) }
+    val cloth = rememberGeometry(vertices, indices)
+    GeometryNode(geometry = cloth, materialInstance = material)
 }
 
 // Two vertices per column, front then back.
@@ -1845,7 +2313,7 @@ fun clothIndices(columns: Int): List<Int> =
 ```
 Vertices are pure data and can be generated on any thread; `Geometry.Builder.build` / `Geometry.update` are Filament JNI calls and must run on the **main thread**. `Geometry.update` is safe to call every frame, even while no frame is being presented, whether or not the update changes the vertex or index count: a geometry keeps one upload in flight — a rewrite of its buffers or a rebuild of them — and only the latest state set while Filament has not consumed it (the raw `VertexBuffer.setVertices` / `IndexBuffer.setIndices` extensions have no such bound). The upload in flight is not recalled, so after two updates before a frame, that frame may show the first and the next one the latest. To change vertices and indices together, pass both to one `update(engine, vertices, primitivesIndices)` — they are uploaded together; `setVertices` then `setPrimitivesIndices` are two updates and can show one frame of new vertices on old indices. The lists are copied during the call, so a `MutableList` can be reused afterwards. Pass `PrimitiveType.LINES` with an edge index list to draw the same vertices as a wireframe. Full worked example: `CustomGeometryDemo.kt` (a runtime-generated torus knot with live segment / twist / ripple controls).
 
-When the topology changes at runtime, hand the `Geometry` to a `GeometryNode` instead of lending its buffers to a `MeshNode`: the node owns it, follows every `geometry.update(...)` — buffer rebuilds included — and destroys it for you.
+For a different material per submesh, use the imperative `io.github.sceneview.node.GeometryNode` class.
 ```kotlin
 val material = materialLoader.createColorInstance(Color.Red)
 val sphere = Sphere.Builder().stacks(8).slices(8).build(engine)   // one submesh per stack
@@ -1857,7 +2325,23 @@ val striped = GeometryNode(
 val merged = GeometryNode(engine, sphere, materialInstance = material)     // …or one for all
 sphere.update(engine, stacks = 32, slices = 32)   // rebuilds the buffers, re-points both nodes
 ```
-`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` destroys the geometry it replaces once no other node uses it.
+`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` releases the previous buffers once no node or `rememberGeometry` holds them.
+
+### MeshNode — raw Filament buffers
+```kotlin
+@Composable fun MeshNode(
+    primitiveType: RenderableManager.PrimitiveType,
+    vertexBuffer: VertexBuffer,
+    indexBuffer: IndexBuffer,
+    boundingBox: Box? = null,
+    materialInstance: MaterialInstance? = null,
+    apply: MeshNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `MeshNode`: `primitiveType`, `boundingBox`.
+The caller owns both buffers and must release them after the mesh leaves the scene.
+Use `GeometryNode` for a `Geometry` so buffer replacements and bounds changes reach the node.
 
 ### ShapeNode — 2D polygon shape
 ```kotlin
@@ -1867,8 +2351,8 @@ sphere.update(engine, stacks = 32, slices = 32)   // rebuilds the buffers, re-po
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: Color? = null,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1895,6 +2379,13 @@ import io.github.sceneview.node.PhysicsNode  // needed for floorProvider and gra
 Read once by `PhysicsNode`: `restitution`, `linearVelocity`, `floorY`, `radius`.
 Attaches gravity + floor bounce to an existing node. Does NOT add the node to the scene — the node
 must already exist. Uses Euler integration at 9.8 m/s² with configurable restitution and floor.
+With vertical gravity and no `floorProvider`, the body keeps its horizontal speed through flight
+and bounces. Once it stays on the floor, rolling resistance slows it by 0.5 m/s² until it stops
+and sleeps, letting an otherwise idle scene rest. A `floorProvider` keeps the body awake so it
+can follow changes to the surface.
+To push a body later, create the `PhysicsBody` yourself instead of `PhysicsNode`, call
+`body.step(now, previous)` from `node.onFrame`, and write `body.velocity`. Any value other than zero sets
+off a body at rest, each time it is written: write it from an event, not from a composition.
 Note: a `mass` overload exists but is `@Deprecated` — gravity is mass-independent, so `mass` is
 a no-op until a force/impulse API lands.
 
@@ -2018,6 +2509,10 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 
 ### Automatic placement (recommended)
 
+From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` attaches a
+child to the placed model. Points use the file's coordinates. Pass `onState` by name to
+observe loading. The `assetReady` form below gives its block an `AutoPlacementResult`.
+
 `AutoPlacementScene` places one object per request. With camera tracking active, it checks
 the center ray, then visible plane centers inside their polygons, at 0.25–3 m. The default
 `SURFACE` flow looks for upward-facing horizontal planes. With instant placement enabled,
@@ -2070,8 +2565,10 @@ The placed object is right without any setting:
   from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
-then fade over about 0.4 s from placement or release. The white footprint ring appears
-only during adjustment. Use `state.guide.dimensions` to show dimension marks for 3 s after
+then fade over about 0.4 s from placement or release. The footprint ring appears during
+adjustment. From 4.86, `AutoPlacementModel` on a wall uses `NodeEditingOverlay` for the
+ring, twist angle and pinch percentage. Set `state.showsSelectionRing = false` to hide
+them. Use `state.guide.dimensions` to show dimension marks for 3 s after
 landing and while selected or moving. Set `state.alwaysShowsDimensions = true` to keep
 them visible or `state.showsPlaneGuide = false` to hide the surface marks.
 By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
@@ -2127,6 +2624,16 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
 ```
 
 ```kotlin
+// From 4.88
+@Composable fun AutoPlacementScene(
+    fileLocation: String,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    size: PlacementSize? = null,             // Automatic sizing keeps authored size up to 10 m, then fits into 1 m
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null
+)
+
 @Composable fun AutoPlacementScene(
     assetReady: Boolean,                     // false while the model loads: nothing is placed yet
     modifier: Modifier = Modifier,
@@ -2156,13 +2663,15 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,   // nodes that do not wait for the placement
+    surfaceMirrorer: SurfaceMirrorer? = null,   // pass recorder.surfaceMirrorer for photos and MP4 video (4.85+)
+    objectExposure: Float = 0f,  // 4.86+ · same stops as ARSceneView
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,   // the placed object
 )
 ```
 Read once by `AutoPlacementScene`: `playbackDataset`, `sessionConfiguration`.
 
-There is no `planeRenderer`, `cameraNode`, `environment` or `onGestureListener` here: `state` drives
-the marks and the gestures. For a Compose background behind the AR viewport, use
+There is no `planeRenderer`, `cameraNode`, `environment` or `onGestureListener` here.
+`state` drives the marks and the gestures. For a Compose background behind the AR viewport, use
 `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
 
 Surface placement uses `Config.InstantPlacementMode.LOCAL_Y_UP`. An `InstantPlacementPoint`
@@ -2316,6 +2825,7 @@ tracked camera's world height in meters (`null` until it tracks).
 Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
 `assetRotation`. The bottom-center stays on the contact point.
 
+- `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property; `state.phase` gives the `PlacementPhase`).
 - `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
   after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
   measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
@@ -2345,7 +2855,10 @@ When ARCore drops the object's anchor right after the placement while the camera
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
 but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
-new node, and before 4.83.1 its content leaves with the old one without the `key`.
+new node, and before 4.83.1 its content leaves with the old one without the `key`. When the user
+drags that node, the scene follows it, but `result.anchor` stays the one of before, so that the `key`
+builds nothing again: `node.anchor` and `onAnchorChanged` give the new one, the one to host as a
+Cloud Anchor or to save.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -2972,37 +3485,25 @@ get `GroundingShadowComponent(castsShadow: true)` automatically (RealityKit rend
 shadow itself — no catcher geometry; opt out with `ARSceneView(groundingShadows: false)`;
 async-anchored content sets the component itself). **Web** — not available.
 
-**Non-AR 3D scenes** want the same shadow under a model but have no ARCore `Plane` to bind to.
-Catch it with a `PlaneNode` at the model's feet and the shadow-only material, with the settings of
-`ShadowReceiverPlaneNode`: an invisible catcher must cast no shadow and never be culled, and its
-box, flat by default, must reach the top of the model so that the shadow map covers it. A visible
-floor needs none of this: a plain `PlaneNode` receives shadows.
+**Non-AR 3D scenes** use `SceneView(stage = SceneStage.Studio)` for a soft contact shadow.
+For a shadow that follows a directional light, use `ShadowGround()` inside the scene and disable
+the stage's contact shadow. The ground stays out of the camera fit. From 4.88 you can also
+pass your own `mainLightNode` without losing the framing or the Compose background.
 
 ```kotlin
-// Draws the shadow and nothing else. The file is in the assets of arsceneview.
-val shadowMaterial = remember(materialLoader) {
-    materialLoader.createInstance(materialLoader.createMaterial("materials/plane_renderer_shadow.filamat"))
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun GroundShadowViewer() {
+    SceneView(stage = SceneStage(groundShadow = false)) {
+        ShadowGround()
+        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1f, centerOrigin = Position(y = -1f))
+        }
+    }
 }
-val planeSize = 2f            // quad side, ≈2× the model footprint
-val groundY = 0f              // world-space floor height
-val halfHeight = 0.5f         // half the model's height, for the AABB top
-
-PlaneNode(
-    size = Size(x = planeSize, y = 0f, z = planeSize),   // XZ quad, never XY
-    materialInstance = shadowMaterial,
-    position = Position(y = groundY),
-    apply = {
-        isShadowCaster = false
-        isShadowReceiver = true
-        setCulling(false)
-        axisAlignedBoundingBox = com.google.android.filament.Box(   // from the floor to the model's top
-            0f, halfHeight, 0f, planeSize / 2f, halfHeight, planeSize / 2f,
-        )
-    },
-)
 ```
 
-Full recipe (Android + iOS): `samples/recipes/ground-shadow-catcher.md`.
+Full example with imports and a custom light in `samples/recipes/ground-shadow-catcher.md`.
 
 ### ContactShadow — procedural grounding pool, works on walls (#2740)
 
@@ -3385,20 +3886,12 @@ suspend fun ArCoreApk.awaitAvailability(context: Context): ArCoreApk.Availabilit
 **Usage**:
 
 ```kotlin
-// Place on a tap, within 2 m only
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+// Place on a plane within 2 m only (4.88).
 var anchor by remember { mutableStateOf<Anchor?>(null) }
 ARSceneView(
-    onSessionUpdated = { _, frame -> latestFrame = frame },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, _ ->
-            if (anchor == null) {
-                anchor = latestFrame?.hitTest(event)
-                    ?.firstOrNull { it.distance < 2f }
-                    ?.createAnchorOrNull()
-            }
-        }
-    ),
+    onPlaneTap = { hit, _ ->
+        if (anchor == null && hit.distance < 2f) anchor = hit.createAnchorOrNull()
+    },
 ) {
     anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
 }
@@ -3752,11 +4245,10 @@ ARSceneView(
     }
 ) {
     val depthCollider = rememberDepthCollider(refreshIntervalMs = 200L)
-    val ballMaterial = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
     var ballNode by remember { mutableStateOf<SphereNode?>(null) }
     SphereNode(
         radius = 0.05f,
-        materialInstance = ballMaterial,
+        color = Color.Red,
         position = Position(0f, 0.5f, -0.3f),
         apply = { ballNode = this },
     )
@@ -3921,6 +4413,9 @@ material instance — the shader maps each of the 12 label ordinals to a fixed c
 ordinal `0`, stays transparent):
 
 ```kotlin
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Texture
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setSemanticsOpacity
 
 // `labels` is the R8 texture that holds `semanticImage()`: upload it again each frame.
@@ -4355,7 +4850,9 @@ fun MultiplayerARScreen() {
 
 - **Wire format** — `CollaborativeWireFormat`: JSON-lines (`hello` / `anchor` / `pose` / `node` / `remove` / `bye`), pure Kotlin, zero new runtime deps, fully unit-tested. A `node` line ends with a `clock` counter and a `remove` line carries one. Peers on 4.53.0 and older interoperate both ways: they ignore `clock`, drop `remove` lines as an unknown type, and their `node` lines, which have no `clock`, are applied in arrival order. All transforms are in the shared anchor's local space so they are comparable across devices.
 - **Conflict policy** — a node key holds one `PlacedNode`, the last write to that key, and "last" is the same on every current-version device: each `placeNode` / `removeNode` carries a per-key counter, set above every counter the writer has seen for that key and never below its wall clock in milliseconds, and equal counters are settled by the greater peer id. A remote counter more than 24 hours ahead of both the receiver's clock and the current key version is rejected, so an untrusted `Long.MAX_VALUE` cannot lock the key. Two peers writing the *same* key at the same moment end on the same node whatever order the lines arrive in. `placeNode` on an existing key moves that node, including one a peer placed. `removeNode(nodeKey)` removes a node on every peer, whoever placed it: a placement written before the removal and delivered after it does not bring the node back, and a later `placeNode` places it again. Tombstones remain capped at `MAX_NODES`; evicted removals advance a constant-space `(counter, peer id)` high-water mark that blocks older late placements, at the cost of rejecting a genuinely old first placement for a different key after heavy removal churn (a current wall-clock write succeeds). Stale poses are dropped by epoch.
-- **Join and restart lifecycle** — a peer joining late sees only writes made after it joined; existing anchors and nodes are not replayed, unchanged from earlier releases. Full late-join synchronization is tracked in [#4435](https://github.com/sceneview/sceneview/issues/4435). `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session. `stop()` destroys the shared anchor node and its children and resets `sharedAnchorNode` to `null`; resolved anchors are detached, while anchors supplied to `host()` remain caller-owned.
+- **Joining a session (4.86)** — each connected peer running 4.86 or later answers a `hello` containing a `sync` request ID. It broadcasts one `replay` line per numbered placement, remembered removal and shared anchor ID. Only the requesting session applies these lines. Reconcile `placedNodes` as updates arrive. Live and replayed writes use the same counter and original writer ID. Within the limits above, the scene converges once a copy of each winning write arrives, even if another sender disconnects halfway. There is no completion event or server copy. Peers through 4.85 ignore the extension and exchange live writes only. Placements without counters and evicted removals cannot be replayed. Treat a replayed `ownerPeerId` as the sender's report, never as proof of identity.
+- **Shared frame** — replay can fill a missing `sharedCloudAnchorId`. Call `resolve` on the main thread and wait for a successful callback before showing shared content. If resolution fails, the ID and nodes remain available for a retry.
+- **Restart** — `start()` after `stop()` creates fresh participants, nodes, anchor state, queues, and coroutine scope while keeping the transport open. Connected peers can restore earlier writes, including this device's own. Pending Cloud Anchor host and resolve callbacks are bound to that runtime generation, so a completion from before `stop()` cannot change the restarted session. `stop()` destroys the shared anchor node and its children and resets `sharedAnchorNode` to `null`. Resolved anchors are detached, while anchors supplied to `host()` remain caller-owned.
 - **Threading** — `host`/`resolve`/`stop` are main-thread only (ARCore + Filament JNI). `onFrame`/`broadcastLocalPose`/`placeNode`/`removeNode` never block, so they are safe in the AR render callback. Camera poses are limited to `poseRateHz` for `onFrame` and `broadcastLocalPose` alike: the first goes out at once, then one per interval, and the newest pose held back is sent when the interval ends — the pose a device stops on always arrives (`poseRateHz = 0` sends every pose). A placement or removal, the anchor id and the hello are never dropped by a later line of another kind. All merge work runs on a supervisor IO scope, one message at a time, in arrival order.
 - **Privacy** — the shared anchor is an ARCore Cloud Anchor; the same disclosure requirement as `CloudAnchorNode.host` applies (feature points uploaded to Google).
 
@@ -4418,7 +4915,6 @@ Read once by `PlaneNode`: `visibleTrackingStates`.
 ```kotlin
 var arSession by remember { mutableStateOf<Session?>(null) }
 var detectedCount by remember { mutableStateOf(0) }
-val markerMat = remember(materialLoader) { materialLoader.createColorInstance(Color.Cyan) }
 ARSceneView(onSessionCreated = { arSession = it }) {
     val planes by rememberDetectedPlanes(
         session = arSession,
@@ -4426,7 +4922,7 @@ ARSceneView(onSessionCreated = { arSession = it }) {
     )
     planes.forEach { plane ->
         PlaneNode(plane = plane) {
-            CubeNode(size = Size(0.08f), materialInstance = markerMat)
+            CubeNode(size = Size(0.08f), color = Color.Cyan)
         }
     }
 }
@@ -4935,7 +5431,7 @@ node.isPositionEditable = false   // true adds the drag, over the surface of the
 node.isRotationEditable = true    // requires isEditable = true
 node.isScaleEditable = true       // requires isEditable = true
 node.editableScaleRange = 0.1f..10.0f
-node.scaleGestureSensitivity = 0.5f
+node.scaleGestureSensitivity = 1f   // the default: the node keeps its size between the fingers
 
 // Smooth transform
 node.isSmoothTransformEnabled = false
@@ -4985,7 +5481,7 @@ PlaneNode(size = Size(x = 4f, z = 4f)) {    // a floor: the drag slides on the p
             isRotationEditable = true   // two-finger twist rotates the node
             isScaleEditable = true      // pinch scales the node
             editableScaleRange = 0.1f..10.0f   // clamp pinch-to-scale (default 0.1..10)
-            scaleGestureSensitivity = 0.5f     // 0 = no scaling, 1 = raw pinch factor
+            scaleGestureSensitivity = 1f       // default: follows the fingers; 0.5 less, 2 more, 0 not
         }
     )
 }
@@ -5004,8 +5500,20 @@ Key facts an AI codegen pass must get right:
   `isPositionEditable = true` takes the drag and does not move.
 - In AR the `AnchorNode` takes the drag and follows the detected planes:
   `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave `isPositionEditable`
-  off on the model inside it, or the drag stops there.
-- When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
+  off on the model inside it, or the drag stops there. The node goes up on a table and comes down
+  again; next to the table, where there is nothing to stand on, it waits. For another rule, set
+  `moveHitTest = { frame, event -> … }` in the same `apply`; `null` leaves the node where it is.
+- A pinch keeps the node's size between the fingers: twice as far apart, twice as large, at any touch
+  rate (since 4.85), counted from where Android recognizes the pinch. Leave `scaleGestureSensitivity`
+  at `1`; it is a power of the fingers' ratio, and `0f` turns the pinch off. Past `editableScaleRange`
+  the node waits until the fingers are back.
+- SceneView writes the scale of an editable node, also when the finger is on a node inside it. Write no
+  scale then in the `onScale` of `rememberOnGestureListener`: every step would count twice. To size it
+  yourself, answer `false` on the editable node:
+  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. Only when neither the touched node
+  nor any node above it is editable, write `node.scale *= detector.scaleFactor`: since 4.85 the factor
+  is the step since the previous call, so never `startScale * detector.scaleFactor`.
+- When a touch lands on an editable node, or on a node inside it, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
 - These are plain `Node` properties, not composable parameters — to change them
@@ -5081,11 +5589,16 @@ Key facts an AI codegen pass must get right:
 - Register the feedback on the node the gestures actually **edit**. In
   `AnchorNode(…, apply = { isEditable = true }) { ModelNode(…, isEditable = true) }` the anchor
   moves while the model turns and grows: call `rememberNodeEditingFeedback` once for each.
+- A two-finger twist turns the edited node around its **local +Y**. From 4.86, the ring
+  and sweep follow its XZ plane in perspective. For a picture on a wall, point the
+  editable pivot's +Y out of the wall and orient the picture inside it. Pass
+  `colors = NodeEditingOverlayColors(accent = …)` to change the blue. The thin edge
+  adjusts to the tint so the ring stays visible over the camera image.
 - `yawDegrees` comes from an `atan2` extraction, not `node.rotation.y` — the Euler
   decomposition saturates at ±90° on the Y axis.
 - `scaleLimit` is non-null exactly while `editableScaleRange` is rejecting updates. That
   range is a window on **absolute** local scale, so a model placed with `scaleToUnits`
-  can start outside it and never respond to a pinch at all — see `NodeScaleEdit`.
+  can start outside it and ignore every pinch too small to bring it in — see `NodeScaleEdit`.
 
 The non-AR `gesture-feedback-preview` demo exercises every state on any emulator.
 
@@ -5119,13 +5632,11 @@ fun rememberModelInstance(
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 ```
-Returns `null` while loading, recomposes when ready. **Always handle the null case.** All three overloads share one body: a failed load is `null` and logged (a file in no supported format under the `ModelLoader` tag, with the `UnsupportedModelFormat` message); the instance is returned before its textures finish decoding.
-For a UI that distinguishes loading from failure and offers retry, use `rememberModelLoadState`
-as in **Start here** above.
+All three overloads return `null` until the first success and log failures. The instance can arrive before its textures finish decoding.
 
-**Lifecycle & ownership:** the composable owns the produced `ModelInstance` and its backing glTF `Model`. When the path key changes, the previous `Model` is destroyed (after any consuming `ModelNode` has detached its renderables) and the new asset is loaded; the `Model` is also destroyed on leave-composition. `ModelLoader` does NOT dedupe by path — each call is a fresh GPU allocation, not a cache hit. Never hold a swapped-out instance; for manual lifetime control use `ModelLoader.loadModelInstanceAsync` + `ModelLoader.destroyModel`.
+**Changing the model.** Pass the selected path to one `rememberModelInstance(modelLoader, selectedPath)` call. Keep the scene, camera and loader in composition. A `key(selectedPath)` around the call would dispose the model at the tap. The last successful instance stays visible during a load and after a failure, even across asset and URL changes. Frame the returned instance using its own bounds. For per-pick progress, errors and retry, see the Android demo's [ModelSwitch.kt](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt). It keeps the requested path separate from the model being drawn and waits for textures.
 
-**While a location switch loads:** the returned value is `null` only for the *first* load of a given key. When `assetFileLocation`/`fileLocation` changes, `produceState` retains the last value, so the previous `ModelInstance` is returned until the new one is ready — a caller that shows a loading state on `null` sees no loading gap during a switch. To observe `null` during the switch, wrap the call in `key(location) { rememberModelInstance(...) }` (the Animation & Physics sample does this) ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
+**Ownership.** Each load allocates a fresh model. During a swap, budget for both models' buffers, materials and textures. The composable releases the previous model two frames after a successful swap and releases its models on disposal. Never save a replaced instance. For manual ownership use `modelLoader.awaitModelInstance(path)` and `modelLoader.destroyModel(instance.model)`.
 
 On Android, the `fileLocation` overload downloads HTTP(S) URLs with `HttpURLConnection` on `Dispatchers.IO`. For a custom client, set `io.github.sceneview.utils.FileLoader.httpFetcher` to a `FileLoader.HttpFetcher { url, onProgress -> … }` that returns a `ByteArray` or throws on failure. It runs only on cache misses. Report progress with `onProgress?.invoke(fraction)` when the size is known.
 
@@ -5133,7 +5644,7 @@ Load a remote model with the default client like this:
 ```kotlin
 val model = rememberModelInstance(modelLoader, "https://example.com/model.glb")
 ```
-A positional string resolves to the `assetFileLocation` overload; any location with a scheme (`https://`, `file://`, `content://`) is forwarded to `fileLocation`, so this call loads the URL either way. A remote URL needs `<uses-permission android:name="android.permission.INTERNET" />`.
+A positional string resolves to the `assetFileLocation` overload; any location with a scheme (`https://`, `file://`, `content://`) is forwarded to `fileLocation`, so this call loads the URL either way, with the `INTERNET` permission `sceneview` declares.
 
 ### rememberModelLoadState (composable, progress + error)
 ```kotlin
@@ -5171,7 +5682,7 @@ when (val state = rememberModelLoadState(modelLoader, "https://example.com/gener
     )
 }
 ```
-Same ownership as `rememberModelInstance`: the composable destroys the `Model` when the location changes or on leave-composition. Unlike it, a location change goes back to `Loading`.
+This call owns one request. A location change destroys its model and goes back to `Loading`. Leaving composition also destroys its model.
 
 ### ModelLoader (imperative)
 ```kotlin
@@ -5179,11 +5690,16 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     // GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH (io.github.sceneview.core.model.ModelFormat)
     val supportedFormats: Set<ModelFormat>
 
+    // Android 4.86. Reads the file off the main thread each time. Model-space bounds with all
+    // clips applied at time zero in file order, including morphs and skinning. Null for no
+    // animation, unreadable geometry (Draco, meshopt, data URI), or a model over budget.
+    suspend fun firstFrameBounds(fileLocation: String): Aabb?
+
     // Every create*/load* below also has an overload taking `unit: ModelUnit?` right after the
     // location/buffer (e.g. `loadModelInstance(fileLocation, unit)`), for unitless STL/OBJ/PLY.
-    // Any other input (STEP, FBX, USDZ, splat PLY/SPZ, bytes and extension unrecognised) is
+    // Any other input (STEP, FBX, USDZ, Gaussian PLY/SPZ/SPLAT, bytes and extension unrecognised) is
     // refused before any native call: create* and awaitModelInstance throw UnsupportedModelFormat,
-    // the null-returning load* and *Async calls log it and return `null`.
+    // load* and *Async log it and return null (an empty list for the instanced loads).
 
     // `...` below is `resourceResolver`, which finds the .bin and the images of a .gltf; the default
     // looks next to the model. create*: (resourceFileName: String) -> Buffer?. load*: (String) -> String.
@@ -5203,14 +5719,20 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true, ...): Model
     fun createModel(file: File, releaseSourceData: Boolean = true, ...): Model
 
-    // Async — safe from any thread. `null` when the file cannot be read or parsed, or is in no
-    // supported format (logged); awaitModelInstance below throws the typed error instead.
+    // Safe from any thread. Failed reads (including denied permissions) are logged.
+    // loadModel and loadModelInstance return null. loadInstancedModel returns an empty list.
     suspend fun loadModel(fileLocation: String, ...): Model?
     fun loadModelAsync(fileLocation: String, ..., onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
     suspend fun loadModelInstance(fileLocation: String, ...): ModelInstance?
     fun loadModelInstanceAsync(fileLocation: String, ..., onResult: (ModelInstance?) -> Unit): Job
+    // An empty list also means Filament could not parse the model.
+    suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
+    fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 
-    // Returns once every texture is final (or after 10 s without texture progress, logged); throws on failure (never null)
+    // Waits for textures (or 10 s without progress). Rethrows the main file's read exception
+    // (IOException, SecurityException, Resources.NotFoundException). A missing external .bin
+    // gives IllegalArgumentException without the read exception. Missing textures are skipped.
+    // In Compose, see ModelLoadState.Failed.error.
     suspend fun awaitModelInstance(
         fileLocation: String,
         resourceResolver: (String) -> String = { getFolderPath(fileLocation, it) },
@@ -5231,11 +5753,11 @@ class UnsupportedGltfExtensionException(val extensions: List<String>) : IllegalA
 
 **Large / AI-generated GLBs (5–60 MB, 4K textures):** in the `suspend`/`Async` loaders, file reading, WebP/3MF conversion and the `extensionsRequired` scan run off the main thread; the synchronous `createModel*` methods run that conversion and scan on the calling thread (the main one), so prefer the async loaders for such files. Either way, only Filament's `createAsset` (tens of ms for 500k triangles) runs on main, then gltfio decodes textures on its JobSystem and `updateLoad()` (called by `SceneView` every frame) finalizes them. A local file or asset is read into one array of its size (Java heap peak ≈ file size, not twice); an `http(s)` download, or a `content://` stream that does not report its length, still grows and copies its buffer, up to about twice the file size. `loadModelInstance` returns before the textures are final (`modelLoader.isLoading`, `modelLoader.progress`); `awaitModelInstance` returns after, reporting `Reading` → `Creating` → `Textures` progress on the main thread.
 
-**Unsupported required extension:** a model whose `extensionsRequired` names an extension SceneView's Android loader cannot honour (e.g. `EXT_texture_avif`, `KHR_meshopt_compression`) is found before any Filament call: `awaitModelInstance` throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` gives `Failed`; every other load (`create*`, `load*`, `load*Async`, `rememberModelInstance`) logs it and loads the model as before, without what the extension carries (untextured for AVIF). Strict loads refuse models that require `KHR_materials_dispersion`, `KHR_materials_specular` or `KHR_materials_volume`, and every Android load that accepts the model strips those extensions. `KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` are honoured, and dropped only from a material that combines them in a way Filament has no shader for (sheen with `alphaMode` `MASK` or `BLEND`, sheen with IOR, transmission with a sheen texture…); strict loads refuse the file when it requires one that is dropped. gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read: re-export without `-mi`. Re-export with PNG/JPEG/KTX2 textures or `EXT_meshopt_compression`.
+**Unsupported required extension:** a model whose `extensionsRequired` names an extension SceneView's Android loader cannot honour (e.g. `EXT_texture_avif`, `KHR_meshopt_compression`) is found before any Filament call: `awaitModelInstance` throws `UnsupportedGltfExtensionException`, `rememberModelLoadState` gives `Failed` and `SceneViewer` reports it through `onError` for `ModelSource.Asset`. `create*`, `load*`, `load*Async` and `rememberModelInstance` log a warning and load the model without what the extension carries (untextured for AVIF). Strict loads refuse models that require `KHR_materials_dispersion`, `KHR_materials_specular` or `KHR_materials_volume`, and every Android load that accepts the model strips those extensions. `KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` are honoured, and dropped only from a material that combines them in a way Filament has no shader for (sheen with `alphaMode` `MASK` or `BLEND`, sheen with IOR, transmission with a sheen texture…); strict loads refuse the file when it requires one that is dropped. gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read: re-export without `-mi`. Re-export with PNG/JPEG/KTX2 textures or `EXT_meshopt_compression`.
 
 **Vertex data fixed at load:** Filament aborts on an attribute whose stride is not a multiple of 4 bytes, and on more than 8 vertex attributes. SceneView fixes both before any Filament call, in every Android load. An attribute with such a stride is copied, padded to 4 bytes, when its data is in the BIN chunk of a `.glb`; otherwise the file is refused (see Failures). From `COLOR_2` on, the vertex colors that do not fit are removed: a lit mesh with UVs and a skin keeps the first two, without a skin the first four. The materials that SceneView ships read the first color only, so nothing changes on screen; a custom material that reads the others gets no data.
 
-**Failures:** a `load*Async` that fails (missing file, a `.gltf` whose `.bin` cannot be read, unreachable URL, unparsable payload) calls `onResult(null)` (an empty list for `loadInstancedModelAsync`) on the main thread and logs a `Log.w` under the `ModelLoader` logcat tag (`rememberModelInstance` for that composable); it never crashes the app. A missing texture (e.g. a `.gltf` image that cannot be resolved) is logged and the model loads without it; `awaitModelInstance` returns anyway, and after 10 s without texture progress returns the model as loaded, logged. The synchronous `createModel*` / `createInstancedModel` throw `IllegalArgumentException` (model destroyed, logged) when a `.bin` cannot be resolved; a texture that fails to resolve is logged and skipped. `clear()` cancels the running loads and leaves the loader reusable; only `destroy()` ends it. Before any native call, a glTF that a release build of Filament would abort on is refused the same way (`IllegalArgumentException` listing every reason, thrown by `awaitModelInstance` too; `null` from `loadModel`): an accessor, buffer view or sparse index past its buffer or at a negative offset (an external `.bin` or `data:` buffer shorter than declared included), a buffer cgltf cannot load (a `.glb` whose BIN chunk is missing or shorter than buffer 0, a `data:` buffer that is not valid base64 or holds a JSON escape, which cgltf decodes raw, an absolute `://` buffer URI), a buffer view reading a buffer cgltf leaves without data (no `uri` other than buffer 0 of a `.glb`, an empty `uri`, a percent-encoded `uri` that decodes to bytes no resource can be fed under or to the same name as another buffer `uri`, the fallback buffer of a `KHR_meshopt_compression` view, which the cgltf of Filament 1.77.3 does not parse), an index past the vertex count (when its bytes are in the `.glb` or an external `.bin`), an animation sampler whose keyframe times are in no buffer view, attributes or morph targets that disagree on their vertex count, indices that are not tightly packed unsigned integers, a vertex attribute whose stride is not a multiple of 4 bytes and that cannot be copied (its data is in an external or `data:` buffer, sparse, or compressed with Draco or `EXT_meshopt_compression`, or the copies would exceed twice the BIN chunk), a drawn skin over 256 joints, animated morph weights over 256 targets, a drawn texture larger than the GPU supports, a JSON too large or too deeply nested to parse. A file the check cannot read is refused as `malformed glTF: <reason>`, never thrown. A percent-encoded buffer `uri` (`my%20model.bin`) is fed to gltfio under its raw name and under the name cgltf decodes it to (unless another resource has that name: cgltf then reads that one, whose length is checked; or two buffer `uri`s decode to it, as `a%20b.bin` and `a%20%62.bin` do: neither is fed under it, and a view reading either is refused; images are fed under their raw `uri` only), so it no longer loads without geometry; the resolver receives the raw `uri`. It loads when the resolver serves the decoded name (`file://` and `http(s)` loads, or a custom resolver); the asset and `File` resolvers open the literal encoded name, and fail when no file has it: `IllegalArgumentException` from `createModel*`, `null` from `loadModel`. A `uri` that decodes to bytes no resource can be fed under (not UTF-8, a NUL, a character outside the BMP) is refused when a buffer view reads it. A sampler whose output count does not match its keyframes is not refused: gltfio's `Animator` checks it in every build and leaves the model's animations off. Unused skins, images and fallback images are not counted. Each embedded `data:` URI is cut to its first 64 KiB before the JSON is parsed, so the check costs a few hundred KiB of heap whatever the size of the embedded data. Not covered: indices, sparse indices and images stored in a `data:` buffer, `EXT_meshopt_compression` buffer views, a `data:` URI whose header escapes its comma, a buffer `uri` containing a JSON escape (`\uXXXX`, `\/`), which is checked on its unescaped form while cgltf sees the raw string, an `EXT_meshopt_compression` fallback buffer whose `uri` is empty or cannot be fed, a raw (not percent-encoded) `uri` holding a character outside the BMP, which JNI feeds under a name cgltf does not look up, iridescence and anisotropy textures (never decoded by gltfio), a texture that fails to decode in `updateLoad()`, an accessor without a buffer view whose `count` is too large to allocate, an unused accessor with an unknown `componentType`, a sampler whose keyframe times have no buffer view when another animation fails gltfio's checks, an external buffer that cannot be read before the load, WebP image sizes. Once the `ModelLoader` or its `Engine` is destroyed, `createModel*` / `createInstancedModel` / `createInstance` throw `IllegalStateException`; `updateLoad()`, `progress`, `isLoading` and `destroyModel` make no native call. Off the main thread, `progress` and `isLoading` return the last value read on it.
+**Failures:** a `load*Async` that fails (missing file, a `.gltf` whose `.bin` cannot be read, unreachable URL, unparsable payload) calls `onResult(null)` (an empty list for `loadInstancedModelAsync`) on the main thread and logs a `Log.w` under the `ModelLoader` logcat tag (including read failures in `rememberModelInstance`); it never crashes the app. A missing texture (e.g. a `.gltf` image that cannot be resolved) is logged and the model loads without it; `awaitModelInstance` returns anyway, and after 10 s without texture progress returns the model as loaded, logged. The synchronous `createModel*` / `createInstancedModel` throw `IllegalArgumentException` (model destroyed, logged) when a `.bin` cannot be resolved; a texture that fails to resolve is logged and skipped. `clear()` cancels the running loads and leaves the loader reusable; only `destroy()` ends it. Before any native call, a glTF that a release build of Filament would abort on is refused the same way (`IllegalArgumentException` listing every reason, thrown by `awaitModelInstance` too; `null` from `loadModel`): an accessor, buffer view or sparse index past its buffer or at a negative offset (an external `.bin` or `data:` buffer shorter than declared included), a buffer cgltf cannot load (a `.glb` whose BIN chunk is missing or shorter than buffer 0, a `data:` buffer that is not valid base64 or holds a JSON escape, which cgltf decodes raw, an absolute `://` buffer URI), a buffer view reading a buffer cgltf leaves without data (no `uri` other than buffer 0 of a `.glb`, an empty `uri`, a percent-encoded `uri` that decodes to bytes no resource can be fed under or to the same name as another buffer `uri`, the fallback buffer of a `KHR_meshopt_compression` view, which the cgltf of Filament 1.77.3 does not parse), an index past the vertex count (when its bytes are in the `.glb` or an external `.bin`), an animation sampler whose keyframe times are in no buffer view, attributes or morph targets that disagree on their vertex count, indices that are not tightly packed unsigned integers, a vertex attribute whose stride is not a multiple of 4 bytes and that cannot be copied (its data is in an external or `data:` buffer, sparse, or compressed with Draco or `EXT_meshopt_compression`, or the copies would exceed twice the BIN chunk), a drawn skin over 256 joints, animated morph weights over 256 targets, a drawn texture larger than the GPU supports, a JSON too large or too deeply nested to parse. A file the check cannot read is refused as `malformed glTF: <reason>`, never thrown. A percent-encoded buffer `uri` (`my%20model.bin`) is fed to gltfio under its raw name and under the name cgltf decodes it to (unless another resource has that name: cgltf then reads that one, whose length is checked; or two buffer `uri`s decode to it, as `a%20b.bin` and `a%20%62.bin` do: neither is fed under it, and a view reading either is refused; images are fed under their raw `uri` only), so it no longer loads without geometry; the resolver receives the raw `uri`. It loads when the resolver serves the decoded name (`file://` and `http(s)` loads, or a custom resolver); the asset and `File` resolvers open the literal encoded name, and fail when no file has it: `IllegalArgumentException` from `createModel*`, `null` from `loadModel`. A `uri` that decodes to bytes no resource can be fed under (not UTF-8, a NUL, a character outside the BMP) is refused when a buffer view reads it. A sampler whose output count does not match its keyframes is not refused: gltfio's `Animator` checks it in every build and leaves the model's animations off. Unused skins, images and fallback images are not counted. Each embedded `data:` URI is cut to its first 64 KiB before the JSON is parsed, so the check costs a few hundred KiB of heap whatever the size of the embedded data. Not covered: indices, sparse indices and images stored in a `data:` buffer, `EXT_meshopt_compression` buffer views, a `data:` URI whose header escapes its comma, a buffer `uri` containing a JSON escape (`\uXXXX`, `\/`), which is checked on its unescaped form while cgltf sees the raw string, an `EXT_meshopt_compression` fallback buffer whose `uri` is empty or cannot be fed, a raw (not percent-encoded) `uri` holding a character outside the BMP, which JNI feeds under a name cgltf does not look up, iridescence and anisotropy textures (never decoded by gltfio), a texture that fails to decode in `updateLoad()`, an accessor without a buffer view whose `count` is too large to allocate, an unused accessor with an unknown `componentType`, a sampler whose keyframe times have no buffer view when another animation fails gltfio's checks, an external buffer that cannot be read before the load, WebP image sizes. Once the `ModelLoader` or its `Engine` is destroyed, `createModel*` / `createInstancedModel` / `createInstance` throw `IllegalStateException`; `updateLoad()`, `progress`, `isLoading` and `destroyModel` make no native call. Off the main thread, `progress` and `isLoading` return the last value read on it.
 
 **WebP textures:** every entry point above re-encodes `EXT_texture_webp` textures to PNG
 before Filament sees them, because Filament's Android build ships no `image/webp` decoder (#2305):
@@ -5338,7 +5860,9 @@ unknown extension must not stop a print from being previewed.
 
 Android's loader reads glTF/GLB, 3MF, STL, OBJ + MTL, and PLY. PLY supports ASCII and both binary
 endiannesses, optional vertex normals and RGBA colors, and fan-triangulates polygon faces (#3487).
-The Android demo is an “Open with” target for `.3mf`, `.glb`, `.gltf`, `.stl`, `.obj`, and `.ply`.
+The Android demo is an “Open with” target for `.3mf`, `.glb`, `.gltf`, `.stl`, `.obj`, `.ply`,
+`.spz` and `.splat`. Gaussian PLY, SPZ and SPLAT open in Photographic 3D. A PLY mesh opens in
+the model viewer.
 
 ### MaterialLoader
 ```kotlin
@@ -5499,22 +6023,42 @@ Resources can be shared between scenes using the default engine, but their ownin
 outlive all consumers. This lifetime change applies to Android; other platforms keep their own
 engine lifecycle.
 
-**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` returns the previous model until the new one is ready; wrap the call in `key(path) { … }` to get `null`, and a loading state, during the change. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
+**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` also keeps the last successful model. Keep the scene and loader in composition across picks. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 
 ### Ordinary 360° panoramas (Android, v4.83+)
 
 `rememberEquirectEnvironment`, `loadEquirectEnvironment` and `ShadowGround` do not exist in 4.82.x and earlier.
+`rememberEnvironment(environmentLoader, url)` and `loadEnvironment(url)` do not exist in 4.83.x and earlier.
+
+The shortest form (v4.84+): one line for the sky and the light, one for the ground shadow.
+
+```kotlin
+SceneView(environment = rememberEnvironment(environmentLoader, "environments/street.jpg")) {
+    ShadowGround()
+    // your model
+}
+```
+
+`rememberEnvironment(environmentLoader, url)` reads a 360° JPEG, PNG or WebP, or a Radiance `.hdr`
+(the content of the file decides, not its name). It never returns null: the default neutral
+environment lights the scene until the file is loaded, and stays if it cannot be read.
 
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
 The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
 cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
-The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
+The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre is at +Z, behind the default camera, the way a `.hdr` of the same panorama lies (in 4.83 a photo was turned half a turn from its HDR, centre at -Z: turn the camera or the scene half a turn to keep a 4.83 view). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
 highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
-light is an estimate, at most 20,000 lux: it comes from the strongest source of the
-photo, raised to at least 15° above the horizon. When that source is wide, overhead or below
-the horizon (a lit floor, a window, a table lamp seen from above), a weaker one is never used
-instead: a weak overhead light gives soft grounding shadows. Pass your own `mainLightNode` when you know the real one.
+light is an estimate, at most 110,000 lux (20,000 in 4.83): it comes from the strongest source of
+the photo, raised to at least 15° above the horizon. A source the photo burnt to white was brighter
+than the photo can say: it is given the light the ground of the photo received and its visible sky
+did not send (v4.84+), so a sunny photo gives a strong sun and an overcast one does not. A ground
+brighter than 15 % in the photo counts as a pale ground (snow, sand, white tiles), not as a stronger
+sun, and lamps of the same strength share what the floor received. A sun in a
+wide glow is found at its burnt core, and a burnt sun overhead shines straight down. When the
+source is wide without a burnt core, or below the horizon (a lit floor, a window, a table lamp
+seen from above), a weaker one is never used instead: a weak overhead light gives soft grounding
+shadows. Pass your own `mainLightNode` when you know the real one.
 The GPU prefilter may take 100–200 ms or longer depending on hardware.
 
 ```kotlin
@@ -5525,7 +6069,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.math.Position
 
 @OptIn(ExperimentalSceneViewApi::class)
@@ -5533,9 +6076,8 @@ import io.github.sceneview.math.Position
 fun PanoramaModel() {
     val engine = rememberEngine()
     val loader = rememberEnvironmentLoader(engine)
-    val fallback = rememberEnvironment(loader)
-    val panorama = rememberEquirectEnvironment(loader, "environments/panorama.jpg")
-    SceneView(engine = engine, environmentLoader = loader, environment = panorama ?: fallback) {
+    val panorama = rememberEnvironment(loader, "environments/panorama.jpg")
+    SceneView(engine = engine, environmentLoader = loader, environment = panorama) {
         ShadowGround()
         rememberModelInstance(modelLoader, "models/model.glb")?.let { model ->
             ModelNode(modelInstance = model, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
@@ -5544,8 +6086,11 @@ fun PanoramaModel() {
 }
 ```
 
-The same helper accepts HTTPS, file and content URIs. It returns null during the
+The same helper accepts HTTPS, file and content URIs. In 4.83, use
+`rememberEquirectEnvironment(loader, url) ?: rememberEnvironment(loader)` instead (import
+`io.github.sceneview.environment.rememberEquirectEnvironment`): it returns null during the
 initial load or on initial failure. For imperative code use the suspend
+`EnvironmentLoader.loadEnvironment(url)` (v4.84+, a photo or an HDR),
 `EnvironmentLoader.loadEquirectEnvironment(url)` or
 `loadEquirectEnvironment(bitmap)` / `loadEquirectEnvironment(buffer: ByteBuffer)`.
 Read `environment.panoramaLight` for the estimated ray direction, linear RGB and
@@ -5560,12 +6105,16 @@ are compressed to keep bloom from spilling onto the model.
 ```kotlin
 @ExperimentalSceneViewApi
 @Composable fun ShadowGround(
-    size: Size = Size(10f, 0f, 10f),    // metres
-    position: Position = Position(0f),  // at the model's floor height
-    shadowIntensity: Float = 0.6f       // 0..1
+    size: Size? = null,           // fit the shadow casters, or fix XZ in metres
+    position: Position? = null,   // follow the bottom, or pin the local center
+    shadowIntensity: Float = 0.6f // 0..1
 )
 ```
 
+From 4.88, `ShadowGround()` follows the lowest visible caster in its group and fades out
+near the edges. Use `position = Position(0f)` for a jumping model. A fixed `size` skips fitting
+and defaults to the origin. Alone in its group it follows the whole scene. It lies right on a visible
+floor at the same height without flicker. Pass `SceneStage(groundShadow = false)` to avoid a second shadow.
 It also works with ordinary HDR environments. Models must cast shadows. The ground is excluded
 from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 
@@ -5575,22 +6124,23 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberModelLoader(engine)` | `ModelLoader` | Loads glTF/GLB models |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | Creates material instances |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | Loads HDR/KTX environments |
-| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null while loading |
+| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null until the first success |
 | `rememberEnvironment(environmentLoader, isOpaque)` | `Environment` | IBL + skybox environment |
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
 | `rememberHDREnvironment(environmentLoader, "env.hdr")` | `Environment?` | `@ExperimentalSceneViewApi` — async HDR load from assets; `null` only on the initial load, then retains the current environment until a path replacement is fully ready |
-| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83+, experimental — ordinary 360° sky and lighting, retains previous environment while loading |
+| `rememberEnvironment(environmentLoader, url)` | `Environment` | v4.84+, experimental — a 360° JPEG, PNG or WebP (or a `.hdr`) as sky and lighting; the neutral environment until loaded, never null |
+| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83, experimental, deprecated in v4.84: use `rememberEnvironment(environmentLoader, url)` — ordinary 360° sky and lighting, retains previous environment while loading |
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
 | `rememberFillLightNode(engine) { ... }` | `LightNode` | Directional light opposite the main light, 3,000 lux; no effect while a stronger directional light is in the scene (see LightNode); apply block is reactive (same as `rememberMainLightNode`) |
-| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. Change `key` to reset the view (rebuild at the starting framing, camera glides back). Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
-| `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
+| `rememberSceneCameraState()` | `SceneCameraState` | Android 4.86+. Pass as `cameraState` to `SceneView`. Call `recenter()` to glide home with the current content and viewport on a stage or to the configured orbit without one. |
+| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. From 4.86, use `cameraState.recenter()` to return without rebuilding the manipulator. Before 4.86, change `key` to rebuild it. Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
+| `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
-| `rememberViewNodeManager()` | `ViewNode.WindowManager` | Required for ViewNode composables |
+| `rememberViewNodeManager()` | `ViewNode.WindowManager` | Optional window override for ViewNode from 4.87 |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
-| `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
 | `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
@@ -5615,12 +6165,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 
 **Calls AI assistants commonly generate (#5633):** `ModelNode.stopAnimation()` with no argument and `createKTX1Environment(iblFileLocation = …, skyboxFileLocation = …)` were never part of a published SceneView API. `ModelNode.stopAnimation()` is now a deprecated member and needs no import. The KTX1 call remains a deprecated extension, reachable through the import the IDE offers (`import io.github.sceneview.createKTX1Environment`). Never write them: write `playingAnimations.clear()` (or `stopAnimation(index)` / `stopAnimation(name)`) and `createKTX1Environment(iblAssetFile = …, skyboxAssetFile = …)`.
 
-**NOTE:** There is no `rememberMaterialInstance` in the published SceneView SDK — create materials with `materialLoader.createColorInstance(...)` inside a `remember` block. (The demos use a sample-only helper of that name from `samples/common`; in your own code copy this pattern, not the helper.)
-```kotlin
-val mat = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.4f)
-}
-```
+For shapes, write `SphereNode(color = Color.Red)` from 4.88. `rememberMaterialInstance` is a demo helper.
 
 ---
 
@@ -5640,23 +6185,26 @@ SceneView(cameraManipulator = rememberCameraManipulator(
     targetPosition = Position(x = 0f, y = 0f, z = 0f)
 ))
 
-// Both overloads are keyed on their inputs: a new radius, eye or target rebuilds the
-// manipulator and SceneView glides the camera there (~0.6 s). `key` rebuilds it on demand —
-// "double-tap to reset the view", no `key { }` block needed. Double-tap also toggles close-up/home
-// by default: turn that off on the manipulator before wiring a custom reset glide.
-var resets by remember { mutableIntStateOf(0) }
-SceneView(
-    cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f, key = resets).apply {
-        (this as? CameraGestureDetector.DefaultCameraManipulator)?.isDoubleTapZoomEnabled = false
-    },
-    onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
-)
+// A new radius, eye, target or key rebuilds the manipulator. SceneView glides to its pose.
+// From 4.88, a drag or pinch restarts at the fingers and the old orbit stops coasting.
+// To return to the same orbit without rebuilding it, see "Recenter the camera" below.
 
 // Custom camera position
 SceneView(cameraNode = rememberCameraNode(engine) {
     position = Position(x = 0f, y = 2f, z = 5f)
     lookAt(Position(0f, 0f, 0f))
 })
+
+// Two views. A drag turns the camera on screen, and each one keeps its own orbit (from 4.88).
+// Remember both, outside of any `if`. Two scenes on screen need a camera each.
+val front = rememberCameraNode(engine)
+val high = rememberCameraNode(engine) { position = Position(y = 3f, z = 2f) }
+var fromAbove by remember { mutableStateOf(false) }
+SceneView(cameraNode = if (fromAbove) high else front)
+// A `cameraManipulator` that you pass moves whichever camera is on screen: pass one per camera, and
+// `remember(cameraNode) { … }` one that holds a camera, as FovZoomCameraManipulator does.
+// `cameraManipulator = null`, with `autoFitContent` left to false, leaves the camera where you placed
+// it, or where your code or a glTF animation moves it.
 
 // Main light shortcut (apply block is LightNode.() -> Unit). The default is 10,000 lux
 SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
@@ -5671,6 +6219,73 @@ SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
     )
 }
 ```
+
+### Recenter the camera (Android, from 4.86)
+
+Use `camera.recenter()` after an orbit, pan or pinch. The button and double tap below do the
+same thing. Omit `onGestureListener` to keep the default double-tap toggle between close-up and home.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberOnGestureListener
+import io.github.sceneview.rememberSceneCameraState
+
+@Composable
+fun RecenterableModel() {
+    val camera = rememberSceneCameraState()
+    Box(Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            stage = SceneStage.Studio,
+            cameraState = camera,
+            onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
+        ) {
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
+            }
+        }
+        Button(onClick = camera::recenter, modifier = Modifier.align(Alignment.BottomCenter)) {
+            Text("Recenter")
+        }
+    }
+}
+```
+
+- **Studio** measures the current content and visible viewport again, including padding. The
+  camera glides to the same three-quarter angle. The nodes, animations and orbit stay alive.
+  If there is nothing to measure yet, the first content appears in its initial framing
+  without a glide.
+- **Without stage framing**, the default orbit and `cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f)`
+  return to their configured eye and target. `DefaultCameraManipulator.resetHome()` makes the
+  current pose the new home. It leaves the camera where it is.
+- Call `camera.recenter()` on the main thread. The default orbit honors disabled system
+  animations. Repeating the request leaves a glide to the same destination on course.
+  A drag or pinch interrupts it, even if the finger was already down when the return started.
+- Use one `rememberSceneCameraState()` per `SceneView`. Sharing logs a warning. The last view
+  attached receives requests while both are present. Either view can leave and the other keeps
+  working. A detached state, `cameraManipulator = null` or a camera that cannot handle the
+  request logs a hint once under the `SceneView` tag.
+- **Custom cameras** can override `fun recenter(): Boolean` on
+  `io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator`. The default returns
+  `false`. Return `true` when handled, including when already home. The state wakes on-demand
+  rendering for a handled request. For a glide, advance it in `update(deltaTime)` and keep
+  `isFrameActive` true until it ends. `CinematicCameraManipulator` interrupts playback and
+  delegates to its inner camera. `FovZoomCameraManipulator` stops lens inertia and delegates
+  the orbit return, keeping the selected field of view.
+
+When upgrading to 4.86, if your manipulator already defines `fun recenter()`, make it an
+`override` returning `Boolean` or rename your helper. If you passed every `SceneView` argument
+by position, pass the final lambda as `content = …` or as a trailing lambda. The optional
+`cameraState` parameter now sits just before `content`.
 
 ### Camera gestures
 
@@ -5713,13 +6328,14 @@ Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous double
 and two-finger-tap zoom-out behavior, including the 300 ms animation and the return home at the
 minimum distance. `doubleTapZoomFactor` applies only to this policy.
 
-A tap is not an orbit (#3641): one finger only starts orbiting once it has traveled
-`CameraGestureDetector.orbitTouchSlop` pixels — the platform touch slop, which `SceneView` sets
-from `ViewConfiguration.scaledTouchSlop`. A fingertip reports a few sub-pixel moves during any
+A tap is not an orbit (#3641): one finger only starts orbiting once it is more than
+`CameraGestureDetector.orbitTouchSlop` pixels from where it landed — the platform touch slop, which
+`SceneView` sets from `ViewConfiguration.scaledTouchSlop`. The camera then follows all the way
+past it, even when a swipe comes in a single `ACTION_MOVE`. A fingertip reports a few sub-pixel moves during any
 tap; without the slop each of them called `grabBegin`, which canceled the double-tap zoom it had
 just started and handed any idle camera animation over to the user on a mere touch. A custom
 manipulator can therefore treat `grabBegin` as "the user is really dragging". Set the property
-to `0f` on a hand-built detector to get the old third-move behavior back.
+to `0f` on a hand-built detector to orbit from the first move.
 
 ```kotlin
 // Opt out, or choose the legacy tap policy, on the default manipulator:
@@ -5732,6 +6348,16 @@ val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 }
 SceneView(cameraManipulator = manipulator)
 ```
+
+**Orbit (Android 4.88+).** After touch slop, a drag as long as the shorter side of the view makes
+about half a turn (3.24 radians), at any size or resolution. Pitch uses the same angle per pixel up to its limits.
+A supplied Filament `Manipulator` keeps its own speed.
+
+**Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit
+camera 1.4 times closer once they stop (a pinch released in motion adds its inertia).
+`pinchZoomSensitivity` on `DefaultCameraManipulator` (default `1f`) zooms
+further or less for the same spread: `manipulator.pinchZoomSensitivity = 2f`. The constructor
+arguments `pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored: do not pass them.
 
 A custom `CameraGestureDetector.CameraManipulator` gets the gesture through
 `doubleTapZoom(x, y, zoomIn)` (default implementation: **no-op**), with `x`/`y` in Filament's
@@ -5801,7 +6427,7 @@ they all target the origin (#2873).
   does **not** set the distance.
 - **Omitting `orbitHomePosition` does not give you Filament's `(0, 0, 1)` default.** `SceneView`'s
   own default manipulator (the `cameraManipulator` argument left out) starts at the camera node's
-  position — `(0, 0.4, 2.75)`, i.e. ≈ 2.78 m, for the default `CameraNode` — and reads it once.
+  position — `(0, 0.4, 2.75)`, i.e. ≈ 2.78 m, for the default `CameraNode` — and reads it once per camera.
   Don't pass `orbitHomePosition = cameraNode.worldPosition` yourself: the manipulator is keyed on
   `orbitHomePosition`, that value changes on every orbit, and each recomposition would rebuild the
   manipulator under the user's finger (#4838).
@@ -5834,17 +6460,35 @@ SceneView(autoCenterContent = false, cameraManipulator = rememberCameraManipulat
 ))
 ```
 
-The built-in double-tap toggles close-up/home and returns an altered camera to its initial
-framing (see "Camera gestures" above). To wire a custom reset instead, use `key`:
-`rememberCameraManipulator(orbitHomePosition = …, key = resets)` and `resets++` in `onDoubleTap`
-(or a button) rebuild the manipulator at that eye, and the camera glides back (#4838). On a
-double-tap, set `isDoubleTapZoomEnabled = false` on the `DefaultCameraManipulator` first, as in
-the example above, so the zoom and the reset do not fight.
+To return to the starting view from a button or double tap, see "Recenter the camera" above.
+Before 4.86, change the `key` of `rememberCameraManipulator` to rebuild the orbit at its starting
+pose. If a double tap changes that key, disable the manipulator's own double-tap zoom first.
 
 ### Auto-fit camera framing
 
-Library-level helper (`io.github.sceneview`, #1439) that frames a model so it fills the
-viewport regardless of its intrinsic glTF size — no per-model `scaleToUnits` tuning.
+From Android 4.88, `SceneStage.Studio`, other framing stages and `autoFitContent` use the
+projected shape of static meshes when available. The same applies to
+`CameraNode.frameToContent` and `CameraNode.fitDistanceForContent`. This works with or
+without `scaleToUnits`. All visible models share a frame. A mesh without shape data
+contributes its box. For a `SplatNode` with `scaleToUnits` or `centerOrigin`, the camera
+uses sampled centers inside the subject box from 1,000 splats up. Pass
+`fitMode = FitMode.Corners` to `SceneView` to use the scene box.
+
+`SceneView(autoFitContent = true, cameraManipulator = null)` leaves room for a full
+horizontal turn. An interactive stage keeps 85% of the padded turning distance on a
+full screen and 70% when the shorter side is 160–359 dp. Below 160 dp an interactive
+stage fits just the opening angle. With gestures disabled, the stage leaves room
+for a full horizontal turn at every size. `ModelThumbnail` fits just the angle it shows.
+
+The stage updates the opening view when the card crosses a size threshold, you enable
+or disable camera gestures, or you set a new focal length. After you move the camera,
+you keep your view until you call `camera.recenter()` or replace the entire subject.
+A new subject gets its own view immediately, even during a drag. Swapping A+B for
+C+B and then C+D keeps your view because each swap leaves one mesh in place.
+
+With an orthographic projection, set the projection bounds to change the visible area.
+The stage and `autoFitContent` leave that camera in place. `frameToContent` and
+`frameToBounds` stand it in front of the content.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
@@ -5949,6 +6593,12 @@ cameraNode.contentPadding = ViewportPadding(bottom = 1200f)
 
 Rules:
 
+- **Draw or drag at a fixed depth (Android 4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+  `fun View.screenToPlane(xPx: Float, yPx: Float, through: Position): Position?`
+  projects a touch in the scene's Filament view onto a camera-facing plane. Pass
+  `through = node.worldPosition` for a node's depth or `through = Position()` for a centered 3D sketch.
+  In AR use `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f` to draw
+  35 cm ahead of the phone. A miss or an unready view returns `null`. For real surfaces use `frame.hitTest`.
 - **Picking follows the padding.** `Camera.viewToRay` / `viewToWorld` / `worldToView` and
   `View.screenToRay` go through the projection that is drawn (lens × scaling × shift),
   so a touch on the shifted subject hits it. Filament's own `getProjectionMatrix` /
@@ -5968,7 +6618,11 @@ Rules:
 - **Left at its default, the parameter writes nothing**: a `cameraNode.contentPadding`
   you set by hand is kept. Once the parameter is non-zero it owns the value, follows it
   back down to zero, and resets it when the camera leaves the `SceneView`.
-- **Your own projection is kept across a padding — not across a resize.** A padding
+- **An embedded glTF camera keeps its projection across padding and resize from 4.88.**
+  Set `focalLength` in millimeters or call `setProjection(fovInDegrees = …)` on the node to
+  replace the lens. Read `focalLength` in meters (positive infinity for orthographic).
+  Setting `near` or `far` alone keeps the framing.
+- **On an app camera, padding preserves your projection.** A padding
   rebuilds the default lens only. After `setProjection(fov, …)` the field of view, near,
   far and direction you set are kept (the aspect follows the visible area only if you
   passed the viewport's own); an orthographic, lens or custom projection is left exactly
@@ -6076,8 +6730,8 @@ the playing clip (all clips sampled separately when none is playing, at most the
 24 samples each) when every
 model in the content is **fully skinned and animated** (every mesh has a skin,
 `skinCount > 0`, `animationCount > 0`) and nothing else renders. Any static model, rigid part
-or geometry in the content keeps `FitMode.Corners`; purely static content retains its historical
-swept-box framing. The explicit envelope API samples rigid renderable origins beside joints. When
+or geometry in the content rules out automatic silhouette fitting. The explicit envelope API
+samples rigid renderable origins beside joints. When
 several clips contribute channels, auto-fit samples their composed transforms; a later clip that
 writes every earlier channel replaces that retained clip. Paused entries do not replace the last
 pose actually written. Unsupported relevant channels (including animated morph weights and rigid
@@ -6215,15 +6869,11 @@ Button(onClick = { animator.play(CameraPath.tour(home)) }) { Text("Tour") }   //
   on the first touch and carries on at that speed; any other manipulator (the default orbit one
   included) gets a 350 ms glide from the move's last frame onto its own pose.
 
-**Pose keyframes — `CameraPosePath` and `CameraPathPlayer`.** Where `CameraPath` keys orbit
-parameters, `CameraPosePath` keys free camera poses (`CameraPose(position, quaternion)`), so a
-move can be a straight line through space — a tracking shot, a dolly — not only an arc around a
-subject. Both implement `CameraTimeline` (`durationSeconds`, `loop`, `poseAt(seconds)`), a
-pure function of time: the same time always gives the same pose, which is what a scrubber and
-a fixed-step offline render rely on. The pose API is `@ExperimentalSceneViewApi` (opt in with
-`@OptIn(ExperimentalSceneViewApi::class)`); `CameraPath` stays stable, and so does reading a
-`CameraTimeline`'s `durationSeconds` and `loop`, but calling its `poseAt` requires the opt-in, and
-so does implementing one (`@SubclassOptInRequired`).
+**Camera paths (Android, 4.88).** Pass `cameraPath = player` to `SceneView`. A paused
+`seekTo` updates the picture and lets the scene sleep. While attached, even at the end, the player
+owns the camera. For an intro, `cameraPath = player.takeUnless { it.isFinished }` releases the
+camera and glides back to the orbit. Use one player per view. ARCore owns the AR camera.
+Use `@OptIn(ExperimentalSceneViewApi::class)` for camera poses.
 
 ```kotlin
 import io.github.sceneview.camera.*
@@ -6239,16 +6889,14 @@ BoxWithConstraints {
             durationSeconds = 12f,
         )
     }
-    val player = rememberCameraPathPlayer(path)            // play(), pause(), toggle(), restart(), seekTo(s), speed, loop
-    SceneView(
-        cameraNode = cameraNode,
-        cameraManipulator = null,                          // the path owns the camera
-        frameRatePolicy = FrameRatePolicy.Continuous(),
-        onFrame = { nanos -> cameraNode.applyPose(player.advanceFrame(nanos)) },
-    ) {
+    val player = rememberCameraPathPlayer(path)  // play(), pause(), toggle(), restart(), speed, loop
+    SceneView(cameraPath = player, autoCenterContent = false) {
         ModelNode(modelInstance = modelInstance)
     }
-    Slider(value = player.progress, onValueChange = { player.seekTo(it * player.durationSeconds) })
+    Slider(value = player.progress, onValueChange = {
+        player.pause()
+        player.seekTo(it * player.durationSeconds)
+    })
 }
 ```
 
@@ -6269,8 +6917,8 @@ BoxWithConstraints {
   number of turns, each lap of 1.5 turns starting where the last one ended), `travelling(from, distance, durationSeconds)` (along the camera's right axis, rotation
   held), `dolly(target, from, toDistance, durationSeconds)` (along the line of sight).
 - `CameraPathPlayer` owns the playhead (`seconds`, `progress`, `isPlaying`, `isFinished`,
-  Compose state) and the count of whole laps played; `advance(dt)` / `advanceFrame(nanos)` move it by wall-clock time, so 30 and
-  120 fps reach the same pose at the same time. A new `timeline` keeps the playhead, wrapped or
+  Compose state). Only call `advance(dt)` or `advanceFrame(nanos)` for a standalone player.
+  A new `timeline` (`CameraPath` or `CameraPosePath`) keeps the playhead, wrapped or
   clamped into its duration at once, and sets `loop` only when the timeline's loop mode differs
   from the old one's. The player keeps a whole lap count and the time within the lap, so a
   `CameraPath.tour(turns = 1.5f)` or an `orbit(turns = 1.5f)` carries on lap after lap with no
@@ -6291,6 +6939,73 @@ these are time-driven. Pick the animator when the move has a beginning and an en
 ---
 
 ## Gestures
+
+**One confirmed tap, Android 4.88.** `SceneView(onTap = { hit -> … })` gives you
+`io.github.sceneview.SceneTap`. `ARSceneView(onTap = { hit -> … })` gives you its subclass
+`io.github.sceneview.ar.ARTap`. Both report a miss, so you can clear a selection or ask about the
+camera image. The callbacks run on the main thread.
+
+| Read | Meaning |
+|---|---|
+| `hit.x`, `hit.y` | Finger down in pixels from the top left of the scene |
+| `hit.node` | Nearest visible, touchable node hit at finger down, or null. Set `isTouchable = false` on decorations. |
+| `hit.worldPosition` | World point on that collider (usually a box), or on the AR plane, or null. For a mesh use `ModelNode(onPartTap = …)`. |
+| `hit.planeHit` (AR) | ARCore hit at confirmation, only on a tracked plane within five meters and inside its polygon. Null on a node, on tracking loss or on a miss. Depth and feature points are skipped. |
+| `hit.plane` (AR) | The plane of that hit. `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor or a table. An object anchored on a wall lies along it: `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` offers no wall at all. |
+| `hit.createAnchorOrNull()` (AR) | Member of `ARTap`. Call inside the callback. Returns null without a plane or if ARCore refuses. Keep the anchor, never the hit. |
+
+`isVisible = false` on a node or any ancestor lets `onTap` reach the next visible target or
+the AR plane. The older gesture listener and the node's `onSingleTapConfirmed` still receive
+hidden colliders. For an invisible touch area with `onTap`, leave a plain `Node` visible and
+give it a shape, e.g. `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
+It draws nothing.
+
+Each of `onTap`, `onPlaneTap` and `onPartTap` must stay enabled from finger down to delivery.
+Recomposition can update an active callback. Enabling one takes effect on the next tap.
+Pausing the scene or the AR session cancels pending taps, even if it resumes right away.
+Hiding or removing a tapped node before confirmation cannot turn its tap into a plane tap.
+
+For a chair on the floor or a table, filter the type of the plane. `onPlaneTap` receives
+`com.google.ar.core.HitResult` and `com.google.ar.core.Plane` only on a valid plane tap.
+The ARCore hit needs the extension import. Use one placement callback per scene.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun PlaceChairs() {
+    val anchors = remember { mutableStateListOf<Anchor>() }
+    ARSceneView(
+        onSessionFailure = { anchors.clear() },
+        onPlaneTap = { hit, plane ->
+            if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { anchors.add(it) }
+            }
+        },
+    ) {
+        anchors.forEach { anchor ->
+            key(anchor) {
+                AnchorNode(anchor) {
+                    rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(it) }
+                }
+            }
+        }
+    }
+}
+```
+
+A drag, long press, double tap, pinch or a touch consumed by a panel produces no tap.
+`onSingleTapConfirmed` runs first if supplied, then `onTap`, then `onPlaneTap` with the same
+plane hit. The gesture listener remains useful for other gestures, custom hit tests and earlier
+versions. A raw `ACTION_UP` also ends a drag.
 
 ```kotlin
 SceneView(
@@ -6319,6 +7034,9 @@ SceneView(
     onTouchEvent = { event, hitResult -> false }
 )
 ```
+
+`node` is the node whose collider the finger met: for a model, its box. For the part of the model under
+the finger, use `ModelNode(onPartTap = { hit -> })`, see "ModelNode".
 
 ---
 
@@ -6353,28 +7071,52 @@ val rotation = quaternion.toRotation(order = RotationsOrder.ZYX)
 ## Surface Types and background
 
 **The background is black by default**: the default environment lights the scene and draws no image.
-To put a color, a gradient or the app's theme behind the model, let Compose draw it. That takes both
-settings: the default surface hides what is behind it, and an opaque scene is black.
+To put a color, a gradient or the app's theme behind the model, ask for the stage: it is see-through,
+grounds the model with a soft shadow and frames it from three-quarters above.
+
+```kotlin
+SceneView(
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    stage = SceneStage.Studio,
+) { … }
+```
+
+To see through the scene without the shadow and the framing, pass `isOpaque = false`. Add
+`surfaceType = SurfaceType.TextureSurface` if the app draws a button or a label in front of the scene:
+the default `SurfaceView`, once see-through, lies over the window and the model covers them.
 
 ```kotlin
 SceneView(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface, the default, is faster
     isOpaque = false,
-)
+) { … }
 ```
 
-An HDR environment draws its own image behind the model. `createSkybox = false` keeps its light only.
+An HDR environment draws its own image behind the model, on the stage too. `createSkybox = false` keeps its light only.
 
 ---
 
 ## Capture the scene — photo and MP4 (SceneRecorder, no MediaProjection)
 
-`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders.
+`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) saves a **shareable photo or video of what the scene renders**.
+Pass `surfaceMirrorer = recorder.surfaceMirrorer` to `SceneView`, `ARSceneView`, `PlacementScene` or `AutoPlacementScene` (4.85+).
+In `AutoPlacementScene`, recording can start before placement. It captures the camera feed and any virtual content as it appears.
+Coaching and other Compose overlays stay out of the capture. No MediaProjection consent dialog or foreground service is needed.
+For custom encoders, use `SurfaceMirrorer` directly (below).
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.capture.VideoSettings
 import io.github.sceneview.capture.rememberSceneRecorder
+import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun CapturableARScreen() {
@@ -6593,7 +7335,8 @@ fun Float.equals(other: Float, delta: Float): Boolean   // Float3 has its own, i
 ### Color utilities
 
 `io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` copies a
-Compose color as is, in sRGB. Lights and glTF factors are linear: `colorOf(composeColor).toLinearSpace()`.
+Compose color as is, in sRGB. For glTF factors and the runtime light property, use
+`colorOf(composeColor).toLinearSpace()`. The `LightNode` composable accepts a Compose color directly from 4.88.
 
 ```kotlin
 fun Color.toLinearSpace(): Color
@@ -6731,6 +7474,13 @@ val fromRay = collisionSystem.hitTest(                            // explicit ko
 // HitResult properties: `node` throws IllegalStateException if the result was
 // reset — prefer `nodeOrNull`, which returns null instead of throwing.
 val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
+
+// `hitTest` meets the box of a model. From 4.84, `nearestPart` meets its triangles: the part drawn
+// there, or null for none or behind another node. It takes a Ray or a MotionEvent.
+val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
+val part: ModelPart? = hit?.part
+val touched: Position? = hit?.worldPosition   // the point met on the part, in world space
+val onTriangles: Boolean? = hit?.isExact   // false: on its box, while the model is read again for its triangles
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload
@@ -6741,8 +7491,7 @@ picks at the size it renders at (#3194) — no manual refresh needed.
 import io.github.sceneview.collision.Box       // NOT geometries.Box — the collider type
 import io.github.sceneview.collision.Vector3
 
-val material = materialLoader.createColorInstance(Color.Gray)
-val cube = CubeNode(engine, size = Size(1.0f), materialInstance = material)
+val cube = CubeNode(engine, size = Size(1.0f))
 cube.updateGeometry(size = Size(3.0f))   // collider follows: hit-tests at 3, not 1
 
 // Assigning your own collider opts the node out of that refresh — it is yours and
@@ -6763,7 +7512,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.83.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.88.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6894,6 +7643,15 @@ config changes) and `rememberUnsavedCameraState(...)`.
 
 ```kotlin
 // commonMain — compiles and runs on Android today
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.compose.EnvironmentSource
+import io.github.sceneview.compose.Lighting
+import io.github.sceneview.compose.ModelSource
+import io.github.sceneview.compose.SceneViewer
+import io.github.sceneview.compose.rememberCameraState
+
 @Composable
 fun ModelScreen() {
     val camera = rememberCameraState(distance = 4f, elevation = 15f)
@@ -6913,14 +7671,15 @@ fun ModelScreen() {
 Gotchas:
 - **A failed load is invisible without `onError`.** The viewport keeps showing the
   environment, which is pixel-identical to a load still in progress. `onError` is opt-in;
-  without it the only trace is the platform log under the `SceneViewer` tag. It fires for
-  an exception (missing asset, HTTP error, size cap) *and* for a loader answering "no
-  model" without throwing (a malformed glTF/GLB that Filament refuses to parse), so
-  `SceneViewerError.cause` is `null` in the second case. Always delivered on the **main
-  thread**, including for a failed download — unlike `onFrame`, which is on the render
-  thread — so a handler may touch UI directly. Raised on **Android and desktop**. The
-  iOS Kotlin side raises none of its own, forwarding only what the host's Swift factory
-  reports.
+  without it the only trace is the platform log under the `SceneViewer` tag.
+  Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
+  Android and desktop call `onError` on the **main thread**, even for a failed download,
+  so the handler can update the UI directly. `onFrame` runs on the render thread.
+  On iOS, Kotlin forwards only the errors reported by the host's Swift factory.
 - `ModelSource.Asset` takes a path relative to the app's bundled assets and **rejects any
   URI scheme** — `content://`, `file://`, `https://` all throw `IllegalArgumentException`
   from `commonMain`, so the refusal is identical on every platform. Without that check
@@ -6970,7 +7729,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (JavaScript + Filament.js)
 
-Package: `sceneview-web` v4.83.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.88.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
@@ -6986,7 +7745,7 @@ Which one:
 | An HTML page, no build step | [`sceneview.js`](#one-html-page-with-sceneviewjs), two script tags |
 | React, Next.js | `sceneview-web/react`, from 4.83 |
 | Vue, Svelte, plain modules with Vite, webpack or Next.js | `sceneview-web/viewer`, from 4.83: the methods of `sceneview.js` |
-| Gaussian splats, 3MF files or picking | the main entry, `sceneview-web` |
+| Gaussian splats, 3MF, picking or STL, OBJ and PLY meshes (from 4.86) | the main entry, `sceneview-web` |
 
 `npm view sceneview-web version` prints the current version. Before 4.83, load the two script tags from the app.
 
@@ -7041,7 +7800,7 @@ A page without a bundler. Filament comes first, at the version the package was b
 ```html
 <canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.88.0/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb")
@@ -7063,14 +7822,35 @@ The script registers the same functions on `window.sceneview`. TypeScript declar
 | Add a model | `ModelNode(...)` | `viewer.loadModel(url)`, centered and framed, or `viewer.addModelNode(url)` → `Promise<NodeHandle>` |
 | Add a primitive | `CubeNode`, `SphereNode`, … | `viewer.addCubeNode(size)`, `viewer.addSphereNode(radius)` — no other shape, no color |
 | Add a light | `LightNode(...)` | `viewer.addLightNode("directional" \| "point" \| "spot")` — no setter for its color or intensity |
-| Add a splat cloud | `SplatNode(splatCloud)` | `viewer.addSplatNode(url)` → `Promise<NodeHandle>` (`.ply` INRIA, `.spz` Niantic) |
+| Add a splat cloud | `SplatNode(splatCloud)` | `viewer.addSplatNode(url)` → `Promise<NodeHandle>` (INRIA `.ply`, Niantic `.spz`, `.splat`) |
 | Group | `Node()` | `viewer.addNode()`, then `handle.addChild(other)` |
 | Place | `position`, `rotation`, `scale` parameters | `handle.setPosition`, `setRotation` (degrees), `setScale`, `setScaleUniform` |
 | Camera | `CameraNode(...)` | an orbit: `setCameraOrbit`, `setCameraTarget`, `setZoomLimits`, `fitToModels` |
 | Animation | `animationName`, `autoAnimate` | the model's first animation plays; there is no control |
 
-Colors, materials and animations come from the GLB: nothing sets them afterwards. `viewer.loadModel(url)` adds a
-model, it does not replace the one before. Both are what `sceneview-web/viewer` is for.
+For material or animation controls, use `sceneview-web/viewer` with a GLB or glTF.
+On the main entry, `viewer.loadModel(url)` adds a model. Loading the same URL again replaces that model.
+
+From 4.86, `loadModel`, `addModelNode` and `modelViewer` also recognize STL, OBJ and PLY meshes
+by content. Use `await viewer.loadModel(url)` for millimeters. A 100 mm part measures 0.1 m.
+The optional second argument to `loadModel` and `addModelNode` is `"mm"`, `"cm"`, `"m"` or `"in"`.
+These meshes keep the file axes. OBJ loads gray geometry without external materials or textures.
+PLY meshes keep vertex colors. Gaussian PLY scans use `addSplatNode`. GLB and glTF use meters,
+and 3MF keeps its declared unit. If self-hosting, put `sceneview-mesh.mjs` next to `sceneview-web.js`.
+It loads only for STL, OBJ and PLY meshes.
+
+For a dropped file, keep its blob URL alive until the promise settles.
+
+```js
+const url = URL.createObjectURL(file);
+try {
+  await viewer.loadModel(url);
+} catch (error) {
+  document.getElementById("status").textContent = error.message;
+} finally {
+  URL.revokeObjectURL(url);
+}
+```
 
 ---
 
@@ -7099,6 +7879,9 @@ const viewer = await sceneview.modelViewer(canvasId, modelUrl).catch(async error
 sceneview.isThreeMf(bytes)      // ArrayBuffer | ArrayBufferView -> boolean, never throws
 sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB), throws for unreadable 3MF or a model part over 128 MiB uncompressed
 
+// From 4.86, convert STL, OBJ, a PLY mesh or 3MF without starting a renderer.
+const { format, glb } = await sceneview.convertMesh(bytes, "in"); // GLB as Uint8Array in meters
+
 // Full viewer (camera + light customization)
 sceneview.createViewer(canvasId)          // autoRotate=true, cameraControls=true
 sceneview.createViewerAutoRotate(canvasId, autoRotate)
@@ -7116,7 +7899,7 @@ sceneview.createViewer(canvasId)
 
 SceneViewer instance methods. They return nothing unless noted: do not chain them. The factories start the render loop.
 ```js
-sv.loadModel(url)           // → Promise<url>; adds the model, the ones before stay
+sv.loadModel(url, unit)     // → Promise<string> with the URL. Optional unit from 4.86.
 sv.setEnvironment(iblUrl)
 sv.setEnvironmentWithSkybox(iblUrl, skyboxUrl)
 sv.setCameraOrbit(theta, phi, distance)  // radians — sceneview-web only; the hand-written sceneview.js takes an object, setCameraOrbit({ angle, height, radius }), see above
@@ -7138,8 +7921,8 @@ sv.dispose()
 
 // Node scene-graph (since slice 3 / P4 of #2024) — each returns a NodeHandle
 sv.addNode()                       // → NodeHandle (empty pivot)
-sv.addModelNode(url)               // → Promise<NodeHandle> (resolves when loaded)
-sv.addSplatNode(url)               // → Promise<NodeHandle> (3D Gaussian Splatting; .ply/.spz, #2646 P2)
+sv.addModelNode(url, unit)         // → Promise<NodeHandle>. Same optional unit as loadModel.
+sv.addSplatNode(url)               // → Promise<NodeHandle> (3D Gaussian Splatting, .ply/.spz/.splat, #2646 P2)
 sv.addCubeNode(size)               // → NodeHandle
 sv.addSphereNode(radius)           // → NodeHandle
 sv.addLightNode(type)              // type: "directional" | "point" | "spot" → NodeHandle
@@ -7198,9 +7981,12 @@ handle.getWorldPosition()          // → [x, y, z] composed through the parent 
 handle.destroy()                   // remove + free entity (idempotent)
 ```
 
-`handle.centerOrigin(x, y, z)` aligns a point of a loaded model's bounding box with the node origin, like Android's
-`ModelNode.centerOrigin`: `0` is the center and `±1` a face on each axis, so `(0, -1, 0)` stands the model on the
-origin. It adds to the current position: call it once, after `addModelNode` resolves.
+From 4.85, `handle.centerOrigin(x, y, z)` makes a point of the model's bounding box the node's origin.
+On each axis `0` selects the center and `±1` a face. After `const handle = await sv.addModelNode(url)`,
+call `handle.centerOrigin(0, -1, 0)` to turn and scale the model about its bottom center.
+`setPosition` places that point and `getWorldPosition()` reports where it is. Each call to
+`centerOrigin` replaces the previous choice without changing the node's position. In Kotlin/JS,
+you can call `ModelNode.centerOrigin` while loading. The last choice takes effect before `onLoaded`.
 
 ---
 
@@ -7533,7 +8319,7 @@ View modifiers (chainable):
 `PlaneDetectionMode` values: `.none`, `.horizontal`, `.vertical`, `.both`
 
 `cameraExposure` notes:
-- Mirrors Android's `ARSceneView(cameraExposure: Float?)`.
+- On Android from 4.86, `objectExposure` changes only lit objects. The old Android `cameraExposure` uses Filament's absolute scale.
 - Positive values brighten; negative values darken. One stop = ±0.5 brightness unit.
 - Implemented via `ARView.renderCallbacks.postProcess`.
 - It is **rendered-frame brightness**, applied to the composited camera feed AND virtual content after ARKit metered the capture — it cannot recover blown highlights. True capture exposure needs `ARConfiguration.configurableCaptureDeviceForPrimaryCamera`.
@@ -7668,7 +8454,7 @@ Key behaviors:
   parent scales count and rotation does not; a 1 m USDZ loaded as is reports `(1, 1, 1)`.
   `worldBoundingBox` is the world AABB after rotation and translation (`min.y` is where the
   model touches the floor, X/Z the footprint). Both are `@MainActor`.
-- `centerOrigin(normalized:)` — **apply before positioning.** Unlike Android's `centerOrigin` (which composes additively — `position += translation`, independent of the current position), this reads the entity's **world** visual-bounds, so it does not compose with a previously-set position: call it on an unpositioned, unparented entity (load → scaleToUnits → centerOrigin, before `.position(_:)` or anchoring), and a later `.position(_:)` replaces the grounding offset.
+- `centerOrigin(normalized:)` — **apply before positioning.** This iOS overload reads the entity's visual bounds in world space. Call it after `scaleToUnits` on an unpositioned, unparented entity. A later `.position(_:)` replaces the grounding offset.
 
 #### Model formats and units (`ModelFormat`, `ModelUnit`, `MeshAsset`)
 

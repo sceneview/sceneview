@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -28,8 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -72,8 +70,8 @@ import io.github.sceneview.CinematicHero
 import io.github.sceneview.DimensionMarks
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
@@ -193,8 +191,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     productPageDimensionsFraming(normalisedSize, aspect, productSubject.realSizeMetres,
                         heroHeight.value, fontScale)
                 }
-                // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
-                // its public camera API to park at three quarters and centre above the fade.
+                // Park the camera where it fits all the dimension marks above the fade.
                 ProductPageDimensionsHero(listState, heroHeight, backdrop, dimensions) {
                     ProductPageHero(variant, true, length, dimensions.labelScale) { modelState = it }
                 }
@@ -239,7 +236,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
     }
 }
 
-/** The sneaker's contact shadow, as multiples of its own length and width: the edge fades past the sole. */
+/** Both views share the sole's shadow so the dimension marks never cast their own. */
 private const val PRODUCT_SHADOW_LENGTH = 1.3f
 private const val PRODUCT_SHADOW_WIDTH = 1.7f
 
@@ -272,7 +269,7 @@ private fun ProductPageDimensionsHero(
                 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }) {
             SceneView(modifier = Modifier.fillMaxSize(), engine = engine, cameraNode = camera,
-                surfaceType = SurfaceType.TextureSurface, isOpaque = false,
+                stage = SceneStage(groundShadow = false, framing = false),
                 cameraManipulator = null, onGestureListener = null, autoCenterContent = false,
                 contentPadding = PaddingValues(bottom = height * (1f - PRODUCT_PAGE_VISIBLE_FRACTION)),
                 content = content)
@@ -370,13 +367,6 @@ private fun ProductPagePill(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The colour of the upper. Its ring keeps the near-black one visible on the dark theme. */
-@Composable
-private fun ProductPageSwatch(color: Color) {
-    Box(Modifier.size(SceneViewTokens.Space.md).clip(CircleShape).background(color)
-        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
-}
-
 /** Hoisted controls can be exercised on the JVM without creating a Filament engine. */
 @Composable
 internal fun ProductPageDetails(
@@ -406,9 +396,12 @@ internal fun ProductPageDetails(
             Text(stringResource(R.string.product_page_colour), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 variants.forEach { name ->
-                    FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) },
-                        label = { Text(productPageVariantLabel(name)) },
-                        leadingIcon = productPageVariantColor(name)?.let { color -> { ProductPageSwatch(color) } })
+                    DemoChoiceChip(
+                        label = productPageVariantLabel(name),
+                        selected = name == selectedVariant,
+                        swatch = productPageVariantColor(name),
+                        onClick = { onVariantChange(name) },
+                    )
                 }
             }
         }

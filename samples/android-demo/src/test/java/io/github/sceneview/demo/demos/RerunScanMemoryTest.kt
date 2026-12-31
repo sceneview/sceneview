@@ -37,6 +37,23 @@ class RerunScanMemoryTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun `a pose and a photo without geometry leave nothing to save`() = runBlocking {
+        val owner = RerunLiveModels.Owner()
+        val capture = ScanCapture(
+            intrinsics = ScanIntrinsics(100f, 100f, 50f, 50f, 100, 100), textureIntrinsics = null,
+            lens = ReplayLens(0.5f, 0.5f), scope = this, modelOwner = owner, rawDepth = false,
+        )
+        try {
+            capture.trace.addPose(0L, DebugPose(0f, 0f, 0f))
+            capture.trace.addImage(0L, "photo.jpg")
+            assertNull(capture.finish())
+        } finally {
+            capture.close()
+            owner.close()
+        }
+    }
+
+    @Test
     fun `TSDF survives capture to result and is forgotten when the demo leaves composition`() {
         var open by mutableStateOf(true)
         var result by mutableStateOf(false)

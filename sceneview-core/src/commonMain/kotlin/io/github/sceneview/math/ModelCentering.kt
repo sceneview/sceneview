@@ -10,15 +10,9 @@ package io.github.sceneview.math
  * AABB [center] (not just the extents) makes the alignment correct for assets whose bounding
  * box is not authored centered on their pivot.
  *
- * **Single cross-platform source of truth (issue #2763).** Both `sceneview` (Android,
- * `ModelNode.centerOrigin`) and `sceneview-web` (Kotlin/JS, `ModelNode.centerOrigin`) call this
- * exact function — since `sceneview-core` compiles to both the `android` (JVM) and `js` KMP
- * targets, the two platforms share one code path and cannot numerically diverge. The
- * `centerOriginGoldenVectors` table in `sceneview-core`'s `commonTest` pins this formula on both
- * targets from a single Kotlin source. `SceneViewSwift` (RealityKit) has no dependency on this
- * KMP module and reimplements the same math natively in `ModelNode.centerOriginTranslation(
- * center:extents:origin:)` — its `ModelNodeTests.swift` duplicates the identical numeric table
- * so a divergence there is caught too.
+ * `ModelNode.centerOrigin` calls this on Android and on the web. SceneViewSwift does not depend on
+ * this module: its `centerOriginTranslation` is a copy, and both test suites check the same table of
+ * values.
  */
 fun centerOriginTranslation(
     center: Position,

@@ -65,8 +65,7 @@ is not a hypothetical, it is what the CI leg did for months (#3551).
 
 ## CI
 
-No CI job runs this suite. The `demo-render-goldens` leg of
-`.github/workflows/render-tests.yml` ran it on a software rasteriser against a
+No CI job runs this suite. A nightly job once ran it on a software rasteriser against a
 separate `render-goldens-swangle/` set; it was removed with that set after a
 30-day audit counted zero catches and 13 red nightlies out of 24. This
 directory is a local tool: run it on the `Pixel_7a` AVD before and after a

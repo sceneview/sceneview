@@ -96,15 +96,12 @@ object RescanSources {
      * wall surfels (1 cm bins); of the two, the one whose walls are seen where the survey says they
      * were seen, and unseen where it says they were not, is kept.
      */
-    @Suppress("LongMethod")
     fun walls(survey: RoomSurvey, positions: FloatArray, normals: FloatArray, count: Int): List<RescanWall> {
         val page = survey.walls
         if (page.isEmpty()) return emptyList()
         val c = cos(survey.yaw)
         val s = sin(survey.yaw)
         val n = min(count, min(positions.size, normals.size) / 3)
-        val alongU = ArrayList<Float>()
-        val alongV = ArrayList<Float>()
         // The wall surfels, each with its (u, v) and which axis its normal follows.
         val wallU = ArrayList<Float>()
         val wallV = ArrayList<Float>()
@@ -120,18 +117,15 @@ object RescanSources {
             val z = positions[i * 3 + 2]
             val u = x * c + z * s
             val v = -x * s + z * c
-            if (abs(nu) >= WALL_NORMAL) {
-                alongU += u
+            val facesU = abs(nu) >= WALL_NORMAL
+            if (facesU || abs(nv) >= WALL_NORMAL) {
                 wallU += u
                 wallV += v
-                wallAxis += true
-            } else if (abs(nv) >= WALL_NORMAL) {
-                alongV += v
-                wallU += u
-                wallV += v
-                wallAxis += false
+                wallAxis += facesU
             }
         }
+        val alongU = wallU.filterIndexed { i, _ -> wallAxis[i] }
+        val alongV = wallV.filterIndexed { i, _ -> !wallAxis[i] }
         if (alongU.isEmpty() || alongV.isEmpty()) return emptyList()
         val histU = Histogram.of(alongU)
         val histV = Histogram.of(alongV)
@@ -155,7 +149,7 @@ object RescanSources {
                 val b = toScan(wall.bx, wall.by)
                 RescanWall(a[0], a[1], b[0], b[1], inferred = !wall.seen, unseen = wall.unseen)
             }
-            val score = agreement(page, walls, wallU, wallV, wallAxis, c, s)
+            val score = agreement(walls, wallU, wallV, wallAxis, c, s)
             if (score > bestScore) {
                 bestScore = score
                 best = walls
@@ -166,11 +160,9 @@ object RescanSources {
 
     /**
      * How well [walls] agree with the cloud: every [WALL_STEP_M] along each, +1 when the cloud and
-     * the survey's [page] both have it seen, or both unseen.
+     * the survey both have it seen, or both unseen.
      */
-    @Suppress("LongParameterList")
     private fun agreement(
-        page: List<SurveyWall>,
         walls: List<RescanWall>,
         wallU: List<Float>,
         wallV: List<Float>,
@@ -179,7 +171,7 @@ object RescanSources {
         s: Float,
     ): Int {
         var score = 0
-        for ((k, wall) in walls.withIndex()) {
+        for (wall in walls) {
             val length = wall.length
             if (length < WALL_STEP_M) continue
             val steps = ceil(length / WALL_STEP_M).toInt()
@@ -199,10 +191,9 @@ object RescanSources {
                 if (across > WALL_REACH_M || along < 0f || along >= length) continue
                 hit[min(steps - 1, (along / WALL_STEP_M).toInt())] = true
             }
-            val surveyed = page[k]
             for (j in 0 until steps) {
                 val mid = (j + HALF) * WALL_STEP_M
-                val seen = surveyed.seen && surveyed.unseen.none { mid in it }
+                val seen = !wall.inferred && wall.unseen.none { mid in it }
                 if (seen == hit[j]) score++
             }
         }
@@ -215,47 +206,9 @@ object RescanSources {
      */
     fun holes(ground: ScanGround): List<RescanHole> {
         val columns = ground.columns
-        val rows = ground.rows
-        val seen = BooleanArray(columns * rows)
-        val holes = ArrayList<RescanHole>()
-        val stack = ArrayDeque<Int>()
-        for (start in 0 until columns * rows) {
-            if (seen[start] || ground.at(start % columns, start / columns) != ScanGround.MISSING) continue
-            seen[start] = true
-            stack.addLast(start)
-            var cells = 0
-            var c0 = Int.MAX_VALUE
-            var r0 = Int.MAX_VALUE
-            var c1 = Int.MIN_VALUE
-            var r1 = Int.MIN_VALUE
-            while (stack.isNotEmpty()) {
-                val at = stack.removeLast()
-                val col = at % columns
-                val row = at / columns
-                cells++
-                c0 = min(c0, col)
-                c1 = max(c1, col)
-                r0 = min(r0, row)
-                r1 = max(r1, row)
-                for ((dc, dr) in NEIGHBOURS) {
-                    val nc = col + dc
-                    val nr = row + dr
-                    if (nc !in 0 until columns || nr !in 0 until rows) continue
-                    val next = nr * columns + nc
-                    if (!seen[next] && ground.at(nc, nr) == ScanGround.MISSING) {
-                        seen[next] = true
-                        stack.addLast(next)
-                    }
-                }
-            }
-            val m = ground.cellM
-            val x0 = ground.originX + c0 * m
-            val z0 = ground.originZ + r0 * m
-            val x1 = ground.originX + (c1 + 1) * m
-            val z1 = ground.originZ + (r1 + 1) * m
-            holes += RescanHole(floatArrayOf(x0, z0, x1, z0, x1, z1, x0, z1), area = cells * m * m)
-        }
-        return holes
+        val m = ground.cellM
+        return connectedPieces(columns, ground.rows) { ground.at(it % columns, it / columns) == ScanGround.MISSING }
+            .map { RescanHole(cellBounds(it, columns, m, ground.originX, ground.originZ), area = it.size * m * m) }
     }
 
     /** How densely [cloud] covers the floor plane, read from [floorY] up into a room [height] high. */
@@ -339,5 +292,4 @@ object RescanSources {
     /** The distance under which two page coordinates are the same line, metres. */
     private const val SAME_M = 1e-4f
     private const val HALF = 0.5f
-    private val NEIGHBOURS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
 }

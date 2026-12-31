@@ -29,44 +29,8 @@ class PlanOpeningsTest {
 
     private val openings = PlanOpenings(listOf(window, door), netWallArea = 31.79f)
 
-    private val wording = SurveyWording(
-        heading = WORDING.heading,
-        area = WORDING.area,
-        dimensions = WORDING.dimensions,
-        perimeter = WORDING.perimeter,
-        height = WORDING.height,
-        volume = WORDING.volume,
-        rooms = WORDING.rooms,
-        room = WORDING.room,
-        total = WORDING.total,
-        span = WORDING.span,
-        walls = WORDING.walls,
-        wall = WORDING.wall,
-        notSeen = WORDING.notSeen,
-        notMeasured = WORDING.notMeasured,
-        estimated = WORDING.estimated,
-        estimateNote = WORDING.estimateNote,
-        spreadNote = WORDING.spreadNote,
-        notice = WORDING.notice,
-        madeWith = WORDING.madeWith,
-        scaleBar = WORDING.scaleBar,
-        gaps = WORDING.gaps,
-        door = "Door",
-        window = "Window",
-        netWallArea = "Net wall area",
-    )
-
-    /** Half the text's size per character: a fixed stand-in for a font. */
-    private val metrics = PlanMetrics(1f) { text, size -> text.length * size * 0.5f }
-
-    private fun layout(survey: RoomSurvey, with: List<PlanOpening>? = null): RoomPlanDrawing {
-        val texts = SurveyReport.planTexts(survey, wording)
-        return if (with == null) {
-            RoomPlanLayout.layout(survey, texts, 400f, 340f, metrics)
-        } else {
-            RoomPlanLayout.layout(survey, texts, 400f, 340f, metrics, openings = with)
-        }
-    }
+    private fun layout(survey: RoomSurvey, with: List<PlanOpening> = emptyList()): RoomPlanDrawing =
+        RoomPlanLayout.layout(survey, SurveyReport.planTexts(survey, WORDING), 400f, 340f, planMetrics, openings = with)
 
     private fun near(a: Float, b: Float) = abs(a - b) < 0.01f
 
@@ -177,7 +141,7 @@ class PlanOpeningsTest {
 
     @Test
     fun `the walls list names each wall's openings under it and the net wall area last`() {
-        val rows = SurveyReport.wallRows(room, wording, openings).map { it.label to it.value }
+        val rows = SurveyReport.wallRows(room, WORDING, openings).map { it.label to it.value }
         assertEquals(
             listOf(
                 "Wall A" to "4.00 m",
@@ -194,28 +158,19 @@ class PlanOpeningsTest {
 
     @Test
     fun `the shared text has a line per opening and the net wall area`() {
-        val text = SurveyReport.text(room, wording, "Kitchen", null, openings)
+        val text = SurveyReport.text(room, WORDING, "Kitchen", null, openings)
         val lines = text.lines()
         val walls = lines.indexOfFirst { it.startsWith("Walls: ") }
         assertEquals("Window · Wall A: 1.20 m × 1.10 m", lines[walls + 1])
         assertEquals("Door · Wall B: 0.90 m × 2.10 m", lines[walls + 2])
         assertEquals("Net wall area: 31.8 m²", lines[walls + 3])
-        // The walls' own line stays as it was: a letter and a length each.
+        // The walls' own line names none of them: a letter and a length each.
         assertEquals("Walls: A 4.00 m; B 3.00 m; C 4.00 m; D 3.00 m", lines[walls])
     }
 
     @Test
     fun `in feet the openings read as the Measure screen writes them`() {
-        val feet = SurveyWording(
-            heading = wording.heading, area = wording.area, dimensions = wording.dimensions, perimeter = wording.perimeter,
-            height = wording.height, volume = wording.volume, rooms = wording.rooms, room = wording.room,
-            total = wording.total, span = wording.span, walls = wording.walls, wall = wording.wall,
-            notSeen = wording.notSeen, notMeasured = wording.notMeasured, estimated = wording.estimated,
-            estimateNote = wording.estimateNote, spreadNote = wording.spreadNote, notice = wording.notice,
-            madeWith = wording.madeWith, scaleBar = "%1\$s ft", gaps = wording.gaps, units = MeasureUnitSystem.Imperial,
-            door = "Door", window = "Window", netWallArea = "Net wall area",
-        )
-        val text = SurveyReport.text(room, feet, "Kitchen", null, openings)
+        val text = SurveyReport.text(room, imperialWording(), "Kitchen", null, openings)
         assertTrue(text, "Door · Wall B: 2 ft 11 in × 6 ft 11 in" in text)
         assertTrue(text, "Net wall area: 342 ft²" in text)
     }
@@ -225,13 +180,13 @@ class PlanOpeningsTest {
         val scan = planSurvey(0f, 0f, 4f, 0f, 4f, 3f, 0f, 3f, spread = 0.03f)
         assertEquals(
             listOf("Wall A" to "4.00 m ± 0.05", "Wall B" to "3.00 m ± 0.05", "Wall C" to "4.00 m ± 0.05", "Wall D" to "3.00 m ± 0.05"),
-            SurveyReport.wallRows(scan, wording).map { it.label to it.value },
+            SurveyReport.wallRows(scan, WORDING).map { it.label to it.value },
         )
-        val lines = SurveyReport.text(scan, wording, "Bedroom", "13 Oct 2026").lines()
+        val lines = SurveyReport.text(scan, WORDING, "Bedroom", "13 Oct 2026").lines()
         val walls = lines.indexOf("Walls: A 4.00 m ± 0.05; B 3.00 m ± 0.05; C 4.00 m ± 0.05; D 3.00 m ± 0.05")
         assertTrue(lines.toString(), walls > 0)
-        // The walls' line is followed by the notes, as it always was: no opening, no net wall area.
-        assertEquals(wording.spreadNote, lines[walls + 1])
+        // The walls' line is followed by the notes: no opening, no net wall area.
+        assertEquals(WORDING.spreadNote, lines[walls + 1])
         assertTrue(lines.toString(), lines.none { it.startsWith("Door") || it.startsWith("Window") || it.startsWith("Net wall area") })
     }
 

@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 /**
  * 3D Scan's live model measures the place it has seen: the rectangle squared to the walls that
- * holds its points, not every plane ARCore found past a door (2026-11-13).
+ * holds its points, not every plane ARCore found past a door.
  */
 class RoomMeasureOfPointsTest {
 

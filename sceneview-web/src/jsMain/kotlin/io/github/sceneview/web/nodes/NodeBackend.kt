@@ -4,6 +4,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.math.copyColumnsInto
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * Engine-side backing of a [Node] — the thin seam between the pure-Kotlin
@@ -53,16 +54,8 @@ internal class FilamentNodeBackend(
 
     private val transformManager = engine.getTransformManager()
 
-    /** Reusable Kotlin-side mat4 scratch — keeps [setLocalTransform] allocation-light. */
-    private val floatScratch = FloatArray(16)
-
-    /**
-     * Reusable flat 16-element column-major JS array passed to
-     * `TransformManager.setTransform` — the same reused-scratch pattern
-     * `SceneView` uses for its own per-frame transform writes (#2268), so a
-     * transform write never allocates a fresh JS array.
-     */
-    private val matrixScratch: dynamic = js("new Array(16)")
+    /** Reused by every write; Filament copies it during the call. */
+    private val matrixScratch = FloatArray(16)
 
     init {
         if (!transformManager.hasComponent(entity)) {
@@ -79,20 +72,12 @@ internal class FilamentNodeBackend(
     private val instance: dynamic get() = transformManager.getInstance(entity)
 
     override fun setLocalTransform(transform: Transform) {
-        transform.copyColumnsInto(floatScratch)
-        for (i in 0..15) {
-            matrixScratch[i] = floatScratch[i]
-        }
-        transformManager.setTransform(instance, matrixScratch)
+        transformManager.setTransform(instance, transform.copyColumnsInto(matrixScratch))
     }
 
     override fun setParent(parent: NodeBackend?) {
-        // A JS `null` parent is REJECTED by embind at runtime ("null is not
-        // a valid TransformManager$Instance" — proven in-browser against the
-        // pinned Filament.js by the kotlin-bundle.spec.ts #2024-P1 probe).
-        // The working detach is the null INSTANCE (native instance 0):
-        // `getInstance()` of an entity that never got a transform component —
-        // exactly Android's `setParent(i, 0)`.
+        // embind rejects a JS `null` parent. The way to detach is the null instance, which
+        // `getInstance()` returns for an entity without a transform component.
         transformManager.setParent(
             instance,
             (parent as? FilamentNodeBackend)?.instance ?: nullParentInstance(),
@@ -106,10 +91,7 @@ internal class FilamentNodeBackend(
      * NEVER be given a transform component, or its instance stops being 0.
      */
     private fun nullParentInstance(): dynamic =
-        transformManager.getInstance(detachSentinel ?: js("Filament.EntityManager.get().create()")
-            .unsafeCast<Entity>().also {
-                detachSentinel = it
-            })
+        transformManager.getInstance(detachSentinel ?: newEntity().also { detachSentinel = it })
 
     private companion object {
         /** Shared across all backends — entity ids are engine-global. */
@@ -117,9 +99,8 @@ internal class FilamentNodeBackend(
     }
 
     override fun adoptChildEntity(child: Entity) {
-        // gltfio asset roots always carry a transform component, but be
-        // defensive — setParent on a missing instance is a WASM abort, not a
-        // catchable Kotlin exception.
+        // Splat batches and lights come without the component, and setParent on a missing instance
+        // is a WASM abort, not a catchable exception.
         if (!transformManager.hasComponent(child)) {
             transformManager.create(child)
         }

@@ -30,7 +30,6 @@ import com.google.mlkit.genai.prompt.*
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.cameraImage
 import io.github.sceneview.ar.arcore.toArgbBitmap
-import io.github.sceneview.rememberOnGestureListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,9 +66,7 @@ fun PointAndAsk() {
                     }
                 }
             },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { _, _ -> if (ready) captureRequested = true },
-            ),
+            onTap = { if (ready) captureRequested = true },
         )
         answer?.let {
             Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = MaterialTheme.shapes.large) {
@@ -129,72 +126,55 @@ animal in this room?" after placing a virtual dog).
 
 ### World-anchored answers — pin each answer where the user tapped
 
-Instead of stacking answers in a screen-space overlay, pin each one **in the room**
-at the tapped surface: hit-test the tap, anchor the hit, and render the card on a
-`ViewNode` under an `AnchorNode`. It holds its place while the camera moves — orbit
-around it and the answer stays on the object it describes.
+From 4.88, `onTap` can pin each answer **in the room** on a floor or table. Taps on
+virtual objects and misses still ask a question, with the answer on screen. The demo
+also accepts tracked feature points with its own hit test. The card inherits your theme and turns
+toward the camera as you walk around it. The anchor keeps it on the object it describes.
 
 ```kotlin
-class AnswerPanel(val id: Int, val anchor: Anchor) {
-    var text by mutableStateOf("")           // grows with the stream deltas
-}
-val panels = remember { mutableStateListOf<AnswerPanel>() }
-val viewNodeManager = rememberViewNodeManager()
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
-var isTracking by remember { mutableStateOf(false) }
-var nextId by remember { mutableIntStateOf(0) }
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Card
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
 
-ARSceneView(
-    planeRenderer = true, // show planes: where a tap will pin
-    onSessionUpdated = { _, frame ->
-        latestFrame = frame
-        // Feed the gate below — without this, isTracking stays false and
-        // every tap silently hit-tests nothing.
-        isTracking = frame.camera.trackingState == TrackingState.TRACKING
-    },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { e, _ ->
-            // Tracked planes (tap inside the polygon) and feature points both accept.
-            // Gate on camera tracking: hit results are unreliable while the session
-            // itself is not tracking, even when a trackable reports TRACKING.
-            // HORIZONTAL_UPWARD_FACING only: that is what makes the "no rotation"
-            // rule below true. A VERTICAL plane's Z+ lies IN the wall, so reusing
-            // its hit pose pins the card edge-on. Wall taps fall through to the
-            // screen-space card; to pin them, use wallFacingRotation() instead.
-            val hit = latestFrame?.takeIf { isTracking }?.hitTest(e)?.firstOrNull { result ->
-                val t = result.trackable
-                t.trackingState == TrackingState.TRACKING &&
-                    (t is Point || (t is Plane &&
-                        t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                        t.isPoseInPolygon(result.hitPose)))
+class AnswerPanel(val id: Int, val anchor: Anchor) {
+    var text by mutableStateOf("")
+}
+
+@Composable
+fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
+    val panels = remember { mutableStateListOf<AnswerPanel>() }
+    var nextId by remember { mutableIntStateOf(0) }
+
+    ARSceneView(
+        onSessionFailure = { panels.clear() },
+        onTap = { hit ->
+            // The local Y axis lifts a card above a floor or table.
+            val panel = if (hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+            } else null
+            if (panel != null) {
+                if (panels.size == 4) panels.removeAt(0)
+                panels += panel
             }
-            // null once too many anchors exist (ARCore's own createAnchor() throws).
-            val anchor = hit?.createAnchorOrNull()
-            val panel = anchor?.let { AnswerPanel(nextId++, it).also { p -> panels += p } }
-            // Stream the answer into `panel` when non-null, into the screen-space
-            // card when the tap hit nothing trackable.
-        }
-    ),
-) {
-    panels.forEach { panel ->
-        key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose
-                ViewNode(
-                    windowManager = viewNodeManager,
-                    unlit = true,                        // UI card: ignore scene lighting
-                    position = Position(y = 0.12f),      // float above the surface
-                    // No rotation — valid because the hit filter accepts only
-                    // horizontal planes and Points. There the hit pose is oriented
-                    // "Z+ roughly toward the user's device", and a ViewNode's quad
-                    // faces its own +Z, so identity already faces where the user
-                    // stood at tap time; adding a world-space yaw double-counts it
-                    // and turns the card away. On a VERTICAL plane this is FALSE
-                    // (Z+ lies in the wall) — orient those with wallFacingRotation().
-                    scale = Scale(0.15f),                // ViewNode renders at 250 px/m
-                ) {
-                    // A ViewNode has no parent to measure against — give the content
-                    // an explicit width.
-                    Card(Modifier.width(320.dp)) { Text(panel.text) }
+            // Stream into panel.text, or show the answer on screen on a miss.
+            onAsk(panel)
+        },
+    ) {
+        panels.forEach { panel ->
+            key(panel.id) {
+                AnchorNode(anchor = panel.anchor) {
+                    ViewNode(
+                        position = Position(y = 0.12f),
+                        scale = Scale(0.75f), // Scale the 320 dp card to 40 cm in AR.
+                    ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
                 }
             }
         }
@@ -225,7 +205,7 @@ feature). Tracked on [#2648](https://github.com/sceneview/sceneview/issues/2648)
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode(viewNodeManager) { … } }`, which detaches its anchor when it leaves |
+| World-anchored answers | `onTap` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode { … } }`, which detaches its anchor when it leaves |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 

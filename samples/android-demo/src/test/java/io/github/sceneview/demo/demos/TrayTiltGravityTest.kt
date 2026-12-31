@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.node.PhysicsBody
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
@@ -44,6 +45,22 @@ class TrayTiltGravityTest {
     }
 
     @Test
+    fun theTippedBoardNeverReachesTheGroundUnderIt() {
+        // The ground only shows the board's shadow: a corner that went through it would be seen
+        // sinking into its own shadow. A diagonal drag tips both axes to the stop.
+        val stop = TrayMotion.MAX_TILT_DEGREES
+        for (pitch in listOf(-stop, 0f, stop)) {
+            for (roll in listOf(-stop, 0f, stop)) {
+                val lowest = trayLowestPoint(pitch, roll)
+                assertTrue(
+                    "pitch=$pitch roll=$roll: the corner is at $lowest, the ground at $PHYSICS_STAGE_FLOOR_Y",
+                    lowest > PHYSICS_STAGE_FLOOR_Y,
+                )
+            }
+        }
+    }
+
+    @Test
     fun positivePitchPushesTowardsTheNearEdge() {
         // Dragging down tips the +Z (viewer-facing) edge down, so in the tray's frame gravity
         // gains a +Z component and the balls run towards the camera.
@@ -63,9 +80,9 @@ class TrayTiltGravityTest {
     }
 
     @Test
-    fun twentyDegreesIsAboutATenthOfGravitySideways() {
+    fun twentyDegreesIsAboutAThirdOfGravitySideways() {
         // Sanity-check the slope actually moves a ball: sin(20°) * 9.8 ≈ 3.35 m/s², which crosses
-        // the 1.6 m tray in well under a second.
+        // the 1.6 m tray in about a second.
         val g = trayLocalGravity(20f, 0f)
         assertEquals(3.35f, g.z, 0.05f)
     }

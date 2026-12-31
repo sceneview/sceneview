@@ -1,6 +1,6 @@
 package io.github.sceneview.node
 
-import dev.romainguy.kotlin.math.Quaternion
+import io.github.sceneview.animation.SmoothTransformTRSTarget
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
@@ -34,7 +34,7 @@ class SmoothTargetTRSCacheTest {
         scale: Scale
     ): Transform = Transform(position = position, rotation = rotation, scale = scale)
 
-    private fun assertTRSEquals(expected: Transform, actual: Triple<Position, Quaternion, Scale>) {
+    private fun assertTRSEquals(expected: Transform, actual: SmoothTransformTRSTarget) {
         val (p, q, s) = actual
         // The pre-#2324 path decomposed the target via exactly these three accessors.
         assertEquals(expected.position, p)
@@ -123,7 +123,7 @@ class SmoothTargetTRSCacheTest {
         val mutableTarget = Transform(Position(1f, 1f, 1f), Rotation(0f, 0f, 0f), Scale(1f))
 
         val before = cache.get(mutableTarget)
-        assertEquals(Position(1f, 1f, 1f), before.first)
+        assertEquals(Position(1f, 1f, 1f), before.position)
 
         // Mutate the SAME instance in place (translation column). Keying the cache on value
         // (not identity) must detect this and re-decompose.
@@ -134,7 +134,19 @@ class SmoothTargetTRSCacheTest {
         mutableTarget.w = moved.w
 
         val after = cache.get(mutableTarget)
-        assertEquals("in-place mutation must update the cached position", moved.position, after.first)
-        assertNotEquals("must not return the stale pre-mutation position", before.first, after.first)
+        assertEquals("in-place mutation must update the cached position", moved.position, after.position)
+        assertNotEquals("must not return the stale pre-mutation position", before.position, after.position)
+    }
+
+    @Test
+    fun `mutating one component of a target column in place invalidates the cache`() {
+        val cache = SmoothTargetTRSCache()
+        val mutableTarget = Transform(Position(1f, 1f, 1f), Rotation(0f, 0f, 0f), Scale(1f))
+        cache.get(mutableTarget)
+
+        // The column object stays the same: a snapshot that shared it would move along.
+        mutableTarget.w.x = 8f
+
+        assertEquals(Position(8f, 1f, 1f), cache.get(mutableTarget).position)
     }
 }

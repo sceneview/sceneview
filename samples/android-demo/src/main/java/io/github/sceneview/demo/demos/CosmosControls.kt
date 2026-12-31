@@ -8,7 +8,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -28,11 +26,8 @@ import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonColors
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -42,12 +37,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.github.sceneview.capture.SceneRecorder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
@@ -59,9 +53,9 @@ import io.github.sceneview.demo.demos.internal.CosmosStop
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.StageModePill
 import io.github.sceneview.sample.ui.LabeledSlider
 
 internal enum class CosmosTimeScale(val label: String, val multiplier: Float) {
@@ -91,13 +85,12 @@ internal fun CosmosScaffold(
     onBloomChange: (Float) -> Unit,
     onAnimatingChange: (Boolean) -> Unit,
     onResetSettings: () -> Unit,
-    motionEnabled: Boolean = LocalMotionEnabled.current,
-    qaMode: Boolean = DemoSettings.qaMode,
     firstFrameRendered: State<Boolean>? = null,
     recorder: SceneRecorder? = null,
     scene: @Composable BoxScope.() -> Unit,
 ) {
-    val motionAvailable = CosmosChrome.motionAvailable(motionEnabled, qaMode)
+    // Every time control below follows this gate, so the callbacks need no check of their own.
+    val motionAvailable = CosmosChrome.motionAvailable(LocalMotionEnabled.current, DemoSettings.qaMode)
     val showPause = CosmosChrome.showAutoplayPause(autoplayEnabled, animating, motionAvailable)
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
@@ -175,7 +168,7 @@ internal fun CosmosScaffold(
                 value = bloom,
                 onValueChange = onBloomChange,
                 valueRange = 0f..1f,
-                decimals = 2,
+                valueText = "%.2f".format(LocalLocale.current.platformLocale, bloom),
             )
             // The voyage is the dock's Autoplay, not a second switch here.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
@@ -231,11 +224,7 @@ private fun CosmosToggleRow(
                 },
             )
             if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HintText(supportingText)
             }
         }
         Switch(checked = value, enabled = enabled, onCheckedChange = null)
@@ -255,7 +244,6 @@ internal fun CosmosBottomControls(
     voyagePlaying: Boolean,
     animate: Boolean,
     onPick: (CosmosStop) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = caption != null,
@@ -275,37 +263,13 @@ internal fun CosmosBottomControls(
             )
         }
     }
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        ModePillSurface {
-            ConnectedChoiceRow(
-                options = CosmosChrome.switchOrder,
-                selected = selected,
-                onSelect = onPick,
-                label = { stringResource(CosmosChrome.label(it)) },
-                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
-                optionTestTag = CosmosChrome::switchTestTag,
-                colors = modePillColors(),
-                fillWidth = false,
-            )
-        }
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        StageModePill(
+            options = CosmosChrome.switchOrder,
+            selected = selected,
+            onSelect = onPick,
+            label = { stringResource(CosmosChrome.label(it)) },
+            optionTestTag = CosmosChrome::switchTestTag,
+        )
     }
 }
-
-@Composable
-private fun ModePillSurface(content: @Composable () -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = Color(0xCC121419),
-        contentColor = Color.White,
-        border = BorderStroke(1.dp, Color(0x5CFFFFFF)),
-        content = content,
-    )
-}
-
-@Composable
-private fun modePillColors(): ToggleButtonColors = ToggleButtonDefaults.colors(
-    containerColor = Color.Transparent,
-    contentColor = Color(0xC7FFFFFF),
-    checkedContainerColor = Color(0xFF6EA8FF),
-    checkedContentColor = Color(0xFF061A3A),
-)

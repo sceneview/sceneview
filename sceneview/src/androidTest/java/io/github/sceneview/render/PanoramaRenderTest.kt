@@ -40,8 +40,9 @@ class PanoramaRenderTest {
         val image = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         val base = Color.rgb(90, 110, 125)
         image.eraseColor(base)
-        // Bright patch in the upper hemisphere, to the camera's right (+X).
-        for (y in 65..85) for (x in 370..390) image.setPixel(x, y, Color.WHITE)
+        // Bright patch in the upper hemisphere, to the camera's right (+X): left of the image centre,
+        // which is behind the camera.
+        for (y in 65..85) for (x in 122..142) image.setPixel(x, y, Color.WHITE)
         try {
             harness.runOnMain {
                 loader = EnvironmentLoader(harness.engine, context)
@@ -160,15 +161,17 @@ class PanoramaRenderTest {
             image.setPixel(x, y, centres.getValue("up"))
             image.setPixel(x, 511 - y, centres.getValue("down"))
         }
-        // Seen from inside, right of the view with -Z at the bottom (up) or at the top (down).
+        // Seen from inside, right of the view with +Z at the bottom (up) or at the top (down).
         mark(90, 60, red)
         mark(90, -60, red)
         // eye direction, then the direction at the top of the view
         val views = mapOf(
-            "front" to (Position(z = -1f) to Position(y = 1f)), "right" to (Position(x = 1f) to Position(y = 1f)),
-            "back" to (Position(z = 1f) to Position(y = 1f)), "left" to (Position(x = -1f) to Position(y = 1f)),
-            "up" to (Position(y = 1f) to Position(z = 1f)), "down" to (Position(y = -1f) to Position(z = -1f)),
+            // The image centre is at +Z, as Filament turns an HDR: "front" is the front of the image.
+            "front" to (Position(z = 1f) to Position(y = 1f)), "right" to (Position(x = -1f) to Position(y = 1f)),
+            "back" to (Position(z = -1f) to Position(y = 1f)), "left" to (Position(x = 1f) to Position(y = 1f)),
+            "up" to (Position(y = 1f) to Position(z = -1f)), "down" to (Position(y = -1f) to Position(z = 1f)),
         )
+        val hdr = File(context.cacheDir, "panorama-marks.hdr")
         lateinit var loader: EnvironmentLoader
         lateinit var defaultCamera: DefaultCameraNode
         try {
@@ -209,16 +212,103 @@ class PanoramaRenderTest {
                     assertColor(view, "below", 128, 202, base)
                 }
             }
-            // The left and right edges of the photo meet in the middle of the view from behind.
+            // The left and right edges of the photo meet in the middle of the view towards -Z.
             for (x in 121..135) assertColor("back", "seam at $x", x, 128, centres.getValue("back"))
             for (x in 100..156) assertColor("back", "seam below at $x", x, 170, base)
+
+            // The same panorama as a Radiance file lies the same way: a scene keeps its sun and
+            // its view whether its environment is the HDR or the photo made from it.
+            val pixels = IntArray(1024 * 512).also { image.getPixels(it, 0, 1024, 0, 0, 1024, 512) }
+            hdr.outputStream().buffered().use { out ->
+                out.write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 512 +X 1024\n".toByteArray(Charsets.US_ASCII))
+                // Flat (not run-length encoded) pixels, sRGB to linear, all below 1: exponent 128.
+                for (pixel in pixels) {
+                    for (shift in intArrayOf(16, 8, 0)) {
+                        out.write((Math.pow((pixel shr shift and 255) / 255.0, 2.2) * 255).toInt().coerceAtLeast(3))
+                    }
+                    out.write(128)
+                }
+            }
+            val fromHdr = checkNotNull(runBlocking { loader.loadEnvironment(hdr.absolutePath) }) { "the HDR" }
+            harness.runOnMain { harness.scene.skybox = fromHdr.skybox }
+            fun hue(color: Int): FloatArray {
+                val sum = (Color.red(color) + Color.green(color) + Color.blue(color)).coerceAtLeast(1).toFloat()
+                return floatArrayOf(Color.red(color) / sum, Color.green(color) / sum, Color.blue(color) / sum)
+            }
+            fun nearest(pixel: Int): String = listOf("front", "right", "back", "left").minByOrNull { name ->
+                val (r, g, b) = hue(centres.getValue(name))
+                val (pr, pg, pb) = hue(pixel)
+                abs(r - pr) + abs(g - pg) + abs(b - pb)
+            }!!
+            fun isRed(pixel: Int) =
+                Color.red(pixel) > Color.green(pixel) + 40 && Color.red(pixel) > Color.blue(pixel) + 40
+            // The sky of an HDR is not shown at the brightness of a photo: the exposure that shows
+            // its marks is looked for, their place is what is checked.
+            val readings = mutableListOf<String>()
+            val found = listOf(100f, 400f, 25f, 1600f, 6f, 6400f, 1.5f).any { iso ->
+                listOf("front", "right", "back", "left").all { name ->
+                    val (eye, top) = views.getValue(name)
+                    harness.runOnMain {
+                        defaultCamera.camera.setExposure(16f, 1f / 125f, iso)
+                        defaultCamera.camera.lookAt(0.0, 0.0, 0.0, eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(),
+                            top.x.toDouble(), top.y.toDouble(), top.z.toDouble())
+                        harness.renderFrames(8)
+                    }
+                    val bitmap = harness.capturePixels()
+                    File(GoldenImageComparator.outputDir(), "panorama-marks-hdr-$name-iso${iso.toInt()}.png")
+                        .outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    val centre = bitmap.getPixel(128, 128)
+                    readings += "iso $iso $name: centre ${Integer.toHexString(centre)} is ${nearest(centre)}, " +
+                        "right ${Integer.toHexString(bitmap.getPixel(202, 128))}"
+                    brightness(centre) in 25..235 && nearest(centre) == name &&
+                        isRed(bitmap.getPixel(202, 128)) && !isRed(bitmap.getPixel(54, 128))
+                }
+            }
+            harness.runOnMain { harness.scene.skybox = null }
+            assertTrue("the HDR does not lie as the photo does: $readings", found)
         } finally {
             image.recycle()
+            hdr.delete()
             harness.runOnMain {
                 harness.scene.skybox = null
                 defaultCamera.destroy()
                 loader.destroy()
             }
+            harness.destroy()
+        }
+    }
+
+    /** One call reads a photo or an HDR: the content of the file decides, not its name. */
+    @Test
+    fun oneCallLoadsAPhotoOrAnHdrWhateverTheFileIsCalled() {
+        RenderTestCapabilities.assumeGpuReadbackAvailable()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val harness = RenderTestHarness(16, 16)
+        val photo = File(context.cacheDir, "one-call-photo.bin")
+        val hdr = File(context.cacheDir, "one-call-hdr.bin")
+        lateinit var loader: EnvironmentLoader
+        try {
+            val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+            image.eraseColor(Color.rgb(90, 110, 125))
+            photo.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            image.recycle()
+            // A flat (not run-length encoded) Radiance file of one colour.
+            hdr.outputStream().use { out ->
+                out.write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n".toByteArray(Charsets.US_ASCII))
+                repeat(64 * 32) { out.write(byteArrayOf(200.toByte(), 150.toByte(), 100, 129.toByte())) }
+            }
+            harness.runOnMain { loader = EnvironmentLoader(harness.engine, context) }
+            val fromPhoto = checkNotNull(runBlocking { loader.loadEnvironment(photo.absolutePath) }) { "the photo" }
+            val fromHdr = checkNotNull(runBlocking { loader.loadEnvironment(hdr.absolutePath) }) { "the HDR" }
+            assertTrue("a photo is a panorama", fromPhoto.isPanorama)
+            assertTrue("an HDR keeps the default lights", !fromHdr.isPanorama)
+            assertTrue(fromPhoto.skybox != null && fromHdr.skybox != null && fromHdr.indirectLight != null)
+            assertTrue("a file that is neither gives null",
+                runBlocking { loader.loadEnvironment(File(context.cacheDir, "one-call-missing.bin").absolutePath) } == null)
+        } finally {
+            photo.delete()
+            hdr.delete()
+            harness.runOnMain { loader.destroy() }
             harness.destroy()
         }
     }

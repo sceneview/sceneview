@@ -60,13 +60,10 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.toColumnsFloatArray
 import io.github.sceneview.model.ModelInstance
-import io.github.sceneview.model.model
-import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.node.ContactShadowContext
+import io.github.sceneview.model.getAnimationIndex
 import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderer
-import io.github.sceneview.toAabb
 import io.github.sceneview.utils.renderedCullingProjectionTransform
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.viewTransform
@@ -114,10 +111,10 @@ internal fun MeshyFloorScene(
     val explorer = models.getOrNull(0)
     val beacon = models.getOrNull(1)
     val explorerScale = remember(explorer) {
-        explorer?.let { MeshyVoyage.heightScale(MeshyVoyage.EXPLORER_HEIGHT, it.model.restPoseBoundingBox.toAabb().extents.y) } ?: 1f
+        explorer?.let { MeshyVoyage.heightScale(MeshyVoyage.EXPLORER_HEIGHT, it.restHeight) } ?: 1f
     }
     val beaconScale = remember(beacon) {
-        beacon?.let { MeshyVoyage.heightScale(MeshyVoyage.BEACON_HEIGHT, it.model.restPoseBoundingBox.toAabb().extents.y) } ?: 1f
+        beacon?.let { MeshyVoyage.heightScale(MeshyVoyage.BEACON_HEIGHT, it.restHeight) } ?: 1f
     }
     // Pose the first landing frame under the warp. The animation clock starts on the cut.
     val composedPlacement = floorPlacement
@@ -125,21 +122,12 @@ internal fun MeshyFloorScene(
     val walk = MeshyVoyage.walkDistance(poseTime, landingDuration)
     val clip = MeshyVoyage.animation(poseTime, landingDuration, waveDuration)
     val clipTime = MeshyVoyage.animationTime(poseTime, landingDuration, waveDuration)
-    val clipIndex = remember(explorer, clip) {
-        explorer?.animator?.let { animator ->
-            (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == clip }
-        }
-    }
+    val clipIndex = remember(explorer, clip) { explorer?.animator?.getAnimationIndex(clip) }
     val assetsReady = explorer != null && beacon != null && glow != null
     fun logFloorEvent(event: String) {
-        val replaySeconds = replayClock?.elapsedSeconds
-        val message = if (replaySeconds != null) {
-            String.format(Locale.ROOT, "%s at %.3f s into replay", event, replaySeconds)
-        } else {
-            val seconds = (SystemClock.elapsedRealtime() - stageStartedAtMillis) / 1_000.0
-            String.format(Locale.ROOT, "%s at %.3f s since warp start", event, seconds)
-        }
-        Log.i("MeshyVoyage", message)
+        if (replayClock?.elapsedSeconds != null) return replayClock.logEvent(event)
+        val seconds = (SystemClock.elapsedRealtime() - stageStartedAtMillis) / 1_000.0
+        Log.i("MeshyVoyage", String.format(Locale.ROOT, "%s at %.3f s since warp start", event, seconds))
     }
 
     fun captureLandingProjection(
@@ -230,16 +218,13 @@ internal fun MeshyFloorScene(
     }
 
     fun autoPlace(frame: Frame, crop: MeshyCaptureFrame, placement: MeshyVoyage.CapturePlacement) {
-        val x = crop.x(MeshyVoyage.LANDING_SCREEN_X)
-        val y = crop.y(MeshyVoyage.LANDING_SCREEN_Y)
-        if (floorHit(frame, x, y)?.let { placeHit(it, frame, "plane") } == true) return
-        for ((dx, dy) in NEARBY_FLOOR_RAYS) {
+        for ((dx, dy) in LANDING_FLOOR_RAYS) {
             val hit = floorHit(frame, crop.x(MeshyVoyage.LANDING_SCREEN_X + dx),
                 crop.y(MeshyVoyage.LANDING_SCREEN_Y + dy))
             if (hit != null && placeHit(hit, frame, "plane")) return
         }
         if (placement == MeshyVoyage.CapturePlacement.PlaneOrInstant) {
-            instantPlacement(frame, x, y)
+            instantPlacement(frame, crop.x(MeshyVoyage.LANDING_SCREEN_X), crop.y(MeshyVoyage.LANDING_SCREEN_Y))
         }
     }
 
@@ -313,7 +298,6 @@ internal fun MeshyFloorScene(
         planeRenderer = !capture && composedPlacement == null,
         instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP,
         sessionConfiguration = { _, config ->
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
             config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
             config.lightEstimationMode = Config.LightEstimationMode.DISABLED
         },
@@ -430,8 +414,7 @@ internal fun MeshyFloorScene(
                 // The landing marker stays at the hit point while the explorer walks away.
                 if (glow != null) MeshyGlowNode(glow.ring, glow.ringMaterial)
                 Node(position = Position(floor.walkX * walk, 0f, floor.walkZ * walk)) {
-                    ContactShadow(size = Size(0.22f, 0f, 0.22f), intensity = 0.35f,
-                        context = ContactShadowContext.Floor, position = Position(0f, 0f, 0f))
+                    ContactShadow(size = Size(0.22f, 0f, 0.22f), intensity = 0.35f)
                     // This parent owns scale; the model retains its authored foot origin.
                     Node(scale = Scale(explorerScale), rotation = Rotation(y =
                         if (clip == "Casual_Walk") floor.walkYaw else floor.facingYaw(walk))) {
@@ -473,7 +456,8 @@ private class MeshyReplayCameraNode(engine: Engine) : ARCameraNode(engine) {
     }
 }
 
-private val NEARBY_FLOOR_RAYS = listOf(0.04f to 0f, -0.04f to 0f, 0f to 0.04f, 0f to -0.04f)
+/** The landing point first, then a step to each side of it. */
+private val LANDING_FLOOR_RAYS = listOf(0f to 0f, 0.04f to 0f, -0.04f to 0f, 0f to 0.04f, 0f to -0.04f)
 
 private fun View.captureProjector(anchorPose: Pose): ((Float, Float, Float) -> Pair<Float, Float>?)? {
     val renderedCamera = camera ?: return null

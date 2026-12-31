@@ -27,4 +27,3 @@ routes = [{ pattern = "mcp.sceneview.dev", custom_domain = true }]
 # is no user to attribute a call to, so it is off entirely.
 [vars]
 SCENEVIEW_TELEMETRY = "0"
-SCENEVIEW_MCP_QUIET = "1"

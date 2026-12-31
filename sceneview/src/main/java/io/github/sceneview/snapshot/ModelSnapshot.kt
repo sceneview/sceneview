@@ -11,9 +11,7 @@ import android.util.Log
 import android.util.LruCache
 import androidx.annotation.MainThread
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -35,21 +33,27 @@ import io.github.sceneview.DEFAULT_MAIN_LIGHT_COLOR
 import io.github.sceneview.DEFAULT_MAIN_LIGHT_COLOR_INTENSITY
 import io.github.sceneview.DefaultCameraNode
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FramingPoints
 import io.github.sceneview.createView
 import io.github.sceneview.destroyRendererWhenBackendIdle
 import io.github.sceneview.destroyViewAndSdkGrading
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.managers.getWorldTransform
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.Model
+import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.releaseOnExit
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.safeDestroyCamera
 import io.github.sceneview.safeDestroyIndirectLight
 import io.github.sceneview.safeDestroyLight
 import io.github.sceneview.safeDestroyScene
 import io.github.sceneview.safeDestroyTexture
+import io.github.sceneview.toAabb
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.whenBackendIdle
 import io.github.sceneview.whenIdle
@@ -125,10 +129,7 @@ internal data class SnapshotKey(
  * **on a transparent background**: draw it over any card colour, in light and dark themes alike.
  *
  * ```kotlin
- * val engine = rememberEngine()
- * val snapshot = rememberModelSnapshot(engine)
- * val thumbnail = rememberModelThumbnail(snapshot, "models/chair.glb", size = 96.dp)
- * thumbnail.bitmapOrNull()?.let { Image(it, contentDescription = "Chair") }
+ * ModelThumbnail("models/chair.glb", contentDescription = "Chair")
  * ```
  *
  * Outside Compose, call [snapshot] from any coroutine:
@@ -139,7 +140,8 @@ internal data class SnapshotKey(
  *
  * ### What fails
  *
- * The framing trusts the bounding box the glTF loader reports. A request fails — `null` from
+ * Static meshes use their projected shapes when available. Other models use the rest box.
+ * A request fails — `null` from
  * [snapshot], [ModelThumbnailState.Failed] in Compose, a warning under the `ModelSnapshot` tag, and
  * nothing cached — when the model cannot be loaded, when its box is empty or not finite, when its
  * positions are quantized as normalized integers (`KHR_mesh_quantization`, `gltfpack -cc`: gltfio
@@ -416,7 +418,7 @@ class ModelSnapshot @MainThread constructor(
         }
         // A shared loader destroyed before this request: loading on it calls into freed objects.
         if (!modelLoader.isLoadable) return SnapshotResult.Failed(LOADER_DESTROYED)
-        val model = modelLoader.loadModel(key.fileLocation)
+        val model = modelLoader.loadModelForSnapshot(key.fileLocation)
             ?: return SnapshotResult.Failed("could not load the model")
         // Asked after every suspension, before the next call on the model: meanwhile this
         // snapshotter may have been destroyed, or a shared loader's clear() or destroy() may have
@@ -433,7 +435,8 @@ class ModelSnapshot @MainThread constructor(
             // the load): rendered, as most models are not quantized, but not cached, so a wrongly
             // framed image is not kept.
             if (extensions == null) {
-                Log.w(TAG, "${key.fileLocation}: could not read its glTF to check for $KHR_MESH_QUANTIZATION")
+                val path = key.fileLocation.withoutQueryOrFragment()
+                Log.w(TAG, "$path: could not read its glTF to check for $KHR_MESH_QUANTIZATION")
             }
             if (extensions != null && KHR_MESH_QUANTIZATION in extensions) {
                 return SnapshotResult.Failed(
@@ -457,7 +460,10 @@ class ModelSnapshot @MainThread constructor(
             interruption()?.let { return SnapshotResult.Failed(it) }
             textureWait?.failure?.let { return it }
             val texturesReady = textureWait != null
-            if (!texturesReady) Log.w(TAG, "${key.fileLocation}: textures still loading after $TEXTURE_TIMEOUT_MS ms")
+            if (!texturesReady) {
+                val path = key.fileLocation.withoutQueryOrFragment()
+                Log.w(TAG, "$path: textures still loading after $TEXTURE_TIMEOUT_MS ms")
+            }
             // Skinned models: pose the skin once, at rest.
             runCatching { model.instance?.animator?.updateBoneMatrices() }
             if (!frame(model, key)) {
@@ -494,6 +500,24 @@ class ModelSnapshot @MainThread constructor(
         }
     }
 
+    /** Snapshots draw Filament entities directly, without a ModelNode or an orbit. */
+    @MainThread
+    private fun snapshotPoints(model: Model): List<Position>? {
+        val shapes = RestPoseBounds.shapes(model) ?: return null
+        val renderables = engine.renderableManager
+        val transforms = engine.transformManager
+        val framing = FramingPoints()
+        for (entity in model.renderableEntities) {
+            val renderable = renderables.getInstance(entity)
+            val transform = transforms.getInstance(entity)
+            if (renderable == 0 || transform == 0) return null
+            val box = renderables.getAxisAlignedBoundingBox(renderable, null).toAabb()
+            if (box.isEmpty) return null
+            framing.add(box, transforms.getWorldTransform(transform), shapes[box])
+        }
+        return framing.complete()
+    }
+
     /** Aims the camera and the light rig at [model]; `false` when its box cannot be framed. */
     @MainThread
     private fun frame(model: Model, key: SnapshotKey): Boolean {
@@ -510,6 +534,7 @@ class ModelSnapshot @MainThread constructor(
             verticalFovDegrees = verticalFovDegreesForFocalLength(focalLength).toFloat(),
             aspect = aspect,
             padding = options.padding,
+            points = snapshotPoints(model),
         )
         camera.setLensProjection(focalLength, aspect.toDouble(), framing.near.toDouble(), framing.far.toDouble())
         camera.lookAt(
@@ -653,8 +678,6 @@ class ModelSnapshot @MainThread constructor(
     @MainThread
     private fun release() {
         if (!lifetime.release()) return
-        cache?.evictAll()
-        queue.cancel()
         releaseTarget()
         ownModelLoader?.destroy()
         ownModelLoader = null
@@ -701,8 +724,6 @@ class ModelSnapshot @MainThread constructor(
     @MainThread
     private fun releaseWithoutEngine() {
         if (!lifetime.release()) return
-        cache?.evictAll()
-        queue.cancel()
         target?.let { old ->
             target = null
             old.pending?.complete(null)
@@ -765,7 +786,7 @@ class ModelSnapshot @MainThread constructor(
                                 // Immutable: it is shared with the cache and every caller.
                                 CapturedFrame(drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() })
                             }.getOrElse {
-                                CapturedFrame(null, SnapshotResult.Failed("the image could not be copied: $it"))
+                                CapturedFrame(null, SnapshotResult.Failed("the image could not be copied", it))
                             }
                         )
                     }
@@ -828,16 +849,14 @@ fun rememberModelSnapshot(
     modelLoader: ModelLoader? = null,
 ): ModelSnapshot {
     val context = LocalContext.current
-    val snapshot = remember(engine, maxCacheBytes, modelLoader) {
+    return remember(engine, maxCacheBytes, modelLoader) {
         ModelSnapshot(engine, context, maxCacheBytes, modelLoader)
-    }
-    DisposableEffect(snapshot) {
-        onDispose { snapshot.destroy() }
-    }
-    return snapshot
+    }.releaseOnExit { it.destroy() }
 }
 
 /**
+ * For an image with automatic sizing and sharing, use [ModelThumbnail].
+ *
  * The thumbnail of the model at [fileLocation], [size] wide and high, rendered by [snapshot].
  *
  * [ModelThumbnailState.Loading] until its turn has come and gone (draw a placeholder meanwhile),
@@ -870,11 +889,5 @@ fun rememberModelThumbnail(
     options: ModelSnapshotOptions = ModelSnapshotOptions(),
 ): ModelThumbnailState {
     val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val key = SnapshotKey(fileLocation, pixels, pixels, options)
-    return rememberThumbnailState(
-        owner = snapshot,
-        key = key,
-        cached = { snapshot.cached(key)?.let { ModelThumbnailState.Ready(it.asImageBitmap()) } },
-        load = { snapshot.request(key).toThumbnailState() },
-    )
+    return rememberModelThumbnail(snapshot, SnapshotKey(fileLocation, pixels, pixels, options))
 }

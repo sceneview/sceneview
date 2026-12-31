@@ -16,17 +16,15 @@ class RescanZonesTest {
 
     // ── The finder, on plain inputs ────────────────────────────────────────────────────────────
 
-    /** A 4 m × 3 m room's four walls, chained, every one seen. */
+    /** A room's walls, chained along its [corners] (4 m × 3 m unless told otherwise), every one seen. */
     private fun walls(
         inferred: Int = -1,
         unseen: Map<Int, List<ClosedFloatingPointRange<Float>>> = emptyMap(),
-    ): List<RescanWall> {
-        val corners = listOf(-2f to -1.5f, 2f to -1.5f, 2f to 1.5f, -2f to 1.5f)
-        return corners.indices.map { i ->
-            val (ax, az) = corners[i]
-            val (bx, bz) = corners[(i + 1) % corners.size]
-            RescanWall(ax, az, bx, bz, inferred = i == inferred, unseen = unseen[i].orEmpty())
-        }
+        corners: List<Pair<Float, Float>> = listOf(-2f to -1.5f, 2f to -1.5f, 2f to 1.5f, -2f to 1.5f),
+    ): List<RescanWall> = corners.indices.map { i ->
+        val (ax, az) = corners[i]
+        val (bx, bz) = corners[(i + 1) % corners.size]
+        RescanWall(ax, az, bx, bz, inferred = i == inferred, unseen = unseen[i].orEmpty())
     }
 
     /** A coverage of the same room, 25 cm cells, every one at [base] but those [paint] sets. */
@@ -44,7 +42,7 @@ class RescanZonesTest {
         return RescanCoverage(cell, originX, originZ, columns, rows, density)
     }
 
-    private fun square(x0: Float, z0: Float, x1: Float, z1: Float) = RescanHole(floatArrayOf(x0, z0, x1, z0, x1, z1, x0, z1))
+    private fun square(x0: Float, z0: Float, x1: Float, z1: Float) = RescanHole(floatArrayOf(x0, z0, x1, z1), (x1 - x0) * (z1 - z0))
 
     @Test
     fun `a complete room has nothing to scan again`() {
@@ -95,15 +93,15 @@ class RescanZonesTest {
 
     @Test
     fun `a hole whose cells fall in two patches is one zone`() {
-        // Two squares joined by a neck no cell centre falls in: two patches, one hole.
-        val hole = RescanHole(
-            floatArrayOf(
-                -1.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.05f, 0.5f, -0.05f, 0.5f, -0.5f, 1.5f, -0.5f,
-                1.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.05f, -0.5f, 0.05f, -0.5f, 0.5f, -1.5f, 0.5f,
+        // A wall block 50 cm wide comes into the room across the hole: a patch on each side of it.
+        val notched = walls(
+            corners = listOf(
+                -2f to -1.5f, 2f to -1.5f, 2f to 1.5f, 0.25f to 1.5f, 0.25f to -0.5f, -0.25f to -0.5f, -0.25f to 1.5f, -2f to 1.5f,
             ),
         )
+        val hole = square(-1f, 0f, 1f, 1f)
         val cover = coverage { x, z -> if (hole.contains(x, z)) 0f else null }
-        val zones = RescanZones.find(RescanInput(floorY = 0f, walls = walls(), holes = listOf(hole), coverage = cover))
+        val zones = RescanZones.find(RescanInput(floorY = 0f, walls = notched, holes = listOf(hole), coverage = cover))
         assertEquals(zones.joinToString(), 1, zones.size)
         assertEquals(RescanKind.FloorHole, zones.single().kind)
         assertEquals(hole.area, zones.single().size, 1e-4f)

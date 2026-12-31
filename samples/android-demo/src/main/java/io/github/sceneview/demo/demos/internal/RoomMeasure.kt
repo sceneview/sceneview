@@ -57,45 +57,18 @@ class RoomMeasure(val corners: FloatArray, val width: Float, val depth: Float, v
             val yaw = squareYaw(if (walls.isNotEmpty()) walls else floors)
             val c = cos(yaw)
             val s = sin(yaw)
-            val box = floatArrayOf(Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE)
-            val floorBox = floatArrayOf(Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE)
-            for (plane in walls + floors) for (i in 0 until plane.vertexCount) {
-                val x = plane.polygon[i * 3]
-                val z = plane.polygon[i * 3 + 2]
-                // In the room's own axes: a along the walls' direction, b across it.
-                val a = x * c + z * s
-                val b = -x * s + z * c
-                box[0] = minOf(box[0], a); box[1] = maxOf(box[1], a)
-                box[2] = minOf(box[2], b); box[3] = maxOf(box[3], b)
-            }
-            for (floor in floors) for (i in 0 until floor.vertexCount) {
-                val x = floor.polygon[i * 3]
-                val z = floor.polygon[i * 3 + 2]
-                val a = x * c + z * s
-                val b = -x * s + z * c
-                floorBox[0] = minOf(floorBox[0], a); floorBox[1] = maxOf(floorBox[1], a)
-                floorBox[2] = minOf(floorBox[2], b); floorBox[3] = maxOf(floorBox[3], b)
-            }
-            clampToWalls(box, if (floors.isEmpty()) box else floorBox, walls, c, s)
-            val minA = box[0]
-            val minB = box[2]
-            val width = box[1] - minA
-            val depth = box[3] - minB
-            if (width < MIN_SIDE_M || depth < MIN_SIDE_M) return null
-            fun corner(a: Float, b: Float) = floatArrayOf(a * c - b * s, a * s + b * c)
-            val maxA = box[1]
-            val maxB = box[3]
-            val corners = corner(minA, minB) + corner(maxA, minB) + corner(maxA, maxB) + corner(minA, maxB)
-            return RoomMeasure(corners, width, depth, yaw)
+            val box = boxOf(walls + floors, c, s)
+            clampToWalls(box, if (floors.isEmpty()) box else boxOf(floors, c, s), walls, c, s)
+            return rectangle(box[0], box[1], box[2], box[3], yaw).takeUnless { tooSmall(it) }
         }
 
         /**
          * The rectangle squared to [yaw] that holds the body of [positions] (flat xyz): on each
-         * of the room's axes, from its [trim] quantile to the opposite one, read on at most
+         * of the room's axes, from its [FIT_TRIM] quantile to the opposite one, read on at most
          * [FIT_SAMPLES] points. What 3D Scan's live model measures — the place it has seen,
-         * not every plane ARCore found past a door (2026-11-13). `null` under [MIN_SIDE_M].
+         * not every plane ARCore found past a door. `null` under [MIN_SIDE_M].
          */
-        fun ofPoints(positions: FloatArray, yaw: Float, trim: Float = FIT_TRIM): RoomMeasure? {
+        fun ofPoints(positions: FloatArray, yaw: Float): RoomMeasure? {
             val count = positions.size / 3
             if (count < FIT_MIN_POINTS) return null
             val samples = min(count, FIT_SAMPLES)
@@ -112,24 +85,16 @@ class RoomMeasure(val corners: FloatArray, val width: Float, val depth: Float, v
             }
             along.sort()
             across.sort()
-            val cut = (samples * trim).toInt()
-            val minA = along[cut]
-            val maxA = along[samples - 1 - cut]
-            val minB = across[cut]
-            val maxB = across[samples - 1 - cut]
-            val width = maxA - minA
-            val depth = maxB - minB
-            if (width < MIN_SIDE_M || depth < MIN_SIDE_M) return null
-            fun corner(a: Float, b: Float) = floatArrayOf(a * c - b * s, a * s + b * c)
-            val corners = corner(minA, minB) + corner(maxA, minB) + corner(maxA, maxB) + corner(minA, maxB)
-            return RoomMeasure(corners, width, depth, yaw)
+            val cut = (samples * FIT_TRIM).toInt()
+            return rectangle(along[cut], along[samples - 1 - cut], across[cut], across[samples - 1 - cut], yaw)
+                .takeUnless { tooSmall(it) }
         }
 
         /**
          * [next], grown to hold [previous] too when both are squared to the same walls (within
          * [SAME_WALLS_DEGREES]): a capture's room only grows as more of it is seen, it never
-         * shrinks by a few centimetres between two snapshots (2026-11-13). [next] alone when the
-         * walls turned; [previous] when there is no new measure.
+         * shrinks by a few centimetres between two snapshots. [next] alone when the walls turned;
+         * [previous] when there is no new measure.
          */
         fun grow(previous: RoomMeasure?, next: RoomMeasure?): RoomMeasure? {
             if (next == null || previous == null) return next ?: previous
@@ -151,10 +116,33 @@ class RoomMeasure(val corners: FloatArray, val width: Float, val depth: Float, v
                 minA = min(minA, a); maxA = max(maxA, a)
                 minB = min(minB, b); maxB = max(maxB, b)
             }
+            return rectangle(minA, maxA, minB, maxB, yaw)
+        }
+
+        /** `[minA, maxA, minB, maxB]` around [planes] in the room's own axes: a along the walls' direction, b across it. */
+        private fun boxOf(planes: List<DebugPlane>, c: Float, s: Float): FloatArray {
+            val box = floatArrayOf(Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE)
+            for (plane in planes) for (i in 0 until plane.vertexCount) {
+                val x = plane.polygon[i * 3]
+                val z = plane.polygon[i * 3 + 2]
+                val a = x * c + z * s
+                val b = -x * s + z * c
+                box[0] = minOf(box[0], a); box[1] = maxOf(box[1], a)
+                box[2] = minOf(box[2], b); box[3] = maxOf(box[3], b)
+            }
+            return box
+        }
+
+        /** The rectangle from [minA] to [maxA] along the walls' direction, [yaw], and from [minB] to [maxB] across it. */
+        private fun rectangle(minA: Float, maxA: Float, minB: Float, maxB: Float, yaw: Float): RoomMeasure {
+            val c = cos(yaw)
+            val s = sin(yaw)
             fun corner(a: Float, b: Float) = floatArrayOf(a * c - b * s, a * s + b * c)
             val corners = corner(minA, minB) + corner(maxA, minB) + corner(maxA, maxB) + corner(minA, maxB)
             return RoomMeasure(corners, maxA - minA, maxB - minB, yaw)
         }
+
+        private fun tooSmall(room: RoomMeasure) = room.width < MIN_SIDE_M || room.depth < MIN_SIDE_M
 
         private const val SAME_WALLS_DEGREES = 5f
         private const val QUARTER_TURN = 90f
@@ -446,26 +434,22 @@ object MeasureDrawing {
     const val PAD_PX = 10f
 
     /**
-     * How wide [text]'s label is in the atlas, in pixels, without drawing it: an upper estimate
-     * (a bold figure is under [GLYPH_ADVANCE] of the font size wide, a point and a space far
-     * less), for a framing that has to leave the label its room before it exists.
+     * How wide [metres] are in the atlas, in pixels, written in the locale's units as on the
+     * floor: an upper estimate (a bold figure is under [GLYPH_ADVANCE] of the font size wide, a
+     * point and a space far less), for a framing that has to leave the label its room before it
+     * exists.
      */
-    fun labelWidthPx(text: String): Float =
-        (text.length * FONT_PX * GLYPH_ADVANCE + 2 * PAD_PX).coerceAtMost(ATLAS_WIDTH.toFloat())
-
-    /** [metres] as the replay writes it on the floor: the locale's units, as every Measure figure. */
-    private fun defaultLabel(metres: Float): String {
+    private fun labelWidthPx(metres: Float): Float {
         val locale = Locale.getDefault()
-        return formatMeasureLength(metres, MeasureUnitSystem.forLocale(locale), locale)
+        val text = formatMeasureLength(metres, MeasureUnitSystem.forLocale(locale), locale)
+        return (text.length * FONT_PX * GLYPH_ADVANCE + 2 * PAD_PX).coerceAtMost(ATLAS_WIDTH.toFloat())
     }
 
     private const val SOLID_U = 0.5f
 
     /**
      * V of the atlas's pixel row [y], counted from the top of the drawn bitmap: this atlas is
-     * sampled bottom-up, like [PointColorAtlas]. Counted from the top, as first written, the
-     * emulator drew every label mirrored from the other row, and the lines sampled a
-     * transparent row, so the floor showed a stray strip and no dimension line.
+     * sampled bottom-up, like [PointColorAtlas].
      */
     fun vOf(y: Float): Float = 1f - y / ATLAS_HEIGHT
 
@@ -490,7 +474,6 @@ object MeasureDrawing {
      * [halfWidth] wide, and its label, sampling the first [labelWidthPx] pixels of its atlas row
      * (0 for a width side, 1 for a depth side).
      */
-    @Suppress("LongParameterList")
     fun addDimension(
         mesh: DebugMesh,
         measure: RoomMeasure,
@@ -539,19 +522,11 @@ object MeasureDrawing {
     /**
      * How far the dimensions of [sides] reach on the floor at height [y], drawn at [size]: for
      * each, its label's four corners and the outer ends of its line, flat xyz. A view that fits
-     * these with the room shows every figure whole. [labelWidthsPx] are the labels' widths in
-     * the atlas, the width's then the depth's; their [labelWidthPx] estimates by default.
+     * these with the room shows every figure whole. The labels are taken as wide as
+     * [labelWidthPx] estimates them.
      */
-    fun reach(
-        measure: RoomMeasure,
-        sides: IntArray,
-        y: Float,
-        size: MeasureSize,
-        labelWidthsPx: FloatArray = floatArrayOf(
-            labelWidthPx(defaultLabel(measure.width)),
-            labelWidthPx(defaultLabel(measure.depth)),
-        ),
-    ): FloatArray {
+    fun reach(measure: RoomMeasure, sides: IntArray, y: Float, size: MeasureSize): FloatArray {
+        val labelWidths = floatArrayOf(labelWidthPx(measure.width), labelWidthPx(measure.depth))
         val out = FloatArray(sides.size * REACH_POINTS * 3)
         var at = 0
         fun add(x: Float, z: Float) {
@@ -575,7 +550,7 @@ object MeasureDrawing {
             val sz = (bz - az) / length * SLASH * size.offset
             add(ax + ox * far - sx, az + oz * far - sz)
             add(bx + ox * far + sx, bz + oz * far + sz)
-            val q = labelQuad(measure, side, size, labelWidthsPx[side % 2])
+            val q = labelQuad(measure, side, size, labelWidths[side % 2])
             for (corner in 0 until 4) add(q[corner * 2], q[corner * 2 + 1])
         }
         return out
@@ -622,7 +597,6 @@ object MeasureDrawing {
     }
 
     /** A flat ribbon on the floor from ([x0], [z0]) to ([x1], [z1]), sampling the solid strip. */
-    @Suppress("LongParameterList")
     private fun ribbon(mesh: DebugMesh, x0: Float, z0: Float, x1: Float, z1: Float, y: Float, halfWidth: Float) {
         val length = hypot(x1 - x0, z1 - z0)
         if (length < 1e-6f) return

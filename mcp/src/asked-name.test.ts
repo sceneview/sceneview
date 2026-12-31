@@ -181,3 +181,21 @@ it("never says that a public name does not exist when it comes with its package"
   }
   expect(wrong).toEqual([]);
 }, 60_000);
+
+describe("callback and instance lookups", () => {
+  it.each([
+    ["onTap", "hit.node?.name to hit.worldPosition"],
+    ["ARSceneView.onTap", "hit.createAnchorOrNull()"],
+    ["ARSceneView.onPlaneTap", "Plane.Type.HORIZONTAL_UPWARD_FACING"],
+    ["ARSceneView.onTapOnPlane", "ARSceneView(onPlaneTap = { hit, plane ->"],
+    ["ARSceneView.planeDetection", "planeFindingMode = Config.PlaneFindingMode.HORIZONTAL"],
+    ["ModelInstance.variantCount", "instance.materialVariantNames.size"],
+    ["ModelInstance.getVariantName", "instance.materialVariantNames[index]"],
+    ["ModelInstance.applyVariant", "instance.applyMaterialVariant(index)"],
+    ["ModelNode.apply", "apply = { isScaleEditable = false }"],
+  ])("answers %s with a call", async (name, example) => {
+    const { text, isError } = await ask(name);
+    expect(isError).toBeFalsy();
+    expect(text).toContain(example);
+  });
+});

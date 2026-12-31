@@ -50,6 +50,8 @@ describe("getDebugGuide", () => {
 
   it("returns guide for performance", () => {
     const result = getDebugGuide("performance");
+    // Off, Filament also drops tone mapping and gamma encoding: faster, and the wrong colors.
+    expect(result).not.toContain("isPostProcessingEnabled");
     expect(result).toContain("FPS");
     expect(result).toContain("poly");
     expect(result).toContain("KTX2");
@@ -83,9 +85,7 @@ describe("getDebugGuide", () => {
   it("points AR tap-to-place at a confirmed tap, not at ACTION_UP", () => {
     for (const category of ["gestures", "ar-not-working"] as const) {
       const result = getDebugGuide(category);
-      expect(result).toContain(
-        "rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null)"
-      );
+      expect(result).toContain("ARSceneView(onTap = { hit -> hit.createAnchorOrNull()");
       expect(result).not.toContain("Is `onTouchEvent` wired up?");
       expect(result).not.toContain("passed to `onTouchEvent` is a scene-node hit");
     }
@@ -347,6 +347,11 @@ describe("the way developers say it", () => {
     ["model does not appear in AR", "ar-not-working"],
     ["frame rate is low", "performance"],
     ["model is completely black", "lighting"],
+    ["my AR object is too dark in the room", "lighting"],
+    ["the AR camera preview is too dark", "lighting"],
+    ["AR models look washed out", "lighting"],
+    ["the AR camera feed is dark", "ar-not-working"],
+    ["ARCore says it is too dark to track", "ar-not-working"],
     ["model appears pink", "material"],
     ["no shadows visible", "lighting"],
     ["web black canvas", "web"],
@@ -365,6 +370,15 @@ describe("the way developers say it", () => {
     const [, first] = getDebugGuide("black-screen").split("### 3D Black Screen");
     expect(first.indexOf("rememberModelLoadState")).toBeGreaterThan(0);
     expect(first.indexOf("rememberModelLoadState")).toBeLessThan(first.indexOf("No skybox"));
+  });
+
+  it("tells a dark object from a dark camera image, in AR", () => {
+    const guide = getDebugGuide("lighting");
+    expect(guide).toContain("objectExposure = 1f");
+    expect(guide).toContain("AutoPlacementScene");
+    expect(guide).not.toContain("setExposure(");
+    expect(guide).toContain("Config.FlashMode.TORCH");
+    expect(guide).not.toMatch(/cameraExposure = [\d.]/);
   });
 
   it("does not tell a phone without ARCore that it cannot install the app", () => {

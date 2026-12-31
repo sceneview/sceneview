@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +26,7 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoModeCode
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.common.ArDemoPermissionGate
@@ -35,32 +37,22 @@ import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.PlacementModel
-import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.TapToPlaceState
+import io.github.sceneview.demo.common.placement.WallPlacementCode
 import io.github.sceneview.demo.common.placement.armed
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.placementRow
-import io.github.sceneview.demo.sketchfab.AssetSourceProbe
-import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
-import io.github.sceneview.demo.sketchfab.SketchfabConfig
-import io.github.sceneview.demo.sketchfab.SketchfabService
-import io.github.sceneview.demo.sketchfab.SketchfabSlug
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * `ar-placement` — **the** AR placement flow of the demo app
@@ -100,11 +92,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## What this file still contributes over the AR View tab
  *
- *  - **A richer catalogue** — the bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
- *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
- *    own thumbnail is known — a row with no picture yet stays out of the carousel rather than
- *    showing a placeholder tile.
- *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
+ *  - **The bundled catalogue** ([BUNDLED_PLACEMENT_MODELS]) and its asset-source chip.
  *  - **The QA override for the coaching reason** ([ForceTrackingFailureMenu], #1881).
  *
  * Model resolution happens in [TapToPlaceExperience], which offers the armed row to the
@@ -133,7 +121,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
     // Replace a matching row in place so re-arming it keeps its original colourway.
     val firstTry = handoff != null
     val requestedRow = remember(handoff) { handoff?.placementRow() }
-    val bundledModels = remember(requestedRow) {
+    val models = remember(requestedRow) {
         when {
             requestedRow == null -> BUNDLED_PLACEMENT_MODELS
             BUNDLED_PLACEMENT_MODELS.none { it.id == requestedRow.id } ->
@@ -162,105 +150,16 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
             availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
     }
 
-    // Streamed `ar_placement` slugs from SampleAssets (#1152 Stage 2).
-    val placementSlugs = remember { emptyList<SketchfabSlug>() }
-
-    // Warm the `ar_placement` cache so taps land instantly once the user picks a row. The
-    // resolver dedupes concurrent calls, so when the per-selection resolve fires below it
-    // picks up the already-staged file. Now that the chooser precedes the camera, this has a
-    // whole screen's worth of dwell time to land in.
+    // Fills the Sketchfab cache the app shares. No row of this screen reads it.
     LaunchedEffect(Unit) {
         runCatching {
             SketchfabAssetResolver.getInstance(context).prefetchAll("ar_placement")
         }
     }
 
-    // Which streamed slug (if any) the picker currently has armed.
-    val armedSlug: SketchfabSlug? = remember(placementSlugs, picker.selectedId) {
-        placementSlugs.firstOrNull { streamedModelId(it) == picker.selectedId }
-    }
-
-    // Resolve the armed slug to a local file — `null` while downloading / staging. Only
-    // the armed one is resolved: the other five have no bytes to fetch until they are
-    // picked, and prefetch above already warmed the cache for them.
-    val armedFile: File? = armedSlug?.let { slug ->
-        produceState<File?>(initialValue = null, key1 = slug.uid) {
-            value = runCatching {
-                SketchfabAssetResolver.getInstance(context).resolve(slug)
-            }.getOrNull()
-        }.value
-    }
-
-    // Each streamed row's OWN Sketchfab thumbnail (#3987), keyed by uid. Until a row's URL is
-    // known — no API key, offline, metadata in flight — its card shows the generic glyph,
-    // never the picture of its bundled fallback, which is a different model.
-    val streamedThumbnails: Map<String, String> by produceState(
-        initialValue = StreamedPlacementThumbnails.known(),
-        key1 = placementSlugs,
-    ) {
-        value = StreamedPlacementThumbnails.resolve(SketchfabService.getInstance(context), placementSlugs)
-    }
-
-    // Pending rows wait for resolution. The resolver can itself return a staged
-    // substitute when offline, so mark that file even after the download finishes.
-    val models: List<PlacementModel> = remember(
-        placementSlugs,
-        armedSlug,
-        armedFile,
-        bundledModels,
-        streamedThumbnails,
-    ) {
-        // A streamed row joins the catalogue once its own picture is known (or it is the armed
-        // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
-        // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
-        val shownSlugs = placementSlugs.filter { slug ->
-            streamedThumbnails[slug.uid] != null || slug.uid == armedSlug?.uid
-        }
-        bundledModels + shownSlugs.map { slug ->
-            val isArmed = slug.uid == armedSlug?.uid
-            PlacementModel(
-                id = streamedModelId(slug),
-                displayName = slug.displayName,
-                assetLocation = if (isArmed && armedFile != null) {
-                    "file://${armedFile.absolutePath}"
-                } else {
-                    slug.fallbackBundledPath
-                },
-                // Real-world size for the pinch read-out's 100 % (#3326). The registry
-                // already records each slug's expected post-load bounding-**sphere radius**
-                // in metres (it is what `boundsAreSane` validates a download against), so the
-                // object's extent is twice it. That is a measured number about the actual
-                // asset, which is exactly what a flat 0.3 m for every row was not.
-                realWorldSizeMeters = slug.scaleToUnits * 2f,
-                source = PlacementModelSource.Streamed,
-                pending = isArmed && armedFile == null,
-                usesStandIn = isArmed && armedFile != null && SketchfabAssetResolver.isBundledFallback(armedFile),
-                thumbnailUrl = streamedThumbnails[slug.uid],
-            )
-        }
-    }
-
-    // Per-demo offline indicator chip (#1152 Stage 3), reporting the ARMED row.
-    //
-    // For a streamed row the origin is MEASURED from the file the resolver handed back,
-    // never inferred from proxy configuration (#2953): the proxy can be configured and the
-    // resolve still land on the bundled fallback — no network, aeroplane mode, a 4xx, the
-    // WAF — and this chip would then claim "Streamed (cached)" over the stand-in the next
-    // tap actually places. `loaded` is the FILE here, not a parsed `ModelInstance`: a tap
-    // places whatever `armedFile` holds, so that is the moment the chip has something true
-    // to say. See [AssetSourceProbe].
-    val assetSource = if (picker.selectedId == OPENED_FILE_PLACEMENT_ROW_ID) {
-        // A local file may be opened or cached. No chip rather than a wrong one.
-        null
-    } else if (armedSlug == null) {
-        AssetSourceState.Bundled
-    } else {
-        AssetSourceProbe.of(
-            resolvedFile = armedFile,
-            hasApiKey = SketchfabConfig.isAvailable,
-            loaded = armedFile != null,
-        )
-    }
+    // A local file may be opened or cached: no chip rather than a wrong one.
+    val assetSource =
+        if (picker.selectedId == OPENED_FILE_PLACEMENT_ROW_ID) null else AssetSourceState.Bundled
 
     // One back ladder for both phases, so the camera can never be exited by accident and the
     // chooser can never trap the user in the demo. Pure rung, unit-tested.
@@ -280,6 +179,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
     }
     BackHandler(onBack = onBackPressed)
 
+    val title = stringResource(R.string.demo_ar_placement_title)
     if (flow.phase == PlacementFlowPhase.CHOOSING) {
         PlacementChooserScreen(
             models = models,
@@ -287,7 +187,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
             flow = flow,
             arSupported = arSupported,
             onBack = onBack,
-            title = stringResource(R.string.demo_ar_placement_title),
+            title = title,
             teaches = stringResource(R.string.ar_placement_teaches),
             wallMode = wallMode,
             onWallModeChange = { next ->
@@ -305,15 +205,16 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
 
     // Only the camera phase asks for the camera: the chooser above — and its "View in 3D"
     // way out — stays open to someone who refused it (#4139).
-    ArDemoPermissionGate(
-        title = stringResource(R.string.demo_ar_placement_title),
-        onBack = onBackPressed,
-    ) {
-        if (wallMode) {
-            models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
-            return@ArDemoPermissionGate
+    if (wallMode) {
+        CompositionLocalProvider(LocalDemoModeCode provides WallPlacementCode) {
+            ArDemoPermissionGate(title, onBackPressed) {
+                models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
+            }
         }
+        return
+    }
 
+    ArDemoPermissionGate(title, onBackPressed) {
         val engine = rememberEngine()
         val modelLoader = rememberModelLoader(engine)
         val materialLoader = rememberMaterialLoader(engine)
@@ -414,37 +315,4 @@ internal fun ARPlacementScaffold(
     )
 }
 
-/**
- * Picker id for a streamed slug. Prefixed so a Sketchfab uid can never collide with a
- * bundled row's id, and stable across catalogue rebuilds.
- */
-private fun streamedModelId(slug: SketchfabSlug): String = "streamed:${slug.uid}"
-
 internal val AR_PLACEMENT_SURFACE_MODES = listOf("place", "wall")
-
-/**
- * Process-wide memo of the streamed `ar_placement` rows' Sketchfab thumbnail URLs (#3987), so
- * reopening the demo does not re-ask the API for six pictures it already knows. A uid whose
- * lookup failed is simply absent and is retried on the next open.
- */
-private object StreamedPlacementThumbnails {
-    /** Smallest render width that stays sharp in an 80 dp picker tile at xxhdpi. */
-    private const val MIN_WIDTH_PX = 256
-
-    private val urls = ConcurrentHashMap<String, String>()
-
-    fun known(): Map<String, String> = urls.toMap()
-
-    suspend fun resolve(service: SketchfabService, slugs: List<SketchfabSlug>): Map<String, String> {
-        coroutineScope {
-            slugs.filter { !urls.containsKey(it.uid) }.map { slug ->
-                async {
-                    runCatching { service.model(slug.uid).thumbnailUrl(MIN_WIDTH_PX) }
-                        .getOrNull()
-                        ?.let { urls[slug.uid] = it }
-                }
-            }.awaitAll()
-        }
-        return urls.toMap()
-    }
-}

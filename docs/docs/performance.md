@@ -122,28 +122,28 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 
 ### In-app frame stats
 
-`DebugOverlay` draws the frame rate, the last frame time and a node count over the scene. It
-reads a `DebugStats` that you update from `onFrame` (pass `nodeCount` to fill the node count);
-both are experimental. On a scene that renders on demand it shows `idle` once frames stop.
-It does not report draw calls or GPU time: for GPU counters and timing, record a trace with
-[Android GPU Inspector](https://developer.android.com/agi).
+From 4.88, put `DebugOverlay()` inside either scene block. The example uses the
+scope member directly. Your app can keep its own frame callback.
 
 ```kotlin
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ProfiledScene() {
-    val stats = rememberDebugStats()
-    Box(Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            onFrame = { frameTimeNanos -> stats.onFrame(frameTimeNanos) }
-        ) {
-            // nodes here
-        }
-        DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
+    SceneView(Modifier.fillMaxSize()) {
+        DebugOverlay()
+        // nodes here
     }
 }
 ```
+
+The counter includes content nodes and their descendants, including the nodes of a model.
+It excludes the view's own lights, camera and stage. Frame time measures the interval between
+presented frames. For GPU time use [Android GPU Inspector](https://developer.android.com/agi).
+
+The overlay refreshes at 4 Hz while drawing. After 1.2 seconds without a presentation it
+shows `idle` and sleeps until another frame arrives. A live AR camera usually keeps presenting.
+On a transparent scene use `SurfaceType.TextureSurface` to keep Compose visible over the scene.
+For a custom display use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }`.
 
 !!! tip "Quick frame-time check"
     Use `adb shell dumpsys gfxinfo <package>` for a quick frame-time histogram
@@ -466,6 +466,11 @@ no GPU frame *and* no periodic CPU wake-up.
 The wake-up is immediate, not one poll tick later: the snapshot apply that publishes the change
 resumes the loop directly, so a touch on a parked scene reaches the screen on the next vsync.
 
+Pausing all clips or hiding a model lets an otherwise idle scene sleep. A hidden model catches
+up to the elapsed animation time on its first visible frame. Playback continues while hidden
+if the file contains lights or the scene uses one of its cameras. An app's `node.onFrame`
+callback still asks for frames even when the node is hidden.
+
 !!! warning "Direct Filament edits are the one thing `OnDemand` cannot see"
     Setting a `MaterialInstance` parameter with Filament's own `setParameter`, changing a light
     through `LightManager`, or otherwise mutating a Filament object happens **below** the library's
@@ -507,9 +512,9 @@ resumes the loop directly, so a touch on a parked scene reaches the screen on th
     else — the `isDirty` state, the `dirtyToken`, the `LaunchedEffect { delay(200) }` window the
     old parameter needed — is now the library's job: **delete it**, do not translate it.
 
-`ARSceneView` takes **no** `frameRatePolicy` parameter and its loop never parks: a live camera
-feed is never idle, so there is nothing to park. It gained the other half of the mechanism
-instead — the GPU submit is skipped on a vsync where ARCore hands back a duplicate
+Without a surface, both `SceneView` and `ARSceneView` finish pending resource destruction and
+wait for the next surface. With a surface, `ARSceneView` keeps up with the live camera and
+takes **no** `frameRatePolicy` parameter. It skips the GPU submit when ARCore returns a duplicate
 `Frame.timestamp` **and** nothing in the virtual scene changed. The ARCore session is still
 updated every vsync, so tracking, anchors and plane detection are unaffected. What this removes
 is the duplicate frame drawn when ARCore returns the same image twice, which is what happens

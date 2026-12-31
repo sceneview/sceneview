@@ -108,49 +108,12 @@ incident**. Earlier plugin failures are tracked in
 
 ### One cache writer
 
-The composite action's `cache-write` input defaults to `false`. Only `ci.yml`'s
-**Build libraries & samples** job opts in, and the action additionally requires
-a hosted runner, `push`, and `refs/heads/main`. The job runs on every main push
-that starts CI, even when the Android path filter is false. PRs, nightly runs,
-deploys, tags and all other callers restore only; the Robolectric caches are
-unchanged.
-
-Before building, `warm-gradle-cache.gradle` resolves every resolvable project
-and buildscript configuration in the root build and the standalone Flutter
-Android build. It downloads external module artifacts without building project
-outputs, and fails on resolution errors. Flutter SDK setup and `pub get` make
-its separate plugin graph available. The same warm-up steps run read-only on
-PRs so CI validates them before they can populate main's cache. The existing
-assemblies still have to succeed. The writer has a 40-minute budget including
-warm-up and cache upload. This populates the **Linux x64** home; native macOS
-jobs retain their existing self-hosted home, and other OS/architecture keys
-remain read-only.
-
-The [Basic Caching documentation](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#basic-caching)
-does **not** promise success-only saves. The
-[v6 action](https://github.com/gradle/actions/blob/v6/setup-gradle/action.yml)
-declares `post-if: '!cancelled()'`, so post-processing also runs after failure.
-Its [basic provider](https://github.com/gradle/actions/blob/v6/sources/src/cache-service-basic.ts)
-ignores `_buildResults` when saving; an exact restored key skips saving, but a
-miss can save after a failed build. `cache-cleanup: on-success` is an enhanced
-provider feature, not a save-on-success guard for basic.
-
-`purge-failed-gradle-cache` waits for the writer **including its post-actions**.
-On an unsuccessful writer it lists the exact key in `refs/heads/main` and uses
-`gh cache delete` for the matching IDs. No match is a successful no-op; API and
-deletion errors fail the purge job. The key is recorded before setup or Flutter
-can generate files, using the basic provider's OS, Node architecture and hash
-patterns. Only the purge job has `actions: write` inside CI; the reusable nightly
-call must also grant that permission ceiling, although its purge is skipped.
-A failed writer can evict an existing healthy entry with the same key; the next
-successful writer repopulates it. Concurrent readers can restore an entry
-before the purge, but cannot save it again.
-
-Basic entries are immutable, have no restore-key fallback, and bundle `caches`
-and `wrapper` into one entry without cleanup. The new CI `.gradle` init scripts
-are included in its build-file hash, so this change rotates away from the
-poisoned key without deleting live caches locally. Subsequent build-file
-changes create fresh keys; old entries remain subject to GitHub eviction.
+Every job restores the Gradle home; only the `build` check of `ci.yml` saves it, on `main`, and
+only when it is green: a failed build once saved a nearly empty home that every job then restored.
+Before it builds, it resolves every configuration (`warm-gradle-cache.gradle`), so the entry serves
+the other checks too. The key is a hash of the build files. A job whose build files changed starts
+from the latest entry and downloads the difference; the writer starts from nothing, so that old
+files do not pile up.
 
 ### Hosted CI Central mirror
 
@@ -172,9 +135,7 @@ are covered too, including `buildSrc` and standalone builds. Original repository
 objects and their content filters remain intact. Mirrors reuse the root settings'
 `googleMavenGroups` exclusions and exclude both foojay coordinates; Google-only
 groups still resolve from Google Maven and foojay still resolves from the portal.
-Standalone builds retain their own settings policy. No SDK repository declaration
-or `settings.gradle` changes, and no mirror init script is installed on the
-shared self-hosted Mac.
+Standalone builds retain their own settings policy.
 
 ### Retries and evidence
 
@@ -188,9 +149,7 @@ and `retryBackOffMs=2000` (the delay doubles: 2 + 4 + 8 s), on every machine.
 
 For dependencies, the shared `setup-gradle` action appends JVM
 system properties to `GRADLE_OPTS` through `GITHUB_ENV`, preserving existing
-options. All its callers, including the reusable CI called by `nightly-ci.yml`,
-inherit them. No user-home or project `gradle.properties` is written, so a
-self-hosted runner's interactive builds keep their defaults.
+options. All its callers inherit them.
 
 | System property | Gradle default | CI value |
 |---|---:|---:|
@@ -225,30 +184,3 @@ keeps normal verbosity. Diagnostics also accept reported mirror and plugin-porta
 URLs, without inventing requests or following redirects.
 Robolectric's runtime SDK downloads use their own resolver; the existing separate
 Robolectric caches remain necessary.
-
-## Verification
-
-Local verification deliberately runs **no Gradle build**. The offline policy test
-checks namespace boundaries and executes the actual CI environment shell snippet
-in a temporary directory. The existing offline retry tests and `actionlint` cover
-workflow changes. The basic cache provider and Robolectric
-`actions/cache/restore@v6` / save keys and conditions remain unchanged; Gradle
-cache write eligibility now follows the single-writer policy above.
-
-The setup action and `ci.yml` are shared CI paths, so the PR runs:
-
-- **Build libraries & samples:** `assembleDebug` (including the snippets compile
-  guard), Android/TV demo assemblies, `:samples:android-demo:bundleRelease`, and
-  the root/standalone warm-up configurations without writing the Gradle cache.
-- **API compatibility:** `apiCheck` checks the committed public JVM signatures.
-- **Lint / Unit tests:** existing lint, detekt and JVM/Robolectric tasks.
-- **Build web targets / Compile KMP core / KMP native unit tests:** existing JS,
-  desktop and native compilation/test tasks, exercising plugin transitives too.
-- **Flutter plugin + demo APK:** the standalone build and Robolectric native
-  runtime dependency implicated above.
-- **CI retry scripts tests:** offline policy and existing retry regressions.
-
-These are checks to await on the PR, not local results. No dependency catalog,
-wrapper version, API dump, publication/signing configuration or SDK code changes;
-CI builds and `apiCheck` validate resolution and compatibility, not bit-identical
-published archives or cryptographic signatures.

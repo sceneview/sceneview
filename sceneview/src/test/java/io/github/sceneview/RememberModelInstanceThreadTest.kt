@@ -4,19 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Looper
-import androidx.compose.runtime.AbstractApplier
-import androidx.compose.runtime.BroadcastFrameClock
-import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.filament.gltfio.AssetLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.FilamentWithoutJni
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runCurrent
+import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -66,9 +58,13 @@ class RememberModelInstanceThreadTest {
     @Test
     fun `the asset overload decodes textures off the main thread and parses on it`() = runTest {
         val loader = ModelLoader(FilamentWithoutJni.engine(), context)
-        val host = Host(this, context) { rememberModelInstance(loader, "models/webp-texture.gltf") }
+        val composition = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalContext provides context) {
+                rememberModelInstance(loader, "models/webp-texture.gltf")
+            }
+        }
 
-        host.settleUntil { createAssetThreads.isNotEmpty() }
+        composition.settleUntil { createAssetThreads.isNotEmpty() }
 
         assertEquals("The fixture's one WebP texture is decoded", 1, decodeThreads.size)
         val onMain = decodeThreads.count { it === mainThread }
@@ -117,43 +113,7 @@ class RememberModelInstanceThreadTest {
         }
     }
 
-    /** A no-UI composition of [content], on the test's (main looper) thread. */
-    private class Host(
-        private val scope: TestScope,
-        context: Context,
-        content: @androidx.compose.runtime.Composable () -> Unit,
-    ) {
-        private val clock = BroadcastFrameClock()
-        private val recomposer = Recomposer(scope.backgroundScope.coroutineContext + clock)
-
-        init {
-            scope.backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
-            Composition(NoNodes(), recomposer).setContent {
-                CompositionLocalProvider(LocalContext provides context) { content() }
-            }
-        }
-
-        /** Lets the load's hops (IO, Default, the main looper, back here) run, for up to 5 s. */
-        fun settleUntil(done: () -> Boolean) {
-            val deadline = System.currentTimeMillis() + 5_000
-            while (!done() && System.currentTimeMillis() < deadline) {
-                Snapshot.sendApplyNotifications()
-                scope.runCurrent()
-                shadowOf(Looper.getMainLooper()).idle()
-                Thread.sleep(10)
-            }
-        }
-    }
-
-    private class NoNodes : AbstractApplier<Unit>(Unit) {
-        override fun insertTopDown(index: Int, instance: Unit) = Unit
-        override fun insertBottomUp(index: Int, instance: Unit) = Unit
-        override fun remove(index: Int, count: Int) = Unit
-        override fun move(from: Int, to: Int, count: Int) = Unit
-        override fun onClear() = Unit
-    }
-
-    private companion object {
+    internal companion object {
         val decodeThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
         val createAssetThreads: MutableList<Thread> = Collections.synchronizedList(mutableListOf())
     }

@@ -37,12 +37,9 @@ class CosmosVoyageTest {
         assertEquals(CosmosVoyage.SHOTS.first().scene, scene)
     }
 
-    @Test
-    fun `a jump out of one shot is the arrival of the next`() {
-        for (shot in CosmosVoyage.SHOTS) {
-            assertEquals(shot.exit == VoyageExit.Warp, CosmosVoyage.arrivesByWarp(CosmosVoyage.next(shot.scene)))
-        }
-    }
+    /** Whether the shot before [scene]'s ends in a jump. */
+    private fun arrivesByWarp(scene: CosmosScene) =
+        CosmosVoyage.SHOTS.single { CosmosVoyage.next(it.scene) == scene }.exit == VoyageExit.Warp
 
     @Test
     fun `poses are finite and continuous at 60 fps on every screen shape`() {
@@ -50,7 +47,7 @@ class CosmosVoyageTest {
         val previous = FloatArray(CosmosSystem.POSE_FLOATS)
         for (aspect in aspects) {
             for (shot in CosmosVoyage.SHOTS) {
-                val warpIn = CosmosVoyage.arrivesByWarp(shot.scene)
+                val warpIn = arrivesByWarp(shot.scene)
                 var first = true
                 for (t in frames(shot)) {
                     camera.evaluate(shot, t, t, aspect, warpIn)
@@ -207,7 +204,7 @@ class CosmosVoyageTest {
         camera.evaluate(shot, key.at - CosmosVoyageCamera.CAPTION_LEAD_SECONDS + 0.05f, 0f, 0.45f, false)
         assertEquals(key.caption, camera.caption)
         for (next in CosmosVoyage.SHOTS) {
-            camera.evaluate(next, 0f, 0f, 0.45f, CosmosVoyage.arrivesByWarp(next.scene))
+            camera.evaluate(next, 0f, 0f, 0.45f, arrivesByWarp(next.scene))
             assertEquals(camera.caption, CosmosVoyage.openingCaption(next.scene))
             assertTrue(EnglishDemoStrings.get(camera.caption).isNotEmpty())
         }

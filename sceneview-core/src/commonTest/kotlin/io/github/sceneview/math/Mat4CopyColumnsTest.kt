@@ -5,15 +5,11 @@ import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Mat3
 import dev.romainguy.kotlin.math.Mat4
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
-/**
- * Regression coverage for the allocation-free [Mat4.copyColumnsInto] /
- * [Mat3.copyColumnsInto] buffer-fill overloads added in #2271.
- */
 class Mat4CopyColumnsTest {
 
     private val mat4 = Mat4(
@@ -30,11 +26,9 @@ class Mat4CopyColumnsTest {
     )
 
     @Test
-    fun mat4CopyColumnsMatchesToColumnsFloatArray() {
-        val expected = mat4.toColumnsFloatArray()
-        val out = FloatArray(16)
-        mat4.copyColumnsInto(out)
-        assertTrue(expected.contentEquals(out), "copyColumnsInto must match toColumnsFloatArray")
+    fun columnsAreWrittenOneAfterTheOther() {
+        assertContentEquals(FloatArray(16) { it + 1f }, mat4.toColumnsFloatArray())
+        assertContentEquals(FloatArray(9) { it + 1f }, mat3.toColumnsFloatArray())
     }
 
     @Test
@@ -54,9 +48,8 @@ class Mat4CopyColumnsTest {
         assertEquals(-1f, out[0])
         assertEquals(-1f, out[1])
         // 16 floats written starting at offset 2.
-        val expected = mat4.toColumnsFloatArray()
         for (i in 0 until 16) {
-            assertEquals(expected[i], out[i + 2], "slot ${i + 2}")
+            assertEquals(i + 1f, out[i + 2], "slot ${i + 2}")
         }
     }
 
@@ -68,15 +61,6 @@ class Mat4CopyColumnsTest {
         assertFailsWith<IllegalArgumentException> {
             mat4.copyColumnsInto(FloatArray(16), offset = 1)
         }
-    }
-
-    @Test
-    fun mat3CopyColumnsMatchesToColumnsFloatArray() {
-        val expected = mat3.toColumnsFloatArray()
-        val out = FloatArray(9)
-        val returned = mat3.copyColumnsInto(out)
-        assertSame(out, returned)
-        assertTrue(expected.contentEquals(out), "copyColumnsInto must match toColumnsFloatArray")
     }
 
     @Test

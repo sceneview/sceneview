@@ -18,7 +18,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 /**
  * A model the result screen falls back to — the points when meshing fails, the raw surface when
@@ -183,17 +182,7 @@ class RerunScanFallbackTest {
         return value!!
     }
 
-    private fun bundled(): RerunCapturePack {
-        val dir = listOf(
-            File("src/main/assets/${RerunReplayAssets.DIR}"),
-            File("samples/android-demo/src/main/assets/${RerunReplayAssets.DIR}"),
-        ).first { it.isDirectory }
-        return RerunCapturePack(
-            manifest = File(dir, "showcase-manifest.json").readBytes(),
-            log = File(dir, "showcase-session.jsonl").readBytes(),
-            media = File(dir, "showcase-media.bin").readBytes(),
-        )
-    }
+    private fun bundled(): RerunCapturePack = FakeRerunImageCodec.showcase()
 
     private companion object {
         const val NOISE_M = 0.002f

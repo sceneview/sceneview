@@ -10,7 +10,7 @@ import org.junit.Assume.assumeTrue
  *
  * The render tests read the framebuffer back through Filament's async `readPixels` callback.
  * An emulator whose GPU translation never answers would time every one of them out, so they run
- * only where the runner says it can: the CI emulator (`render-tests.yml`, `-gpu guest`), the
+ * only where the runner says it can: the CI emulator (`nightly-ci.yml`, `-gpu guest`), the
  * AR test phone, the Apple silicon emulator with a host GPU. They skip everywhere else.
  *
  * Until #5100 no runner passed the flag, on the belief that no emulator could answer

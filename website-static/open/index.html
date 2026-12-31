@@ -127,6 +127,23 @@
 
   <div id="drop-overlay">Drop a .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip file to view it</div>
 
+  <script>
+    // Pre-select the non-Android panel before first paint so the module script does not cause a layout shift.
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var demo = (p.get('demo') || '').trim().toLowerCase();
+      if (!demo || p.get('url') || p.get('model') || p.get('answer') !== null || /Android/i.test(navigator.userAgent || '')) return;
+      var loading = document.getElementById('content-loading');
+      var desktop = document.getElementById('content-desktop');
+      var known = { 'ar-image':1,'ar-face':1,'ar-placement':1,'ar-rerun':1,'ar-depth-visualization':1,'ar-scene-semantics':1,'ar-body-tracker':1,'ar-xr':1,'ar-ml-object-label':1,'point-and-ask':1,'ar-depth-occlusion':1,'ar-people-occlusion':1,'ar-geospatial-anchors':1,'ar-cloud-anchor':1,'ar-image-stabilization':1,'ar-depth-of-field':1,'ar-plane-node':1,'ar-point-cloud':1,'ar-raw-depth-point-cloud':1,'ask-ar':1,'camera-path':1,'custom-geometry':1,'matter':1,'rolling-balls':1,'lines-paths':1,'spatial-answer':1,'spatial-audio':1,'picking-collision':1,'debug-overlay':1 };
+      if (!known[demo]) return;
+      if (loading && desktop) { loading.hidden = true; desktop.classList.add('show'); }
+      var fig = document.getElementById('demo-figure');
+      var pic = document.getElementById('demo-illustration');
+      if (fig && pic) { pic.src = '/assets/demos/app/' + demo + '.webp'; fig.hidden = false; }
+    })();
+  </script>
+
   <script type="module">
     let viewerCreatePromise = null;
     let activeBlobUrl = null;
@@ -163,10 +180,10 @@
       'fog': 'Lighting',
       'environment': 'Lighting',
       'two-d-in-three-d': 'Panels & media',
-      'text': 'Panels & media',
+      'text': 'Lines & curves',
       'lines-paths': 'Lines & curves',
       'image': 'Panels & media',
-      'billboard': 'Panels & media',
+      'billboard': 'Lines & curves',
       'video': 'Panels & media',
       'camera-controls': 'Camera & object controls',
       'gesture-editing': 'Camera & object controls',
@@ -212,14 +229,16 @@
       'ar-image-stabilization': 'Camera stabilization',
       // Cards with a generated illustration on /demos/ (2026-12-13).
       'ar-depth-visualization': 'Depth map',
-      'ar-scene-semantics': 'Recognise outdoor surfaces',
+      'ar-scene-semantics': 'Recognize outdoor surfaces',
       'ar-body-tracker': 'Squat coach',
       'ar-xr': 'Reference poses (preview)',
       'point-and-ask': 'Point & Ask',
       'ar-people-occlusion': 'People hide objects',
       'ar-geospatial-anchors': 'Location anchors',
       'ar-depth-of-field': 'Portrait focus',
-      'ar-plane-node': 'Surface lifecycle',
+      'ar-plane-node': 'Room surfaces',
+      'ar-surfaces': 'Room surfaces',
+      'ar-plane-renderer-v2': 'Room surfaces',
       'ar-point-cloud': 'Feature points',
       'ar-raw-depth-point-cloud': 'Depth points',
       'ask-ar': 'Ask in AR',
@@ -233,11 +252,15 @@
       'animation-physics': 'Animation',
       'camera-gestures': 'Camera & object controls',
       'contact-shadow-preview': 'Contact shadows',
+      'finger-drawing': 'Draw in 3D',
+      'model-thumbnails': 'Model thumbnails',
+      'product-configurator': 'Configurator',
       'product-page': 'Product page',
+      'splat-preview': 'Photographic 3D',
     };
     const ALLOWED_DEMOS = new Set(Object.keys(DEMO_TITLES));
     // Generated illustration of what the demo does (/demos/ shows the same pictures).
-    const DEMO_ILLUSTRATIONS = {"ar-image": "Butterflies lifting off a printed photo card", "ar-face": "A selfie wearing a cobalt and gold mask fitted to the face mesh", "ar-placement": "A sneaker pair placed on the floor with its placement ring", "ar-rerun": "A living room, half photo, half the 3D mesh the scan rebuilds", "ar-depth-visualization": "A living room tinted by distance, red near to blue far", "ar-scene-semantics": "A street split into sky, building, tree, road, sidewalk and person", "ar-body-tracker": "A full-body pose skeleton with head and hands", "ar-xr": "An open hand traced by its 21 tracking points", "ar-ml-object-label": "Cup, plant and laptop, each boxed and labeled with its score", "point-and-ask": "A film camera with its on-device answer: Film camera, 1970s", "ar-depth-occlusion": "A design lounge chair half hidden by a table leg and a plant", "ar-people-occlusion": "A passer-by's legs hiding part of an orange armchair", "ar-geospatial-anchors": "A scooter on a rooftop terrace, pinned to a real-world location", "ar-cloud-anchor": "A brass lantern on the floor, its shared anchor ring under it", "ar-image-stabilization": "A robot held steady: anchor ring, floor grid, ghosts of the shake", "ar-depth-of-field": "A bladeless fan sharp against a blurred room", "ar-plane-node": "Floor points and one cube per detected surface", "ar-point-cloud": "Feature points clinging to a living room", "ar-raw-depth-point-cloud": "A room rebuilt as a colored depth point cloud", "ask-ar": "A handwritten answer floating in the room: About 1 m away", "camera-path": "A drone following a glowing camera path through a canyon", "custom-geometry": "A torus knot built vertex by vertex, half surface, half wireframe", "matter": "Lead shot pressed into a memory-foam block", "rolling-balls": "Rubber, glass and steel balls on an oak board", "lines-paths": "A glowing loop through eight control points and its ground track", "spatial-answer": "A desk with real-scale dimension lines and a ceramic vase", "spatial-audio": "A glowing emitter on its orbit, sound waves rippling out", "picking-collision": "Cubes and spheres, the picked cube outlined", "debug-overlay": "A grid of glossy spheres with a few wireframe bounds"};
+    const DEMO_ILLUSTRATIONS = {"ar-image": "Butterflies lifting off a printed photo card", "ar-face": "A selfie wearing a cobalt and gold mask fitted to the face mesh", "ar-placement": "A sneaker pair placed on the floor with its placement ring", "ar-rerun": "A living room, half photo, half the 3D mesh the scan rebuilds", "ar-depth-visualization": "A living room tinted by distance, red near to blue far", "ar-scene-semantics": "A street split into sky, building, tree, road, sidewalk and person", "ar-body-tracker": "A full-body pose skeleton with head and hands", "ar-xr": "An open hand traced by its 21 tracking points", "ar-ml-object-label": "Cup, plant and laptop, each boxed and labeled with its score", "point-and-ask": "A film camera with its on-device answer: Film camera, 1970s", "ar-depth-occlusion": "A design lounge chair half hidden by a table leg and a plant", "ar-people-occlusion": "A passer-by's legs hiding part of an orange armchair", "ar-geospatial-anchors": "A scooter on a rooftop terrace, pinned to a real-world location", "ar-cloud-anchor": "A brass lantern on the floor, its shared anchor ring under it", "ar-image-stabilization": "A robot held steady: anchor ring, floor grid, ghosts of the shake", "ar-depth-of-field": "A bladeless fan sharp against a blurred room", "ar-plane-node": "A sunlit living room with a sky-blue outlined dotted floor hosting a brass lantern, a teal-outlined oak table, and a warm-amber outlined white wall with vertical cobalt dashes", "ar-point-cloud": "Feature points clinging to a living room", "ar-raw-depth-point-cloud": "A room rebuilt as a colored depth point cloud", "ask-ar": "A handwritten answer floating in the room: About 1 m away", "camera-path": "A drone following a glowing camera path through a canyon", "custom-geometry": "A torus knot built vertex by vertex, half surface, half wireframe", "matter": "Lead shot pressed into a memory-foam block", "rolling-balls": "Rubber, glass and steel balls on an oak board", "lines-paths": "A glowing loop through eight control points and its ground track", "spatial-answer": "A desk with real-scale dimension lines and a ceramic vase", "spatial-audio": "A glowing emitter on its orbit, sound waves rippling out", "picking-collision": "Atelier Totem ceramic and brushed-brass stacking sculpture on a showroom stage, with its cobalt arch popped forward and illuminated", "debug-overlay": "A grid of glossy spheres with a few wireframe bounds"};
 
     // ─── Resolve demo id ─────────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
@@ -406,7 +429,7 @@
     // Reading, measuring and converting are not reimplemented here: `SVModelTools.openModel()`
     // (assets/model-tools.js) is the reader of /view, /stl-viewer/ and /convert/ too, and what
     // it hands back is a GLB for the site's own renderer.
-    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.83.0'];
+    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.88.0'];
 
     let viewerScriptsPromise = null;
 

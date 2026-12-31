@@ -45,6 +45,32 @@ fun GeometryData.boundingBox(): BoundingBox {
 }
 
 /**
+ * Triangle indices of a surface made of [rows] x [columns] quads, for vertices stored row by row
+ * with `columns + 1` vertices per row.
+ *
+ * With `a`-`c` one edge of a quad along its row and `b`-`d` the matching edge of the next row, each
+ * quad gives the triangles `a, b, d` and `a, d, c`, or their mirror image when [flipped]. Which of
+ * the two faces outward depends on the direction in which the caller sweeps its rows.
+ */
+internal fun gridIndices(rows: Int, columns: Int, flipped: Boolean = false): List<Int> = buildList {
+    for (row in 0 until rows) {
+        for (column in 0 until columns) {
+            val a = row * (columns + 1) + column
+            val b = a + columns + 1
+            val c = a + 1
+            val d = b + 1
+            if (flipped) {
+                add(a); add(d); add(b)
+                add(a); add(c); add(d)
+            } else {
+                add(a); add(b); add(d)
+                add(a); add(d); add(c)
+            }
+        }
+    }
+}
+
+/**
  * Whether any vertex has a normal defined.
  */
 val GeometryData.hasNormals: Boolean get() = vertices.any { it.normal != null }

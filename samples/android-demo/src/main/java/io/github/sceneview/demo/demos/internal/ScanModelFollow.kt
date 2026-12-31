@@ -8,8 +8,8 @@ import kotlin.math.sin
 
 /**
  * Where 3D Scan's live model is seen from: behind and above the phone, so what the phone faces
- * is the far side of the screen and the phone's view cone stands in the near half (2026-11-13,
- * Thomas's workshop scan: a view frozen at one oblique angle tied nothing he did to what grew).
+ * is the far side of the screen and the phone's view cone stands in the near half. A view frozen
+ * at one angle ties nothing the user does to what grows.
  *
  * Nothing here jerks. The heading eases towards the phone's over [turnSeconds], so a sweep of
  * the wall left and right barely sways the view and a real turn swings it round in a few
@@ -71,9 +71,8 @@ class ScanModelFollow(private val turnSeconds: Float = TURN_SECONDS) {
 /**
  * What the live model's view frames: the circle on the ground about ([x], [z]), [radius] wide,
  * from [minY] up to [maxY]. A circle, not the model's box: a box is wider seen from its corner
- * than from its side, so a view that turns with the phone had to stand back for the widest and
- * showed the model at half the size it could (2026-11-14, the first hand-held scan of a room:
- * the model a fifth of the screen's height).
+ * than from its side, so a view that turns with the phone would stand back for the widest and
+ * show the model at half the size it could.
  */
 class ScanModelView(val x: Float, val z: Float, val radius: Float, val minY: Float, val maxY: Float) {
 

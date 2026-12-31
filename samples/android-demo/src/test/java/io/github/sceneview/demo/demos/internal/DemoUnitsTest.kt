@@ -37,6 +37,7 @@ class DemoUnitsTest {
     @Test fun smallDimensionsDoNotRoundDownToZero() {
         assertEquals("0.39 in", formatMeasureLength(0.01f, Locale.US))
         assertEquals("2 mm", formatMeasureLength(0.002f, Locale.UK))
+        assertEquals("0 cm", formatMeasureLength(Float.NaN, Locale.UK))
     }
 
     @Test fun aManualSwitchOverridesTheLocaleWithoutChangingTheDecimalSeparator() {

@@ -13,10 +13,9 @@ import kotlinx.coroutines.launch
 internal suspend fun playAskStream(
     provider: StreamingAnswerProvider,
     question: String,
-    context: AskContext,
+    liveContext: AskLiveContext,
     onFrame: (Handwriting, Float) -> Unit,
     nextFrameNanos: suspend () -> Long = { withFrameNanos { it } },
-    liveContext: AskLiveContext? = null,
     onFailure: (AnswerChunk.Failed) -> Unit = {},
 ): String? = coroutineScope {
     val ink = AskStreamingInk()
@@ -24,8 +23,7 @@ internal suspend fun playAskStream(
     var handwriting = ink.snapshot()
     val started = nextFrameNanos()
     val receiver = launch {
-        val stream = liveContext?.let { provider.stream(question, it) } ?: provider.stream(question, context)
-        stream.collect { chunk ->
+        provider.stream(question, liveContext).collect { chunk ->
             // Seen even when the fallback then answers, which clears the terminal failure.
             if (chunk is AnswerChunk.Failed) onFailure(chunk)
             handwriting = ink.accept(chunk, elapsed)

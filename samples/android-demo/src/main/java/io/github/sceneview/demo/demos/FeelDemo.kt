@@ -18,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,7 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -305,8 +303,8 @@ fun FeelDemo(onBack: () -> Unit) {
     }
     // Wait for the actual lit scene before starting; reduced motion/QA dismiss it permanently.
     val simulation = remember { FeelSimulation(openingEnabled = true) }
-    // Every visit, until the first press of that visit (QA 29/11: "on comprend pas tout de suite
-    // ce qu'on doit faire"). Once per install, someone who skipped it on day one never saw it again.
+    // Shown on every visit, until the first press. Once per install was not enough: someone who
+    // skipped it never saw it again.
     val hint = remember {
         MatterHint(object : MatterHint.Store {
             override val done get() = false
@@ -993,41 +991,12 @@ private fun FeelControls(
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
                 itemsIndexed(FeelMaterial.entries, key = { _, kind -> kind.name }) { _, kind ->
-                    val isSelected = kind == selected
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerHigh,
-                            )
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) colors.primary else colors.outlineVariant,
-                                shape = CircleShape,
-                            )
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = { choose(kind) },
-                            )
-                            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(materialSwatchBrush(kind))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                        )
-                        Text(
-                            text = materialName(kind),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                        )
-                    }
+                    DemoChoiceChip(
+                        label = materialName(kind),
+                        selected = kind == selected,
+                        swatchBrush = materialSwatchBrush(kind),
+                        onClick = { choose(kind) },
+                    )
                 }
             }
         }

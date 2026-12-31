@@ -78,7 +78,7 @@ class CosmosMeshesTest {
         val aspect = 1080f / 2340f
         val lens = CosmosVoyageCamera.DEFAULT_FOCAL
         fun pose(scene: CosmosScene, time: Float) = if (scene == CosmosScene.Star) {
-            CosmosSystem.systemPose(time, aspect)
+            CosmosRig().systemPose(time, aspect)
         } else {
             CosmosFraming.pose(scene, time, aspect)
         }
@@ -105,8 +105,8 @@ class CosmosMeshesTest {
         clock.advance(1L, CosmosScene.Burst, running = true)
         clock.advance(2L, CosmosScene.Star, running = true)
         assertEquals(0f, clock.reveal, 0f)
-        val from = CosmosSystem.pose(CosmosFocus.Planet, 0f, 0.5f)
-        val target = CosmosSystem.systemPose(0f, 0.5f)
+        val from = CosmosRig().pose(CosmosFocus.Planet, 0f, 0.5f)
+        val target = CosmosRig().systemPose(0f, 0.5f)
         flight.record(from, 0f)
         flight.start()
         clock.advance(50_000_002L, CosmosScene.Star, running = true, spacetime = true)
@@ -116,7 +116,7 @@ class CosmosMeshesTest {
         assertTrue(clock.reveal > 0f && clock.reveal < 1f)
         val progress = CosmosSystem.easeExpressive(0.05f / CosmosSystem.FLY_SECONDS)
         val returning = flight.advance(100_000_002L, target, instant = false)
-        assertArrayEquals(CosmosSystem.blend(from, target, progress), returning, 1e-4f)
+        assertArrayEquals(CosmosRig().blend(from, target, progress), returning, 1e-4f)
     }
 
     @Test

@@ -14,8 +14,7 @@ import kotlin.math.abs
  * model in front of or behind the occluder: the mask flickers at the depth rate.
  *
  * The filter keeps one value per texel and applies these rules on every **new** depth image:
- *  - **Same image, no work.** A depth image whose timestamp did not change returns `false` and
- *    the texture keeps what it holds — never cleared, never reset.
+ *  - **Same image, no work.** A duplicate needs no upload and does not renew the model mask.
  *  - **Small changes are averaged** (relative change ≤ [jumpRatio]): an exponential moving
  *    average with weight [alpha] removes the per-frame noise on floors and walls.
  *  - **Large changes must be confirmed.** A jump beyond [jumpRatio] in either direction is only
@@ -23,9 +22,8 @@ import kotlin.math.abs
  *    measurement across camera frames cannot confirm its own jump.
  *  - **Holes are held.** A texel that comes back `0` keeps its last value for [holdFrames]
  *    images before it is released to `0`.
- *  - **Old history is dropped.** Texels are compared at the same place on screen. After
- *    [maxGapNs] without an image (a slow device, a stall, a resume) the camera has moved on, and
- *    the held depth belongs to another view: it would hide a model nothing stands in front of.
+ *  - **Old history is dropped.** Images more than [maxGapNs] apart are never blended.
+ *    [onCameraFrame] separately limits how long the model mask survives without an update.
  *
  * Pure Kotlin, no ARCore or Filament: [ARCameraStream][io.github.sceneview.ar.camera.ARCameraStream]
  * feeds it the ARCore image buffer and uploads [output].
@@ -43,11 +41,11 @@ internal class DepthOcclusionFilter(
         require(maxGapNs >= 0) { "maxGapNs must be >= 0, was $maxGapNs" }
     }
 
-    /** Width of the current state, in texels. `0` before the first image. */
+    /** Width in texels, or zero when there is no mask. */
     var width = 0
         private set
 
-    /** Height of the current state, in texels. `0` before the first image. */
+    /** Height in texels, or zero when there is no mask. */
     var height = 0
         private set
 
@@ -56,6 +54,8 @@ internal class DepthOcclusionFilter(
         private set
 
     private var lastMeasurementTimestampNs = Long.MIN_VALUE
+    private var lastCameraNs = Long.MIN_VALUE
+    private var lastArrivalNs = Long.MIN_VALUE
     private var state = FloatArray(0)
     private var age = ByteArray(0)
     private var pending = ByteArray(0)
@@ -76,12 +76,25 @@ internal class DepthOcclusionFilter(
     var holeFraction = 0f
         private set
 
-    /** Drops every held value: the next image is taken as is. */
-    fun reset() {
+    /** Forget the pixels but keep their timestamp so a repeat cannot restore them. */
+    fun discardHistory() {
         width = 0
         height = 0
+    }
+
+    fun reset() {
+        discardHistory()
         lastTimestampNs = Long.MIN_VALUE
         lastMeasurementTimestampNs = Long.MIN_VALUE
+        lastCameraNs = Long.MIN_VALUE
+        lastArrivalNs = Long.MIN_VALUE
+    }
+
+    /** Record every camera frame for model occlusion, including frames with no depth. */
+    fun onCameraFrame(frameNs: Long) {
+        if (frameNs < lastCameraNs) reset()
+        lastCameraNs = frameNs
+        if (width != 0 && frameNs - lastArrivalNs > MAX_SILENCE_NS) discardHistory()
     }
 
     /**
@@ -105,7 +118,12 @@ internal class DepthOcclusionFilter(
     ): Boolean {
         require(width > 0 && height > 0) { "empty depth image ${width}x$height" }
         require(rowStrideBytes >= width * 2) { "row stride $rowStrideBytes < ${width * 2}" }
-        if (timestampNs == lastTimestampNs && width == this.width && height == this.height) {
+        // Only model occlusion calls onCameraFrame. Plane marks have their own timing rules.
+        if (lastCameraNs != Long.MIN_VALUE) {
+            // An image far ahead of the camera is left over from before a replay rewound.
+            if (timestampNs <= lastTimestampNs || timestampNs - lastCameraNs > MAX_SILENCE_NS) return false
+            lastArrivalNs = lastCameraNs
+        } else if (timestampNs == lastTimestampNs && width == this.width && height == this.height) {
             return false
         }
         val fresh = width != this.width || height != this.height ||
@@ -201,6 +219,9 @@ internal class DepthOcclusionFilter(
          * being the judge: beyond it the history was right on 1.6 % of the texels, wrong on 11.6 %.
          */
         const val DEFAULT_MAX_GAP_NS = 110_000_000L
+
+        /** Allow three missed updates at the roughly 10 Hz raw depth measurement rate (#5992). */
+        private const val MAX_SILENCE_NS = 300_000_000L
 
         /**
          * What [output] holds where there is no depth: 65.535 m, read by the camera materials

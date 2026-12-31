@@ -6,10 +6,8 @@ package io.github.sceneview.demo.demos.internal
  * projection for the AR view's display geometry). Both are column-major 4×4 matrices, as
  * `Pose.toMatrix` and `Camera.getProjectionMatrix` write them.
  *
- * 3D Scan's live view draws its points from this eye while it follows the phone (#4716), so each
- * point sits on the camera pixel it was captured from. It used to stand 2.6 m behind and above
- * the phone, through a lens of its own, over the same camera image: the points of a wall came
- * out a fifth of the screen below the wall.
+ * 3D Scan's live view draws its points from this eye, through this lens, so each point sits on the
+ * camera pixel it was captured from.
  *
  * Main thread only: [update] from `onSessionUpdated`, read by the live view's frame loop. On the
  * emulator, which has no AR, the `record` QA take feeds it the sample room's photo poses and lens
@@ -30,7 +28,7 @@ class ScanLens {
 
     /**
      * Whether the matrices hold a tracked eye: from the first [ready] frame on, and kept once
-     * [invalidate]d — the last eye ARCore gave, which the saving orbit sets out from (#4719).
+     * [invalidate]d: the live view stays at the last eye ARCore gave.
      */
     var held: Boolean = false
         private set
@@ -56,7 +54,7 @@ class ScanLens {
         version++
     }
 
-    /** Tracking was lost: the live view stops drawing from an eye ARCore no longer vouches for. */
+    /** Tracking was lost: the live view hides its points ([ready]) and stays at the last eye ([held]). */
     fun invalidate() {
         if (!ready) return
         ready = false

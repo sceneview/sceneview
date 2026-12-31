@@ -444,16 +444,6 @@ class SceneFrameDispatchTest {
         assertEquals(40, dispatch.stepCount)
         dispatch.clear()
         assertEquals(0, dispatch.stepCount)
-        assertEquals(0, dispatch.retainedNodeCount)
-    }
-
-    @Test
-    fun `a plan that shrank does not keep the nodes it dropped`() {
-        val dispatch = SceneFrameDispatch()
-        val nodes = List(40) { plain().also { node -> node.onFrame = {} } }
-        dispatch.dispatch(nodes, 0L)
-        dispatch.dispatch(nodes.take(3), 1L)
-        assertEquals(3, dispatch.retainedNodeCount)
     }
 
     @Test

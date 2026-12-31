@@ -59,10 +59,10 @@ fun measurePointHapticEvent(closes: Boolean): MeasureHapticEvent =
 /**
  * The tick of a phone lining up with what it is led to — 3D Scan's guide ([ScanGuidance]), on the
  * same [MeasureHapticEvent.AimLocked] as Measure's reticle locking on. Played as [aligned] turns on,
- * never twice within [minGapMs]: a phone swaying on the edge of the line-up, which the guide's
+ * never twice within [MIN_GAP_MS]: a phone swaying on the edge of the line-up, which the guide's
  * hysteresis already holds, still ticks at most once a second.
  */
-class AlignTick(private val minGapMs: Long = MIN_GAP_MS) {
+class AlignTick {
     private var was = false
     private var lastMs = Long.MIN_VALUE
 
@@ -70,7 +70,7 @@ class AlignTick(private val minGapMs: Long = MIN_GAP_MS) {
     fun update(aligned: Boolean, nowMs: Long): MeasureHapticEvent? {
         val rising = aligned && !was
         was = aligned
-        if (!rising || (lastMs != Long.MIN_VALUE && nowMs - lastMs < minGapMs)) return null
+        if (!rising || (lastMs != Long.MIN_VALUE && nowMs - lastMs < MIN_GAP_MS)) return null
         lastMs = nowMs
         return MeasureHapticEvent.AimLocked
     }

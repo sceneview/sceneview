@@ -36,6 +36,17 @@ class FrenchArResourcesTest {
         }
     }
 
+    /** Every app that uses the library shows these texts to its own users. */
+    @Test
+    fun noTextSpeaksOfADemo() {
+        val demo = Regex("d[eé]mo", RegexOption.IGNORE_CASE)
+        for (directory in listOf("values", "values-fr")) {
+            val texts = resources(File("src/main/res").resolve(directory))
+            val all = texts.strings.values + texts.plurals.values.flatMap { it.values }
+            assertEquals(directory, emptyList<String>(), all.filter { demo in it })
+        }
+    }
+
     private data class Resources(
         val strings: Map<String, String>,
         val plurals: Map<String, Map<String, String>>

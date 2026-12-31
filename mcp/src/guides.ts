@@ -1,8 +1,4 @@
-/**
- * guides.ts
- *
- * Static content for the platform roadmap, best practices, and AR setup tools.
- */
+/** The platform roadmap, the best practices, the troubleshooting guide and the AR setup guide. */
 
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
@@ -131,7 +127,7 @@ app/
 ### Error Handling
 - **Always null-check \`rememberModelInstance\`** — it returns \`null\` during the first load and if the asset fails to load. For a new path it returns the previous model until the new one is ready.
 - **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null. To see \`null\` again when the path changes, wrap the call: \`key(path) { rememberModelInstance(modelLoader, path) }\`.
-- **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
+- **Handle AR session failures** — \`ARSceneView\` offers to install a missing ARCore. \`onARCoreAvailability\` gives \`ARCoreAvailability.Unsupported\` on a phone that cannot run it: show the model in \`SceneView { }\` there.
 `;
 
 const MEMORY_PRACTICES = `## Memory Management Best Practices
@@ -162,7 +158,7 @@ const THREADING_PRACTICES = `## Threading Best Practices
 
 ### Safe Patterns
 - **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
-- **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
+- **In a coroutine** use \`modelLoader.loadModelInstance(path)\`. It makes JNI calls on the main thread. If the read fails, check \`loadModelInstance\` and \`loadModel\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's \`IOException\`.
 - **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
 
 ### Your Own Bytes
@@ -184,7 +180,7 @@ suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: Strin
 
 ### ARCore Threading
 - \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
-- \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
+- \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\` runs on the main thread. Use the hit during the callback.
 - Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
 
 ---
@@ -232,8 +228,6 @@ export const BEST_PRACTICES: Record<string, string> = {
   threading: `# SceneView Best Practices\n\n${THREADING_PRACTICES}`,
 };
 
-// ─── AR Setup Guide ───────────────────────────────────────────────────────────
-
 // ─── Troubleshooting Guide ────────────────────────────────────────────────────
 
 export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshooting Guide
@@ -278,7 +272,7 @@ ${ANDROID_TOOLCHAIN}
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
 - Keep the default \`FrameRatePolicy.OnDemand()\`
-- Lighten or disable post-processing if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` on the Filament \`View\`
+- Lighten the rendering: \`SceneView(renderQuality = RenderQuality.Performance)\` turns shadows, SSAO and bloom off and adds dynamic resolution
 - Profile with Android GPU Inspector
 
 ### High Memory Usage
@@ -293,9 +287,12 @@ ${ANDROID_TOOLCHAIN}
 - ARCore anchors are world-locked; plain nodes follow the coordinate system which shifts during tracking
 - For persistent anchors across sessions, use \`CloudAnchorNode\`
 
-### AR Objects Too Bright / Overexposed
+### AR Objects Too Bright, All White, or Too Dark in the Room
 - \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top
-- Leave \`cameraExposure\` at \`null\`
+- Remove \`cameraExposure\` if objects turn white. In 4.86+, use \`objectExposure\` in stops on \`ARSceneView\` or \`AutoPlacementScene\`. Try \`1f\` for twice the exposure, \`-1f\` for half. See \`get_sample("camera-exposure")\`.
+
+### AR Camera Image Too Dark
+- No exposure setting changes it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### Augmented Images Not Detected
 - Image must be >= 300x300 pixels with good contrast and detail

@@ -127,7 +127,7 @@ class DepthScaleFitTest {
         assertEquals(0.1, blended.offset, 1e-9)
         assertFalse(smoother.isHolding)
 
-        val refused = DepthScaleFit.Result.Rejected(DepthScaleFit.Rejection.TooFewAnchors, 3)
+        val refused = DepthScaleFit.Result.Rejected(DepthScaleFit.Rejection.TooFewAnchors)
         repeat(5) {
             assertSame(blended, smoother.update(refused))
             assertTrue(smoother.isHolding)

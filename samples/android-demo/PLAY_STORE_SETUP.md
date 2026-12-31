@@ -33,7 +33,7 @@ Step-by-step guide to publish the SceneView app on Google Play.
 ## 3. Complete the Store Listing
 
 The Play Store listing is pre-configured in `distribution/play-store/` — the
-single source of truth consumed by the `play-store.yml` listing-sync job
+single source of truth consumed by `release.yml`
 (text **and** graphics):
 
 ```
@@ -76,8 +76,7 @@ the scene derives its camera distance from the live viewport aspect (#2913), so
 the script shoots all three slots on every class. Tablets keep their native
 post-crop height rather than being padded to the phone ratio.
 
-On every `vX.Y.0` tag release, the `sync-listing` job in
-`.github/workflows/play-store.yml` PATCHes the listing text and uploads the
+On every `X.Y.0` release, `.github/workflows/release.yml` PATCHes the listing text and uploads the
 graphics above via the Play `edits.images` API — no manual Play Console
 upload is needed. Refresh the screenshots with
 `.claude/scripts/capture-play-store-screenshots.sh`, which writes into the
@@ -203,15 +202,13 @@ local, CI, release — compiles and runs as before: Firebase never initializes,
 the analytics façade is a no-op, and the *About → Privacy & notifications* switches
 are hidden.
 
-For a release that reports, `main-internal-deploy.yml` and `play-store.yml`
+For a release that reports, `release.yml` and `nightly-ci.yml`
 decode the `DEMO_GOOGLE_SERVICES_JSON_BASE64` secret to
 `samples/android-demo/google-services.json` just before the Gradle build (the
 secret goes through `env:`, never interpolated into `run:`), and delete it with
-the keystore at the end of the job. When the secret is empty the step emits a
-`::warning::` and the release builds without Firebase, collecting nothing.
+the keystore at the end of the job. A release stops when the secret is empty.
 
-Every other workflow (`ci`, `build-apks`, `device-qa`, `preview`,
-`render-tests`) builds **without** the config on purpose: they are the
+Every other workflow (`ci`, `preview`) builds **without** the config on purpose: they are the
 standing proof that the no-config path compiles and runs.
 
 Readable crash reports need two kinds of symbols, sent to both consoles:

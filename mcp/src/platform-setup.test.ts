@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SYMBOLS } from "./generated/symbols.js";
 import {
@@ -6,13 +7,7 @@ import {
   LATEST_FLUTTER_PUB_RELEASE,
   LATEST_SCENEVIEW_RELEASE,
 } from "./generated/version.js";
-import {
-  getPlatformSetup,
-  listPlatforms,
-  PLATFORM_IDS,
-  type Platform,
-  type SetupType,
-} from "./platform-setup.js";
+import { getPlatformSetup, PLATFORM_IDS, type Platform, type SetupType } from "./platform-setup.js";
 import { SAMPLES } from "./samples.js";
 
 describe("PLATFORM_IDS", () => {
@@ -45,7 +40,11 @@ describe("getPlatformSetup", () => {
   it("returns Android 3D setup with Gradle dependency", () => {
     const result = getPlatformSetup("android", "3d");
     expect(result).toContain(`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`);
-    expect(result).toContain("rememberEngine");
+    expect(result).toContain("SceneView 4.88 or later");
+    expect(result).toMatch(/ModelNode\(\s*MODEL_URL/);
+    expect(result).toContain("onPartTap = { it.part.setColor(Color.Red) }");
+    expect(result).toContain("it is AssetLoadState.Failed");
+    expect(result).toContain('ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb"');
     expect(result).toContain("SceneView(");
   });
 
@@ -66,7 +65,7 @@ describe("getPlatformSetup", () => {
     );
     expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
     for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
-      expect(result).toContain(`import io.github.sceneview.ar.${name}`);
+      expect(result).toContain(name);
       expect(SYMBOLS.topLevel[name]).toEqual(["io.github.sceneview.ar"]);
     }
     for (const [type, members] of Object.entries({
@@ -85,11 +84,26 @@ describe("getPlatformSetup", () => {
   it("shares the automatic AR model placement sample", () => {
     const result = getPlatformSetup("android", "ar");
     const { code } = SAMPLES["ar-model-viewer"];
+    expect(result).toContain("import io.github.sceneview.ar.AutoPlacementScene");
+    expect(result).toContain("AutoPlacementScene(modelUrl)");
     expect(result).toContain(code.slice(code.indexOf("@Composable")));
     expect(result).not.toContain("onSingleTapConfirmed");
     expect(result).toContain("planeDepthOcclusion = false");
     expect(result).toContain("depthMode = Config.DepthMode.AUTOMATIC");
     expect(result).toContain("SceneUnderstanding(occlusion = true)");
+  });
+
+  it("shows the next calls of the README, each file with its own dependency", () => {
+    const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+    const calls = (name: string) => {
+      const from = readme.indexOf("\n", readme.indexOf(`<!-- ${name}:start -->`)) + 1;
+      return readme.slice(from, readme.indexOf(`\n<!-- ${name}:end -->`));
+    };
+    expect(calls("next-calls")).toContain('"Pedals", onClick = ');
+    expect(getPlatformSetup("android", "3d")).toContain(calls("next-calls"));
+    expect(getPlatformSetup("android", "3d")).not.toContain("ARSceneView(");
+    expect(calls("next-calls-ar")).toContain("createAnchorOrNull()");
+    expect(getPlatformSetup("android", "ar")).toContain(calls("next-calls-ar"));
   });
 
   it("returns iOS 3D setup with SPM dependency", () => {
@@ -274,27 +288,6 @@ describe("getPlatformSetup", () => {
   });
 });
 
-describe("listPlatforms", () => {
-  it("returns a markdown table with all platforms", () => {
-    const result = listPlatforms();
-    expect(result).toContain("Android");
-    expect(result).toContain("iOS");
-    expect(result).toContain("Web");
-    expect(result).toContain("Flutter");
-    expect(result).toContain("React Native");
-    expect(result).toContain("Desktop");
-    expect(result).toContain("Android TV");
-  });
-
-  it("shows AR support status per platform", () => {
-    const result = listPlatforms();
-    // Platforms with AR
-    expect(result).toContain("| Yes | Yes |"); // Android, iOS, Flutter, React Native
-    // Platforms without AR
-    expect(result).toContain("| Yes | No |"); // Web, Desktop, TV
-  });
-});
-
 // #3054 — see samples.test.ts. Android's and iOS's `status` fields were
 // double-quoted strings holding `${LATEST_SCENEVIEW_RELEASE}`, so every
 // `get_platform_setup` answer opened with "**Status:** Stable
@@ -305,7 +298,6 @@ describe("version interpolation (#3054)", () => {
       expect(getPlatformSetup(platform, "3d")).not.toContain("LATEST_SCENEVIEW_RELEASE");
       expect(getPlatformSetup(platform, "ar")).not.toContain("LATEST_SCENEVIEW_RELEASE");
     }
-    expect(listPlatforms()).not.toContain("LATEST_SCENEVIEW_RELEASE");
   });
 
   it("Android status follows the maintained release", () => {
@@ -318,7 +310,6 @@ describe("version interpolation (#3054)", () => {
       for (const type of ["3d", "ar"] as const) {
         expect(getPlatformSetup(platform, type)).toContain("End of life at 4.68.0");
       }
-      expect(listPlatforms()).toContain("End of life at 4.68.0");
     }
   );
 });

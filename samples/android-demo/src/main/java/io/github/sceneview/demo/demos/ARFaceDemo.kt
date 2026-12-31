@@ -28,7 +28,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.math.Direction
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberFillLightNode
@@ -59,10 +58,6 @@ fun ARFaceDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch - see
-    // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var detectedFaces by remember { mutableStateOf<List<AugmentedFace>>(emptyList()) }
     var faceCount by remember { mutableStateOf(0) }
@@ -167,7 +162,6 @@ fun ARFaceDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 // Selfie lighting rig (#3576). A front-camera session never tracks the device
                 // pose — ARCore documents `Camera.getDisplayOrientedPose()` as always identity —
@@ -201,28 +195,8 @@ fun ARFaceDemo(onBack: () -> Unit) {
                 // marcher ça" symptom. `frontCameraConfig` selects a FRONT-facing CameraConfig
                 // so ARCore actually opens the selfie camera and the face mesh can track.
                 sessionCameraConfig = ::frontCameraConfig,
-                // No `cameraExposure` override — issue #1179. The previous
-                // `cameraExposure = -1.5f` rendered the entire scene fully black on
-                // Pixel 9 v4.3.0 production.
-                //
-                // Root cause: `cameraExposure` calls Filament's single-arg
-                // `CameraComponent.setExposure(Float)`, which is an **absolute exposure
-                // scaling** (1.0 = ISO 100, EV 0), NOT a signed EV stop bias as the
-                // KDoc misleadingly hints. A negative scaling clamps the framebuffer to
-                // zero ⇒ full black. The original intent ("dial the over-bright selfie
-                // preview down by ~1.5 EV") needs the 3-arg `setExposure(aperture,
-                // shutter, ISO)` form on a fresh `ARCameraNode`, not the linear-gain
-                // overload. Filed as #1101 (closed, partial) → re-tracking in the AR
-                // exposure realignment after #1067 + #1088.
-                //
-                // ARSession force-DISABLES light estimation for front-camera sessions
-                // (see the front-camera guard in `ARSession.configure`), so the
-                // `ARDefaultCameraNode` defaults (f/12, 1/200 s, ISO 200 ≈ EV 11.6)
-                // plus the fixed key/fill rig declared above give a correctly exposed
-                // selfie preview on Pixel 9 without any per-demo exposure override. If the preview ever shows up over-bright again on
-                // a new device, fix via a per-facing AE strategy in `arsceneview/`
-                // (e.g. front-camera-specific `ARDefaultCameraNode`), not a per-demo
-                // linear-gain hack.
+                // Front camera sessions disable ARCore light estimation. The lights above
+                // keep the mask visible. Adjust objectExposure to change only the lit mask.
                 sessionConfiguration = { _: Session, config: Config ->
                     config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
                     config.planeFindingMode = Config.PlaneFindingMode.DISABLED

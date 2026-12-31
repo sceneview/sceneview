@@ -1,13 +1,10 @@
 package io.github.sceneview.core.threemf
 
+import io.github.sceneview.math.srgbToLinear
 import kotlin.math.pow
 
 /**
  * Encodes a parsed [ThreeMfModel] as a self-contained **GLB** (binary glTF 2.0) byte array.
- *
- * This is what makes 3MF a first-class SceneView format for the cost of one converter instead of
- * one loader per renderer: Filament (Android), Filament.js (web) and every other glTF consumer in
- * this SDK already read GLB, so a 3MF becomes an ordinary model the moment it leaves this file.
  *
  * Three conversions happen here, and each is a correctness requirement, not a preference:
  * - **Units.** 3MF is a manufacturing format carrying real-world size; glTF is metres. The root
@@ -28,19 +25,17 @@ internal object ThreeMfGlb {
     }
 
     /**
-     * Shared STL path: positions are welded by the parser; per-corner normals preserve valid
-     * facet normals and carry smooth repairs. Split only (position, normal) seams for glTF's
-     * single index stream. Bake units into positions and preserve axes (STL declares no up axis).
-     * Accessors, materials, JSON and aligned GLB assembly remain shared with the flat 3MF path.
+     * Indexed path for STL and PLY: vertices are split only at (position, normal) seams, for glTF's
+     * single index stream. Units are baked into positions and axes kept (neither declares an up axis).
      */
     fun encodeIndexed(
         positions: FloatArray,
         indices: IntArray,
         cornerNormals: FloatArray,
         meters: Float,
-        colors: FloatArray? = null,
-        generator: String = "SceneView STL loader",
-        nodeName: String = "stl"
+        colors: FloatArray?,
+        generator: String,
+        nodeName: String
     ): ByteArray {
         val builder = GltfBuilder(generator)
         builder.addIndexedMesh(positions, indices, cornerNormals, meters, colors, nodeName)
@@ -105,13 +100,13 @@ internal object ThreeMfGlb {
             indices: IntArray,
             cornerNormals: FloatArray,
             meters: Float,
-            sourceColors: FloatArray? = null,
-            nodeName: String = "stl"
+            sourceColors: FloatArray?,
+            nodeName: String
         ) {
             val vertices = HashMap<NormalVertex, Int>()
             val positions = FloatArrayBuilder()
             val normals = FloatArrayBuilder()
-            val colors = sourceColors?.let { FloatArrayBuilder() }
+            val colors = FloatArrayBuilder()
             val renderIndices = IntArray(indices.size)
             for (corner in indices.indices) {
                 val at = corner * 3
@@ -124,18 +119,14 @@ internal object ThreeMfGlb {
                         positions.add(source[key.position * 3 + axis] * meters)
                         normals.add(cornerNormals[at + axis])
                     }
-                    sourceColors?.let { input ->
-                        colors?.let { output ->
-                            repeat(4) { output.add(input[key.position * 4 + it]) }
-                        }
-                    }
+                    if (sourceColors != null) repeat(4) { colors.add(sourceColors[key.position * 4 + it]) }
                     index
                 }
             }
             val positionAccessor = addFloatAccessor(positions.toArray(), withBounds = true)
             val normalAccessor = addFloatAccessor(normals.toArray(), withBounds = false)
-            val colorAccessor = colors?.let { addFloatAccessor(it.toArray(), false, 4) }
-            val colorAttribute = colorAccessor?.let { ",\"COLOR_0\":$it" }.orEmpty()
+            val colorAttribute =
+                if (sourceColors == null) "" else ",\"COLOR_0\":" + addFloatAccessor(colors.toArray(), false, 4)
             val indexAccessor = addIndexAccessor(renderIndices)
             meshes += """{"primitives":[{"attributes":{"POSITION":$positionAccessor,""" +
                 """"NORMAL":$normalAccessor$colorAttribute},""" +
@@ -146,10 +137,17 @@ internal object ThreeMfGlb {
         private fun addIndexAccessor(indices: IntArray): Int {
             val byteOffset = bin.size
             for (index in indices) bin.addIntLe(index)
+            return addAccessor(byteOffset, ELEMENT_ARRAY_BUFFER, UNSIGNED_INT, indices.size, "SCALAR")
+        }
+
+        /** The bytes written to [bin] since [byteOffset], as one buffer view and its accessor. */
+        private fun addAccessor(
+            byteOffset: Int, target: Int, componentType: Int, count: Int, type: String, bounds: String = ""
+        ): Int {
             bufferViews += """{"buffer":0,"byteOffset":$byteOffset,""" +
-                """"byteLength":${indices.size * Int.SIZE_BYTES},"target":34963}"""
-            accessors += """{"bufferView":${bufferViews.size - 1},"componentType":5125,""" +
-                """"count":${indices.size},"type":"SCALAR"}"""
+                """"byteLength":${bin.size - byteOffset},"target":$target}"""
+            accessors += """{"bufferView":${bufferViews.size - 1},"componentType":$componentType,""" +
+                """"count":$count,"type":"$type"$bounds}"""
             return accessors.size - 1
         }
 
@@ -207,26 +205,17 @@ internal object ThreeMfGlb {
 
         /** One glTF primitive: de-indexed positions + flat normals for [triangles]. */
         private fun primitive(mesh: ThreeMfMesh, triangles: IntArray, color: Int): String {
-            val vertexCount = triangles.size * 3
-            val positions = FloatArray(vertexCount * 3)
-            val normals = FloatArray(vertexCount * 3)
+            val positions = FloatArray(triangles.size * 9)
+            val normals = FloatArray(triangles.size * 9)
             fillFlatShaded(mesh, triangles, positions, normals)
-            val positionAccessor = addFloatAccessor(positions, withBounds = true)
-            val normalAccessor = addFloatAccessor(normals, withBounds = false)
-            return """{"attributes":{"POSITION":$positionAccessor,"NORMAL":$normalAccessor},""" +
-                """"material":${materialIndex(color)}}"""
+            return addPrimitive(positions, normals, uv = null, materialIndex(color))
         }
 
         private fun addFloatAccessor(values: FloatArray, withBounds: Boolean, components: Int = 3): Int {
             val byteOffset = bin.size
             for (value in values) bin.addFloatLe(value)
-            bufferViews += """{"buffer":0,"byteOffset":$byteOffset,""" +
-                """"byteLength":${values.size * Float.SIZE_BYTES},"target":$ARRAY_BUFFER}"""
-            val count = values.size / components
-            val bounds = if (withBounds) ""","min":${min(values)},"max":${max(values)}""" else ""
-            accessors += """{"bufferView":${bufferViews.size - 1},"componentType":$FLOAT,""" +
-                """"count":$count,"type":"VEC$components"$bounds}"""
-            return accessors.size - 1
+            val bounds = if (withBounds) boundsJson(values) else ""
+            return addAccessor(byteOffset, ARRAY_BUFFER, FLOAT, values.size / components, "VEC$components", bounds)
         }
 
         private fun materialIndex(color: Int): Int = materialIndexByColor.getOrPut(color) {
@@ -246,10 +235,7 @@ internal object ThreeMfGlb {
 
         private fun alphaMode(alpha: Float) = if (alpha < 1f) ""","alphaMode":"BLEND"""" else ""
 
-        fun toGlb(): ByteArray {
-            val json = buildJson()
-            return packGlb(json, bin.toArray())
-        }
+        fun toGlb(): ByteArray = packGlb(buildJson().encodeToByteArray(), bin.toArray())
 
         private fun buildJson(): String = buildString {
             append("""{"asset":{"version":"2.0","generator":${generator.toJsonString()}},""")
@@ -330,40 +316,36 @@ internal object ThreeMfGlb {
         }
     }
 
-    /** Wrap [json] and [bin] in the GLB container: 12-byte header, JSON chunk, BIN chunk. */
-    private fun packGlb(json: String, bin: ByteArray): ByteArray {
-        val jsonBytes = json.encodeToByteArray().padTo4(' '.code.toByte())
-        val binBytes = bin.padTo4(0)
-        val total = GLB_HEADER_SIZE + CHUNK_HEADER_SIZE + jsonBytes.size +
-            CHUNK_HEADER_SIZE + binBytes.size
-        val out = ByteArrayBuilder(total)
-        out.addIntLe(GLB_MAGIC)
-        out.addIntLe(GLB_VERSION)
-        out.addIntLe(total)
-        out.addIntLe(jsonBytes.size)
-        out.addIntLe(CHUNK_JSON)
-        out.addBytes(jsonBytes)
-        out.addIntLe(binBytes.size)
-        out.addIntLe(CHUNK_BIN)
-        out.addBytes(binBytes)
-        return out.toArray()
+    /** The GLB container: 12-byte header, JSON chunk padded with spaces, then an optional BIN chunk. */
+    fun packGlb(json: ByteArray, bin: ByteArray? = null): ByteArray {
+        val binStart = 20 + padTo4(json.size)
+        val out = ByteArray(if (bin == null) binStart else binStart + 8 + padTo4(bin.size))
+        out.putIntLe(0, GLB_MAGIC)
+        out.putIntLe(4, GLB_VERSION)
+        out.putIntLe(8, out.size)
+        out.putIntLe(12, padTo4(json.size))
+        out.putIntLe(16, CHUNK_JSON)
+        json.copyInto(out, 20)
+        out.fill(' '.code.toByte(), 20 + json.size, binStart)
+        if (bin != null) {
+            out.putIntLe(binStart, padTo4(bin.size))
+            out.putIntLe(binStart + 4, CHUNK_BIN)
+            bin.copyInto(out, binStart + 8)
+        }
+        return out
     }
 
-    private fun ByteArray.padTo4(filler: Byte): ByteArray {
-        val padding = (4 - size % 4) % 4
-        if (padding == 0) return this
-        return copyOf(size + padding).also { for (i in size until it.size) it[i] = filler }
-    }
+    private fun padTo4(size: Int) = (size + 3) and -4
 
-    private fun min(values: FloatArray) = componentBound(values) { a, b -> minOf(a, b) }
-
-    private fun max(values: FloatArray) = componentBound(values) { a, b -> maxOf(a, b) }
-
-    private fun componentBound(values: FloatArray, pick: (Float, Float) -> Float): String {
-        if (values.size < 3) return floatArrayOf(0f, 0f, 0f).toJsonArray()
-        val bound = FloatArray(3) { values[it] }
-        for (i in values.indices) bound[i % 3] = pick(bound[i % 3], values[i])
-        return bound.toJsonArray()
+    /** The `min` and `max` that glTF requires of the VEC3 POSITION accessor holding [values]. */
+    private fun boundsJson(values: FloatArray): String {
+        val low = FloatArray(3) { values.getOrElse(it) { 0f } }
+        val high = low.copyOf()
+        for (i in values.indices) {
+            low[i % 3] = minOf(low[i % 3], values[i])
+            high[i % 3] = maxOf(high[i % 3], values[i])
+        }
+        return ""","min":${low.toJsonArray()},"max":${high.toJsonArray()}"""
     }
 
     /** sRGB `0xRRGGBBAA` → linear RGBA, the space a glTF `baseColorFactor` is defined in. */
@@ -374,9 +356,6 @@ internal object ThreeMfGlb {
         val a = (this and 0xFF) / 255f
         return floatArrayOf(srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), a)
     }
-
-    private fun srgbToLinear(channel: Float): Float =
-        if (channel <= 0.04045f) channel / 12.92f else ((channel + 0.055f) / 1.055f).pow(2.4f)
 
     private fun FloatArray.toJsonArray(): String =
         joinToString(",", "[", "]") { it.toJsonNumber() }
@@ -430,12 +409,7 @@ internal object ThreeMfGlb {
      * to, and the reference clay every 3D print viewer falls back to. It is written linear because
      * that is the space glTF defines `baseColorFactor` in.
      *
-     * #3548 is what the previous value cost: `0.62, 0.64, 0.68` are *sRGB* numbers that were
-     * written straight into that linear field, so the fallback was not the light grey it read as
-     * but an sRGB 0.81 near-white — and SceneView's camera runs about two stops over sunny-16 by
-     * design (the f/12, 1/200 s, ISO 200 defaults that match RealityKit). Under the viewer's
-     * 30,000-lux IBL that albedo clipped to flat white and crossed the bloom threshold: an
-     * untinted print rendered as an unlit solid wearing a yellow halo instead of a shaded grey.
+     * An sRGB triple written here reads as near-white and clips under the default exposure (#3548).
      */
     private const val DefaultGrey = 0.18f
 
@@ -459,11 +433,11 @@ internal object ThreeMfGlb {
     }
     private const val MAX_COMPONENT_DEPTH = 32
     private const val FLOAT = 5126
+    private const val UNSIGNED_INT = 5125
     private const val ARRAY_BUFFER = 34962
+    private const val ELEMENT_ARRAY_BUFFER = 34963
     private const val GLB_MAGIC = 0x46546C67 // "glTF"
     private const val GLB_VERSION = 2
-    private const val GLB_HEADER_SIZE = 12
-    private const val CHUNK_HEADER_SIZE = 8
     private const val CHUNK_JSON = 0x4E4F534A // "JSON"
     private const val CHUNK_BIN = 0x004E4942 // "BIN\0"
 }
@@ -476,10 +450,8 @@ internal class ByteArrayBuilder(initialCapacity: Int = 4096) {
 
     fun addIntLe(value: Int) {
         ensure(4)
-        data[size++] = (value and 0xFF).toByte()
-        data[size++] = ((value ushr 8) and 0xFF).toByte()
-        data[size++] = ((value ushr 16) and 0xFF).toByte()
-        data[size++] = ((value ushr 24) and 0xFF).toByte()
+        data.putIntLe(size, value)
+        size += 4
     }
 
     fun addFloatLe(value: Float) = addIntLe(value.toRawBits())
@@ -498,4 +470,11 @@ internal class ByteArrayBuilder(initialCapacity: Int = 4096) {
     }
 
     fun toArray(): ByteArray = data.copyOf(size)
+}
+
+private fun ByteArray.putIntLe(at: Int, value: Int) {
+    this[at] = value.toByte()
+    this[at + 1] = (value ushr 8).toByte()
+    this[at + 2] = (value ushr 16).toByte()
+    this[at + 3] = (value ushr 24).toByte()
 }

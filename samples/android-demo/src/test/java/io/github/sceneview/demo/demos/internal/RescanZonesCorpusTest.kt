@@ -1,13 +1,10 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.model.JvmImages
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.ByteBuffer
 import java.util.Locale
-import java.util.zip.CRC32
-import java.util.zip.DeflaterOutputStream
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -28,10 +25,7 @@ class RescanZonesCorpusTest {
         val corpus = System.getenv(CORPUS)?.takeIf { it.isNotBlank() }?.let(::File)
         val out = System.getenv(OUT)?.takeIf { it.isNotBlank() }?.let(::File)
         assumeTrue("$CORPUS and $OUT not both set", corpus != null && out != null)
-        val scans = corpus!!.walkTopDown()
-            .filter { it.isFile && it.extension.lowercase(Locale.ROOT) in EXTENSIONS }
-            .sortedBy { it.path }
-            .toList()
+        val scans = scansIn(corpus!!)
         assumeTrue("no .svscan or .rrd under $corpus", scans.isNotEmpty())
         out!!.mkdirs()
         val summary = StringBuilder()
@@ -58,11 +52,7 @@ class RescanZonesCorpusTest {
         println(summary)
     }
 
-    /**
-     * The cloud from above, x to the right and z down, each zone framed in its kind's colour.
-     * java.awt is not on an Android module's test classpath: the raster is plain RGB, written as a
-     * PNG by [png].
-     */
+    /** The cloud from above, x to the right and z down, each zone framed in its kind's colour. */
     private fun picture(cloud: DenseCloud, zones: List<RescanZone>): ByteArray {
         val b = cloud.bounds()
         val minX = min(b[0], zones.minOfOrNull { it.box[0] } ?: b[0])
@@ -99,42 +89,7 @@ class RescanZonesCorpusTest {
                 }
             }
         }
-        return png(width, height, rgb)
-    }
-
-    /** A plain 8-bit RGB PNG of [rgb], rows top to bottom, no filtering. */
-    private fun png(width: Int, height: Int, rgb: IntArray): ByteArray {
-        val rows = ByteArrayOutputStream()
-        for (y in 0 until height) {
-            rows.write(0)
-            for (x in 0 until width) {
-                val c = rgb[y * width + x]
-                rows.write(c shr 16 and BYTE)
-                rows.write(c shr 8 and BYTE)
-                rows.write(c and BYTE)
-            }
-        }
-        val packed = ByteArrayOutputStream()
-        DeflaterOutputStream(packed).use { it.write(rows.toByteArray()) }
-        val out = ByteArrayOutputStream()
-        out.write(PNG_SIGNATURE)
-        val header = ByteBuffer.allocate(IHDR_BYTES).putInt(width).putInt(height)
-            .put(BIT_DEPTH).put(COLOUR_RGB).put(0).put(0).put(0).array()
-        chunk(out, "IHDR", header)
-        chunk(out, "IDAT", packed.toByteArray())
-        chunk(out, "IEND", ByteArray(0))
-        return out.toByteArray()
-    }
-
-    private fun chunk(out: ByteArrayOutputStream, type: String, data: ByteArray) {
-        val crc = CRC32().apply {
-            update(type.toByteArray())
-            update(data)
-        }
-        out.write(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(data.size).array())
-        out.write(type.toByteArray())
-        out.write(data)
-        out.write(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(crc.value.toInt()).array())
+        return JvmImages.png(rgb, width, height)
     }
 
     private fun colourOf(kind: RescanKind) = when (kind) {
@@ -147,6 +102,12 @@ class RescanZonesCorpusTest {
         const val CORPUS = "SCENEVIEW_SCAN_CORPUS"
         private const val OUT = "SCENEVIEW_SCAN_OUT"
         val EXTENSIONS = setOf("svscan", "rrd")
+
+        /** Every `.svscan` and `.rrd` under [corpus], by path. */
+        fun scansIn(corpus: File): List<File> = corpus.walkTopDown()
+            .filter { it.isFile && it.extension.lowercase(Locale.ROOT) in EXTENSIONS }
+            .sortedBy { it.path }
+            .toList()
 
         /** [scan]'s dense cloud, `null` for a scan without one (a v1 or sparse scan). */
         fun cloudOf(scan: File): DenseCloud? {
@@ -171,11 +132,6 @@ class RescanZonesCorpusTest {
         private const val CEILING_SHARE = 0.9f
         private const val LIGHT = 215f
         private const val DARK = 40f
-        private const val BYTE = 0xFF
-        private const val IHDR_BYTES = 13
-        private const val BIT_DEPTH: Byte = 8
-        private const val COLOUR_RGB: Byte = 2
-        private val PNG_SIGNATURE = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
         private const val WHITE = 0xFFFFFF
 
         /** The `warning` amber the result frames zones with. */

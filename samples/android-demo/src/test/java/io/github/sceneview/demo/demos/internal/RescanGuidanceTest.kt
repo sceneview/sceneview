@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
-/** [RescanGuidance] (#4736): how much of a part a re-scan fills, and where its frame is drawn. */
+/** [RescanGuidance] (#4736): how much of a part a re-scan fills. */
 class RescanGuidanceTest {
 
     @Test
@@ -38,29 +38,6 @@ class RescanGuidanceTest {
             val high = wallPoints(ax, az, bx, bz) { _, y -> y > RescanGuidance.WALL_HIGH_M }
             assertEquals("falling=$falling", 0f, RescanGuidance.fill(RescanKind.MissingWall, box, high), 0.12f)
         }
-    }
-
-    @Test
-    fun `a box in front of the eye is drawn whole, one behind it not at all`() {
-        val front = RescanPose.Identity.corners(floatArrayOf(-0.5f, -0.5f, -3f, 0.5f, 0.5f, -2f))
-        val edges = RescanGuidance.outline(front, IDENTITY, PROJECTION, VIEW, VIEW)
-        assertEquals(EDGE_COUNT * 4, edges.size)
-        // The near face at 2 m: ±0.5 m on a unit focal is ±0.25 of the half view.
-        assertEquals(37.5f, edges.filterIndexed { i, _ -> i % 2 == 0 }.min(), 0.01f)
-        assertEquals(62.5f, edges.filterIndexed { i, _ -> i % 2 == 0 }.max(), 0.01f)
-        val behind = RescanPose.Identity.corners(floatArrayOf(-0.5f, -0.5f, 1f, 0.5f, 0.5f, 2f))
-        assertEquals(0, RescanGuidance.outline(behind, IDENTITY, PROJECTION, VIEW, VIEW).size)
-        val across = RescanPose.Identity.corners(floatArrayOf(-0.5f, -0.5f, -2f, 0.5f, 0.5f, 1f))
-        assertEquals(8 * 4, RescanGuidance.outline(across, IDENTITY, PROJECTION, VIEW, VIEW).size)
-    }
-
-    @Test
-    fun `the eye's own pose moves the frame`() {
-        // The eye 1 m to the right: the box straight ahead of the origin shows left of centre.
-        val moved = IDENTITY.copyOf().also { it[12] = 1f }
-        val front = RescanPose.Identity.corners(floatArrayOf(-0.1f, -0.1f, -2.1f, 0.1f, 0.1f, -2f))
-        val xs = RescanGuidance.outline(front, moved, PROJECTION, VIEW, VIEW).filterIndexed { i, _ -> i % 2 == 0 }
-        assertTrue(xs.max() < VIEW / 2f)
     }
 
     private fun floorPoints(y: Float = 0f, keep: (Float, Float) -> Boolean): DenseCloud {
@@ -103,16 +80,6 @@ class RescanGuidanceTest {
     private companion object {
         const val STEP_M = 0.02f
         const val HEIGHT_M = 2.4f
-        const val VIEW = 100f
-        const val EDGE_COUNT = 12
         val HOLE = floatArrayOf(0f, -0.05f, 0f, 0.4f, 0.05f, 0.4f)
-        val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
-
-        /** A unit-focal square perspective from 0.05 m to 20 m, column-major. */
-        val PROJECTION = run {
-            val n = 0.05f
-            val f = 20f
-            floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, -(f + n) / (f - n), -1f, 0f, 0f, -2f * f * n / (f - n), 0f)
-        }
     }
 }

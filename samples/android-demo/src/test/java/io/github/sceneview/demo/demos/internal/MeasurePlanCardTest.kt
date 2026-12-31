@@ -35,15 +35,6 @@ class MeasurePlanCardTest {
     }
 
     @Test
-    fun `English in Liberia reads the screen and the card in metres`() {
-        val locale = Locale.forLanguageTag("en-LR")
-        assertEquals(MeasureUnitSystem.Metric, MeasureUnitSystem.forLocale(locale))
-        val card = card(locale)
-        assertEquals("31.9 m²", card.netWallArea)
-        assertEquals(MeasurePlanCardOpening("B", "0.90 m", "2.10 m"), card.openings.first())
-    }
-
-    @Test
     fun `US English reads the screen and the card in feet and inches by default`() {
         assertEquals(MeasureUnitSystem.Imperial, MeasureUnitSystem.forLocale(Locale.US))
         val card = card(Locale.US)
@@ -80,14 +71,6 @@ class MeasurePlanCardTest {
         val card = card(Locale.US, MeasureUnitSystem.Metric)
         assertEquals("31.9 m²", card.netWallArea)
         assertEquals(MeasurePlanCardOpening("B", "0.90 m", "2.10 m"), card.openings.first())
-    }
-
-    @Test
-    fun `the Measure screen starts in the plan's units, whatever the locale`() {
-        val locales = listOf("en-US", "es-US", "en-LR", "my-MM", "en-GB", "fr-FR", "de-DE", "en-CA").map(Locale::forLanguageTag)
-        for (locale in locales) {
-            assertEquals(locale.toLanguageTag(), SurveyFormat.units(locale), MeasureUnitSystem.forLocale(locale))
-        }
     }
 
     private companion object {

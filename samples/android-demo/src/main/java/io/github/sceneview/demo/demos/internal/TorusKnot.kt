@@ -75,10 +75,9 @@ internal data class KnotParameters(
  * ## Framing
  *
  * The camera constants at the bottom follow [GeometryLayout]'s model — the orbit distance is
- * the **length** of `orbitHomePosition`, and the frustum relation is reused from there rather
- * than restated — so the fit is arithmetic a unit test can check (`TorusKnotTest`) instead of
- * a number tuned by eye. See [GeometryLayout] for the full derivation and the
- * `autoCenterContent` precondition, which this demo also leaves at its default.
+ * the **length** of `orbitHomePosition` — so the fit is arithmetic a unit test can check
+ * (`TorusKnotTest`) instead of a number tuned by eye. See [GeometryLayout] for the derivation and
+ * the `autoCenterContent` precondition, which this demo leaves at its default.
  */
 internal object TorusKnot {
 
@@ -359,10 +358,9 @@ internal object TorusKnot {
     /**
      * Camera-to-knot distance, in metres, when no `camera_distance` override is supplied.
      *
-     * Chosen so the knot fills ~74 % of the frame width at
-     * [GeometryLayout.PHONE_PORTRAIT_ASPECT] — large enough to read at Play Store thumbnail
-     * size, with margin on every side — and still clears the frame at
-     * [GeometryLayout.NARROWEST_EXPECTED_ASPECT]. `TorusKnotTest` pins the margin.
+     * Chosen so the knot fills about three quarters of a portrait phone's width — large enough to
+     * read at Play Store thumbnail size, with margin on every side — and still clears the frame of
+     * the narrowest phone expected. `TorusKnotTest` pins the margin.
      */
     const val CAMERA_DISTANCE = 2.4f
 
@@ -389,15 +387,4 @@ internal object TorusKnot {
             z = distance * sqrt(1f - ELEVATION_RATIO * ELEVATION_RATIO),
         )
     }
-
-    /**
-     * Fraction of the frame **width** the knot occupies at [distance] on an [aspect]
-     * viewport. `1.0` touches both edges, above `1.0` is clipped.
-     */
-    fun horizontalFillRatio(distance: Float, aspect: Float): Float =
-        maxRadius / GeometryLayout.frameHalfWidth(distance, aspect)
-
-    /** Fraction of the frame **height** the knot occupies at [distance]. */
-    fun verticalFillRatio(distance: Float): Float =
-        maxRadius / GeometryLayout.frameHalfHeight(distance)
 }

@@ -18,9 +18,6 @@ enum class ScanSaveFailure {
     /** The scan holds no camera path, point or surface: nothing to keep, however often it is saved. */
     Empty,
 
-    /** A part scanned again that does not line up on its scan (#4736): the guide says why. */
-    Refused,
-
     /** Anything else; the log names it. */
     Other,
     ;

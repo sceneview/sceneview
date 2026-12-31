@@ -8,7 +8,7 @@ import io.github.sceneview.demo.demos.internal.RerunMesh
  * ([RealScanRoom]) side by side, [PITCH_M] apart along x — over 600k raw triangles, past what
  * cleaning takes, so the finish simplifies it first — with [PIECES] small pieces scattered
  * around them, a few metres off, as depth leaves through a window or in a mirror. Its photos
- * ([photos]) see the furnished room only: a little under half the model, as a big room walked once.
+ * ([photos]) see both rooms.
  */
 internal object BigScanScene {
     /** The bare room's offset along x. */
@@ -44,14 +44,13 @@ internal object BigScanScene {
             val z0 = -1.4f + i * PATCH_STEP_M
             moved(crop(bare, Box(-2.6f, 0.9f, z0, -2.4f, 0.9f + PATCH_M, z0 + PATCH_M)), x + 2.5f, y - 0.9f, z - z0)
         }
-        return concat(listOf(furnished, moved(bare, PITCH_M, 0f, 0f)) + pieces)
+        return RealScanRoom.concat(listOf(furnished, moved(bare, PITCH_M, 0f, 0f)) + pieces)
     }
 
-    /** The furnished room's photos, then every [bareEvery]th of the bare room's, moved with it (0: none). */
-    fun photos(bareEvery: Int = 0): ModelPhotos {
+    /** The furnished room's photos, then the bare room's, moved with it. */
+    fun photos(): ModelPhotos {
         val furnished = RealScanRoom.modelPhotos(furnished = true)
-        if (bareEvery <= 0) return furnished
-        val bare = RealScanRoom.modelPhotos(furnished = false).photos.filterIndexed { i, _ -> i % bareEvery == 0 }.map { photo ->
+        val bare = RealScanRoom.modelPhotos(furnished = false).photos.map { photo ->
             val pose = photo.pose.copy(x = photo.pose.x + PITCH_M)
             ModelPhoto(pose) { photo.load()?.let { BakePhoto(pose, it.width, it.height, it.argb) } }
         }
@@ -66,28 +65,7 @@ internal object BigScanScene {
             val z = mesh.positions[v * 3 + 2]
             return x in box.x0..box.x1 && y in box.y0..box.y1 && z in box.z0..box.z1
         }
-        val remap = IntArray(mesh.vertexCount) { -1 }
-        val kept = ArrayList<Int>()
-        var vertices = 0
-        for (t in 0 until mesh.triangleCount) {
-            val corners = IntArray(3) { mesh.indices[t * 3 + it] }
-            if (!corners.all(::inside)) continue
-            for (v in corners) {
-                if (remap[v] < 0) remap[v] = vertices++
-                kept += remap[v]
-            }
-        }
-        val positions = FloatArray(vertices * 3)
-        val normals = FloatArray(vertices * 3)
-        val colors = IntArray(vertices)
-        for (v in 0 until mesh.vertexCount) {
-            val to = remap[v]
-            if (to < 0) continue
-            mesh.positions.copyInto(positions, to * 3, v * 3, v * 3 + 3)
-            mesh.normals.copyInto(normals, to * 3, v * 3, v * 3 + 3)
-            colors[to] = mesh.colors[v]
-        }
-        return RerunMesh(positions, normals, colors, kept.toIntArray())
+        return RealScanRoom.kept(mesh) { corners -> corners.all(::inside) }
     }
 
     fun moved(mesh: RerunMesh, dx: Float, dy: Float, dz: Float): RerunMesh {
@@ -98,25 +76,6 @@ internal object BigScanScene {
             positions[v * 3 + 2] += dz
         }
         return RerunMesh(positions, mesh.normals, mesh.colors, mesh.indices)
-    }
-
-    fun concat(meshes: List<RerunMesh>): RerunMesh {
-        val vertices = meshes.sumOf { it.vertexCount }
-        val positions = FloatArray(vertices * 3)
-        val normals = FloatArray(vertices * 3)
-        val colors = IntArray(vertices)
-        val indices = IntArray(meshes.sumOf { it.indices.size })
-        var v = 0
-        var i = 0
-        for (mesh in meshes) {
-            mesh.positions.copyInto(positions, v * 3)
-            mesh.normals.copyInto(normals, v * 3)
-            mesh.colors.copyInto(colors, v)
-            for (k in mesh.indices.indices) indices[i + k] = mesh.indices[k] + v
-            v += mesh.vertexCount
-            i += mesh.indices.size
-        }
-        return RerunMesh(positions, normals, colors, indices)
     }
 
     private const val PATCH_M = 0.3f

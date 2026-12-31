@@ -19,6 +19,17 @@ Google's Scene Viewer needs no AR code, but it has been [closing as soon as it o
 
 Point the phone toward the floor. Once the chair is loaded and the camera is tracking, `AutoPlacementScene` places it on a usable surface or starts with an estimated floor after 600 ms. `AutoPlacementModel` aligns the bottom of the chair with the surface. Disable resizing to keep the chair at catalog size while users drag or rotate it.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![An orange chair on the wood floor of a real room, near a plant, seen through an AR camera](../assets/images/recipes/ar-furniture.webp){ width=640 height=640 loading=lazy }
+
+This code in a room: the chair stands on the floor at its real size.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 package com.example.furniture
 
@@ -52,6 +63,9 @@ fun PlaceChair() {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Check the model against the catalog dimensions
 
@@ -118,7 +132,6 @@ import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.firstByTypeOrNull
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberOnGestureListener
 
 private enum class Product(val asset: String) {
     Chair("models/chair.glb"),
@@ -136,8 +149,6 @@ private fun Frame.upwardPlaneHit(event: MotionEvent): HitResult? {
 fun FurnitureCatalog() {
     var selected by remember { mutableStateOf(Product.Chair) }
     val pieces = remember { mutableStateListOf<PlacedPiece>() }
-    // Written on every camera frame: a plain array, not Compose state.
-    val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
     Column(Modifier.fillMaxSize()) {
         Row {
@@ -160,25 +171,13 @@ fun FurnitureCatalog() {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
-            onSessionCreated = {
-                latestFrame[0] = null
-                pieces.clear()
+            onSessionCreated = { pieces.clear() },
+            onSessionFailure = { pieces.clear() },
+            onPlaneTap = { hit, plane ->
+                if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                    hit.createAnchorOrNull()?.let { pieces.add(PlacedPiece(selected, it)) }
+                }
             },
-            onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-            onSessionPaused = { latestFrame[0] = null },
-            onSessionFailure = {
-                latestFrame[0] = null
-                pieces.clear()
-            },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    if (node == null) {
-                        latestFrame[0]?.upwardPlaneHit(event)?.createAnchorOrNull()?.let { anchor ->
-                            pieces.add(PlacedPiece(selected, anchor))
-                        }
-                    }
-                },
-            ),
         ) {
             pieces.forEach { piece ->
                 key(piece.initialAnchor) {
@@ -209,7 +208,9 @@ fun FurnitureCatalog() {
 }
 ```
 
-- **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane. When the drag ends, the node re-anchors on the last valid plane, or at its world pose if a plane anchor is unavailable.
+- **Tap a floor or table.** From 4.88, `onPlaneTap` accepts a tracked plane within five meters and inside its polygon unless a visible, touchable node blocks it. The type check excludes ceilings.
+- **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane.
+- **Flick and release.** From 4.86, SceneView calls `moveHitTest` on each step. A miss or a hit on another surface stops the slide. For example, a chair sliding across the floor stops before it can jump onto a table. Return `false` from the node's `onMove` to stop it sooner. The node re-anchors at the last accepted position, using a world anchor if the plane is unavailable.
 - **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change, and the piece keeps that heading after release because the node re-anchors at its current pose. The model keeps its own twist relative to the anchor.
 - **Keep the size fixed.** Both editable nodes set `isScaleEditable = false`. A pinch can otherwise reach an editable parent. `editableScaleRange` limits the range when resizing is enabled.
 - **Remove one piece.** Removing its entry takes that keyed `AnchorNode` out of composition and detaches the anchor it currently owns, including a replacement from a drag. The other pieces keep their anchors.

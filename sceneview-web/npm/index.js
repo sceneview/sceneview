@@ -33,4 +33,5 @@ exports.modelViewer = api.modelViewer;
 exports.modelViewerAutoRotate = api.modelViewerAutoRotate;
 exports.isThreeMf = api.isThreeMf;
 exports.threeMfToGlb = api.threeMfToGlb;
+exports.convertMesh = api.convertMesh;
 exports.haptic = api.haptic;

@@ -344,13 +344,7 @@ object ArDebugGeometry {
     fun addFan(mesh: DebugMesh, polygon: FloatArray) {
         val n = polygon.size / 3
         if (n < 3) return
-        var cx = 0f
-        var cy = 0f
-        var cz = 0f
-        for (i in 0 until n) {
-            cx += polygon[i * 3]; cy += polygon[i * 3 + 1]; cz += polygon[i * 3 + 2]
-        }
-        val centre = mesh.vertex(cx / n, cy / n, cz / n)
+        val centre = mesh.vertex(centroid(polygon))
         val first = mesh.vertexCount
         for (i in 0 until n) mesh.vertex(polygon[i * 3], polygon[i * 3 + 1], polygon[i * 3 + 2])
         for (i in 0 until n) mesh.triangle(centre, first + i, first + (i + 1) % n)
@@ -379,7 +373,7 @@ object ArDebugGeometry {
         pose: DebugPose,
         depth: Float,
         edge: Float,
-        lens: ReplayLens = ReplayLens.Default,
+        lens: ReplayLens,
     ) {
         val apex = pose.position
         val corners = frustumCorners(pose, depth, lens)
@@ -394,13 +388,13 @@ object ArDebugGeometry {
     }
 
     /** The image plane of the frustum at [pose], as two triangles. */
-    fun addFrustumFace(mesh: DebugMesh, pose: DebugPose, depth: Float, lens: ReplayLens = ReplayLens.Default) {
+    fun addFrustumFace(mesh: DebugMesh, pose: DebugPose, depth: Float, lens: ReplayLens) {
         val c = frustumCorners(pose, depth, lens)
         mesh.quad(mesh.vertex(c[0]), mesh.vertex(c[1]), mesh.vertex(c[2]), mesh.vertex(c[3]))
     }
 
     /** Corners of the image plane at [depth]: top-left, top-right, bottom-right, bottom-left. */
-    fun frustumCorners(pose: DebugPose, depth: Float, lens: ReplayLens = ReplayLens.Default): List<Vec3> {
+    fun frustumCorners(pose: DebugPose, depth: Float, lens: ReplayLens): List<Vec3> {
         val hw = lens.halfWidthPerDepth * depth
         val hh = lens.halfHeightPerDepth * depth
         return listOf(
@@ -440,7 +434,10 @@ object ArDebugGeometry {
     }
 
     /** Newell's normal of a (flat xyz) polygon — robust to collinear first vertices. */
-    fun polygonNormal(polygon: FloatArray): Vec3 {
+    fun polygonNormal(polygon: FloatArray): Vec3 = polygonNormalOrNull(polygon) ?: Vec3.Up
+
+    /** [polygonNormal], or `null` for a polygon with no area. */
+    fun polygonNormalOrNull(polygon: FloatArray): Vec3? {
         val n = polygon.size / 3
         var nx = 0f
         var ny = 0f
@@ -454,7 +451,19 @@ object ArDebugGeometry {
             nz += (x0 - x1) * (y0 + y1)
         }
         val normal = Vec3(nx, ny, nz)
-        return if (normal.length() < 1e-9f) Vec3.Up else normal.normalized()
+        return if (normal.length() < 1e-9f) null else normal.normalized()
+    }
+
+    /** The mean of the flat xyz [points], one at least. */
+    fun centroid(points: FloatArray): Vec3 {
+        val n = points.size / 3
+        var x = 0f
+        var y = 0f
+        var z = 0f
+        for (i in 0 until n) {
+            x += points[i * 3]; y += points[i * 3 + 1]; z += points[i * 3 + 2]
+        }
+        return Vec3(x / n, y / n, z / n)
     }
 
     /**
@@ -670,23 +679,15 @@ object ArDebugGeometry {
         val maxX = ceil((fade.centreX + fade.end) / cell).toInt()
         val minZ = floor((fade.centreZ - fade.end) / cell).toInt()
         val maxZ = ceil((fade.centreZ + fade.end) / cell).toInt()
-        val up = Vec3.Up
-        for (i in minX..maxX) {
-            val major = Math.floorMod(i, GRID_MAJOR_EVERY) == 0
+        fun line(index: Int, from: Vec3, to: Vec3) {
+            val major = Math.floorMod(index, GRID_MAJOR_EVERY) == 0
             addRibbon(
-                out(if (major) DebugLayer.GridMajor else DebugLayer.GridMinor),
-                Vec3(i * cell, y, minZ * cell), Vec3(i * cell, y, maxZ * cell), up,
+                out(if (major) DebugLayer.GridMajor else DebugLayer.GridMinor), from, to, Vec3.Up,
                 if (major) style.gridMajorHalfWidth else style.gridMinorHalfWidth,
             )
         }
-        for (k in minZ..maxZ) {
-            val major = Math.floorMod(k, GRID_MAJOR_EVERY) == 0
-            addRibbon(
-                out(if (major) DebugLayer.GridMajor else DebugLayer.GridMinor),
-                Vec3(minX * cell, y, k * cell), Vec3(maxX * cell, y, k * cell), up,
-                if (major) style.gridMajorHalfWidth else style.gridMinorHalfWidth,
-            )
-        }
+        for (i in minX..maxX) line(i, Vec3(i * cell, y, minZ * cell), Vec3(i * cell, y, maxZ * cell))
+        for (k in minZ..maxZ) line(k, Vec3(minX * cell, y, k * cell), Vec3(maxX * cell, y, k * cell))
         val o = Vec3.Zero
         addSegment(out(DebugLayer.AxisX), o, Vec3(AXIS_LENGTH_M, 0f, 0f), style.axisRadius)
         addSegment(out(DebugLayer.AxisY), o, Vec3(0f, AXIS_LENGTH_M, 0f), style.axisRadius)
@@ -745,7 +746,7 @@ object ArDebugGeometry {
      */
     fun subjectBounds(frame: ArDebugFrame, dense: FloatArray? = null): FloatArray? {
         val bodies = listOfNotNull(
-            frame.mapPoints?.let { robustBounds(it, ROBUST_TRIM) },
+            robustBounds(frame.mapPoints, ROBUST_TRIM),
             dense?.let { robustBounds(it, DENSE_TRIM) },
         )
         return bodies.fold(contentBounds(frame)) { bounds, body ->
@@ -782,10 +783,10 @@ object ArDebugGeometry {
 
     /**
      * How far the body of a point cloud ([positions], flat xyz) reaches on the ground from
-     * ([x], [z]): the distance only its [trim] farthest share lies beyond, read on at most
+     * ([x], [z]): the distance only its [REACH_TRIM] farthest share lies beyond, read on at most
      * [ROBUST_SAMPLES] points spread across the cloud. `null` under [ROBUST_MIN_POINTS] points.
      */
-    fun robustReach(positions: FloatArray, x: Float, z: Float, trim: Float = REACH_TRIM): Float? {
+    fun robustReach(positions: FloatArray, x: Float, z: Float): Float? {
         val count = positions.size / 3
         if (count < ROBUST_MIN_POINTS) return null
         val samples = min(count, ROBUST_SAMPLES)
@@ -794,7 +795,7 @@ object ArDebugGeometry {
             hypot(positions[index * 3] - x, positions[index * 3 + 2] - z)
         }
         reach.sort()
-        return reach[samples - 1 - (samples * trim).toInt()].takeIf { it.isFinite() }
+        return reach[samples - 1 - (samples * REACH_TRIM).toInt()].takeIf { it.isFinite() }
     }
 
     /**

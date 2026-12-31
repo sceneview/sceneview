@@ -6,6 +6,7 @@ import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CameraNode
+import java.util.WeakHashMap
 
 /**
  * Creates and remembers a [CameraGestureDetector.CameraManipulator] whose camera starts
@@ -25,6 +26,9 @@ import io.github.sceneview.node.CameraNode
  * ) { ModelNode(modelInstance) }
  * ```
  *
+ * A one-finger drag as long as the shorter side of the view turns the camera about half a turn.
+ * Vertical drags have the same gain, within the pitch limits.
+ *
  * ### Changing the radius or the target
  *
  * The manipulator is keyed on [orbitRadius], [targetPosition] and [key]: pass a new value (a
@@ -40,14 +44,14 @@ import io.github.sceneview.node.CameraNode
  *
  * ### Going back to the start
  *
- * Change [key] to rebuild the manipulator at its starting framing; the camera glides back. A
- * "double-tap to reset the view", with no `key { }` block around the call:
+ * Use [SceneCameraState.recenter] to restore the orbit without rebuilding it.
  *
  * ```kotlin
- * var resets by remember { mutableIntStateOf(0) }
+ * val camera = rememberSceneCameraState()
  * SceneView(
- *     cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets),
- *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
+ *     cameraState = camera,
+ *     cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+ *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
  * )
  * ```
  *
@@ -134,22 +138,31 @@ fun rememberCameraManipulator(
 )
 
 /**
- * `SceneView`'s own default manipulator, started at [initialEyePosition] — the camera node's
- * position — and deliberately **not** keyed on it: only the first value is read. The camera node
- * follows the manipulator, so its position changes on every orbit; keying on it, as the public
- * overloads key on what callers pass (#4838), would rebuild the manipulator and re-home the camera
- * on every recomposition after the user moved it.
+ * `SceneView`'s own default manipulator: an orbit that starts where [cameraNode] stands. Keyed on
+ * the camera and deliberately **not** on its position, which is read once: the camera follows the
+ * manipulator, so its position changes on every orbit. Keying on it, as the public overloads key on
+ * what callers pass (#4838), would rebuild the manipulator and re-home the camera on every
+ * recomposition after the user moved it.
+ *
+ * A camera that comes back finds the orbit it was left on, with its target and its home, unless
+ * something else, the app or a stage, has moved it since.
  *
  * @param creator Builds the manipulator from the eye position; injectable for tests, which cannot
  *                load Filament's native `Manipulator`.
  */
 @Composable
 internal fun rememberDefaultCameraManipulator(
-    initialEyePosition: Position,
+    cameraNode: CameraNode,
     creator: (eyePosition: Position) -> CameraGestureDetector.CameraManipulator = { eyePosition ->
         createDefaultCameraManipulator(eyePosition = eyePosition)
     },
-): CameraGestureDetector.CameraManipulator = remember { creator(initialEyePosition) }
+): CameraGestureDetector.CameraManipulator {
+    val orbits = remember { WeakHashMap<CameraNode, CameraGestureDetector.CameraManipulator>() }
+    return remember(cameraNode) {
+        orbits[cameraNode]?.takeIf(cameraNode::isWhereLeftBy)
+            ?: creator(cameraNode.worldPosition).also { orbits[cameraNode] = it }
+    }
+}
 
 /** Sets [inertia] on the manipulator when it is the stock one (a plain property write). */
 internal fun CameraGestureDetector.CameraManipulator.applyInertia(inertia: Inertia) {

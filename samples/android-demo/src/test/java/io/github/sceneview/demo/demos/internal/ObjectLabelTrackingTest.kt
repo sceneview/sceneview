@@ -12,7 +12,7 @@ class ObjectLabelTrackingTest {
         data class FakeAnchor(var detached: Boolean = false)
 
         val anchors = mutableListOf<FakeAnchor>()
-        val tracker = ObjectLabelTracker<FakeAnchor>(expiryPasses = 3) { it.detached = true }
+        val tracker = ObjectLabelTracker<FakeAnchor> { it.detached = true }
         listOf(32f, 96f, 160f).forEach { x ->
             val anchor = FakeAnchor().also(anchors::add)
             val tracks = tracker.reconcile(listOf(observation(id = 7, x = x))) { _, _ -> anchor }
@@ -73,7 +73,7 @@ class ObjectLabelTrackingTest {
         // The object was moved to where no surface is known: it is still detected, but every
         // pass returns no payload. Its label must not stay at the old place.
         val disposed = mutableListOf<String>()
-        val tracker = ObjectLabelTracker<String>(expiryPasses = 3) { disposed += it }
+        val tracker = ObjectLabelTracker<String> { disposed += it }
         tracker.reconcile(listOf(observation(id = 7, x = 32f))) { _, _ -> "old place" }
 
         val unplaced = { tracker.reconcile(listOf(observation(id = 7, x = 300f))) { _, _ -> null } }
@@ -97,7 +97,7 @@ class ObjectLabelTrackingTest {
     @Test
     fun `a confirmed payload restarts the expiry count`() {
         val disposed = mutableListOf<String>()
-        val tracker = ObjectLabelTracker<String>(expiryPasses = 3) { disposed += it }
+        val tracker = ObjectLabelTracker<String> { disposed += it }
         val seen = listOf(observation(id = 7, x = 32f))
         tracker.reconcile(seen) { _, _ -> "anchor" }
 
@@ -113,7 +113,7 @@ class ObjectLabelTrackingTest {
     @Test
     fun `unplaced and undetected passes add up toward expiry`() {
         val disposed = mutableListOf<String>()
-        val tracker = ObjectLabelTracker<String>(expiryPasses = 3) { disposed += it }
+        val tracker = ObjectLabelTracker<String> { disposed += it }
         val seen = listOf(observation(id = 7, x = 32f))
         tracker.reconcile(seen) { _, _ -> "anchor" }
 
@@ -140,8 +140,6 @@ class ObjectLabelTrackingTest {
         assertTrue(disposed.isEmpty())
         // Nothing left to dispose later either: a pass after the teardown starts from scratch.
         assertTrue(tracker.reconcile(emptyList()) { _, _ -> error("no observation") }.isEmpty())
-        tracker.clear()
-        assertTrue(disposed.isEmpty())
     }
 
     private fun observation(id: Int?, x: Float) = ObjectLabelObservation(

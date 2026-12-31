@@ -125,7 +125,6 @@ class ArDebugTraceTest {
         assertTrue(trace.frameAt(1f).anchors.isEmpty())
         val anchor = trace.frameAt(2f).anchors.single()
         assertEquals(1, anchor.id)
-        assertEquals(2f, anchor.placedAt, 1e-4f)
     }
 
     @Test

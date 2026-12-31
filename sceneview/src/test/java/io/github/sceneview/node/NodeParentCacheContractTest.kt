@@ -12,8 +12,7 @@ import org.junit.Test
  * `getInstance()` JNI calls), so the rigorous equivalence-after-mutation proof lives in the
  * instrumented `androidTest`. This JVM test models the EXACT cache state machine `Node` uses — a
  * `valid` flag guarding a cached value, invalidated on the single reparent write path — and pins the
- * three properties that make it correct, mirroring how [NodeTransformDriftTest] pins the local-TRS
- * fix in isolation:
+ * three properties that make it correct:
  *
  *  1. **It actually caches** — repeated reads consult the backing store exactly once.
  *  2. **`null` is a legitimate cached value** — a detached node's `null` parent is cached and NOT

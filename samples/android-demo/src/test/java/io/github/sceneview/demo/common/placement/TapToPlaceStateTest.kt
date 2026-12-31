@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.common.placement
 
 import com.google.android.filament.gltfio.FilamentAsset
+import io.github.sceneview.ar.FrameEffect
+import io.github.sceneview.ar.FrameInput
 import io.github.sceneview.model.ModelInstance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,8 +17,8 @@ import org.junit.Test
  */
 class TapToPlaceStateTest {
 
-    private val sofa = PlacementSpec(assetLocation = "models/sofa.glb", displayName = "Sofa")
-    private val chair = PlacementSpec(assetLocation = "file:///cache/chair.glb", displayName = "Chair")
+    private val sofa = PlacementModel(id = "sofa", displayName = "Sofa", assetLocation = "models/sofa.glb")
+    private val chair = PlacementModel(id = "chair", displayName = "Chair", assetLocation = "file:///cache/chair.glb")
 
     @Test
     fun `reset reloads the selected model before each new placement`() {

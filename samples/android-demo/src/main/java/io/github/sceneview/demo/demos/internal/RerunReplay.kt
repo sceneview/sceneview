@@ -1,12 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.camera.CameraEasing
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlin.math.abs
 
 /*
  * The Rerun demo's bundled replay: one real session — a phone walking a room — shipped with the
@@ -28,17 +28,6 @@ object RerunReplayAssets {
     const val LOG = "$DIR/showcase-session.jsonl"
     const val MANIFEST = "$DIR/showcase-manifest.json"
     const val MEDIA = "$DIR/showcase-media.bin"
-}
-
-/**
- * The dense garden scan retained for stage B, written by `tools/make-scan-example.py`.
- * "See an example" currently plays the bundled room ([RerunReplayAssets]).
- */
-object RerunExampleAssets {
-    const val DIR = "rerun/example"
-    const val LOG = "$DIR/example-session.jsonl"
-    const val MANIFEST = "$DIR/example-manifest.json"
-    const val MEDIA = "$DIR/example-media.bin"
 }
 
 /**
@@ -323,39 +312,7 @@ object ReplayIntro {
 
     /** The shot at [progress] (0..1) of the way from [from] to [to]. */
     fun pose(from: OrbitPose, to: OrbitPose, progress: Float): OrbitPose =
-        CameraRig.lerp(from, to, ease(progress.coerceIn(0f, 1f)))
-
-    /**
-     * `ease-expressive` from DESIGN.md — cubic-bezier(0.2, 0, 0, 1): leaves gently, lands softly.
-     * Solved for x by Newton's method, then bisection if a step stalls.
-     */
-    @Suppress("MagicNumber") // the bezier's own control points
-    fun ease(t: Float): Float {
-        if (t <= 0f) return 0f
-        if (t >= 1f) return 1f
-        val x1 = 0.2f
-        val x2 = 0f
-        val y1 = 0f
-        val y2 = 1f
-        fun bx(s: Float) = 3f * (1 - s) * (1 - s) * s * x1 + 3f * (1 - s) * s * s * x2 + s * s * s
-        fun by(s: Float) = 3f * (1 - s) * (1 - s) * s * y1 + 3f * (1 - s) * s * s * y2 + s * s * s
-        fun dx(s: Float) = 3f * (1 - s) * (1 - s) * x1 + 6f * (1 - s) * s * (x2 - x1) + 3f * s * s * (1 - x2)
-        var s = t
-        repeat(8) {
-            val d = dx(s)
-            if (abs(d) < 1e-6f) return@repeat
-            s = (s - (bx(s) - t) / d).coerceIn(0f, 1f)
-        }
-        if (abs(bx(s) - t) > 1e-4f) {
-            var lo = 0f
-            var hi = 1f
-            repeat(30) {
-                s = (lo + hi) / 2f
-                if (bx(s) < t) lo = s else hi = s
-            }
-        }
-        return by(s).coerceIn(0f, 1f)
-    }
+        CameraRig.lerp(from, to, CameraEasing.Expressive(progress.coerceIn(0f, 1f)))
 }
 
 /**
@@ -423,22 +380,14 @@ object ReplayGeometry {
     ) {
         val n = polygon.size / 3
         if (n < 3 || placed.size != polygon.size) return
-        var cx = 0f
-        var cy = 0f
-        var cz = 0f
-        var px = 0f
-        var py = 0f
-        var pz = 0f
-        for (i in 0 until n) {
-            cx += polygon[i * 3]; cy += polygon[i * 3 + 1]; cz += polygon[i * 3 + 2]
-            px += placed[i * 3]; py += placed[i * 3 + 1]; pz += placed[i * 3 + 2]
-        }
+        val c = ArDebugGeometry.centroid(polygon)
+        val p = ArDebugGeometry.centroid(placed)
         fun put(x: Float, y: Float, z: Float, at: Int): Int {
             val (u, v) = texture.uvOf(x, y, z)
-            return if (at < 0) mesh.vertex(px / n, py / n, pz / n, u, v)
+            return if (at < 0) mesh.vertex(p.x, p.y, p.z, u, v)
             else mesh.vertex(placed[at * 3], placed[at * 3 + 1], placed[at * 3 + 2], u, v)
         }
-        val centre = put(cx / n, cy / n, cz / n, -1)
+        val centre = put(c.x, c.y, c.z, -1)
         val first = mesh.vertexCount
         for (i in 0 until n) put(polygon[i * 3], polygon[i * 3 + 1], polygon[i * 3 + 2], i)
         for (i in 0 until n) mesh.triangle(centre, first + i, first + (i + 1) % n)

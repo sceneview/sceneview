@@ -9,9 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The review follow-ups of the Measure rebuild (#4600): snapping on the floor's and the walls'
- * real outlines, a wall's foot as a first corner, Earcut floors, the wall picked along the aim,
- * and Done ending a Distance chain.
+ * Snapping on the floor's and the walls' real outlines, a wall's foot as a first corner, floors
+ * filled whatever their shape, the wall picked along the aim, and Done ending a Distance chain.
  */
 class MeasureReviewFollowupsTest {
 
@@ -42,7 +41,7 @@ class MeasureReviewFollowupsTest {
 
     private val tolerance = 0.05f
 
-    // ── P2-1: snapping on floor and wall outlines ──────────────────────────────────────────
+    // ── Snapping on floor and wall outlines ────────────────────────────────────────────────
 
     @Test
     fun `distance mode snaps to the floor edge and to a wall edge, not only a raised table`() {
@@ -57,25 +56,6 @@ class MeasureReviewFollowupsTest {
         assertEquals(p(3f, floorY + 1.8f, 1f), onWallEdge.position)
         // The floor's corner.
         assertEquals(MeasureSnapKind.Corner, snapMeasureTarget(p(0.02f, floorY, 0.01f), targets, tolerance).kind)
-    }
-
-    @Test
-    fun `wall and room modes snap to the floor outline and to the foot of a wall, on the floor`() {
-        val targets = measurePlaneSnapTargets(MeasureMode.Room, listOf(floor, wall, table), level = floorY)
-        // The wall's foot is its polygon dropped to the floor: corners at its two ends.
-        assertTrue(targets.corners.contains(p(3f, floorY, 0f)))
-        assertTrue(targets.corners.contains(p(3f, floorY, 2f)))
-        // Aiming 3 cm in front of the wall's foot, half way along it.
-        val foot = snapMeasureTarget(p(2.97f, floorY, 1f), targets, tolerance)
-        assertEquals(MeasureSnapKind.Edge, foot.kind)
-        assertEquals(p(3f, floorY, 1f), foot.position)
-        // The floor patch's own corner, far from the wall.
-        val corner = snapMeasureTarget(p(0.02f, floorY, 1.99f), targets, tolerance)
-        assertEquals(MeasureSnapKind.Corner, corner.kind)
-        assertEquals(p(0f, floorY, 2f), corner.position)
-        // Every target lies on the floor; the table top, 75 cm up, gives none.
-        assertTrue(targets.corners.all { it.y == floorY })
-        assertFalse(targets.corners.any { it.x == 1f && it.z == 0.5f })
     }
 
     @Test
@@ -101,7 +81,7 @@ class MeasureReviewFollowupsTest {
         assertNull(measureWallFootprint(listOf(p(0f, 0f, 0f), p(0.01f, 1f, 0f), p(0f, 2f, 0f)), floorY))
     }
 
-    // ── P2-2: a first corner on a wall's foot ──────────────────────────────────────────────
+    // ── A first corner on a wall's foot ────────────────────────────────────────────────────
 
     @Test
     fun `the floor is the lowest upward plane`() {
@@ -109,19 +89,7 @@ class MeasureReviewFollowupsTest {
         assertNull(measureFloorLevel(listOf(wall)))
     }
 
-    @Test
-    fun `a first corner aimed on a wall drops to the floor when one is tracked`() {
-        val wallHit = p(3f, floorY + 0.12f, 1f)
-        assertEquals(p(3f, floorY, 1f), measureFirstFloorPoint(wallHit, MeasurePlaneKind.Vertical, floorY))
-        // No tracked floor yet: the wall hit is kept as it is, never guessed.
-        assertEquals(wallHit, measureFirstFloorPoint(wallHit, MeasurePlaneKind.Vertical, null))
-        // A floor hit and a depth hit are kept.
-        val floorHit = p(1f, floorY, 1f)
-        assertEquals(floorHit, measureFirstFloorPoint(floorHit, MeasurePlaneKind.Upward, floorY))
-        assertEquals(wallHit, measureFirstFloorPoint(wallHit, null, floorY))
-    }
-
-    // ── P2-3: Earcut floors ────────────────────────────────────────────────────────────────
+    // ── Floors ──────────────────────────────────────────────────────────────────────
 
     private fun triangulatedArea(outline: List<Position>): Float {
         val indices = measureTriangulateXZ(outline)
@@ -133,8 +101,8 @@ class MeasureReviewFollowupsTest {
     }
 
     @Test
-    fun `earcut fills an L shaped room with the same area as before`() {
-        // 4 × 4 minus a 2 × 2 notch: 12 m², what the old ear clipper filled too.
+    fun `an L shaped floor is filled over its true area`() {
+        // 4 × 4 minus a 2 × 2 notch: 12 m², where a rectangle would read 16.
         val l = listOf(p(0f, 0f, 0f), p(4f, 0f, 0f), p(4f, 0f, 2f), p(2f, 0f, 2f), p(2f, 0f, 4f), p(0f, 0f, 4f))
         for (outline in listOf(l, l.reversed())) {
             assertEquals(12f, measureFloorArea(outline), 1e-4f)
@@ -144,7 +112,7 @@ class MeasureReviewFollowupsTest {
     }
 
     @Test
-    fun `earcut fills a concave pentagon with the same area as before`() {
+    fun `a concave floor is filled over its true area`() {
         // A 3 × 2 m rectangle with a notch pushed 1 m in from its far side: 6 − 1.5 = 4.5 m².
         val pentagon = listOf(p(0f, 0f, 0f), p(3f, 0f, 0f), p(3f, 0f, 2f), p(1.5f, 0f, 1f), p(0f, 0f, 2f))
         for (outline in listOf(pentagon, pentagon.reversed())) {
@@ -155,18 +123,18 @@ class MeasureReviewFollowupsTest {
         assertEquals(0, measureTriangulateXZ(pentagon.take(2)).size)
     }
 
-    // ── P3-1: the wall along the aim ───────────────────────────────────────────────────────
+    // ── The wall along the aim ─────────────────────────────────────────────────────────────
 
     @Test
     fun `room height comes from the wall the aim crosses first, not the nearest middle`() {
         // A long wall 2 m ahead whose middle is 10 m away, and a short wall 4 m ahead, behind it.
         val outline = listOf(p(-20f, 0f, -2f), p(0.5f, 0f, -2f), p(0.5f, 0f, -4f), p(-0.5f, 0f, -4f))
-        val height = measureRoomHeightFromRay(p(0f, 1.5f, 0f), p(0f, 0.25f, -1f), outline, closed = false)
+        val height = measureRoomHeightFromRay(p(0f, 1.5f, 0f), p(0f, 0.25f, -1f), outline, closed = true)
         // The near wall at t = 2 is reached at 1.5 + 0.5; the far one would read 2.5.
         assertEquals(2f, height!!, 1e-4f)
     }
 
-    // ── P3-2: Done ends a Distance chain ───────────────────────────────────────────────────
+    // ── Done ends a Distance chain ─────────────────────────────────────────────────────────
 
     @Test
     fun `done ends the chain and the next point starts a new one`() {

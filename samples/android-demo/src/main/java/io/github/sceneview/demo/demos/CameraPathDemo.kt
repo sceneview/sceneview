@@ -13,15 +13,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,13 +49,12 @@ import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.camera.CameraPathPlayer
-import io.github.sceneview.camera.CameraPose
-import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonMesh
@@ -65,13 +63,15 @@ import io.github.sceneview.demo.demos.internal.CanyonSet
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
-import io.github.sceneview.demo.demos.internal.canyonPulse
+import io.github.sceneview.demo.demos.internal.canyonGateAlpha
+import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Tube
@@ -99,7 +99,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -160,18 +159,16 @@ fun CameraPathDemo(onBack: () -> Unit) {
         near = 0.08f
         far = 140f
         focalLength = opening.focalLength
-        applyPose(opening.camera)
     }
     val route = remember(flight, materialLoader) {
         CanyonRoute(flight) { materialLoader.createUnlitColorInstance(Color(0xFF1346D1).copy(alpha = 0.5f)) }
     }
     val rig = remember(instance) { FlightRig() }
     val player = rememberCameraPathPlayer(flight, autoPlay = false)
-    fun applyFlightTime(seconds: Float, pose: CameraPose) {
+    fun animateDroneAndLens(seconds: Float) {
         if (seconds == rig.lastTime) return
         rig.lastTime = seconds
         val frame = flight.sample(seconds)
-        cameraNode.applyPose(pose)
         cameraNode.focalLength = frame.focalLength
         rig.drone?.transform = frame.drone.transform()
         rig.spinPropellers(seconds)
@@ -189,10 +186,10 @@ fun CameraPathDemo(onBack: () -> Unit) {
         if (!DemoSettings.qaMode) player.restart()
     }
     LaunchedEffect(player, rig) {
-        // A paused scrub can move the camera even when the render loop has parked.
-        snapshotFlow { player.seconds.takeUnless { player.isPlaying } }
+        // Keep the drone and zoom in sync when the slider moves with playback paused.
+        snapshotFlow { if (player.isPlaying) null else player.seconds }
             .filterNotNull()
-            .collect { seconds -> applyFlightTime(seconds, flight.poseAt(seconds)) }
+            .collect { animateDroneAndLens(it) }
     }
 
     DemoScaffold(
@@ -202,6 +199,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         onReset = { if (sceneReady) player.restart() },
+        actionsMenu = true,
         themedStage = true,
         bottomOverlay = {
             CameraPathTimeline(
@@ -227,21 +225,16 @@ fun CameraPathDemo(onBack: () -> Unit) {
             mainLightNode = sun,
             fillLightNode = null,
             renderInvalidator = renderInvalidator,
-            frameRatePolicy = if (player.isPlaying || !sceneReady) {
+            frameRatePolicy = if (!sceneReady) {
                 FrameRatePolicy.Continuous()
             } else {
                 FrameRatePolicy.OnDemand()
             },
             autoCenterContent = false,
             cameraNode = cameraNode,
-            cameraManipulator = null,
-            onFrame = { frameTimeNanos ->
-                if (player.isPlaying) {
-                    val pose = player.advanceFrame(frameTimeNanos)
-                    applyFlightTime(player.seconds, pose)
-                }
-                firstFrame.onFrame(frameTimeNanos)
-            },
+            cameraPath = player,
+            onAnimationFrame = if (player.isPlaying) { _ -> animateDroneAndLens(player.seconds) } else null,
+            onFrame = { firstFrame.onFrame(it) },
         ) {
             canyon?.let { Canyon(it) }
             route.Draw(this)
@@ -380,7 +373,7 @@ private fun CanyonPixels.toTexture(engine: Engine): Texture =
         .bitmap(Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888))
         .build(engine)
 
-/** The spline ahead of the drone, and one gate per keyframe that flares as it is flown through. */
+/** The spline ahead of the drone. Each keyframe gate flares and fades before the camera reaches it. */
 private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -> MaterialInstance) {
     private val sections = List(SECTION_COUNT) { index ->
         val start = flight.durationSeconds * index / SECTION_COUNT
@@ -450,11 +443,11 @@ private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -
             flare = 0f,
         )
 
-        // Gone before the camera, a tenth of a second behind the drone, reaches it.
+        // Fade out ahead of the camera so a gate never wraps round the lens at start or in flight.
         fun updateGate(lead: Float) = update(
-            alpha = canyonSmoothstep(-0.07f, 0f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead)),
+            alpha = canyonGateAlpha(lead),
             distance = canyonSmoothstep(0.3f, 2.4f, lead) * 0.7f,
-            flare = canyonPulse(lead / 0.12f),
+            flare = canyonGateFlare(lead),
         )
 
         private fun update(alpha: Float, distance: Float, flare: Float) {
@@ -531,7 +524,6 @@ private class FlightRig {
 }
 
 internal val CAMERA_PATH_SUBJECT_ASSET = DemoSubjects.cameraPath.assetPath
-private const val SECONDS_PER_MINUTE = 60
 private const val TABULAR_FIGURES = "tnum"
 
 /**
@@ -553,22 +545,29 @@ private fun CameraPathTimeline(
         if (player.isPlaying) R.string.camera_path_pause else R.string.camera_path_play,
     )
     val timelineLabel = stringResource(R.string.camera_path_timeline)
+    val sliderColors = stageSliderColors()
     GlassSurface(modifier = modifier) {
         Row(
             modifier = Modifier.padding(
-                horizontal = SceneViewTokens.Space.xs,
-                vertical = SceneViewTokens.Space.xs,
+                start = SceneViewTokens.Space.xs,
+                end = SceneViewTokens.Space.md,
+                top = SceneViewTokens.Space.xs,
+                bottom = SceneViewTokens.Space.xs,
             ),
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIconButton(
-                icon = if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = playLabel,
+            IconButton(
                 onClick = { player.toggle() },
                 enabled = enabled,
-            )
-            Slider(
+            ) {
+                Icon(
+                    imageVector = if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = playLabel,
+                    tint = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                )
+            }
+            StudioSlider(
                 value = player.progress,
                 onValueChange = { fraction ->
                     if (player.isPlaying) {
@@ -582,30 +581,17 @@ private fun CameraPathTimeline(
                     resumeAfterScrub = false
                 },
                 enabled = enabled && duration > 0f,
-                colors = SliderDefaults.colors(
-                    thumbColor = chrome.onGlass,
-                    activeTrackColor = chrome.onGlass,
-                    inactiveTrackColor = chrome.track,
-                    disabledThumbColor = chrome.onGlassMuted,
-                    disabledActiveTrackColor = chrome.onGlassMuted,
-                    disabledInactiveTrackColor = chrome.track,
-                ),
+                colors = sliderColors,
                 modifier = Modifier
                     .weight(1f)
+                    .padding(horizontal = SceneViewTokens.Space.xs)
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
-                text = stringResource(R.string.ui_1_s_2_s, formatClock(player.seconds), formatClock(duration)),
+                text = stringResource(R.string.ui_1_s_2_s, ArDebugFormat.clock(player.seconds), ArDebugFormat.clock(duration)),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
-                modifier = Modifier.padding(end = SceneViewTokens.Space.sm),
             )
         }
     }
-}
-
-/** `m:ss`, rounded down to the second. */
-internal fun formatClock(seconds: Float): String {
-    val whole = if (seconds.isFinite() && seconds > 0f) seconds.toInt() else 0
-    return String.format(Locale.US, "%d:%02d", whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
 }

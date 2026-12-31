@@ -1,64 +1,61 @@
 import { describe, expect, it } from "vitest";
+import { ANIMATION_GUIDE, GESTURE_GUIDE, PERFORMANCE_TIPS } from "../advanced-guides.js";
+import {
+  COLLISION_GUIDE,
+  MATERIAL_GUIDE,
+  MODEL_OPTIMIZATION_GUIDE,
+  WEB_RENDERING_GUIDE,
+} from "../extra-guides.js";
+import {
+  AR_SETUP_GUIDE,
+  BEST_PRACTICES,
+  PLATFORM_ROADMAP,
+  TROUBLESHOOTING_GUIDE,
+} from "../guides.js";
+import { MIGRATION_GUIDE } from "../migration.js";
 import { SAMPLES } from "../samples.js";
-import { dispatchTool, getAllTools, getToolDefinition, TOOL_DEFINITIONS } from "./index.js";
+import { WEB_SETUP } from "../web-setup.js";
+import {
+  API_DOCS,
+  dispatchTool,
+  getAllTools,
+  getToolDefinition,
+  TOOL_DEFINITIONS,
+} from "./index.js";
 
-describe("tools library — getAllTools", () => {
-  it("exposes at least the 15 free tools", () => {
-    const names = getAllTools().map((t) => t.name);
-    expect(names.length).toBeGreaterThanOrEqual(15);
-    for (const free of [
-      "get_sample",
-      "list_samples",
-      "get_setup",
-      "validate_code",
-      "get_node_reference",
-      "get_platform_roadmap",
-      "get_best_practices",
-      "get_troubleshooting",
-      "debug_issue",
-      "list_platforms",
-      "get_animation_guide",
-      "get_gesture_guide",
-      "get_performance_tips",
-      "get_material_guide",
-      "get_collision_guide",
-    ]) {
-      expect(names).toContain(free);
-    }
-  });
-
-  it("has no duplicate tool names", () => {
-    const names = TOOL_DEFINITIONS.map((t) => t.name);
-    const unique = new Set(names);
-    expect(unique.size).toBe(names.length);
-  });
-
-  it("returns a copy — mutating the result does not affect internal state", () => {
-    const a = getAllTools();
-    a.pop();
-    const b = getAllTools();
-    expect(b.length).toBe(a.length + 1);
-  });
+it("gives a program that embeds the tools their list, one by name, and the reference", () => {
+  getAllTools().pop();
+  expect(getAllTools()).toEqual(TOOL_DEFINITIONS);
+  expect(getToolDefinition("get_sample")?.name).toBe("get_sample");
+  expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
+  expect(API_DOCS).toContain("ModelNode");
 });
 
-describe("tools library — getToolDefinition", () => {
-  it("finds a known tool by name", () => {
-    const def = getToolDefinition("get_sample");
-    expect(def).toBeDefined();
-    expect(def?.description).toMatch(/complete sample/i);
-  });
-
-  it("returns undefined for unknown names", () => {
-    expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
-  });
+it("defines each tool once", () => {
+  const names = TOOL_DEFINITIONS.map((t) => t.name);
+  expect(new Set(names).size).toBe(names.length);
 });
 
 describe("tools library — dispatchTool", () => {
-  it("runs a simple free tool without args", async () => {
-    const result = await dispatchTool("get_migration_guide", undefined);
-    expect(result.isError).toBeFalsy();
-    expect(result.content[0]?.type).toBe("text");
-    expect(result.content[0]?.text.length).toBeGreaterThan(0);
+  it.each([
+    ["get_animation_guide", ANIMATION_GUIDE],
+    ["get_ar_setup", AR_SETUP_GUIDE],
+    ["get_best_practices", BEST_PRACTICES.all],
+    ["get_collision_guide", COLLISION_GUIDE],
+    ["get_gesture_guide", GESTURE_GUIDE],
+    ["get_material_guide", MATERIAL_GUIDE],
+    ["get_migration_guide", MIGRATION_GUIDE],
+    ["get_model_optimization_guide", MODEL_OPTIMIZATION_GUIDE],
+    ["get_performance_tips", PERFORMANCE_TIPS],
+    ["get_platform_roadmap", PLATFORM_ROADMAP],
+    ["get_troubleshooting", TROUBLESHOOTING_GUIDE],
+    ["get_web_rendering_guide", WEB_RENDERING_GUIDE],
+    ["get_web_setup", WEB_SETUP],
+  ])("%s answers with its guide and the disclaimer", async (name, guide) => {
+    const { content, isError } = await dispatchTool(name, undefined);
+    expect(isError).toBeUndefined();
+    expect(content).toEqual([{ type: "text", text: expect.stringContaining(guide) }]);
+    expect(content[0].text).toMatch(/\*Generated code suggestion\. Review before use/);
   });
 
   it("runs a tool that needs args", async () => {
@@ -126,6 +123,22 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toMatch(/ModelNode/);
   });
 
+  it("shows both ways to color a shape when asked about one node", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "SphereNode" });
+    const text = result.content[0].text;
+    expect(text).toContain("SphereNode(color = Color.Red)");
+    expect(text).toContain("materialInstance: MaterialInstance?");
+    expect(text).not.toContain("materialInstance: MaterialInstance? = null");
+    expect(text).toContain("Color.Unspecified");
+    expect(text).toContain("from 4.88");
+  });
+
+  it("keeps the light overload separate from shape materials", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "LightNode" });
+    expect(result.content[0].text).toContain("LightNode(color = Color.Red)");
+    expect(result.content[0].text).not.toContain("SphereNode(color = Color.Red)");
+  });
+
   it("wires generate_3d_model and surfaces the BYOK missing-key guidance", async () => {
     // Ensure the BYOK env var is absent so no network is attempted.
     const originalKey = process.env.TRIPO_API_KEY;
@@ -153,7 +166,40 @@ describe("tools library — dispatchTool", () => {
   });
 });
 
+it("says which version a sample needs, next to a dependency that may be older", async () => {
+  // ModelPart arrived in 4.84, but the marker now uses the color overload.
+  const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
+  expect(parts.content[0].text).toContain("- SceneView 4.88 or later for the marker color");
+  const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
+  expect(viewer.content[0].text).toContain(
+    "- SceneView 4.88 or later for `ModelNode(fileLocation)`"
+  );
+});
+
+it("says that a raw .splat file needs 4.84, where an agent reads how to load a scan", async () => {
+  // On 4.83.1 `rememberSplatCloud("scan.splat")` stays null, without an error.
+  const answer = await dispatchTool("get_node_reference", { nodeType: "SplatNode" });
+  const lines = answer.content[0].text
+    .split("\n")
+    .filter((line) => /scan\.splat|\.splat off the main thread|headerless `\.splat`/.test(line));
+  expect(lines.length).toBeGreaterThanOrEqual(3);
+  for (const line of lines) expect(line).toContain("4.84");
+});
+
 describe("get_api_surface", () => {
+  it("never says that an enum entry does not exist, and lists them for one that does not", async () => {
+    const text = async (name: string) =>
+      (await dispatchTool("get_api_surface", { name })).content[0].text;
+    // It used to answer "ModelFormat has no `STL`", then its one method.
+    expect(await text("ModelFormat.STL")).not.toContain("has no");
+    expect(await text("ModelFormat.STL")).toContain("enum class ModelFormat");
+    // It used to answer with a grid of thumbnails, found on the word "Adaptive".
+    const missing = await text("RenderQuality.NoSuchPreset");
+    expect(missing).toContain("RenderQuality has no `NoSuchPreset`");
+    expect(missing).toContain("RenderQuality.Performance");
+    expect(missing).not.toContain("```");
+  });
+
   it("keeps receiver, imports, defaults and overloads in a name slice", async () => {
     const result = await dispatchTool("get_api_surface", { name: "ModelNode" });
     const text = result.content[0].text;
@@ -183,7 +229,8 @@ describe("get_api_surface", () => {
     expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
     const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
     expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
-    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+    // ARCore's comes under an alias from 4.88, where a tap returns it.
+    expect(scene.content[0].text).not.toMatch(/^import com\.google\.ar\.core\.HitResult$/m);
   });
 
   it("keeps loader members and placement variants inside their declaring types", async () => {
@@ -285,7 +332,7 @@ describe("arguments that are not in the lists", () => {
 describe("samples", () => {
   it("name every library that their imports need", async () => {
     for (const { id, code, language } of Object.values(SAMPLES)) {
-      if (language && language !== "kotlin") continue;
+      if (language) continue;
       if (!code.includes("import androidx.compose.material3.")) continue;
       const { content } = await dispatchTool("get_sample", { scenario: id });
       expect(content[0].text, id).toContain("androidx.compose.material3:material3");

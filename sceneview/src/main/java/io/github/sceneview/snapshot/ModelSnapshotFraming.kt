@@ -1,15 +1,15 @@
 package io.github.sceneview.snapshot
 
 import io.github.sceneview.math.Position
+import io.github.sceneview.tangentEye
 import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** Where a thumbnail camera sits and what it looks at. [near] and [far] bracket the whole box. */
+/** Where a thumbnail camera sits and what it looks at. [near] and [far] bracket the subject. */
 internal data class SnapshotFraming(
     val eye: Position,
     val target: Position,
@@ -19,19 +19,9 @@ internal data class SnapshotFraming(
 )
 
 /**
- * The tightest camera that shows a box whole, seen from [yawDegrees] / [pitchDegrees], with
- * [padding] of the image left empty on each side.
- *
- * The view direction is exactly the requested angle: the camera is slid sideways and up (not
- * turned) until the box sits in the middle of the frame, so a long bench seen at three quarters is
- * centred on its silhouette rather than on its bounding-box centre.
- *
- * Exact, not a bounding-sphere approximation. For one image axis, with `a` a corner's offset across
- * the view, `z` its offset toward the camera and `t` the padded half-FOV tangent, a camera at
- * distance `D` slid by `s` frames every corner iff `|a − s| ≤ t · (D − z)` for all corners. That is
- * feasible iff `D ≥ (a_i − a_j) / 2t + (z_i + z_j) / 2` for every pair of corners, so the smallest
- * `D` is the largest of those 64 values, over both axes; `s` is then the middle of what remains
- * feasible, which is a single point on the axis that binds.
+ * Frame the mesh [points] or the eight box corners at the requested angle. The same
+ * [tangentEye] as the live view finds the required depth and offset in one pass per axis.
+ * A still image needs no turning room, regardless of its size.
  *
  * @param yawDegrees rotation of the camera around the vertical axis, from the model's front (+Z)
  * toward its right (+X).
@@ -48,6 +38,7 @@ internal fun frameSnapshot(
     verticalFovDegrees: Float,
     aspect: Float,
     padding: Float,
+    points: List<Position>? = null,
 ): SnapshotFraming {
     val yaw = Math.toRadians(yawDegrees.toDouble())
     val pitch = Math.toRadians(pitchDegrees.toDouble())
@@ -64,37 +55,43 @@ internal fun frameSnapshot(
     val tanY = tan(Math.toRadians(verticalFovDegrees / 2.0)) * fill
     val tanX = tanY * aspect
 
-    val xs = DoubleArray(8)
-    val ys = DoubleArray(8)
-    val zs = DoubleArray(8)
-    var i = 0
-    for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) for (sz in intArrayOf(-1, 1)) {
-        val p = doubleArrayOf(
-            sx * halfExtent.x.toDouble(),
-            sy * halfExtent.y.toDouble(),
-            sz * halfExtent.z.toDouble(),
-        )
+    val half = halfExtent.toDoubles()
+    val count = points?.size ?: 8
+    val xs = DoubleArray(count)
+    val ys = DoubleArray(count)
+    val zs = DoubleArray(count)
+    val p = DoubleArray(3)
+    for (i in 0 until count) {
+        for (axis in 0..2) {
+            p[axis] = when {
+                points != null -> points[i][axis].toDouble() - center[axis]
+                i and (1 shl axis) == 0 -> -half[axis]
+                else -> half[axis]
+            }
+        }
         xs[i] = dot(p, right)
         ys[i] = dot(p, up)
         zs[i] = dot(p, back)
-        i++
     }
-    val radius = sqrt(dot(halfExtent.toDoubles(), halfExtent.toDoubles()))
+    val radius = sqrt(dot(half, half))
     // A point-sized model still gets a camera at a finite, non-zero distance.
     val scale = if (radius > 1e-6) radius else 1.0
     val maxZ = zs.max()
     val minZ = zs.min()
 
+    val horizontal = tangentEye(xs, zs, tanX)
+    val vertical = tangentEye(ys, zs, tanY)
     val distance = maxOf(
-        axisDistance(xs, zs, tanX),
-        axisDistance(ys, zs, tanY),
+        horizontal.depth,
+        vertical.depth,
         maxZ + scale * 1e-2,
         if (radius > 1e-6) 0.0 else 1.0,
     )
-    val shiftX = axisShift(xs, zs, tanX, distance)
-    val shiftY = axisShift(ys, zs, tanY, distance)
+    val shiftX = horizontal.offset
+    val shiftY = vertical.offset
 
-    val target = DoubleArray(3) { center.component(it) + right[it] * shiftX + up[it] * shiftY }
+    val origin = center.toDoubles()
+    val target = DoubleArray(3) { origin[it] + right[it] * shiftX + up[it] * shiftY }
     val eye = DoubleArray(3) { target[it] + back[it] * distance }
 
     val nearest = distance - maxZ
@@ -110,35 +107,9 @@ internal fun frameSnapshot(
     )
 }
 
-/** The smallest camera distance at which the corners fit within `±tan` on one image axis. */
-private fun axisDistance(a: DoubleArray, z: DoubleArray, tan: Double): Double {
-    var best = -Double.MAX_VALUE
-    for (i in a.indices) for (j in a.indices) {
-        best = max(best, (a[i] - a[j]) / (2.0 * tan) + (z[i] + z[j]) / 2.0)
-    }
-    return best
-}
-
-/** The sideways slide, at [distance], that centres the corners on one image axis. */
-private fun axisShift(a: DoubleArray, z: DoubleArray, tan: Double, distance: Double): Double {
-    var low = -Double.MAX_VALUE
-    var high = Double.MAX_VALUE
-    for (i in a.indices) {
-        low = max(low, a[i] - tan * (distance - z[i]))
-        high = min(high, a[i] + tan * (distance - z[i]))
-    }
-    return (low + high) / 2.0
-}
-
 private fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 private fun Position.toDoubles() = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
-
-private fun Position.component(index: Int): Double = when (index) {
-    0 -> x.toDouble()
-    1 -> y.toDouble()
-    else -> z.toDouble()
-}
 
 private fun DoubleArray.toPosition() = Position(this[0].toFloat(), this[1].toFloat(), this[2].toFloat())
 

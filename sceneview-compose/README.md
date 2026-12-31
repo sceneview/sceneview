@@ -33,8 +33,11 @@ platform it covers.
 - An opt-in `onError` callback — **use it.** A failed load has no pixels of its own: the
   viewport keeps showing the environment, which is indistinguishable from a load still in
   progress. Without `onError` the only trace is the platform log, under the `SceneViewer`
-  tag. It reports an exception (missing asset, HTTP error, size cap) *and* a loader that
-  answers "no model" without throwing (a malformed glTF/GLB), where `cause` is `null`.
+  tag. Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
 
 ### What is deliberately not here, ever
 
@@ -56,9 +59,8 @@ no honest common shape.
 | iOS | RealityKit, via `SceneViewSwift` | Implemented. SceneViewSwift reached [end of life](../DEPRECATION.md) at 4.68.0. Register the host once per app. |
 | Desktop (JVM) | Filament, via filament-kmp (Maven). Offscreen readback → Skia. **JDK 21+** | ✅ implemented |
 
-Unimplemented platforms render a visible placeholder naming the platform and the reason,
-not an empty viewport — a blank box is indistinguishable from a model that failed to
-load.
+On iOS, until the host is registered, the viewer draws a visible notice, not an empty
+viewport: a blank box is indistinguishable from a model that failed to load.
 
 **Pixel output differs between platforms.** Lighting values map approximately between
 Filament and RealityKit, not exactly, and materials do not carry across engines. If you
@@ -179,7 +181,7 @@ there.
 ## Desktop (JVM)
 
 Filament through [filament-kmp](https://github.com/Erkko68/filament-kmp) on Maven
-(`filament-compose` 0.9.0, `implementation` — never on the public API). Offscreen
+(`filament-compose` 0.11.0, `implementation` — never on the public API). Offscreen
 readback → Skia, inside filament-kmp. **JDK 21+**, no JVM flag. filament-kmp's JNI
 binding (0.7.0+) needs only JDK 17, but this module's `api` dependency
 `dev.romainguy:kotlin-math` ships JDK 21 bytecode, so a JDK 17 runtime fails with
@@ -193,7 +195,7 @@ from a Compose Multiplatform resource. Sample: [`samples/desktop-demo`](../sampl
 |---|---|---|
 | `onTap` / `ModelHit.position` | collision ray–surface | Filament color-pick unprojected through the view/projection matrices. A miss is `null`. If the pick lands before the camera has attached, the orbit target is used as a last resort |
 | `EnvironmentSource.Color` `alpha` / `Hdr(showSkybox = false)` | transparent surface (`isOpaque`) | same — the surface goes transparent (`FilamentSceneView(transparent = …)`, PREMUL readback, filament-kmp 0.4.0) |
-| `Lighting.ambientIntensity` | always applied | applies only with `EnvironmentSource.Hdr` — Default/Color have no IBL |
+| `Lighting.ambientIntensity` | always applied | applies with `EnvironmentSource.Hdr` and `Default`; `Color` has no IBL |
 | `onFrame` | Filament frame callback | filament-kmp `OnFrame` (Compose frame clock that drives the offscreen readback). Not invoked when the callback is null |
 
 ## Targets

@@ -19,15 +19,17 @@ node --test tools/api-surface/surface.test.mjs
 
 By default the generator resolves the highest local stable `vX.Y.Z` tag. Use
 `--ref v4.79.0` to inspect a particular release. Both Kotlin and the three
-JVM dumps come from Git objects at the resolved commit. The generator lives
+JVM dumps come from Git objects at the resolved commit. Its `exclusions.txt` also
+applies, so changing the next release's selection preserves the last snapshot.
+For tags before that file existed the generator uses the local list. The generator lives
 under `tools/` because it runs in the SDK release job before npm packaging.
 MCP builds embed the reviewed file even in shallow checkouts. The embed script
 looks for the file named by `SCENEVIEW_API_SURFACE`, then the repository
 snapshot, then `api-surface/sceneview-api.kt` or `sceneview-api.kt` inside the
 standalone MCP package.
 
-`release-fast.yml` runs `--ref HEAD --version "$RELEASE_VERSION"` when preparing
-the bump PR. The header identifies the SDK version and omits the commit SHA
+`release.yml` runs `--ref HEAD --version <X.Y.Z>` when it prepares the release
+branch. The header identifies the SDK version and omits the commit SHA
 because the tag lands on a later merge. MCP CI compares bytes against the
 merge tree for a bump and the latest stable tag otherwise. Changes to
 `*/api/*.api` trigger the workflow, which also checks coverage against `HEAD`
@@ -35,7 +37,8 @@ so new SDK calls get reviewed before release.
 
 ## Coverage and limits
 
-The size check warns above 40 KiB and fails above 44 KiB. The snapshot
+The size check warns above 40 KiB and fails above 56 KiB. The MCP server answers with an index,
+then by name, so only a reader of the raw file pays for all of it. The snapshot
 prioritizes the scene DSLs, automatic placement, resource loading,
 materials, gestures and anchor creation. The remaining space goes to core node constructors,
 aliases, enums and state types. The scanner preserves parameter and default

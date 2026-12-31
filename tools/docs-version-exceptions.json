@@ -1263,7 +1263,7 @@
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 337,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | 9.4.1 (tested in CI) |"
   },
   {
@@ -1485,10 +1485,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 475,
+    "line": 585,
     "version": "2.3.5",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |"
+    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom clients. On HTTP errors, `FileLoader.loadFileBuffer` and `awaitModelInstance` throw `IOException`. From 4.84, `loadModel` and `loadModelInstance` return `null` and `loadInstancedModel` returns an empty list. | 2.6 |"
   },
   {
     "file": "docs/docs/visionos-spatial.md",
@@ -1653,45 +1653,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 25,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central’s `Content-Length` for each AAR, excluding transitive dependencies. |"
-  },
-  {
-    "file": "docs/docs/comparison.md",
     "line": 32,
     "version": "1.2.1970",
     "reason": "Rajawali release in the dated upstream comparison.",
     "context": "[rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
   },
   {
     "file": "docs/docs/comparison.md",
@@ -1702,10 +1667,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 123,
+    "line": 270,
     "version": "1.17.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |"
+    "context": "<td data-label=\"Sceneform\">glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1</td>"
   },
   {
     "file": "docs/docs/comparison.md",
@@ -2143,13 +2108,6 @@
   },
   {
     "file": "docs/docs/native-crash-symbols.md",
-    "line": 16,
-    "version": "4.82.1",
-    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
-    "context": "## What SceneView 4.82.1 ships"
-  },
-  {
-    "file": "docs/docs/native-crash-symbols.md",
     "line": 29,
     "version": "1.77.3",
     "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
@@ -2199,17 +2157,10 @@
   },
   {
     "file": "docs/docs/nodes.md",
-    "line": 332,
+    "line": 768,
     "version": "4.83.1",
     "reason": "SceneView release in which the documented behavior changed; historical.",
-    "context": "- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too."
-  },
-  {
-    "file": "docs/docs/recipes.md",
-    "line": 881,
-    "version": "4.83.1",
-    "reason": "SceneView release in which the documented behavior changed; historical.",
-    "context": "key(a) { // before 4.83.1, the model disappears without it"
+    "context": "- **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too."
   },
   {
     "file": "docs/docs/recipes/ar-furniture-placement-compose.md",
@@ -2222,56 +2173,56 @@
     "file": "docs/docs/quickstart.md",
     "line": 189,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Kotlin | **2.3** | Required by Filament. Tested with 2.3.20. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.03.01",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.09.00",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 198,
     "version": "8.9.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "On `compileSdk` 36 with AGP 8.9.1 and JVM target 21, use SceneView **4.34.0** with Kotlin 2.3 or"
   },
   {
@@ -2313,21 +2264,21 @@
     "file": "docs/docs/quickstart.md",
     "line": 214,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 217,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 218,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
   },
   {

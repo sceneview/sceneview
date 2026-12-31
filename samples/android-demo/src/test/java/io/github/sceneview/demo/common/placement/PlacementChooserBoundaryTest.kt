@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -39,7 +41,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -61,6 +66,50 @@ class PlacementChooserBoundaryTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun inScenePickerAnnouncesTheSelectedModel() {
+        val chair = PlacementModel(id = "chair", displayName = "Chair", assetLocation = "chair.glb")
+        var selected by mutableStateOf(false)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                PlacementModelCard(chair, selected) { selected = true }
+            }
+        }
+        composeRule.onNodeWithText("Chair").assertIsNotSelected().performClick()
+        composeRule.onNodeWithText("Chair").assertIsSelected()
+    }
+
+    @Test
+    fun codeSheetFollowsTheSelectedSurface() {
+        renderChooser()
+        composeRule.onNodeWithText("Wall").performClick()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).performClick()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET)
+            .assertTextContains("PlacementSurface.WALL", substring = true)
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.CODE_CLOSE).performClick()
+        composeRule.onNodeWithText("Floor").performClick()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).performClick()
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET)
+            .assertTextContains("fun ARPlacement(", substring = true)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w952dp-h426dp-land-xhdpi")
+    fun showroomKeepsTheHeightBesideThePickerAndItsAction() {
+        renderChooser()
+        val window = composeRule.onRoot().getUnclippedBoundsInRoot()
+        val stage = composeRule.onNodeWithTag(PlacementChooserTestTags.STAGE)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val picker = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
+            .performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+        val action = composeRule.onNodeWithTag(PlacementChooserTestTags.CTA_BAR_EDGE)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(stage.height >= window.height / 2)
+        assertTrue(stage.right <= picker.left && picker.left >= window.width / 2)
+        assertEquals(picker.left, action.left)
+        assertTrue(picker.bottom <= action.top)
+    }
 
     @Test
     fun barsDrawFullWidthBoundaries() {
@@ -277,6 +326,7 @@ class PlacementChooserBoundaryTest {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalInspectionMode provides true,
+                LocalSampleId provides "ar-placement",
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
             ) {
                 SceneViewDemoTheme(darkTheme = darkTheme) {

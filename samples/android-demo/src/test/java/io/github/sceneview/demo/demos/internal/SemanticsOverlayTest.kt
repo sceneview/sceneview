@@ -78,9 +78,7 @@ class SemanticsOverlayTest {
 
     @Test
     fun `labelBufferToArgb paints each class in the colour the legend gives its name`() {
-        // The byte ARCore writes is the SemanticLabel ordinal. Read against a table that starts
-        // at SKY, a BUILDING wall came out in the legend's "Tree" green and a chair ARCore called
-        // OBJECT in its "Vehicle" blue (#4036).
+        // The byte ARCore writes is the SemanticLabel ordinal.
         val labels = SemanticLabel.values().filter { it != SemanticLabel.UNLABELED }
         val source = ByteBuffer.allocateDirect(labels.size)
         labels.forEachIndexed { i, label -> source.put(i, label.ordinal.toByte()) }
@@ -116,8 +114,7 @@ class SemanticsOverlayTest {
     @Test
     fun `the overlay material's palette is this one, class for class`() {
         // Two tables in two languages paint the same classes: this one for the demo's bitmap
-        // overlay, `SEMANTIC_PALETTE` in `semantics_overlay.mat` for the SDK's material. Both
-        // were one place off ARCore's order at once (#4036); nothing held them together.
+        // overlay, `SEMANTIC_PALETTE` in `semantics_overlay.mat` for the SDK's material.
         val material = listOf(File("../.."), File("."))
             .map { File(it, "sceneview/src/main/materials/semantics_overlay.mat") }
             .first { it.isFile }
@@ -226,23 +223,13 @@ class SemanticsOverlayTest {
 
     @Test
     fun `label names and the unlabeled ordinal follow ARCore's own SemanticLabel order`() {
-        // The pin that was missing: both tables are indexed by the byte ARCore writes, so they
-        // have to list the classes in the order the SDK declares them (UNLABELED first).
+        // Both are indexed by the byte ARCore writes, so they have to follow the order the SDK
+        // declares the classes in (UNLABELED first).
         assertEquals(
             SemanticLabel.values().map { it.name },
             SemanticsOverlay.LABEL_NAMES.map { it.uppercase() },
         )
         assertEquals(SemanticLabel.UNLABELED.ordinal, SemanticsOverlay.UNLABELED_ORDINAL)
-    }
-
-    @Test
-    fun `unlabeled is ARCore's first ordinal and renders black`() {
-        assertEquals(0, SemanticsOverlay.UNLABELED_ORDINAL)
-        // UNLABELED is painted transparent by the overlay; its table colour is black.
-        assertEquals(
-            0xFF000000.toInt(),
-            SemanticsOverlay.PALETTE_ARGB[SemanticsOverlay.UNLABELED_ORDINAL]
-        )
     }
 
     // ── clampUnit ──────────────────────────────────────────────────────────
@@ -290,8 +277,7 @@ class SemanticsOverlayTest {
                 topFraction = 1.0f,
             )
         )
-        // WATER is the last ordinal, where this table used to keep UNLABELED: a lake filling
-        // the frame is a classified scene, not "nothing classified yet".
+        // WATER is the last ordinal: a lake filling the frame is a classified scene.
         assertFalse(
             SemanticsOverlay.isOutdoorSceneUnclassified(
                 topOrdinal = SemanticLabel.WATER.ordinal,

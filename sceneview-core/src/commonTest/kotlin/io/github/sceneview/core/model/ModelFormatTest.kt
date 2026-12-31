@@ -22,7 +22,7 @@ class ModelFormatTest {
             ModelFormat.PLY_SPLAT to "ply\r\nformat binary_little_endian 1.0\r\nelement vertex 1\r\nproperty float x\r\nproperty float f_dc_0\r\nproperty float opacity\r\nproperty float scale_0\r\nproperty float rot_0\r\nend_header\r\n".encodeToByteArray(),
             ModelFormat.SPZ to "NGSP".encodeToByteArray(),
         )
-        assertEquals(ModelFormat.entries.toSet(), fixtures.keys)
+        assertEquals(ModelFormat.entries.toSet() - ModelFormat.SPLAT, fixtures.keys)
         for ((format, bytes) in fixtures) {
             for (name in listOf(null, "download", "wrong.bin", if (format == ModelFormat.GLB) "wrong.stl" else "wrong.glb")) {
                 assertEquals(format, ModelFormat.sniff(name, bytes), "$format from $name")
@@ -57,7 +57,7 @@ class ModelFormatTest {
 
     @Test
     fun aSplatRefusalPointsToTheSplatRenderer() {
-        for (extension in listOf("ply", "spz")) {
+        for (extension in listOf("ply", "spz", "splat")) {
             val message = UnsupportedModelFormat(extension).message.orEmpty()
             assertTrue("SplatNode" in message && "Gaussian-splat $extension" in message, message)
         }
@@ -83,6 +83,7 @@ class ModelFormatTest {
             "glb" to ModelFormat.GLB, "gltf" to ModelFormat.GLTF,
             "3mf" to ModelFormat.THREE_MF, "stl" to ModelFormat.STL,
             "obj" to ModelFormat.OBJ, "ply" to ModelFormat.PLY_MESH, "spz" to ModelFormat.SPZ,
+            "splat" to ModelFormat.SPLAT,
         )) {
             assertEquals(format, ModelFormat.sniff("https://host/path/MODEL.${extension.uppercase()}?x=.fbx#part", byteArrayOf()))
         }

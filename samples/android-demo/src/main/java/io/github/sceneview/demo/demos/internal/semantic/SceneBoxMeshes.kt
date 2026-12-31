@@ -7,10 +7,13 @@ import io.github.sceneview.demo.demos.internal.ScanBox
 /**
  * What the replay draws for the recognised parts of a room: every box's twelve edges in one mesh,
  * one upload for the lot. Pure, like [io.github.sceneview.demo.demos.internal.ScanObjectMeshes],
- * whose tubes these are.
+ * which draws a tapped object's box with the same tubes.
  */
 object SceneBoxMeshes {
-    /** [boxes]' edges as square tubes of [radius], written into [into] after clearing it. */
+    /**
+     * [boxes]' edges as square tubes of [radius], written into [into] after clearing it. Each runs
+     * [radius] past its two corners, so the three that meet there close into one solid corner.
+     */
     fun edges(boxes: List<ScanBox>, radius: Float, into: DebugMesh = DebugMesh()): DebugMesh {
         into.clear()
         for (box in boxes) {
@@ -31,5 +34,5 @@ object SceneBoxMeshes {
      * of its own — once the whole scan is.
      */
     fun isShown(item: RecognizedItem, shown: Int, all: Int): Boolean =
-        if (item.surfels.isEmpty()) shown >= all && all > 0 else item.surfels.max() < shown
+        if (item.lastSurfel < 0) shown >= all && all > 0 else item.lastSurfel < shown
 }

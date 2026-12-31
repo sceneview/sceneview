@@ -13,8 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The first time a URL is loaded its bytes are persisted under a cache directory and reused on
  * every subsequent load — no repeated downloads, instant offline reuse. Entries are keyed by the
- * full URL; since 3D asset files are immutable there is no invalidation to worry about. Call
- * [clear] to reclaim disk space.
+ * full URL. Loaders can discard an unreadable response so the next attempt downloads the file
+ * again. Call [clear] to reclaim disk space.
  *
  * It is wired into [FileLoader.loadFileBuffer], so every http(s) model, environment and texture
  * load goes through it automatically. Set [enabled] to `false` to bypass it entirely.
@@ -80,6 +80,16 @@ object FileCache {
             if (!mutex.isLocked) locks.remove(url, mutex)
         }
     }
+
+    /** The cached bytes for [url], `null` on a miss or when the cache is off. */
+    internal fun get(cacheDir: File, url: String): ByteBuffer? =
+        if (enabled) readEntry(fileOf(cacheDir, url)) else null
+
+    /**
+     * Forgets the entry for [url], for a caller that found the cached bytes are not the file it
+     * asked for. The next [getOrPut] downloads again.
+     */
+    internal fun remove(cacheDir: File, url: String): Boolean = fileOf(cacheDir, url).delete()
 
     /**
      * Deletes every cached entry in [cacheDir]. Returns the number of files removed.

@@ -68,13 +68,11 @@ class PlacementGestureHintTest {
         advance(1_000)
         assertTrue("the hint must be up a second after the placement", hintShown())
 
-        state.activeGesture = PlacementGesture.MOVING
         state.phase = PlacementPhase.ADJUSTING
         advance(PAST_FADE_MS)
         assertFalse("the first drag must dismiss the hint", hintShown())
 
         // The drag ends well inside the 6 s window: the hint must not return.
-        state.activeGesture = null
         state.phase = PlacementPhase.PLACED
         advance(PAST_FADE_MS)
         assertFalse("the hint came back after the gesture it described", hintShown())

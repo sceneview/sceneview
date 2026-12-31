@@ -77,6 +77,8 @@ external class Engine {
     // KTX texture/IBL/skybox helpers
     fun createIblFromKtx1(urlOrBuffer: dynamic): IndirectLight
     fun createSkyFromKtx1(urlOrBuffer: dynamic): Skybox
+    internal fun createIblFromKtx1(buffer: dynamic, options: dynamic): IndirectLight
+    internal fun createSkyFromKtx1(buffer: dynamic, options: dynamic): Skybox
     fun createTextureFromKtx1(urlOrBuffer: dynamic, options: dynamic = definedExternally): Texture
     fun createTextureFromKtx2(urlOrBuffer: dynamic, options: dynamic = definedExternally): Texture
     fun createTextureFromJpeg(urlOrBuffer: dynamic, options: dynamic = definedExternally): Texture
@@ -204,6 +206,7 @@ external class IndirectLight {
     }
     fun setIntensity(intensity: Double)
     fun getIntensity(): Double
+    internal fun getReflectionsTexture(): Texture?
     fun setRotation(value: dynamic) // mat3
 }
 
@@ -216,6 +219,7 @@ external class IndirectLightBuilder {
 }
 
 external class Skybox {
+    internal fun getTexture(): Texture?
     fun setColor(color: dynamic) // float4
     companion object {
         fun Builder(): SkyboxBuilder

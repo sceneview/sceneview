@@ -1,0 +1,9 @@
+// Adds the folder $MAVEN_BUNDLE as a Maven repository to publish to (maven-bundle.sh).
+allprojects {
+    plugins.withId('maven-publish') {
+        publishing.repositories.maven {
+            name = 'bundle'
+            url = uri(System.getenv('MAVEN_BUNDLE'))
+        }
+    }
+}

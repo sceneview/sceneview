@@ -175,24 +175,6 @@ class ScanGuideTest {
     }
 
     @Test
-    fun `the ribbon is chevrons from just ahead of the feet to the target, flowing towards it`() {
-        val mesh = DebugMesh()
-        val ribbon = floatArrayOf(0f, 0f, 0f, -3f)
-        val count = ScanRibbon.chevrons(mesh, ribbon, y = 0f)
-        assertEquals(8, count)
-        assertEquals(count * 8, mesh.vertexCount)
-        val zs = (0 until mesh.vertexCount).map { mesh.positions[it * 3 + 2] }
-        assertTrue("starts ahead of the feet", zs.max() <= -ScanRibbon.START_M + ScanRibbon.STROKE_M + 1e-5f)
-        assertTrue("ends at the target", zs.min() >= -3f - 1e-5f)
-        // Flowing, every chevron moved towards the target by the phase.
-        val moved = DebugMesh()
-        ScanRibbon.chevrons(moved, ribbon, y = 0f, phase = 0.1f)
-        assertEquals(mesh.positions[2] - 0.1f, moved.positions[2], 1e-5f)
-        // Too short to draw.
-        assertEquals(0, ScanRibbon.chevrons(DebugMesh(), floatArrayOf(0f, 0f, 0f, -0.3f), 0f))
-    }
-
-    @Test
     fun `the line says the turn and the distance, in the phone's units`() {
         val fr = Locale.FRANCE
         assertEquals(

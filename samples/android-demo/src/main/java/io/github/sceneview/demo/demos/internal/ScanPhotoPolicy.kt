@@ -43,8 +43,6 @@ internal object ScanPhotoPolicy {
     const val QUALITY_STEP = 10
     const val SHARP_BYTES = 128 * 1024
     const val REPLAY_BYTES = 24 * 1024
-    const val PHOTO_BUDGET_BYTES =
-        MAX_SHARP * SHARP_BYTES + (KeyframeGate.MAX_PHOTOS - MAX_SHARP) * REPLAY_BYTES
     const val MAX_SPEED_MPS = 0.5f
     const val MAX_TURN_DEGREES_PER_SECOND = 45f
     const val MAX_POSE_GAP_NS = 250_000_000L

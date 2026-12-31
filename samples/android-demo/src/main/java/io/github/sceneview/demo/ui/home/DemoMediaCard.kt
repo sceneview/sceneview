@@ -411,28 +411,3 @@ internal fun StatusChip(status: DemoStatus, modifier: Modifier = Modifier) {
 internal fun outlineSubtle(): Color =
     if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.outlineSubtleDark
     else SceneViewTokens.HomeColor.outlineSubtleLight
-
-/** `surface-container-high` as `DESIGN.md` defines it — chip + icon-tile fill. */
-@Composable
-internal fun chipBackground(): Color =
-    if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.chipBackgroundDark
-    else SceneViewTokens.HomeColor.chipBackgroundLight
-
-/**
- * The stage field of a stage that is **embedded in a card** — the home hero, a card's
- * preview art.
- *
- * `stage-background` (#0B0F16) is the viewer's clear colour, and a full-screen stage
- * keeps it. Painted inside a card it is a different job: measured on iOS first, the home
- * hero came out at **1.014:1** against the dark page, because the stage colour is drawn
- * *over* the card fill and no surface token underneath can rescue it. The card is then
- * the same colour as the page, whatever role it was given.
- *
- * So an embedded stage takes the elevated container tone in dark (1.32:1 against the
- * page) and keeps #0B0F16 in light, where the near-black field against a white page was
- * never the problem. Full-screen stages are untouched.
- */
-@Composable
-internal fun heroField(): Color =
-    if (MaterialTheme.demoDarkTheme) SceneViewTokens.HomeColor.heroFieldEmbeddedDark
-    else SceneViewTokens.HomeColor.heroField
