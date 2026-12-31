@@ -860,14 +860,19 @@ open class SplatNode(
                 SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next, shown = drawable)
             }
             withContext(Dispatchers.Main) {
-                if (lastSortCameraPosition == null) return@withContext // A setter requested another sort.
-                if (requested == null || upload == null) {
+                // The splats to hide must not flash before the first filtered order lands.
+                if (shown == null && shownSplats != null && !hasSortLanded) return@withContext
+                // A setter asked for another sort meanwhile. Draw this one until it lands: a value
+                // that changes on every frame would otherwise freeze the scan. Only what it says
+                // about memory is out of date.
+                val isCurrent = lastSortCameraPosition != null
+                if (isCurrent && (requested == null || upload == null)) {
                     detail.onMemoryLimit(upload?.detailBudget ?: drawnSplatCount)
                     if (memoryRetry?.isActive != true) memoryRetry = coroutineScope.launch(Dispatchers.Main) {
                         delay(SplatDetailGovernor.WATCH_INTERVAL_NANOS / NANOS_PER_MS)
                         if (sortJob?.isActive != true) lastSortCameraPosition = null
-                        // Only a missing first picture needs to wake a resting scene.
-                        if (!hasSortLanded && isVisible && splatCount > 0) requestRender()
+                        // A resting scene needs waking only if nothing could be drawn for what was asked.
+                        if ((!hasSortLanded || upload == null) && isVisible && splatCount > 0) requestRender()
                     }
                 }
                 if (upload != null) {
@@ -887,7 +892,7 @@ open class SplatNode(
     internal fun fitReach() {
         if (isDestroyed || splatCount == 0 || !isVisible) return
         val level = uploadedLevel ?: return
-        val most = if (level.isWhole) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
+        val most = if (level.isExact) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
         if (!adaptiveDetail || !detail.canAdapt) return applyReach(most)
         if (!moveViewpoint(level)) return
         val shown = uploadedShown

@@ -1,5 +1,5 @@
 <!-- category: Fixed -->
-- **Android scans keep adapting under memory pressure.** SceneView tries a smaller first picture and retries even with a still camera. A frame rate cap allows gradual growth, and a busy GPU can still reduce detail.
+- **Android scans keep adapting under memory pressure.** SceneView tries a smaller first picture, then adds detail as the scene keeps rendering and memory comes back. A frame rate cap allows gradual growth, and a busy GPU can still reduce detail. `shownSplats` hides its splats even when the whole scan no longer fits.
 - **Stationary scans let on-demand scenes rest.** Hiding a parent hides every batch of splats.
 
 <!-- category: Removed -->

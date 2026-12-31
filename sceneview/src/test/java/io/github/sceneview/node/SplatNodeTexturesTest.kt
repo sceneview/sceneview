@@ -147,6 +147,31 @@ class SplatNodeTexturesTest {
         node.destroy()
     }
 
+    @Test
+    fun `a filter hides splats even when the whole cloud no longer fits`() {
+        for (kept in listOf(10, 0)) {
+            val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+            node.land(8_192)
+            node.adaptiveDetail = false
+            node.shownSplats = BooleanArray(40_000) { it < kept }
+            node.sort { 1_000_000 }
+            assertEquals(kept, node.drawnSplatCount)
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun `a first filter never lets an order sorted without it through`() {
+        val node = SplatNode(materialLoader, cloud(20_000), { Position(0f) })
+        node.onFrame(1L)
+        node.shownSplats = BooleanArray(20_000) { it < 1_000 }
+        pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(node, "sortJob")?.isActive != true }
+        assertEquals("The hidden splats must not flash", 0, node.drawnSplatCount)
+        node.sort(2L) { 100_000_000 }
+        assertEquals(1_000, node.drawnSplatCount)
+        node.destroy()
+    }
+
     // Filament reports frame N only after N+1. The first frame can still be busy by then.
     private fun capped(
         firstMs: Int, periodMs: Int = 200, refuse: Boolean = false, pressure: (() -> Long)? = null,
