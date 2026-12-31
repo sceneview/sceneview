@@ -72,7 +72,7 @@ class ModelNodeAnimationIndexTest {
 
     @Test
     fun `hidden speed edits stay on the app clock for loops and one-shots`() {
-        for (loop in listOf(true, false)) for (origin in listOf(0L, 1_000_000 * SECOND)) {
+        for (loop in listOf(true, false)) for (origin in listOf(0L, System.nanoTime() - 1_000_000 * SECOND)) {
             val node = model()
             val clip = ModelNode.PlayingAnimation(startTime = origin, loop = loop)
             node.playingAnimations[0] = clip
@@ -90,7 +90,7 @@ class ModelNodeAnimationIndexTest {
 
     @Test
     fun `a speed edit before the first frame waits for the app clock`() {
-        for (origin in listOf(0L, 1_000_000 * SECOND)) {
+        for (origin in listOf(0L, System.nanoTime() - 1_000_000 * SECOND)) {
             val node = model()
             val clip = ModelNode.PlayingAnimation(startTime = origin)
             node.playingAnimations[0] = clip

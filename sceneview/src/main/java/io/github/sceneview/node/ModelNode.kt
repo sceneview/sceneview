@@ -208,7 +208,12 @@ open class ModelNode(
         override var name = super<ChildNode>.name
     }
 
-    /** [startTime] sets the initial offset. Hidden clips keep time at each [speed] until it changes. */
+    /**
+     * [startTime] uses the same clock as the frames. A hidden speed change (including a pause)
+     * counts time since the last frame only for timestamps within 60 seconds of System.nanoTime().
+     * Before the first frame, an older start (e.g. a 90-second offset) is indistinguishable from
+     * an app clock. Changing speed then applies the new rate to the offset, and pausing loses it.
+     */
     class PlayingAnimation(
         val startTime: Long = System.nanoTime(),
         speed: Float = 1f,
