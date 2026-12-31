@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.View
@@ -39,11 +42,18 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     init {
         // Before the activity exists: a night-mode change would recreate it.
         shell("cmd uimode night ${if (dark) "yes" else "no"}")
+        // The clock and the gesture bar are drawn over the scene: a minute that passes between two
+        // captures would tell them apart, and their pixels would count as the model's.
+        shell("settings put secure immersive_mode_confirmations confirmed")
         Thread.sleep(500)
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             @Suppress("DEPRECATION")
             activity.actionBar?.hide()
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
             composeView = ComposeView(activity).apply {
                 setContent {
                     val current = screen
