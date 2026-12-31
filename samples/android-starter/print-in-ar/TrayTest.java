@@ -43,11 +43,11 @@ public class TrayTest {
                 transform(units, transform(build, corner(positions.getJSONArray("max")))), 1e-6);
     }
 
-    private static double[] corner(JSONArray v) {
+    private static double[] corner(JSONArray v) throws Exception {
         return new double[]{v.getDouble(0), v.getDouble(1), v.getDouble(2)};
     }
 
-    private static double[] transform(JSONArray matrix, double[] v) {
+    private static double[] transform(JSONArray matrix, double[] v) throws Exception {
         var out = new double[3];
         for (int i = 0; i < 3; i++) {
             out[i] = matrix.getDouble(i) * v[0] + matrix.getDouble(i + 4) * v[1]
