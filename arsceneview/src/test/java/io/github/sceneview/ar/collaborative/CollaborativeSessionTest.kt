@@ -1165,7 +1165,7 @@ class CollaborativeSessionTest {
         advanceUntilIdle()
         var lines = 0
         carol.incoming { _, line ->
-            if (""type":"replay"" in line.decodeToString() && ++lines == 1) {
+            if ("\"type\":\"replay\"" in line.decodeToString() && ++lines == 1) {
                 alice.stop()
                 alice.start()
             }
