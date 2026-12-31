@@ -524,16 +524,16 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.10f, -0.88f, 0.46f),
-    sunColor = colorOf(1f, 0.84f, 0.60f),
-    sunLux = 115_000f,
-    skyLux = 12_500f,
+    sunDirection = Direction(-0.34f, -0.78f, 0.52f),
+    sunColor = colorOf(1f, 0.85f, 0.62f),
+    sunLux = 118_000f,
+    skyLux = 13_500f,
     haze = colorOf(0.86f, 0.82f, 0.78f),
     hazeDensity = 0.0011f,
     hazeHeightFalloff = 0.024f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(1.25f, 0.46f, 0.14f),
+    bounceTint = colorOf(0.95f, 0.38f, 0.14f),
     skyZenith = colorOf(0.22f, 0.56f, 0.90f),
     cliffBounce = colorOf(0.86f, 0.34f, 0.14f),
 )
@@ -718,7 +718,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 34.0f else 0f
+        val headlightStrength = if (dark) 22.0f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
