@@ -106,15 +106,18 @@ fragment {
         material.roughness = mix(0.045, 0.38, foam);
         material.reflectance = mix(0.38, 0.18, foam);
 
-        // Fresnel mirror from planar reflection texture (with non-milky deep canyon fallback on low tier).
+        // Fresnel mirror from planar reflection texture (with non-milky shoreline contact on low tier).
         highp float3 V = safeNormalize(camPos - p);
         float NoV = clamp(dot(N_world, V), 0.0, 1.0);
+        float shoreAtten = smoothstep(0.02, 0.28, depthNorm);
         float fresnel = clamp(0.03 + 0.97 * pow(max(1.0 - NoV, 1e-4), 4.6), 0.0, 0.95) * (1.0 - foam * 0.65);
 
-        float3 reflColor = mix(materialParams.cliffBounce, materialParams.skyZenith,
+        float3 edgeShadowTint = materialParams.cliffBounce * 0.45 * materialParams.daylight;
+        float3 analyticalRefl = mix(materialParams.cliffBounce, materialParams.skyZenith,
             smoothstep(0.0, 0.45, NoV + abs(slope.x) * 1.6)) * materialParams.daylight;
+        float3 reflColor = mix(edgeShadowTint, analyticalRefl, shoreAtten);
 
-        float reflWeight = fresnel * 0.26;
+        float reflWeight = fresnel * mix(0.10, 0.26, shoreAtten);
         if (materialParams.reflectionStrength > 0.01) {
             highp float4 clip = materialParams.reflectionMatrix * float4(p, 1.0);
             if (clip.w > 0.001) {

@@ -155,27 +155,23 @@ def bake_strata() -> None:
     warp_fine = periodic_fbm_grid(w, h, 14.0, 44.0, 3, Vector((9.1, 2.7, 4.3)), tile_v=False)
     bed_v = np.clip(v + 0.009 * warp_macro + 0.0022 * warp_fine, 0.0, 1.0)
 
-    # Luminous golden-hour Navajo sandstone stops matching the iconic copper/crimson/cream palette.
+    # Grand Navajo cliff formations: broad fiery copper/crimson sandstone banks broken by crisp ivory bands
+    # (no thin zebra striping). v = 1 -> 0 so uv.y = 0 stays at waterline stops[0].
     stops = np.array([
-        [0.000, 114, 62, 42, 0.32],    # warm wet shoreline ironstone
-        [0.030, 178, 108, 68, 0.56],   # damp sunlit shore sand
-        [0.060, 206, 134, 88, 0.74],   # warm ochre lower bank
-        [0.088, 172, 72, 42, 0.42],    # Navajo crimson shale undercut
-        [0.125, 206, 94, 52, 0.80],    # rich burnt sienna wall
-        [0.156, 238, 186, 132, 0.94],  # bright cream marker ledge
-        [0.184, 176, 74, 42, 0.40],    # deep terracotta recess
-        [0.222, 218, 116, 62, 0.84],   # vibrant copper Navajo cliff
-        [0.258, 241, 201, 155, 0.93],  # luminous ivory cornice
-        [0.288, 190, 82, 46, 0.48],    # crimson-rust seam
-        [0.335, 226, 136, 78, 0.84],   # golden-apricot sandstone
-        [0.388, 186, 78, 46, 0.50],    # warm red cliff band
-        [0.448, 232, 156, 100, 0.88],  # sunlit Wingate sandstone
-        [0.525, 206, 104, 58, 0.62],   # upper red canyon bed
-        [0.615, 226, 146, 92, 0.84],   # upper copper-ochre ledge
-        [0.720, 238, 192, 140, 0.93],  # high mesa ivory caprock
-        [0.830, 220, 142, 88, 0.78],   # weathered apricot cap
-        [0.920, 236, 184, 128, 0.88],  # plateau rim
-        [1.000, 241, 202, 152, 0.92],  # plateau top
+        [0.000, 108, 52, 34, 0.30],    # dark wet shoreline sandstone
+        [0.045, 194, 92, 46, 0.62],    # sunlit copper lower cliff
+        [0.105, 224, 118, 54, 0.80],   # rich Navajo fiery orange wall
+        [0.175, 198, 78, 42, 0.56],    # burnt red-sienna canyon band
+        [0.240, 218, 106, 52, 0.82],   # broad sunlit Navajo red-orange bank
+        [0.295, 244, 198, 144, 0.95],  # bold luminous cream marker ledge
+        [0.340, 196, 76, 40, 0.52],    # deep iron-oxide undercut
+        [0.440, 228, 122, 60, 0.86],   # massive copper Wingate wall
+        [0.520, 244, 206, 158, 0.94],  # crisp ivory sandstone cornice
+        [0.585, 202, 84, 46, 0.58],    # warm terracotta bed
+        [0.700, 234, 144, 82, 0.88],   # sunlit apricot cliff
+        [0.790, 242, 196, 142, 0.93],  # high mesa ivory caprock
+        [0.900, 226, 140, 82, 0.82],   # weathered desert plateau
+        [1.000, 240, 196, 144, 0.90],  # plateau rim
     ], dtype=np.float64)
 
     t_stops = stops[:, 0]
@@ -237,20 +233,20 @@ def bake_rock_detail() -> None:
     fine_grain = periodic_fbm_grid(w, h, 56.0, 56.0, 3, Vector((21.7, 3.8, 19.1)), tile_v=True)
     micro_grit = periodic_fbm_grid(w, h, 112.0, 112.0, 2, Vector((31.2, 14.7, 6.9)), tile_v=True)
 
-    # Combine broad chiseled faces with sharp crags and stone grain.
+    # Combine broad chiseled faces with sharp crags and crisp mineral grain.
     height = (
-        0.26 * slab_planes
-        + 0.28 * (crag_macro ** 1.35)
-        + 0.20 * (crag_mid ** 1.25)
-        + 0.12 * rock_chips
-        + 0.07 * pitting
-        + 0.05 * fine_grain
-        + 0.02 * micro_grit
+        0.22 * slab_planes
+        + 0.25 * (crag_macro ** 1.35)
+        + 0.22 * (crag_mid ** 1.25)
+        + 0.14 * rock_chips
+        + 0.08 * pitting
+        + 0.06 * fine_grain
+        + 0.03 * micro_grit
     )
 
-    nx, ny = height_to_normal(height, strength=7.4)
+    nx, ny = height_to_normal(height, strength=12.8)
     cavity = np.clip(
-        0.38 + 0.62 * smoothstep(0.18, 0.78, 0.45 * slab_planes + 0.35 * crag_macro + 0.20 * crag_mid) * (0.82 + 0.18 * pitting),
+        0.26 + 0.74 * smoothstep(0.14, 0.76, 0.35 * slab_planes + 0.35 * crag_macro + 0.30 * crag_mid) * (0.76 + 0.24 * pitting),
         0.0,
         1.0,
     )

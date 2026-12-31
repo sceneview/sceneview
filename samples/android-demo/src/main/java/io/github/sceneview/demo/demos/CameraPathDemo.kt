@@ -524,33 +524,33 @@ private class CanyonLook(
 )
 
 private val DayLook = CanyonLook(
-    sunDirection = Direction(-0.61f, -0.54f, 0.58f),
-    sunColor = colorOf(1f, 0.90f, 0.74f),
-    sunLux = 90_000f,
-    skyLux = 21_000f,
+    sunDirection = Direction(-0.61f, -0.52f, 0.59f),
+    sunColor = colorOf(1f, 0.87f, 0.68f),
+    sunLux = 112_000f,
+    skyLux = 17_500f,
     haze = colorOf(0.84f, 0.86f, 0.92f),
     hazeDensity = 0.0014f,
     hazeHeightFalloff = 0.024f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(0.95f, 0.38f, 0.14f),
+    bounceTint = colorOf(0.96f, 0.36f, 0.12f),
     skyZenith = colorOf(0.22f, 0.56f, 0.90f),
     cliffBounce = colorOf(0.82f, 0.32f, 0.14f),
 )
 
 private val DuskLook = CanyonLook(
-    sunDirection = Direction(0.55f, -0.35f, 0.76f),
-    sunColor = colorOf(1.0f, 0.55f, 0.34f),
-    sunLux = 15_000f,
-    skyLux = 16_000f,
-    haze = colorOf(0.24f, 0.13f, 0.22f),
-    hazeDensity = 0.0028f,
+    sunDirection = Direction(0.55f, -0.25f, 0.80f),
+    sunColor = colorOf(1.0f, 0.52f, 0.28f),
+    sunLux = 10_500f,
+    skyLux = 11_500f,
+    haze = colorOf(0.22f, 0.12f, 0.22f),
+    hazeDensity = 0.0026f,
     hazeHeightFalloff = 0.020f,
     inScatteringSize = -1f,
     inScatteringStart = 0f,
-    bounceTint = colorOf(0.50f, 0.18f, 0.16f),
-    skyZenith = colorOf(0.16f, 0.18f, 0.36f),
-    cliffBounce = colorOf(0.28f, 0.12f, 0.10f),
+    bounceTint = colorOf(0.42f, 0.16f, 0.14f),
+    skyZenith = colorOf(0.14f, 0.16f, 0.34f),
+    cliffBounce = colorOf(0.24f, 0.10f, 0.09f),
 )
 
 private fun View.applyHaze(look: CanyonLook, dark: Boolean) {
@@ -718,7 +718,7 @@ private class CanyonMaterials(
         foliage.setParameter("time", seconds)
         dust.setParameter("time", seconds)
 
-        val headlightStrength = if (dark) 3.40f else 0f
+        val headlightStrength = if (dark) 6.80f else 0f
         rock.setParameter("headlightStrength", headlightStrength)
         water.setParameter("headlightStrength", headlightStrength)
         if (dark) {
