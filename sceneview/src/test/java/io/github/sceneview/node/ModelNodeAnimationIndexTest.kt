@@ -71,6 +71,38 @@ class ModelNodeAnimationIndexTest {
     }
 
     @Test
+    fun `hidden speed edits stay on the app clock for loops and one-shots`() {
+        for (loop in listOf(true, false)) for (origin in listOf(0L, 1_000_000 * SECOND)) {
+            val node = model()
+            val clip = ModelNode.PlayingAnimation(startTime = origin, loop = loop)
+            node.playingAnimations[0] = clip
+            node.onFrame(origin + SECOND)
+            node.isVisible = false
+            node.onFrame(origin + 2 * SECOND)
+            clip.speed = 2f
+            node.isVisible = true
+            node.onFrame(origin + 3 * SECOND)
+            assertEquals(4f, appliedTime, 0f)
+            node.onFrame(origin + 4 * SECOND)
+            assertEquals(6f, appliedTime, 0f)
+        }
+    }
+
+    @Test
+    fun `a speed edit before the first frame waits for the app clock`() {
+        for (origin in listOf(0L, 1_000_000 * SECOND)) {
+            val node = model()
+            val clip = ModelNode.PlayingAnimation(startTime = origin)
+            node.playingAnimations[0] = clip
+            node.isVisible = false
+            clip.speed = 2f
+            node.isVisible = true
+            node.onFrame(origin + SECOND)
+            assertEquals(2f, appliedTime, 0f)
+        }
+    }
+
+    @Test
     fun `a speed edit while the hidden scene is parked splits the elapsed interval`() =
         reverseParkedClip(model(), showFirst = false)
 
