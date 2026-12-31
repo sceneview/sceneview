@@ -14,6 +14,9 @@ while IFS= read -r file; do fragments+=("$file"); done < <(
 )
 if [ "${#fragments[@]}" -gt 0 ]; then bash .claude/scripts/check-changelog-fragments.sh "${fragments[@]}"; fi
 
+# Every place that shows the version shows the one of gradle.properties.
+bash .claude/scripts/sync-versions.sh
+
 # Generated files match their sources.
 bash samples/android-demo/scripts/collate-demos.sh --check
 node tools/generate-recipes-index.mjs --check

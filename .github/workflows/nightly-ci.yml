@@ -72,7 +72,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       checks: all
-    secrets: inherit
 
   render:
     needs: plan

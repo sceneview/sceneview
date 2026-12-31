@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ async function run(script, args, answer) {
   }).listen(0);
   const url = `http://localhost:${server.address().port}`;
   const child = spawn(process.execPath, [join(here, script), ...args], { env: {
-    PATH: process.env.PATH, CENTRAL_URL: url, CENTRAL_PAUSE_MS: '1', CENTRAL_USERNAME: 'user', CENTRAL_PASSWORD: 'hunter2', PLAY_URL: url, NPM_URL: url,
+    PATH: `${dir}/bin:${process.env.PATH}`, NPM_PAUSE_MS: '1', CENTRAL_URL: url, CENTRAL_PAUSE_MS: '1', CENTRAL_USERNAME: 'user', CENTRAL_PASSWORD: 'hunter2', PLAY_URL: url, NPM_URL: url,
     PLAY_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'a@b', private_key: privateKey, token_uri: `${url}/token` }),
   } });
   let log = '';
@@ -111,10 +111,14 @@ const tgz = join(dir, 'pkg.tgz');
 mkdirSync(join(dir, 'package'));
 writeFileSync(join(dir, 'package', 'package.json'), JSON.stringify({ name: 'pkg', version: '1.2.3' }));
 execFileSync('tar', ['-czf', tgz, '-C', dir, 'package']);
+mkdirSync(join(dir, 'bin'));
+writeFileSync(join(dir, 'bin', 'npm'), '#!/bin/sh\necho "npm $1 ran"\n');
+chmodSync(join(dir, 'bin', 'npm'), 0o755);
+const integrity = `sha512-${createHash('sha512').update(readFileSync(tgz)).digest('base64')}`;
+const there = [200, { dist: { integrity } }], missing = [404, ''], outage = [503, ''];
 
 test('npm: a package that is already there, from the same file, is left alone', async () => {
-  const integrity = `sha512-${createHash('sha512').update(readFileSync(tgz)).digest('base64')}`;
-  const { code, log, calls } = await run('npm-publish.mjs', ['publish', tgz], () => [200, { dist: { integrity } }]);
+  const { code, log, calls } = await run('npm-publish.mjs', ['publish', tgz], () => there);
   assert.equal(code, 0, log);
   assert.deepEqual(calls, ['GET /pkg/1.2.3']);
 });
@@ -124,3 +128,19 @@ test('npm: the same version from another file stops the release', async () => {
   assert.equal(code, 1);
   assert.match(log, /another file as pkg 1\.2\.3/);
 });
+
+test('npm: an outage before and after the publication does not stop it', async () => {
+  const answers = [outage, missing, outage, missing, outage, there];
+  const { code, log } = await run('npm-publish.mjs', ['publish', tgz], () => answers.shift());
+  assert.equal(code, 0, log);
+  assert.equal(log.match(/npm publish ran/g).length, 1);
+  assert.equal(answers.length, 0);
+});
+
+for (const [name, answer] of [['an outage that lasts', outage], ['a refusal', [403, '']]]) {
+  test(`npm: ${name} is not a version that is missing`, async () => {
+    const { code, log } = await run('npm-publish.mjs', ['publish', tgz], () => answer);
+    assert.equal(code, 1);
+    assert.doesNotMatch(log, /npm publish ran/);
+  });
+}
