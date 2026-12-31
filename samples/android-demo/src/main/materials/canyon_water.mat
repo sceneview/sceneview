@@ -90,9 +90,9 @@ fragment {
             mix(0.50, 1.0, bedTex.b);
 
         float waterDepthMetres = 0.03 + 1.65 * pow(max(clamp(depthNorm, 0.0, 1.0), 1e-4), 1.30);
-        float3 absorption = float3(2.65, 0.48, 0.36);
+        float3 absorption = float3(2.65, 0.44, 0.34);
         float3 transmitted = exp(-absorption * waterDepthMetres);
-        float3 scatterColor = float3(0.004, 0.135, 0.225);
+        float3 scatterColor = float3(0.004, 0.165, 0.265);
         float3 waterBody = mix(scatterColor, bedSand, transmitted);
 
         // Delicate braided whitewater streaks strictly on the sharpest wave crests (zero shore halo).
@@ -134,20 +134,21 @@ fragment {
         }
         material.postLightingColor = float4(reflColor * reflWeight, reflWeight);
 
-        // Sparkling golden searchlight reflections & subsurface scatter across waves at dusk.
+        // Sparkling golden searchlight reflections & jewel-teal subsurface scatter across waves at dusk.
         float3 glint = float3(0.0);
         if (materialParams.headlightStrength > 0.001) {
             highp float3 toFrag = p - materialParams.headlightPos;
             highp float dist = length(toFrag);
             highp float3 L = toFrag / max(dist, 1e-4);
             float cosAng = dot(L, safeNormalize(materialParams.headlightDir));
-            float cone = smoothstep(0.76, 0.96, cosAng) + smoothstep(0.52, 0.88, cosAng) * 0.24;
-            float atten = cone / (1.0 + 0.012 * dist * dist);
+            float cone = smoothstep(0.76, 0.96, cosAng) + smoothstep(0.50, 0.88, cosAng) * 0.28;
+            float atten = cone / (1.0 + 0.010 * dist * dist);
             highp float3 H = safeNormalize(V - L);
-            float spec = pow(max(dot(N_world, H), 1e-4), 130.0) * 3.6;
+            float spec = pow(max(dot(N_world, H), 1e-4), 160.0) * 1.45;
             float rippleMod = 0.35 + 0.65 * smoothstep(0.015, 0.065, length(slope));
-            float diff = max(dot(N_world, -L), 0.0) * 0.055 * rippleMod;
-            glint = materialParams.headlightColor * materialParams.headlightStrength * atten * (spec + diff * float3(0.45, 0.85, 0.82));
+            float diff = max(dot(N_world, -L), 0.0) * 0.042 * rippleMod;
+            glint = materialParams.headlightColor * (materialParams.headlightStrength * atten * spec) +
+                float3(0.08, 0.56, 0.68) * (materialParams.headlightStrength * atten * diff);
         }
         material.emissive = float4(glint, 0.0);
     }

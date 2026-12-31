@@ -76,7 +76,7 @@ private const val BANK_COLUMNS = 24
 private const val RIVERBED_COLUMNS = 10
 private const val WATER_COLUMNS = 12
 private const val STRATA_REPEATS = 18f
-internal const val CANYON_STRATA_METRES = 40f
+internal const val CANYON_STRATA_METRES = 18f
 internal const val CANYON_ROCK_STATIONS = STATIONS
 internal const val CANYON_ARCH_SIDES = 22
 internal const val CANYON_ARCH_SPANS = 36
@@ -177,12 +177,12 @@ private fun addArch(
         val cosT = cos(turn)
         val sinT = sin(turn)
         val shoulder = canyonSmoothstep(0.32f, 0.88f, abs(across))
-        val chiseledNoise = 0.24f * canyonNoise(across * 3.8f + index * 9f, cosT * 1.8f + 5f, 77) +
-            0.13f * canyonNoise(across * 9.5f, sinT * 3.2f + index * 4f, 78)
+        val chiseledNoise = 0.28f * canyonNoise(across * 4.2f + index * 9f, cosT * 2.1f + 5f, 77) +
+            0.16f * canyonNoise(across * 10.5f, sinT * 3.6f + index * 4f, 78)
         val keystone = 1f - 0.16f * (1f - shoulder)
-        val lump = keystone * (1f + (1f - 0.40f * shoulder) * chiseledNoise)
+        val lump = keystone * (1f + (1f - 0.38f * shoulder) * chiseledNoise)
         // Stratified sandstone cap on top (flatter rim) + carved craggy underside + massive cliff piers.
-        val flatCap = if (sinT > 0f) 0.50f else 1.06f
+        val flatCap = if (sinT > 0f) 0.44f else 1.12f
         val verticalFlare = if (sinT < 0f) 1f + 1.65f * shoulder else 1f + 0.95f * shoulder
         val horizFlare = 1f + 1.45f * shoulder
         val vertical = arch.thickness * lump * sinT * flatCap * verticalFlare
@@ -445,14 +445,14 @@ private fun addFracturedBoulder(
         val world = worldPositions[i]
         val nLen = length(accumNormals[i])
         val normal = if (nLen > 1e-6f) accumNormals[i] / nLen else baseDirs[i]
-        val baseAo = (0.45f + 0.55f * canyonSmoothstep(center.y - ry * 0.5f, center.y + ry * 0.4f, world.y))
-        val cliff = canyonSmoothstep(0.25f, 0.72f, 1f - abs(normal.y))
+        val baseAo = (0.56f + 0.44f * canyonSmoothstep(center.y - ry * 0.5f, center.y + ry * 0.4f, world.y))
+        val cliff = canyonSmoothstep(0.20f, 0.65f, 1f - abs(normal.y))
         vertices.add(
             Geometry.Vertex(
                 position = world,
                 normal = normal,
                 uvCoordinate = strataUv(along, world.x * 0.06f, world),
-                color = Color(baseAo, cliff, patina, 0.45f * (1f - cliff)),
+                color = Color(baseAo, cliff, patina, 0.28f * (1f - cliff)),
             ),
         )
     }

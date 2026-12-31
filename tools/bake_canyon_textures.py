@@ -155,21 +155,21 @@ def bake_strata() -> None:
     warp_fine = periodic_fbm_grid(w, h, 14.0, 44.0, 3, Vector((9.1, 2.7, 4.3)), tile_v=False)
     bed_v = np.clip(v + 0.009 * warp_macro + 0.0022 * warp_fine, 0.0, 1.0)
 
-    # Grand Navajo cliff formations: broad fiery copper/crimson sandstone banks with rich
-    # tone-on-tone strata (no regular zebra stripes). v = 1 -> 0 aligns uv.y = 0 with waterline.
+    # Grand Navajo cliff formations: saturated fiery copper/crimson sandstone, golden cornices, and
+    # dark ironstone bedding seams (v = 1 -> 0 aligns uv.y = 0 with waterline).
     stops = np.array([
-        [0.000, 118, 56, 36, 0.34],    # dark wet shoreline ironstone
-        [0.048, 200, 96, 48, 0.68],    # warm copper sunlit shore rock
-        [0.125, 224, 116, 54, 0.82],   # broad Navajo orange wall
-        [0.215, 204, 82, 44, 0.66],    # burnt crimson-sienna cliff band
-        [0.285, 238, 176, 118, 0.93],  # crisp ivory-gold marker ledge
-        [0.340, 212, 96, 48, 0.72],    # warm fiery copper sandstone
-        [0.460, 228, 122, 60, 0.86],   # massive Wingate sandstone cliff
-        [0.545, 244, 204, 152, 0.94],  # bright sunlit cream cornice
-        [0.610, 206, 90, 48, 0.68],    # deep terracotta formation
-        [0.740, 232, 138, 76, 0.88],   # broad apricot-copper mesa wall
-        [0.850, 224, 130, 74, 0.82],   # weathered desert rimrock
-        [1.000, 238, 176, 118, 0.90],  # warm plateau caprock
+        [0.000, 92, 34, 20, 0.30],     # dark wet shoreline ironstone
+        [0.055, 208, 78, 28, 0.68],    # vivid copper sunlit bench
+        [0.130, 156, 42, 22, 0.60],    # deep Wingate crimson cleft bed
+        [0.205, 236, 108, 36, 0.84],   # fiery desert terracotta wall
+        [0.270, 244, 182, 96, 0.94],   # luminous buff-gold marker ledge
+        [0.335, 134, 40, 20, 0.56],    # dark sedimentary shadow seam
+        [0.430, 232, 96, 32, 0.86],    # broad glowing orange cliff
+        [0.515, 246, 200, 130, 0.95],  # warm sun-bleached cornice
+        [0.590, 146, 44, 24, 0.62],    # rich mahogany crevice bed
+        [0.710, 236, 124, 50, 0.88],   # warm coral-ochre upper bluff
+        [0.845, 218, 114, 56, 0.82],   # weathered rimrock
+        [1.000, 242, 174, 108, 0.90],  # warm plateau caprock
     ], dtype=np.float64)
 
     t_stops = stops[:, 0]
@@ -184,19 +184,19 @@ def bake_strata() -> None:
     u_coords = np.linspace(0.0, 1.0, w, endpoint=False)[None, :]
     cross_phase = (u_coords * 8.0 + bed_v * 28.0 + 1.8 * warp_macro) * math.pi
     cross_bed = np.sin(cross_phase * 2.0) * 0.5 + 0.5
-    lam_strength = 0.065 * bed_fbm_a + 0.045 * bed_fbm_b + 0.020 * (cross_bed - 0.5)
+    lam_strength = 0.088 * bed_fbm_a + 0.068 * bed_fbm_b + 0.026 * (cross_bed - 0.5)
 
     # Subtle diagonal patina variation without graying out or painting heavy stripes.
     varnish_u = periodic_fbm_grid(w, h, 12.0, 1.8, 4, Vector((4.4, 8.2, 1.5)), tile_v=False)
-    varnish = smoothstep(0.22, 0.62, varnish_u) * smoothstep(0.14, 0.36, bed_v)
+    varnish = smoothstep(0.24, 0.64, varnish_u) * smoothstep(0.14, 0.36, bed_v)
     varnish *= (0.45 + 0.55 * smoothstep(-0.3, 0.6, np.sin(bed_v * 14.0 + 1.6 * warp_macro)))
 
     grain = periodic_fbm_grid(w, h, 72.0, 220.0, 2, Vector((12.3, 6.7, 3.1)), tile_v=False)
 
     rgb = np.stack([r, g, b], axis=-1)
-    rgb *= (1.0 + lam_strength[..., None] + 0.045 * grain[..., None])
-    varnish_tint = np.array([0.46, 0.22, 0.13], dtype=np.float64)
-    rgb = rgb * (1.0 - 0.20 * varnish[..., None]) + varnish_tint * (0.20 * varnish[..., None])
+    rgb *= (1.0 + lam_strength[..., None] + 0.055 * grain[..., None])
+    varnish_tint = np.array([0.42, 0.16, 0.09], dtype=np.float64)
+    rgb = rgb * (1.0 - 0.22 * varnish[..., None]) + varnish_tint * (0.22 * varnish[..., None])
 
     alpha = np.clip(hard + 0.14 * bed_fbm_a + 0.08 * grain - 0.12 * varnish, 0.0, 1.0)
     rgba = np.concatenate([rgb, alpha[..., None]], axis=-1).astype(np.float32)
@@ -218,41 +218,41 @@ def bake_rock_detail() -> None:
 
     # Broad chiseled sandstone plates (F1 crystal/stone planes, NOT crack web outlines).
     f1_rock, edge_rock, val_rock = periodic_voronoi(
-        w, h, cells_u=6, cells_v=6, seed=711, jitter=0.92,
-        warp_x=warp_a * 2.2, warp_y=warp_b * 2.2,
+        w, h, cells_u=8, cells_v=8, seed=711, jitter=0.92,
+        warp_x=warp_a * 2.4, warp_y=warp_b * 2.4,
     )
-    slab_planes = np.clip(0.24 * val_rock * smoothstep(0.0, 0.08, edge_rock) + 0.56 * (1.0 - f1_rock * 1.1), 0.0, 1.0)
+    slab_planes = np.clip(0.26 * val_rock * smoothstep(0.0, 0.07, edge_rock) + 0.58 * (1.0 - f1_rock * 1.1), 0.0, 1.0)
 
     # Multifractal crags and broken angular ridges across 4 octaves (isotropic in UV).
     crag_macro = 1.0 - np.abs(periodic_fbm_grid(w, h, 5.0, 5.0, 4, Vector((2.1, 7.3, 4.9)), tile_v=True) + warp_a)
-    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 11.0, 11.0, 4, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b)
-    rock_chips = periodic_fbm_grid(w, h, 19.0, 19.0, 3, Vector((15.2, 11.4, 5.5)), tile_v=True)
+    crag_mid = 1.0 - np.abs(periodic_fbm_grid(w, h, 13.0, 13.0, 4, Vector((11.1, 4.4, 2.8)), tile_v=True) + warp_b)
+    rock_chips = periodic_fbm_grid(w, h, 24.0, 24.0, 3, Vector((15.2, 11.4, 5.5)), tile_v=True)
     # Natural wind-carved tafoni pits & quartz sand grain.
-    pitting = smoothstep(-0.32, 0.18, periodic_fbm_grid(w, h, 27.0, 27.0, 3, Vector((7.8, 19.4, 3.2)), tile_v=True))
-    fine_grain = periodic_fbm_grid(w, h, 56.0, 56.0, 3, Vector((21.7, 3.8, 19.1)), tile_v=True)
-    micro_grit = periodic_fbm_grid(w, h, 112.0, 112.0, 2, Vector((31.2, 14.7, 6.9)), tile_v=True)
+    pitting = smoothstep(-0.34, 0.16, periodic_fbm_grid(w, h, 34.0, 34.0, 3, Vector((7.8, 19.4, 3.2)), tile_v=True))
+    fine_grain = periodic_fbm_grid(w, h, 64.0, 64.0, 3, Vector((21.7, 3.8, 19.1)), tile_v=True)
+    micro_grit = periodic_fbm_grid(w, h, 120.0, 120.0, 2, Vector((31.2, 14.7, 6.9)), tile_v=True)
 
     # Combine broad chiseled faces with sharp crags and crisp mineral grain.
     height = (
-        0.22 * slab_planes
-        + 0.25 * (crag_macro ** 1.35)
-        + 0.22 * (crag_mid ** 1.25)
-        + 0.14 * rock_chips
+        0.21 * slab_planes
+        + 0.23 * (crag_macro ** 1.35)
+        + 0.21 * (crag_mid ** 1.25)
+        + 0.15 * rock_chips
         + 0.08 * pitting
-        + 0.06 * fine_grain
-        + 0.03 * micro_grit
+        + 0.08 * fine_grain
+        + 0.04 * micro_grit
     )
 
-    nx, ny = height_to_normal(height, strength=12.8)
+    nx, ny = height_to_normal(height, strength=18.5)
     cavity = np.clip(
-        0.26 + 0.74 * smoothstep(0.14, 0.76, 0.35 * slab_planes + 0.35 * crag_macro + 0.30 * crag_mid) * (0.76 + 0.24 * pitting),
+        0.18 + 0.82 * smoothstep(0.16, 0.78, 0.34 * slab_planes + 0.36 * crag_macro + 0.30 * crag_mid) * (0.70 + 0.30 * pitting),
         0.0,
         1.0,
     )
     roughness = np.clip(
-        0.86 - 0.08 * crag_macro + 0.07 * micro_grit + 0.05 * (1.0 - pitting),
-        0.62,
-        0.99,
+        0.82 - 0.10 * crag_macro + 0.08 * micro_grit + 0.06 * (1.0 - pitting),
+        0.58,
+        0.96,
     )
 
     rgba = np.stack([
