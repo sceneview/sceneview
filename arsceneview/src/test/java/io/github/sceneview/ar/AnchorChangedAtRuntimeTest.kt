@@ -18,9 +18,14 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
 import com.google.ar.core.Anchor
+import com.google.ar.core.HostCloudAnchorFuture
 import com.google.ar.core.Pose
+import com.google.ar.core.ResolveCloudAnchorFuture
+import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.SceneNodeManager
+import io.github.sceneview.ar.collaborative.CollaborativeSession
+import io.github.sceneview.ar.collaborative.LoopbackCollaborativeTransport
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.node.CloudAnchorNode
 import io.github.sceneview.collision.CollisionSystem
@@ -30,12 +35,14 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.node.Node
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,6 +55,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.util.ReflectionHelpers
+import java.util.function.BiConsumer
 
 /**
  * The AR screen anyone writes first: an anchor in Compose state, replaced by a tap or by a drag,
@@ -320,6 +328,143 @@ class AnchorChangedAtRuntimeTest {
         assertTrue(model.isDestroyed)
         assertTrue(first.isDetached)
         assertEquals(emptySet<Int>(), host.drawn)
+    }
+
+    /** Keep ARCore completions so the test can deliver one even after cancel(). */
+    private class Resolver : Session() {
+        val hosts = ArrayDeque<BiConsumer<String?, Anchor.CloudAnchorState>>()
+
+        override fun hostCloudAnchorAsync(
+            anchor: Anchor,
+            ttlDays: Int,
+            callback: BiConsumer<String?, Anchor.CloudAnchorState>?,
+        ): HostCloudAnchorFuture {
+            hosts.addLast(checkNotNull(callback))
+            return HostCloudAnchorFuture::class.java.getDeclaredConstructor(
+                Session::class.java, Long::class.javaPrimitiveType, Long::class.javaPrimitiveType,
+            ).apply { isAccessible = true }.newInstance(this, 0L, 0L)
+        }
+
+        val pending = ArrayDeque<BiConsumer<Anchor?, Anchor.CloudAnchorState>>()
+
+        override fun resolveCloudAnchorAsync(
+            cloudAnchorId: String,
+            callback: BiConsumer<Anchor?, Anchor.CloudAnchorState>?,
+        ): ResolveCloudAnchorFuture {
+            pending.addLast(checkNotNull(callback))
+            return ResolveCloudAnchorFuture::class.java.getDeclaredConstructor(
+                Session::class.java, Long::class.javaPrimitiveType, Long::class.javaPrimitiveType,
+            ).apply { isAccessible = true }.newInstance(this, 0L, 0L)
+        }
+    }
+
+    @Test
+    fun `crossed announcements keep both hosted frames until a replacement resolves`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val alice = CollaborativeSession(hub.join("alice"), ioDispatcher = dispatcher)
+        val bob = CollaborativeSession(hub.join("bob"), ioDispatcher = dispatcher)
+        val ar = Resolver()
+        try {
+            alice.start()
+            bob.start()
+            runCurrent()
+            alice.host(ar, newAnchor(), engine)
+            bob.host(ar, newAnchor(), engine)
+            assertNull(alice.sharedAnchorNode)
+            assertNull(bob.sharedAnchorNode)
+            ar.hosts.removeFirst().accept("a", Anchor.CloudAnchorState.SUCCESS)
+            ar.hosts.removeFirst().accept("b", Anchor.CloudAnchorState.SUCCESS)
+            val first = checkNotNull(alice.sharedAnchorNode)
+            val second = checkNotNull(bob.sharedAnchorNode)
+            runCurrent()
+            assertEquals("b", alice.sharedCloudAnchorId)
+            assertEquals("a", bob.sharedCloudAnchorId)
+            assertSame(first, alice.sharedAnchorNode)
+            assertSame(second, bob.sharedAnchorNode)
+
+            alice.resolve(engine, ar, "b")
+            assertSame(first, alice.sharedAnchorNode)
+            val replacement = newAnchor()
+            ar.pending.removeFirst().accept(replacement, Anchor.CloudAnchorState.SUCCESS)
+            assertSame(replacement, alice.sharedAnchorNode?.anchor)
+            assertSame(second, bob.sharedAnchorNode)
+        } finally {
+            alice.stop()
+            bob.stop()
+        }
+    }
+
+    @Test
+    fun `a joiner keeps the working frame through a failed replacement`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val alice = CollaborativeSession(hub.join("alice"), ioDispatcher = dispatcher)
+        val bob = CollaborativeSession(hub.join("bob"), ioDispatcher = dispatcher)
+        val carol = CollaborativeSession(hub.join("carol"), ioDispatcher = dispatcher)
+        val ar = Resolver()
+        val results = mutableListOf<CloudAnchorNode?>()
+        try {
+            alice.start()
+            alice.testOnlyCaptureHostedCompletion()("room")
+            alice.placeNode("lamp", "lamp", FloatArray(3), floatArrayOf(0f, 0f, 0f, 1f))
+            runCurrent()
+            bob.start()
+            runCurrent()
+            var shown: CloudAnchorNode? = null
+            val screen = Host(this, engine) { shown = bob.sharedAnchorNode }
+            val id = checkNotNull(bob.sharedCloudAnchorId)
+            bob.resolve(engine, ar, id, results::add)
+
+            // Bob is the only remaining holder. Even if his resolve never
+            // finishes, Carol gets the entire room and can keep editing it.
+            alice.stop()
+            carol.start()
+            screen.settle()
+            assertNull(shown)
+            assertEquals("room", carol.sharedCloudAnchorId)
+            assertEquals("lamp", carol.placedNodes.single().nodeKey)
+            carol.removeNode("lamp")
+            screen.settle()
+            assertTrue(bob.placedNodes.isEmpty())
+
+            bob.resolve(engine, ar, id, results::add) // Retry a stalled resolve.
+            val stale = newAnchor()
+            ar.pending.removeFirst().accept(stale, Anchor.CloudAnchorState.SUCCESS)
+            assertTrue(stale.isDetached)
+            assertTrue(results.isEmpty())
+            ar.pending.removeFirst().accept(null, Anchor.CloudAnchorState.ERROR_CLOUD_ID_NOT_FOUND)
+            screen.settle()
+            assertNull(results.single())
+            assertNull(shown)
+            assertEquals(id, bob.sharedCloudAnchorId)
+
+            bob.resolve(engine, ar, id, results::add)
+            val resolved = newAnchor()
+            ar.pending.removeFirst().accept(resolved, Anchor.CloudAnchorState.SUCCESS)
+            screen.settle()
+            assertSame(resolved, shown?.anchor)
+            assertSame(shown, results.last())
+
+            bob.resolve(engine, ar, id, results::add)
+            carol.testOnlyCaptureHostedCompletion()("other-room")
+            screen.settle()
+            assertSame(resolved, shown?.anchor)
+            val superseded = newAnchor()
+            ar.pending.removeFirst().accept(superseded, Anchor.CloudAnchorState.SUCCESS)
+            assertTrue(superseded.isDetached)
+            assertNull(results.last())
+            bob.resolve(engine, ar, "other-room", results::add)
+            ar.pending.removeFirst().accept(null, Anchor.CloudAnchorState.ERROR_RESOLVING_LOCALIZATION_NO_MATCH)
+            screen.settle()
+            assertSame(resolved, shown?.anchor)
+            assertNull(results.last())
+        } finally {
+            bob.stop()
+            carol.stop()
+            alice.stop()
+        }
+        assertEquals(3, detached.size)
     }
 
     private class Host(

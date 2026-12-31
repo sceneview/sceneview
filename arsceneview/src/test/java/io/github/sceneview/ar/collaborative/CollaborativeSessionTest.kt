@@ -345,6 +345,59 @@ class CollaborativeSessionTest {
     }
 
     @Test
+    fun `a failed retry keeps the shared frame on the same anchor`() = runTest {
+        val alice = session(LoopbackCollaborativeTransport.LoopbackHub().join("alice"), "Alice")
+        alice.start()
+        val anchor = Any()
+        alice.testOnlyHostSharedAnchor(anchor)
+        alice.testOnlyCaptureHostedCompletion()("room")
+        alice.testOnlyHostSharedAnchor(anchor)
+        assertTrue(alice.testOnlyCaptureHostedCompletion()(null))
+        assertTrue(alice.testOnlyHasSharedFrame)
+        assertEquals("room", alice.sharedCloudAnchorId)
+    }
+
+    @Test
+    fun `a failed host on another anchor does not inherit the shared frame`() = runTest {
+        val alice = session(LoopbackCollaborativeTransport.LoopbackHub().join("alice"), "Alice")
+        alice.start()
+        alice.testOnlyHostSharedAnchor(Any())
+        alice.testOnlyCaptureHostedCompletion()("room")
+        val stale = alice.testOnlyCaptureHostedCompletion()
+        alice.testOnlyHostSharedAnchor(Any())
+        val replacement = alice.testOnlyCaptureHostedCompletion()
+        assertFalse(stale("late"))
+        assertTrue(replacement(null))
+        assertFalse(alice.testOnlyHasSharedFrame)
+        assertEquals("room", alice.sharedCloudAnchorId)
+    }
+
+    @Test
+    fun `a second host on the same anchor silences the first callback`() = runTest {
+        val alice = session(LoopbackCollaborativeTransport.LoopbackHub().join("alice"), "Alice")
+        alice.start()
+        alice.testOnlyHostSharedAnchor(Any())
+        val stale = alice.testOnlyCaptureHostedCompletion()
+        val current = alice.testOnlyCaptureHostedCompletion()
+        assertFalse(stale("old"))
+        assertNull(alice.sharedCloudAnchorId)
+        assertTrue(current("new"))
+        assertEquals("new", alice.sharedCloudAnchorId)
+    }
+
+    @Test
+    fun `resolve silences the pending host callback`() = runTest {
+        val alice = session(LoopbackCollaborativeTransport.LoopbackHub().join("alice"), "Alice")
+        alice.start()
+        val stale = alice.testOnlyCaptureHostedCompletion()
+        val resolve = alice.testOnlyCaptureResolvedCompletion()
+        assertFalse(stale("old"))
+        assertNull(alice.sharedCloudAnchorId)
+        resolve("new")
+        assertEquals("new", alice.sharedCloudAnchorId)
+    }
+
+    @Test
     fun `resolve replacement destroys the previous session-owned node`() = runTest {
         val hub = LoopbackCollaborativeTransport.LoopbackHub()
         val alice = session(hub.join("alice"), "Alice")
@@ -887,6 +940,27 @@ class CollaborativeSessionTest {
         assertEquals(5, carol.placedNodes.size)
         assertEquals(bob.placedNodes.associateBy { it.nodeKey }, carol.placedNodes.associateBy { it.nodeKey })
         assertTrue(carol.placedNodes.all { it.ownerPeerId == "alice" })
+    }
+
+    @Test
+    fun `resolving a replayed anchor cannot roll back a newer live anchor`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        alice.start()
+        alice.testOnlyCaptureHostedCompletion()("first")
+        advanceUntilIdle()
+        val bob = session(hub.join("bob"), "Bob")
+        bob.start()
+        advanceUntilIdle()
+        assertEquals("first", bob.sharedCloudAnchorId)
+        var destroyed = 0
+        val finish = bob.testOnlyCaptureResolvedCompletion { destroyed++ }
+        alice.testOnlyCaptureHostedCompletion()("second")
+        advanceUntilIdle()
+        finish("first")
+        assertEquals("second", bob.sharedCloudAnchorId)
+        assertEquals("second", bob.testOnlyStateAnchorId)
+        assertEquals(1, destroyed)
     }
 
     @Test
