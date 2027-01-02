@@ -501,7 +501,7 @@ default is `FrameRatePolicy.OnDemand()`: the library draws while something chang
 animation, loading, a node moved) and stops otherwise. Most apps need no change.
 
 If you drive an animation yourself from `onFrame`, by changing a Filament object directly, move it
-to `onAnimationFrame`. In 4.x, `onFrame` only observes presented frames and does not keep the
+to `onAnimationFrame`. In 4.x, `onFrame` only observes submitted frames and does not keep the
 scene drawing; a non-null `onAnimationFrame` does, under the default `OnDemand()` policy. Pass
 `null` instead while the animation is paused so the scene can stop drawing.
 

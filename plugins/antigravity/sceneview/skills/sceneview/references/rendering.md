@@ -46,6 +46,12 @@ Each listing in `llms.txt` identifies these parameters under “Read once by”.
 
 ## Performance
 
+**Slow drags on Android 4.89+.** Opt in with `@OptIn(ExperimentalSceneViewApi::class)` and
+pass `renderQuality = RenderQuality.Adaptive` to `SceneView`. A slow gesture can lower
+resolution for the next one. Release restores full resolution. For several 3D scenes use
+`CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { … }`.
+Explicit presets win. Leave `Default` for full resolution throughout. AR ignores the provider.
+
 On Android 4.88, opt in with `@OptIn(ExperimentalSceneViewApi::class)` for both features below.
 
 - In lists, `ModelThumbnail("models/chair.glb", contentDescription = "Chair")` measures itself

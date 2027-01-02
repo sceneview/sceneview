@@ -18,9 +18,9 @@ const status = async (id) => (await call(`status?id=${id}`, { method: 'POST' }))
 
 async function until(id, wanted, minutes) {
   for (const end = Date.now() + minutes * 60_000; Date.now() < end; await sleep(pause)) {
-    const { deploymentState: state, errors } = await status(id);
+    const { deploymentState: state, errors, purls } = await status(id);
     console.log(`${id}: ${state}`);
-    if (wanted.includes(state)) return;
+    if (wanted.includes(state)) return purls ?? [];
     if (state === 'FAILED') throw new Error(`Central refused the bundle: ${JSON.stringify(errors, null, 1)}`);
   }
   throw new Error(`${id} did not reach ${wanted.join(' or ')} in ${minutes} minutes`);
@@ -38,7 +38,8 @@ export async function stage(zip, name) {
 export async function publish(id) {
   // Publishing takes minutes at Central: a run that starts again finds the state the last one left.
   if ((await status(id)).deploymentState === 'VALIDATED') await call(`deployment/${id}`, { method: 'POST', retry: false });
-  await until(id, ['PUBLISHED'], 60);
+  const published = await until(id, ['PUBLISHED'], 60);
+  output('purls', JSON.stringify(published));
 }
 
 export async function drop(id) {

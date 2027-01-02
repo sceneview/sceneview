@@ -28,6 +28,24 @@ for 426 × 952 dp. Each run captures light and dark screenshots. Add `gestures=a
 to film interactions instead. Set `before=true` to capture the parent commit’s
 Android demo sources at the same size.
 
+### Film Canyon Flight
+
+Run `gh workflow run film.yml --ref <branch>` on a branch that includes the workflow.
+Download **canyon-flight** from the run or use `gh run download <run-id> -n canyon-flight`.
+The ZIP contains a silent 1080 × 1350, 60 fps H.264 film (`canyon-flight.mp4`), separate day
+and dusk loops, a PNG poster for each look and asset credits for sharing. The cut between
+looks falls on the flight's loop seam.
+
+`DemoFilmTest` opens the real `CameraPathDemo` in QA mode. After the sky, terrain and drone
+are ready, it seeks the paused player to each frame number divided by 60. A second surface
+receives only the 3D view, with the lens projected for the new aspect ratio. Each emulator
+waits for one image before requesting the next. [The encoder](../../tools/demo-film/film.py)
+joins the parts in order and checks every timestamp and the motion in the decoded film.
+
+For another demo with a camera path, follow the `LocalDemoFilm` call in `CameraPathDemo.kt`.
+Supply the same function that updates the scene when paused, mount the new screen in
+`DemoFilmTest` and choose its poster time and credits.
+
 ## Run
 
 ```bash
@@ -58,6 +76,19 @@ and root tabs stay visible. The poster stays until the textured scene has actual
 presented, then disappears immediately. This extra is independent of `qa_mode`, is ignored
 in release builds, and resets to false on the next intent that omits it. Use the installed
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
+
+Adaptive quality is off in the published demo and on normal debug launches. Lighting keeps
+`Cinematic`. In a 4.89 debug build, pass `--es quality default` or `--es quality adaptive` to
+compare the same starting settings, including in Lighting. A launch without the extra clears it.
+To hold a single change under the finger, pass `67` or `50` (resolution in percent, 25–100),
+`shadows` (PCF), `ssao` (off) or `aa` (FXAA or the stage's MSAA off). Combine with `+`.
+Use the same model for three short drags. Leave the scene open between drags and release
+between them. In Lighting, changing an SSAO or antialiasing switch ends the comparison.
+Use a scene without a large adaptive scan. Such a scan controls detail even during a comparison.
+
+```bash
+adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao
+```
 
 A debug build is a **separate app** that installs next to the Play Store one instead of
 replacing it: application id `io.github.sceneview.demo.qa`, version `<version>-qa`,

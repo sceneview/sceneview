@@ -68,7 +68,7 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
     private val inFlight = ArrayList<CompletableDeferred<Unit>>()
 
     /**
-     * The views that have a frame on screen, among those of the composables given this loader:
+     * The views that have submitted two frames, among those of the composables given this loader:
      * another screen of the same engine does not count. Taken when a load starts, for [prepare].
      */
     fun viewsOnScreen(): List<View> =

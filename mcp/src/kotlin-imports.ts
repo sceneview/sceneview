@@ -19,7 +19,7 @@ const PACKAGES: Record<string, string> = {
   "androidx.compose.material3":
     "Button ButtonDefaults Card CardDefaults FilterChip MaterialTheme OutlinedTextField Slider Text",
   "androidx.compose.runtime":
-    "Composable DisposableEffect LaunchedEffect SideEffect key mutableFloatStateOf mutableIntStateOf mutableStateListOf mutableStateOf remember withFrameNanos",
+    "Composable CompositionLocalProvider DisposableEffect LaunchedEffect SideEffect key mutableFloatStateOf mutableIntStateOf mutableStateListOf mutableStateOf remember withFrameNanos",
   "androidx.compose.ui": "Alignment Modifier",
   "androidx.compose.ui.graphics": "Color",
   "androidx.compose.ui.input.pointer": ".pointerInput(",
@@ -29,7 +29,7 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "AssetLoadState ExperimentalSceneViewApi ModelLoadState SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
+    "AdaptiveSavings AssetLoadState ExperimentalSceneViewApi FrameRatePolicy LocalAdaptiveSavings LocalRenderQuality ModelLoadState RenderQuality SceneStage SceneTap SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
     "ARSceneView ARTap AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":

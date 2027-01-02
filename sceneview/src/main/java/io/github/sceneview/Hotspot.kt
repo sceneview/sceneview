@@ -214,10 +214,9 @@ internal class HotspotLayer(
     private fun frame(view: View): HotspotFrame? {
         if (camera.isDestroyed || (trackedSession != null && trackedSession.invoke() == null)) return null
         val lens = view.camera ?: return null
-        val viewport = ClippedViewports.get(view) ?: view.viewport.let {
-            ViewportCoordinates(it.width, it.height, 0, 0, it.width, it.height)
-        }
-        return HotspotFrame(lens.renderedCullingProjectionTransform * lens.viewTransform, viewport, camera.contentPadding)
+        return HotspotFrame(
+            lens.renderedCullingProjectionTransform * lens.viewTransform, view.frameViewport, camera.contentPadding,
+        )
     }
 }
 

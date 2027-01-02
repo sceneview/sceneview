@@ -26,6 +26,11 @@
 //   inverseFilmic       — bool: the View tone-maps with ToneMapper.Filmic (createARView)
 //                         rather than PBR Neutral (createView, the default). Picks which exact
 //                         inverse pre-distorts the colour. Set by SplatNode from its view.
+//   reach               — float: how many σ a splat reaches at most. 3 (the whole gaussian) draws
+//                         the splats of the file exactly. Under 3 the quads shrink with it: the
+//                         gaussian is brought down to 0 at the edge, and made denser by as much
+//                         as it lost, so that surfaces stay closed for a fraction of the pixels.
+//                         Set by SplatNode (SplatNode.adaptiveDetail).
 // matc profile: B (lean Android — "-a opengl -p mobile", see tools/GenerateFilamat.sh).
 //
 // Rendering notes (Filament 1.72.1 — Android Java API still exposes no compute/SSBO →
@@ -46,6 +51,10 @@
 //     faint splat gets a proportionally smaller quad (less overdraw, nothing visible lost —
 //     beyond that radius its contribution is under 1/255), and splats under 1/255 opacity or
 //     behind the camera collapse to a zero-area quad.
+//   * With `reach` under 3 the falloff is (exp(-r²/2) - e) / (1 - e), where e is its value at the
+//     edge, so that the edge does not show. Its integral over the ellipse falls from 2π to
+//     2π·(1 - e - e·R²/2) / (1 - e): the opacity is divided by that ratio, and clamped at 1 in the
+//     fragment. Pixels go with the square of the reach: 1.3σ blends a fifth of what 3σ does.
 //   * Colour: splat colours are display-referred (the trainer fitted them to sRGB photos). The
 //     View applies its tone mapper (PBR Neutral by default, Filmic in AR) then the exact sRGB
 //     OETF, so the colour is pre-distorted by the exact inverse (exact sRGB EOTF, then the
@@ -97,6 +106,11 @@ material {
         {
             "type" : "bool",
             "name" : "inverseFilmic"
+        },
+        {
+            "type" : "float",
+            "name" : "reach",
+            "precision" : "high"
         }
     ],
     "requires" : [
@@ -144,7 +158,16 @@ vertex {
 
         // Straight opacity → how many σ the gaussian stays above 1/255: the quad stops there.
         float alpha = col.a;
-        float reach = alpha > (1.0 / 255.0) ? min(3.0, sqrt(2.0 * log(255.0 * alpha))) : 0.0;
+        highp float reach = alpha > (1.0 / 255.0)
+            ? min(materialParams.reach, sqrt(2.0 * log(255.0 * alpha))) : 0.0;
+
+        // A gaussian cut short of its 3σ: 0 at the edge, and as dense in all as the whole one.
+        highp float edge = 0.0;
+        highp float density = 1.0;
+        if (materialParams.reach < 3.0 && reach > 0.0) {
+            edge = exp(-0.5 * reach * reach);
+            density = 1.0 / max(1.0 - edge - edge * 0.5 * reach * reach, 1e-3);
+        }
 
         highp float2 offsetPx = float2(0.0);
         float2 sigmaUv = float2(0.0);
@@ -201,10 +224,10 @@ vertex {
         highp float3 camUp    = float3(viewFromWorld[0][1], viewFromWorld[1][1], viewFromWorld[2][1]);
         material.worldPosition = float4(center + offsetView.x * camRight + offsetView.y * camUp, 1.0);
 
-        // Custom material `variables` are float4 interpolants: the corner in σ units.
-        material.quadUv = float4(corner * sigmaUv, 0.0, 0.0);
+        // Custom material `variables` are float4 interpolants: the corner in σ units, the edge.
+        material.quadUv = float4(corner * sigmaUv, edge, 0.0);
         float3 sceneLinear = inverseViewTonemapSRGB(col.rgb, materialParams.inverseFilmic);
-        material.splatColor = float4(sceneLinear, alpha);
+        material.splatColor = float4(sceneLinear, alpha * density);
     }
 }
 fragment {
@@ -214,7 +237,7 @@ fragment {
         // Gaussian footprint: the interpolated quad coordinate is already in σ units along the
         // ellipse axes, so the Mahalanobis distance is its length.
         float2 uv = variable_quadUv.xy;
-        float a = variable_splatColor.a * exp(-0.5 * dot(uv, uv));
+        float a = saturate(variable_splatColor.a * (exp(-0.5 * dot(uv, uv)) - variable_quadUv.z));
 
         // #2224 / #2325 — premultiply. blending:transparent composites ONE*src + (1-a)*dst,
         // so the emitted rgb must already be alpha-weighted for a correct radiance-field blend.

@@ -135,6 +135,13 @@ jobs:
           path: samples/web-demo/test-results/mesh-cubes.png
           if-no-files-found: error
           retention-days: 7
+      - if: matrix.check.name == 'consumer' && github.workflow == 'Nightly'
+        uses: actions/upload-artifact@v7
+        with:
+          name: minified-apk
+          path: tools/consumer-floor/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
