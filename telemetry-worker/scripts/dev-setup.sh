@@ -3,8 +3,8 @@
 #
 # Usage: bash scripts/dev-setup.sh
 #
-# Applies D1 migrations against local SQLite, sends a test event, and
-# prints the stats URL. Run once before `wrangler dev`.
+# Applies the D1 migrations to the local SQLite, starts `wrangler dev`, sends a
+# test event and reads the stats back.
 
 set -euo pipefail
 
@@ -48,4 +48,4 @@ fi
 
 echo ""
 echo "==> Worker running at $BASE_URL (PID $WRANGLER_PID)"
-echo "    Press Ctrl+C to stop, or run: kill $WRANGLER_PID"
+echo "    Stop it with: kill $WRANGLER_PID"

@@ -16,9 +16,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -110,6 +112,19 @@ class MainActivityDeepLinkTest {
             assertPhase(ColdCosmosReturn.OnCosmos)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             assertHomeReleased()
+        }
+    }
+
+    /** The demo's Back button stays under the finger while its screen animates out. */
+    @Test(timeout = 60_000)
+    fun secondTapOnBackDuringTheTransition_staysOnHome() {
+        launch(link("lighting"), animateNavigation = true) {
+            assertDemo(R.string.demo_lighting_title)
+            val back = rule.onNodeWithContentDescription(app.getString(R.string.scan_capture_back))
+            back.performClick()
+            rule.mainClock.advanceTimeBy(64)
+            back.performClick()
+            assertHome()
         }
     }
 

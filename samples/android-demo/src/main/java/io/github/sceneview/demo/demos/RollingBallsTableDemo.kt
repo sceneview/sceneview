@@ -10,6 +10,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,15 +52,13 @@ import io.github.sceneview.sample.rememberMaterialInstance
  */
 @Composable
 fun RollingBallsTableDemo(onBack: () -> Unit) {
-    var ballCount by remember { mutableIntStateOf(0) }
+    val balls = remember { mutableStateListOf<TableBall>() }
     var generation by remember { mutableIntStateOf(0) }
     // Debug builds can show the surface the balls bounce on. Hidden, the balls are the subject.
     var showDepthMesh by remember { mutableStateOf(false) }
     // The camera pose of the latest frame: a drop starts from it, not from where the session began,
     // so the balls are in view wherever the phone is aimed.
     val latestCameraPoseRef = remember { mutableStateOf<Pose?>(null) }
-    // That pose, as it was when Drop or Drop 5 was last tapped.
-    val spawnAnchorRef = remember { mutableStateOf<Pose?>(null) }
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -73,8 +72,8 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
         monitorArMotionSensors = true,
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
-        peekHeader = if (ballCount > 0) {
-            stringResource(R.string.demo_rolling_balls_table_dropped, ballCount)
+        peekHeader = if (balls.isNotEmpty()) {
+            stringResource(R.string.demo_rolling_balls_table_dropped, balls.size)
         } else {
             null
         },
@@ -95,21 +94,18 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
         bottomOverlay = {
             SceneActionBar(
                 SceneAction(stringResource(R.string.demo_rolling_balls_drop), onClick = {
-                    spawnAnchorRef.value = latestCameraPoseRef.value
-                    ballCount++
+                    balls.dropBalls(1, latestCameraPoseRef.value)
                 }),
                 SceneAction(stringResource(R.string.demo_rolling_balls_drop_five), onClick = {
-                    spawnAnchorRef.value = latestCameraPoseRef.value
-                    ballCount += 5
+                    balls.dropBalls(5, latestCameraPoseRef.value)
                 }),
                 SceneAction(
                     label = stringResource(R.string.demo_rolling_balls_reset),
                     onClick = {
-                        ballCount = 0
-                        spawnAnchorRef.value = null
+                        balls.clear()
                         generation++
                     },
-                    enabled = ballCount > 0,
+                    enabled = balls.isNotEmpty(),
                 ),
             )
         },
@@ -117,10 +113,6 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
       Box(modifier = Modifier.fillMaxSize()) {
         // key(generation) forces full recomposition on reset so previous bodies are torn down.
         key(generation) {
-            // One slot per ball, for the collider's region cull (#1842). The array is new at each Drop, and
-            // only a ball created since then fills its slot, in its `apply` below.
-            val nodeRefs = remember(ballCount, generation) { arrayOfNulls<SphereNode>(ballCount) }
-
             // The collider is created in the scene content; `onSessionUpdated` reaches it here.
             val depthColliderRef = remember { mutableStateOf<DepthCollider?>(null) }
 
@@ -142,7 +134,7 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                     latestCameraPoseRef.value = frame.camera.pose
                     // Once per frame for all the balls, not once per ball (#1842).
                     val collider = depthColliderRef.value ?: return@ARSceneView
-                    publishCollisionRegion(nodeRefs, collider)
+                    publishCollisionRegion(balls, collider)
                 },
             ) {
                 // Built by hand: `rememberDepthCollider(...)` reads its `renderMesh` once, and the switch
@@ -177,50 +169,19 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                     )
                 }
 
-                val spawnAnchor = spawnAnchorRef.value
-
-                for (i in 0 until ballCount) {
-                    val spawn = remember(i, spawnAnchor) {
-                        if (spawnAnchor != null) {
-                            // ARCore camera pose: -Z is the view direction, +Y is the top of
-                            // the phone. Both come out as world-space unit vectors.
-                            val zAxis = spawnAnchor.zAxis
-                            depthColliderSpawn(
-                                index = i,
-                                cameraPosition = spawnAnchor.translation,
-                                cameraForward = floatArrayOf(-zAxis[0], -zAxis[1], -zAxis[2]),
-                                cameraUp = spawnAnchor.yAxis,
-                            )
-                        } else {
-                            // First-frame / pre-tracking fallback: no camera pose yet, so use
-                            // the session origin looking down -Z (ARCore's initial camera
-                            // orientation) — something visible is better than nothing.
-                            depthColliderSpawn(
-                                index = i,
-                                cameraPosition = floatArrayOf(0f, 0f, 0f),
-                                cameraForward = floatArrayOf(0f, 0f, -1f),
-                                cameraUp = floatArrayOf(0f, 1f, 0f),
-                            )
-                        }
-                    }
-
-                    var nodeRef by remember(i) { mutableStateOf<SphereNode?>(null) }
+                balls.forEachIndexed { i, ball ->
                     SphereNode(
                         radius = 0.05f,
                         materialInstance = ballMaterials[i % ballMaterials.size],
-                        position = spawn.position,
-                        apply = {
-                            nodeRef = this
-                            // Runs once, when the node is created.
-                            if (i < nodeRefs.size) nodeRefs[i] = this
-                        },
+                        position = ball.start.position,
+                        apply = { ball.node = this },
                     )
-                    nodeRef?.let { node ->
+                    ball.node?.let { node ->
                         PhysicsNode(
                             node = node,
                             restitution = 0.7f,
                             radius = 0.05f,
-                            linearVelocity = spawn.velocity,
+                            linearVelocity = ball.start.velocity,
                             // Without depth the ball still lands on something.
                             floorY = -1f,
                             floorProvider = depthCollider,
@@ -236,6 +197,32 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
             arCoreAvailability = arCoreAvailability,
         )
       }
+    }
+}
+
+/** A ball in the room. Its [start] is worked out once, at its own Drop: a later one does not move it. */
+internal class TableBall(val start: DepthColliderSpawn) {
+    /** The ball's node, once the scene has created it. */
+    var node by mutableStateOf<SphereNode?>(null)
+}
+
+/**
+ * Adds [count] balls, thrown from [cameraPose] (see [depthColliderSpawn]), and leaves those already
+ * there alone. Before the first frame there is no pose: they start where the session began.
+ */
+internal fun MutableList<TableBall>.dropBalls(count: Int, cameraPose: Pose?) {
+    val camera = cameraPose ?: Pose.IDENTITY
+    // ARCore camera pose: -Z is the view direction, +Y is the top of the phone.
+    val zAxis = camera.zAxis
+    repeat(count) {
+        this += TableBall(
+            depthColliderSpawn(
+                index = size,
+                cameraPosition = camera.translation,
+                cameraForward = floatArrayOf(-zAxis[0], -zAxis[1], -zAxis[2]),
+                cameraUp = camera.yAxis,
+            ),
+        )
     }
 }
 
@@ -329,33 +316,21 @@ private fun normalised(x: Float, y: Float, z: Float): FloatArray? {
 }
 
 /**
- * Tells the [DepthCollider] where the balls are, so that it only keeps the triangles around them
- * (#1810). Empty slots of [nodeRefs] are skipped.
+ * Tells the [DepthCollider] where all the [balls] are, so that it only keeps the triangles around them
+ * (#1810). A ball left out would lose the table under it: a [PhysicsNode] with a `floorProvider` never
+ * sleeps, so it looks for its floor at every frame, at rest too.
  */
-internal fun publishCollisionRegion(
-    nodeRefs: Array<SphereNode?>,
-    collider: DepthCollider,
-) {
-    val centres = packCentres(
-        slotCount = nodeRefs.size,
-        slotAt = { i ->
-            nodeRefs[i]?.let { n ->
-                val p = n.worldPosition
-                floatArrayOf(p.x, p.y, p.z)
-            }
-        },
-    )
+private fun publishCollisionRegion(balls: List<TableBall>, collider: DepthCollider) {
     // Three ball radii: the ball itself, and some of what it travels before the next mesh rebuild, which
     // is when the region is read.
-    collider.setBodiesRegion(centres, padding = 0.15f)
+    collider.setBodiesRegion(packCentres(balls.mapNotNull { it.node?.worldPosition }), padding = 0.15f)
 }
 
 /**
- * The non-null `(x, y, z)` triples of the [slotCount] slots, packed flat. `null` when every slot is
- * empty: that is how [DepthCollider.setBodiesRegion] is told there is no body.
+ * The [centres] packed flat, `(x, y, z)` after `(x, y, z)`. `null` when there is none: that is how
+ * [DepthCollider.setBodiesRegion] is told there is no body.
  */
-internal fun packCentres(slotCount: Int, slotAt: (Int) -> FloatArray?): FloatArray? {
-    val centres = (0 until slotCount).mapNotNull(slotAt)
+internal fun packCentres(centres: List<Position>): FloatArray? {
     if (centres.isEmpty()) return null
     return FloatArray(centres.size * 3) { centres[it / 3][it % 3] }
 }

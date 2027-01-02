@@ -4,9 +4,7 @@ Cloudflare Worker that ingests anonymous telemetry events from `sceneview-mcp`.
 
 ## Local development
 
-No Cloudflare account or real IDs needed. `wrangler dev` automatically uses local
-SQLite for D1 and an in-memory store for KV — the `TODO_REPLACE_*` placeholders in
-`wrangler.toml` are ignored in local mode.
+No Cloudflare account needed: `wrangler dev` keeps D1 and KV in local storage.
 
 ### Quick start
 
@@ -33,7 +31,6 @@ curl -X POST http://localhost:8787/v1/events \
 curl -H "Authorization: Bearer dev-token" http://localhost:8787/v1/stats
 ```
 
-The `[dev]` section in `wrangler.toml` pins the local server to port 8787 over HTTP.
 The read routes fail closed, locally too: without `STATS_TOKEN` they refuse every
 request with `401`.
 For local work, put a throwaway value in `.dev.vars` (gitignored), which `wrangler dev`
@@ -45,65 +42,30 @@ echo 'STATS_TOKEN=dev-token' > .dev.vars
 
 ---
 
-## Prerequisites (production)
+## Deploy
 
-- Cloudflare account
-- `wrangler` CLI authenticated (`wrangler login`)
+You need a Cloudflare account and the `wrangler` CLI logged in to it (`wrangler login`).
 
-## Step 1 — Create D1 database
+`wrangler.toml` holds the IDs of the production D1 database and KV namespace. Only on another
+account, create both and put the returned IDs there:
 
 ```bash
 wrangler d1 create sceneview-telemetry
-```
-
-Copy the returned `database_id` into `wrangler.toml` (replace `TODO_REPLACE_AFTER_D1_CREATE`).
-
-## Step 2 — Create KV namespace
-
-```bash
 wrangler kv namespace create RL_KV
 ```
 
-Copy the returned `id` into `wrangler.toml` (replace `TODO_REPLACE_AFTER_KV_CREATE`).
-
-## Step 3 — Run D1 migration
+Then:
 
 ```bash
 wrangler d1 migrations apply sceneview-telemetry --remote
-```
-
-This creates the `events` table + indexes.
-
-## Step 4 — Deploy
-
-Set `STATS_TOKEN` first (see [Required secret — STATS_TOKEN](#required-secret--stats_token)):
-without it the read routes refuse every request with `401`. Ingestion works either way.
-
-```bash
-wrangler secret put STATS_TOKEN
+wrangler secret put STATS_TOKEN   # once, see "Required secret" below
 wrangler deploy
 ```
 
-The worker will be live at `sceneview-telemetry.<account>.workers.dev`.
+The cron trigger in `wrangler.toml` counts the previous day's events into `daily_rollups` at
+02:00 UTC, then deletes the raw events older than 90 days.
 
-## Step 4b — Enable cron trigger
-
-Edit `wrangler.toml` to uncomment the `[triggers]` section:
-
-```toml
-[triggers]
-crons = ["0 2 * * *"]
-```
-
-Then redeploy:
-
-```bash
-wrangler deploy
-```
-
-This enables the daily rollup at 02:00 UTC that aggregates events into `daily_rollups` and purges raw events older than 90 days. Without this, raw events accumulate indefinitely.
-
-## Step 5 — Verify
+## Verify
 
 ```bash
 # Health check
@@ -249,11 +211,7 @@ which compute them inside the worker: `unique_installs` in `/v1/stats` and
 
 ## Rate limits
 
-30 requests/minute per IP (hashed, never stored raw). KV-backed sliding window.
-
-## After deployment
-
-The `TELEMETRY_ENDPOINT` in `mcp/src/telemetry.ts` is already set to `https://sceneview-telemetry.mcp-tools-lab.workers.dev/v1/events`.
+30 requests per IP and per minute, counted in KV under a hash of the address.
 
 ## Dashboards
 

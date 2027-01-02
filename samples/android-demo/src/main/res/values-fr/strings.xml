@@ -37,6 +37,8 @@
         <item quantity="other">Ce modèle nécessite des extensions glTF non prises en charge (%1$s).</item>
     </plurals>
     <string name="gallery_back">Retour à la galerie</string>
+    <string name="gallery_credit_author">par %1$s</string>
+    <string name="gallery_credit_source">via %1$s</string>
     <string name="sketchfab_loading_model">Chargement de %s…</string>
     <string name="gallery_streaming_from">Chargé depuis %s · affiché par SceneView</string>
     <string name="sketchfab_could_not_open">Impossible d\'ouvrir ce modèle</string>

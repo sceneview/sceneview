@@ -1,29 +1,15 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../src/index.js";
-import { rollupYesterday } from "../src/rollup.js";
-import { audienceFilter } from "../src/audience.js";
 import { weekOf } from "../src/weekly.js";
-import { createMockKV } from "./helpers/mock-kv.js";
+import { makeEnv, OWN, SECRETS, startD1, TOKEN } from "./helpers/env.js";
 
-// A real D1 with the real migrations: the mock used elsewhere never runs the SQL.
-
-const OWN = "11111111-1111-4111-8111-111111111111";
 const ALICE = "22222222-2222-4222-8222-222222222222";
 const BOB = "33333333-3333-4333-8333-333333333333";
-const TOKEN = "test-token";
 
-let miniflare: Miniflare;
 let db: D1Database;
+let stop: () => Promise<void>;
 
-const env = () => ({
-  DB: db,
-  RL_KV: createMockKV() as unknown as KVNamespace,
-  ENVIRONMENT: "test",
-  STATS_TOKEN: TOKEN,
-  OWN_INSTALL_IDS: `${OWN.toUpperCase()}, not-an-id' OR 1=1 --`,
-});
+const env = () => makeEnv(db, SECRETS);
 
 const send = (events: object[]) =>
   app.request("/v1/batch", { method: "POST", body: JSON.stringify(events) }, env());
@@ -50,18 +36,7 @@ const answer = (tool: string, outcome: string, answerSize: number, fields: objec
   event({ tool, outcome, answerSize, ...fields });
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: "export default { fetch: () => new Response() }",
-    d1Databases: ["DB"],
-  });
-  db = (await miniflare.getD1Database("DB")) as unknown as D1Database;
-  for (const file of readdirSync("migrations").sort()) {
-    const sql = readFileSync(`migrations/${file}`, "utf8").replace(/--.*$/gm, "");
-    for (const statement of sql.split(";").filter((part) => part.trim())) {
-      await db.prepare(statement).run();
-    }
-  }
+  ({ db, stop } = await startD1());
   const sent = [
     event({ event: "init" }),
     answer("get_api_surface", "found", 16_000),
@@ -86,7 +61,7 @@ beforeAll(async () => {
     .run();
 }, 60_000);
 
-afterAll(() => miniflare.dispose());
+afterAll(() => stop());
 
 describe("GET /v1/weekly", () => {
   it("says what was asked, what was found and how long it was", async () => {
@@ -150,10 +125,11 @@ describe("GET /v1/weekly", () => {
     expect(report.totals).toEqual({ installs: 3, installs_that_called: 3, sessions: 2, calls: 8 });
   });
 
-  it("refuses a day that does not exist, and a request without the token", async () => {
+  it("refuses a day that does not exist", async () => {
     const headers = { Authorization: `Bearer ${TOKEN}` };
-    expect((await app.request("/v1/weekly?week=2026-02-30", { headers }, env())).status).toBe(400);
-    expect((await app.request("/v1/weekly", {}, env())).status).toBe(401);
+    const res = await app.request("/v1/weekly?week=2026-02-30", { headers }, env());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_week", format: "YYYY-MM-DD" });
   });
 
   it("gives the last complete week when no day is asked for", () => {
@@ -161,38 +137,5 @@ describe("GET /v1/weekly", () => {
     expect(weekOf(undefined, new Date("2026-12-21T06:00:00Z"))).toEqual(week);
     expect(weekOf(undefined, new Date("2026-12-27T23:00:00Z"))).toEqual(week);
     expect(weekOf("2026-12-20")).toEqual(week);
-  });
-});
-
-describe("our own events", () => {
-  it("are left out of every read route", async () => {
-    const stats = (await (await read("/v1/stats?days=90")).json()) as {
-      topTools: { tool: string }[];
-    };
-    expect(stats.topTools.map((row) => row.tool)).not.toContain("nope");
-    for (const path of ["/v1/funnel?days=90", "/v1/top-clients?days=90"]) await read(path);
-    expect(await (await read("/v1/export?days=30")).text()).not.toContain("nope");
-    for (const metric of ["events", "tools", "versions", "clients"]) {
-      const series = await (await read(`/v1/timeseries?metric=${metric}`)).text();
-      expect(series).not.toContain("nope");
-      expect(series).not.toContain("claude-desktop");
-    }
-  });
-
-  it("are left out of the rollups, which hold no install ID", async () => {
-    await db.prepare("UPDATE events SET ingested = datetime('now', '-1 day') WHERE tool IN ('nope', 'get_sample')").run();
-    await rollupYesterday(db, audienceFilter(env()));
-    const { results } = await db.prepare("SELECT tool, SUM(count) AS calls FROM daily_rollups GROUP BY tool").all();
-    expect(results).toEqual([{ tool: "get_sample", calls: 2 }]);
-  });
-});
-
-describe("ingestion", () => {
-  it.each([
-    ["an exact size, which would tell the page", { answerSize: 17_948 }],
-    ["an unknown outcome", { outcome: "ModelNode" }],
-    ["an outcome that is not text", { outcome: ["found"] }],
-  ])("refuses %s", async (_what, fields) => {
-    expect((await send([answer("get_sample", "found", 1_000, fields)])).status).toBe(400);
   });
 });

@@ -15,6 +15,11 @@ interface Totals {
   calls: number;
 }
 
+const TOTALS = `COUNT(DISTINCT install_id) AS installs,
+  COUNT(DISTINCT CASE WHEN event = 'tool' THEN install_id END) AS installs_that_called,
+  COUNT(CASE WHEN event = 'init' THEN 1 END) AS sessions,
+  COUNT(CASE WHEN event = 'tool' THEN 1 END) AS calls`;
+
 const DAY_MS = 86_400_000;
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -69,13 +74,7 @@ export async function weeklyReport(
   const where = `ingested >= ? AND ingested < ?${filter}`;
   const totals = (from: string, to: string) =>
     db
-      .prepare(
-        `SELECT COUNT(DISTINCT install_id) AS installs,
-                COUNT(DISTINCT CASE WHEN event = 'tool' THEN install_id END) AS installs_that_called,
-                COUNT(CASE WHEN event = 'init' THEN 1 END) AS sessions,
-                COUNT(CASE WHEN event = 'tool' THEN 1 END) AS calls
-         FROM events WHERE ${where}`,
-      )
+      .prepare(`SELECT ${TOTALS} FROM events WHERE ${where}`)
       .bind(from, to)
       .first<Totals>();
   const before = isoDay(new Date(Date.parse(`${week.from}T00:00:00Z`) - 7 * DAY_MS));
@@ -101,11 +100,7 @@ export async function weeklyReport(
       .all<{ tool: string; installs: number }>(),
     db
       .prepare(
-        `SELECT client,
-                COUNT(DISTINCT install_id) AS installs,
-                COUNT(DISTINCT CASE WHEN event = 'tool' THEN install_id END) AS installs_that_called,
-                COUNT(CASE WHEN event = 'init' THEN 1 END) AS sessions,
-                COUNT(CASE WHEN event = 'tool' THEN 1 END) AS calls
+        `SELECT client, ${TOTALS}
          FROM events WHERE ${where}
          GROUP BY client ORDER BY calls DESC, sessions DESC LIMIT 20`,
       )
