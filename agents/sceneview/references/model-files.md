@@ -57,14 +57,14 @@ fun RealSizeStlViewer() {
 
 For AR, pass the path to `AutoPlacementScene` from 4.88. For custom units, load the asset as above
 and pass the instance to `AutoPlacementModel`. Pass `size = PlacementSize.RealWorld` to preserve
-authored size even above 10 m. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
+authored size even above 10 m. Follow the [placement recipe](recipes.md#place-a-model-in-ar).
 
 For a `.3mf` print from ChatGPT or a slicer, `ModelLoader` detects the ZIP signature and converts
 to GLB in memory (#3482). Never branch on MIME type or extension. Android can share it as
 `application/octet-stream` without a name. The loader converts the declared unit to meters and
 rotates Z-up to Y-up. A 60 mm print stands upright at real size without an extra scale factor.
 To identify bytes on any platform, use `ThreeMfLoader.isThreeMf(bytes)` in `sceneview-core`.
-See “Open a .3mf print” in [Recipes](references/recipes.md).
+See “Open a .3mf print” in [Recipes](recipes.md).
 
 ## Load failures
 

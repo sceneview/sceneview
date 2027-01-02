@@ -26,7 +26,7 @@ POINT, FOCUSED_SPOT, SPOT, SUN). From 4.88, `LightNode(color = Color.Red)` is di
 **Color shapes directly from 4.88.** Start with `SphereNode(color = Color.Red)`.
 Use `metallic` and `roughness` for the finish. SceneView handles animation,
 transparency and cleanup. For a custom material pass `materialInstance` instead
-([complete screen](references/recipes.md#shapes-and-colors)).
+([complete screen](recipes.md#shapes-and-colors)).
 
 ## Animation and parameters read once
 
@@ -65,7 +65,7 @@ SceneView tracks visible changes, so avoid manual dirty flags. A recomposition t
 node draws nothing. After direct Filament writes (`MaterialInstance.setParameter`, lights via
 `LightManager`, `Skybox`, `IndirectLight`, bones or morphs), request a frame with `node.requestRender()`
 or use `rememberRenderInvalidator()`. `ARSceneView` takes no frame rate policy.
-See [Rendering cadence](references/migration.md#rendering-cadence-4380).
+See [Rendering cadence](migration.md#rendering-cadence-4380).
 
 **Hot paths.** Avoid getters that allocate or decompose matrices in `onFrame` or any 30–60 Hz loop.
 Write `node.transform = …` once. Separate writes to `position`, `quaternion` and `scale`

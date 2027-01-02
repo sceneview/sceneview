@@ -107,7 +107,7 @@ Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on
 For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
 On `AutoPlacementState`, `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property).
 `state.phase` gives the `PlacementPhase`. Use `surface = PlacementSurface.WALL` for walls.
-See [Place a model in AR](references/recipes.md#place-a-model-in-ar).
+See [Place a model in AR](recipes.md#place-a-model-in-ar).
 
 ### Manual placement
 
@@ -252,7 +252,7 @@ fun PlaceAnchorButton(onPlace: () -> Unit) {
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `ModelNode("models/chair.glb")` (4.88) | [Model viewer](references/recipes.md) | Asset, file or URL. Takes `animationName`, `onPartTap` and `apply`. Use `onState` for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear your indicator on removal. |
+| `ModelNode("models/chair.glb")` (4.88) | [Model viewer](recipes.md) | Asset, file or URL. Takes `animationName`, `onPartTap` and `apply`. Use `onState` for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear your indicator on removal. |
 | `SplatNode("scan.spz")` (4.88) | [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) | Centers the subject. When switching to a decoded cloud, use `SplatNode(cloud, centerOrigin = Position(0f))` to keep that framing. |
 | `ModelNode(modelInstance, scaleToUnits = 1f, isEditable = true)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
 | `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
