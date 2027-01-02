@@ -27,9 +27,11 @@
 @import url('/assets/pages/preview-embed.css') layer(pages);
 @import url('/assets/pages/preview.css') layer(pages);
 @import url('/assets/pages/privacy.css') layer(pages);
+@import url('/assets/pages/production.css') layer(pages);
 @import url('/assets/pages/rerun.css') layer(pages);
 @import url('/assets/pages/scene-lab.css') layer(pages);
 @import url('/assets/pages/showcase.css') layer(pages);
+@import url('/assets/pages/true-size.css') layer(pages);
 @import url('/assets/pages/use-cases.css') layer(pages);
 @import url('/assets/pages/view.css') layer(pages);
 @import url('/assets/pages/web.css') layer(pages);
@@ -38,6 +40,13 @@
 @import url('/assets/chrome.css') layer(chrome);
 
 @layer base {
+
+@font-face {
+  font-family: Sora;
+  src: url(/true-size/sora.woff2) format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
 
 /* Match Inter's Arial fallback width and vertical metrics before the web font arrives. */
 @font-face {
@@ -1602,6 +1611,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 .page-intro.compact h1{font:var(--web-title);margin-bottom:var(--space-4);}
 .page-intro.compact p{margin:0;}
 .page-intro.compact .crumbs{margin-bottom:var(--space-8);}
+body[data-sheet-production] .prod-body h3{font:var(--web-title);letter-spacing:var(--web-title-tracking);margin:0;}
 .playground-layout{grid-template-columns:minmax(0,1fr) 330px;gap:var(--space-24);align-items:start;padding-bottom:var(--space-48);}
 .playground-stage-col{display:flex;flex-direction:column;gap:var(--space-24);min-width:0;}
 .lab-stage{height:clamp(460px,56vh,560px);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-stage);}

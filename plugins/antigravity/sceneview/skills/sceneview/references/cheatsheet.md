@@ -8,8 +8,8 @@ the "Packages" table of `SKILL.md`; the nodes need no import.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.88.0` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.88.0` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.89.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.89.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -79,28 +79,47 @@ There is **no `rememberARSession`** helper — configure via the
 
 ## AR placement UX kit (#2241, v4.19+)
 
-**Place a model in AR.** From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`
+### Automatic placement
+
+From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`
 adds a note to the placed model. Pass `onState` by name for loading. For custom sessions use
 `AutoPlacementScene(assetReady = …)` with `rememberAutoPlacementState()` and
 `AutoPlacementModel`. Automatic sizing keeps authored size up to 10 m and fits larger models into 1 m.
-This scene draws no reticle. After 600 ms of tracked search without a usable horizontal plane,
-the scene tries an estimated floor. Even a settled estimate may have no plane.
-Read `placement.planeOrNull`, from the `placement` the `assetReady` form receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
-to drag beyond the edge. A soft contact shadow is on by default from 4.83 (before, set `state.showsContactShadow = true`).
-For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
-Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
-`state.recenter()` to queue a move in front of the camera. `state.hasPlacement` is `true`
-while an object is placed (there is no `isPlaced` property). Use
-`surface = PlacementSurface.WALL` for walls.
-See "Place a model in AR" in `references/recipes.md`.
+This scene draws no reticle.
 
-**Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
+After 600 ms of tracked search without a usable horizontal plane, the default
+`PlacementSurface.SURFACE` tries an estimated floor. A world anchor holds the model as you pan.
+It can ease onto a plane or a refined world anchor. After five seconds of eligible tracking time
+without a match, it keeps its estimated height. Check `placement.planeOrNull` on the `placement`
+the `assetReady` form receives. A plane can still be absent when `state.isSettled` is true.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
+
+Drags stay inside detected polygons within 3 m by default. For a known floor, set
+`state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+A soft contact shadow follows the model past the edge by default from 4.83
+(before, set `state.showsContactShadow = true`).
+
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it
+silently. After two seconds or five failed attempts, the model stays in place.
+Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
+
+For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
+On `AutoPlacementState`, `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property).
+`state.phase` gives the `PlacementPhase`. Use `surface = PlacementSurface.WALL` for walls.
+See [Place a model in AR](references/recipes.md#place-a-model-in-ar).
+
+### Manual placement
+
+`PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For one object per tap, keep a list of anchors in an `ARSceneView`, and ignore the taps
 whose `node` is not null: they hit a model (complete screen: `references/recipes.md` § One object per tap).
 The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement.
 See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
-**Custom AR.** Use these building blocks for a manual cursor, shadows and onboarding.
+### Custom AR
+
+Use these building blocks for a manual cursor, shadows and onboarding.
 
 ```kotlin
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -185,6 +204,33 @@ normal)` — procedural gradient, no shadow map, so it works on a WALL where a r
 not `arsceneview`. Real floor shadows stay `ShadowReceiverPlane`.
 iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); reticle = `showPlacementReticle: true`, contact shadows = `groundingShadows` (default on) — #894 shipped.
 
+## Haptic feedback
+
+`io.github.sceneview.haptic.SceneViewHaptic` wraps Android's `Vibrator`.
+Call `rememberHapticFeedback()` inside a `@Composable`. If the device has no vibrator or
+the app removed the permission, it logs once with `Log.d` and returns without throwing.
+
+```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import io.github.sceneview.haptic.rememberHapticFeedback
+
+@Composable
+fun PlaceAnchorButton(onPlace: () -> Unit) {
+    val haptic = rememberHapticFeedback()
+    Button(onClick = { haptic.medium(); onPlace() }) { Text("Place") }
+}
+```
+
+- Choose `light()`, `medium()`, `heavy()`, `success()`, `warning()`, `error()` or `selection()`.
+  For custom feedback use `continuous(intensity, durationMs)` or `pattern(events)`.
+  `cancel()` stops an active vibration. `rememberHapticFeedback()` calls it on disposal.
+- Nothing to add to the manifest: the `sceneview` library declares
+  `android.permission.VIBRATE`, and the manifest merger brings it into the app.
+- The same API ships on iOS (`SceneViewSwift.SceneViewHaptic`) and Web
+  (`sceneview.haptic.*`). See `llms.txt § Haptic Feedback`.
+
 ## Remember helpers (always use these)
 
 | Helper | Returns | Notes |
@@ -242,6 +288,57 @@ functions on Android. Those are iOS-only via SceneViewSwift.
 
 Filament JNI is main-thread-only. Use the `remember*` helpers (they handle
 this). For imperative code, use `modelLoader.loadModelInstanceAsync`.
+
+## Compose Multiplatform
+
+Use `sceneview-compose` and `SceneViewer(…)` to share one model viewer in `commonMain`.
+It has its own API and covers only the viewer. For Android-only apps, AR, custom materials
+or post-processing, use `io.github.sceneview:sceneview` or `io.github.sceneview:arsceneview`.
+
+```kotlin
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.89.0")
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.compose.EnvironmentSource
+import io.github.sceneview.compose.Lighting
+import io.github.sceneview.compose.ModelSource
+import io.github.sceneview.compose.SceneViewer
+import io.github.sceneview.compose.rememberCameraState
+
+@Composable
+fun ProductViewer() {
+    SceneViewer(
+        model = ModelSource.Url("https://sceneview.dev/models/platforms/ToyCar.glb"),
+        modifier = Modifier.fillMaxSize(),
+        camera = rememberCameraState(distance = 4f),
+        lighting = Lighting(castShadows = true),
+        environment = EnvironmentSource.Default,
+        onTap = { hit -> if (hit != null) println("hit at ${hit.position}") },
+        onError = { error -> println("load failed: ${error.message}") },
+    )
+}
+```
+
+- **`ModelSource` is a sealed interface.** Wrap the input in `Asset(path)`, `Bytes(byteArray)`
+  or `Url(url)`. `Url` accepts **http/https only** and throws `IllegalArgumentException`
+  on anything else, in `commonMain`, on every platform.
+- **`Bytes` and `Url` must be self-contained** (a GLB, or glTF with embedded buffers).
+  Only `Asset` resolves sibling `.bin`/texture files. A `.gltf` with external resources
+  passed as `Bytes` loads *incomplete and silently*.
+- **A failed load has no pixels.** The viewport keeps showing the environment, which is
+  indistinguishable from a load still in progress. Pass `onError` — without it the only
+  trace is the platform log under the `SceneViewer` tag. On Android, `ModelSource.Asset`
+  uses `loadModelInstance`. Only a `null` result triggers a retry with `awaitModelInstance`.
+  If it fails, `SceneViewerError.cause` carries its exception. A platform that reports
+  a failure without an exception leaves `cause` null.
+- **Android and desktop** render with Filament. Desktop needs JDK 21 or later.
+  The retained iOS host depends on end-of-life SceneViewSwift 4.68.0. It renders with
+  RealityKit once the app registers `SceneViewerBridge.factory` at launch. A KMP module
+  cannot depend on a Swift package. Without registration, the viewport explains the missing setup.
+- **`usdz` is Apple-only.** Every platform accepts glTF and GLB.
+- Lighting maps *approximately* between Filament and RealityKit — a scene tuned on
+  Android reads slightly differently on iOS. That is a property of the façade.
 
 ## Apple parity — end of life at 4.68.0
 

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="ai-ready" content="true">
+  <meta name="mcp-server" content="npx -y sceneview-mcp">
+  <meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+  <script src="/assets/analytics.js"></script>
+  <title>Check 3MF and STL files from Claude 3D Builds — SceneView</title>
+  <meta name="description" content="Open a 3MF or STL from Claude 3D Builds in your browser. See it at true size on your table in AR and check for thin walls and overhangs on Android.">
+  <meta name="apple-itunes-app" content="app-id=6790808866">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sceneview.dev/claude-3d-builds/">
+  <meta property="og:title" content="Check 3MF and STL files from Claude 3D Builds">
+  <meta property="og:description" content="Open a 3MF or STL from Claude 3D Builds in your browser. See it at true size on your table in AR and check for thin walls and overhangs on Android.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sceneview.dev/claude-3d-builds/">
+  <meta property="og:image" content="https://sceneview.dev/claude-3d-builds/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SceneView’s own 120 × 60 × 24 mm desk tray in the browser viewer">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Check 3MF and STL files from Claude 3D Builds">
+  <meta name="twitter:description" content="Open a 3MF or STL from Claude 3D Builds in your browser. See it at true size on your table in AR and check for thin walls and overhangs on Android.">
+  <meta name="twitter:image" content="https://sceneview.dev/claude-3d-builds/og.jpg">
+  <meta name="twitter:image:alt" content="SceneView’s own 120 × 60 × 24 mm desk tray in the browser viewer">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+  <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+  <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SceneView 3MF and STL viewer for Claude 3D Builds exports",
+    "url": "https://sceneview.dev/claude-3d-builds/",
+    "applicationCategory": "DesignApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript. The 3D preview requires WebGL 2.",
+    "isAccessibleForFree": true,
+    "description": "Check the dimensions, mesh and build plate fit of a 3MF or STL file locally in your browser.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Will my part print?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "On Android, choose your printer under Inspect → Print in 3D AR Viewer. The app checks whether the mesh is closed and fits the build plate. It can flag thin walls and overhangs that may need supports. These checks are geometric. Your slicer has the last word. Preview the layers with your nozzle, material and support settings."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which file should I export from Claude 3D Builds?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "In Build it, choose your printer and select Download 3MF. For STL, use Share → Export. Neither this page nor 3D AR Viewer opens STEP or DXF. Go back to the design and export a 3MF or STL instead."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does my STL look too small?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "STL has no unit. If a 4-inch edge reads 4 mm, set “Unit of the file” to inches (in). The edge should now read 101.6 mm. Download the GLB to take the corrected size to your phone. The original STL stays unchanged."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <script src="/assets/theme.js"></script>
+  <script src="/assets/v2.js?v=5.7" defer></script>
+  <script src="/assets/scene-gate.js?v=5.7"></script>
+  <link rel="stylesheet" href="/assets/v2.css?v=5.13">
+  <script src="/assets/site-data.js?v=5.7" defer></script>
+  <script src="/assets/model-tools.js" defer></script>
+  <script src="/assets/view-tools.js" defer></script>
+</head>
+<body data-sheet-view data-tool-mode="claude-3d-builds">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="nav-shell">
+      <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+      <button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/demos/" aria-current="page">Demos</a>
+        <a href="/docs/">Docs</a>
+        <a href="/production.html">Production</a>
+        <a href="/teams.html">For teams</a>
+      </nav>
+      <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+      <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+
+  <main id="main" class="vp-page">
+    <div class="vp-container">
+      <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title">
+        <div class="page-intro">
+          <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
+          <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Local preview · Never uploaded</span></div>
+          <h1 id="vp-empty-title" class="vp-title">Will your Claude 3D Build fit?</h1>
+          <p class="vp-lead lead">Check the dimensions here. Then see the part at true size on your table with 3D AR Viewer before you print. <a href="#android">Building an Android app? Try the Compose sample.</a></p>
+
+          <div class="vt-entry-grid">
+            <div class="card vt-panel">
+              <h2>Drop your 3MF or STL here</h2>
+              <div class="vt-drop" id="vt-drop">
+                <div><label class="btn btn--primary" for="vt-file">Choose a file</label></div>
+                <span class="vt-drop-formats">.3MF · .STL</span>
+                <input id="vt-file" class="file-input" type="file" accept=".3mf,.stl,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream">
+              </div>
+              <p class="note"><strong>3MF</strong> records its unit, so the part keeps its scale. <strong>STL</strong> has no unit, so we assume millimeters. Check a length you know. If it’s off, change <strong>Unit of the file</strong>.</p>
+              <noscript>Turn on JavaScript to open a file here.</noscript>
+            </div>
+
+            <div class="card vt-panel vt-armv-bridge">
+              <h2>Try it on your table</h2>
+              <div class="vt-armv-actions">
+                <a class="btn btn--primary" id="vt-start-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dclaude_3d_builds" target="_blank" rel="noopener">Google Play</a>
+                <a class="btn btn--secondary" id="vt-start-ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
+              </div>
+              <p class="note"><strong>Android</strong> · Open your 3MF or STL. Tap <strong>View in my room</strong> on an ARCore phone and keep the scale at 1:1. For print checks, tap <strong>Inspect → Print</strong>.</p>
+              <p class="note"><strong>iPhone</strong> · For AR, tap the folder in <strong>Library</strong>. Choose your STL or, for a 3MF project, the GLB you download here. Print checks are Android only.</p>
+            </div>
+
+            <div class="card vt-panel vt-3mf-preview">
+              <div>
+                <span class="vt-3mf-kicker">SceneView sample · Made in Python, not exported from Claude</span>
+                <h2>Our desk tray</h2>
+              </div>
+              <div class="vt-3mf-stage">
+                <div class="vt-3mf-stage__panel">
+                  <img class="theme-light-only" src="/claude-3d-builds/tray-light.webp" width="768" height="480" alt="A shallow orange desk tray with fluted sides and rounded ends">
+                  <img class="theme-dark-only" src="/claude-3d-builds/tray-dark.webp" width="768" height="480" alt="A shallow orange desk tray with fluted sides and rounded ends">
+                  <span class="vt-3mf-stage__tag">120 × 60 × 24 mm</span>
+                </div>
+                <button type="button" class="vt-sample-pill vt-3mf-stage__open" data-vt-sample="desk-tray-3mf">Open in 3D →</button>
+              </div>
+              <p class="note">Only 55 mm between your keyboard and monitor? This 60 mm tray is too deep. Ask Claude for a 50 mm depth to leave 5 mm of clearance.</p>
+              <div class="vt-sample-row">
+                <a class="vt-sample-pill" href="/claude-3d-builds/desk-tray.3mf" download>Download the 3MF</a>
+                <a class="vt-sample-pill" href="/claude-3d-builds/desk-tray.py" download>Python source</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Workbench (populated when file or sample opens) ───────── -->
+      <section id="vp-viewer" aria-labelledby="vp-name" hidden>
+        <div class="vt-viewer-head">
+          <div class="vp-meta">
+            <h1 id="vp-name" class="vp-name">3D model</h1>
+            <p id="vp-source" class="vp-source"></p>
+            <div class="vt-pills">
+              <span class="vt-pill" id="vt-format-pill">3MF</span>
+              <span class="vt-pill" id="vt-size-pill"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn--secondary" id="vt-switch-file">Open another file</button>
+        </div>
+
+        <div class="vt-archive-bar" id="vt-archive-bar" hidden>
+          <label for="vt-archive-select">Archive model:</label>
+          <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
+        </div>
+        <div class="vt-part-nav" id="vt-part-bar" hidden>
+          <div class="vt-archive-bar" id="vt-part-menu">
+            <label for="vt-part-select">Plate or part:</label>
+            <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+          </div>
+          <div class="vt-plate-tabs" id="vt-plate-tabs" role="group" aria-label="Plates of this project"></div>
+          <div class="vt-part-chips" id="vt-part-chips" role="group" aria-label="Parts on this plate"></div>
+        </div>
+
+        <div class="vt-workspace-layout">
+          <div class="vt-stage-col">
+            <div class="vp-stage" id="vp-stage">
+              <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
+              <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
+
+              <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
+                <div class="vp-spinner" aria-hidden="true"></div>
+                <p id="vp-loading-text">Loading the 3D mesh…</p>
+              </div>
+
+              <div id="vp-error" class="vp-overlay" role="alert" hidden>
+                <svg class="vp-error-icon" viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+                <strong id="vp-error-title">Could not open this file</strong>
+                <p id="vp-error-text"></p>
+                <code id="vp-error-url"></code>
+                <a class="vp-btn vp-btn--on-stage button btn btn--secondary" id="vp-error-back" href="/claude-3d-builds/">Open another file</a>
+              </div>
+            </div>
+
+            <div class="vt-stage-tools" id="vt-stage-tools" hidden>
+              <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
+              <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
+              <a class="vt-sample-pill vt-ar-jump" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                <span>See it in your room</span>
+                <small>3D AR Viewer ↓</small>
+              </a>
+            </div>
+          </div>
+
+          <div class="vt-tool-col" id="vt-workbench" hidden>
+            <section class="card vt-box" aria-labelledby="vt-inspect-title">
+              <div class="vt-box-head">
+                <h2 id="vt-inspect-title">Dimensions &amp; print check</h2>
+                <div class="vt-scale-row">
+                  <span class="note" id="vt-unit-label">Show sizes in</span>
+                  <div class="vt-seg" role="group" aria-labelledby="vt-unit-label">
+                    <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
+                    <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
+                    <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
+                    <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                  </div>
+                </div>
+              </div>
+              <p class="note" id="vt-unit-note"></p>
+              <div class="vt-scale-row" id="vt-source-row" hidden>
+                <span class="note" id="vt-source-label">Unit of the file</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-source-label">
+                  <button type="button" data-vt-source-unit="mm" aria-pressed="true">mm</button>
+                  <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
+                  <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
+                  <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <div class="vt-scale-row" id="vt-up-row" hidden>
+                <span class="note" id="vt-up-label">Which way is up</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-up-label">
+                  <button type="button" data-vt-up="z" aria-pressed="true">Z</button>
+                  <button type="button" data-vt-up="y" aria-pressed="false">Y</button>
+                </div>
+              </div>
+              <div class="vt-dims-grid">
+                <div class="vt-kpi"><small>Width (X)</small><strong id="vt-dim-w">—</strong></div>
+                <div class="vt-kpi"><small>Depth</small><strong id="vt-dim-d">—</strong></div>
+                <div class="vt-kpi"><small>Height</small><strong id="vt-dim-h">—</strong></div>
+              </div>
+              <p class="note" id="vt-dims-alt"></p>
+
+              <div class="vt-metrics-grid">
+                <div class="vt-kpi"><small>Triangles</small><strong id="vt-tris">—</strong></div>
+                <div class="vt-kpi"><small>Vertices / info</small><strong id="vt-verts">—</strong></div>
+                <div class="vt-kpi"><small>Closed volume</small><strong id="vt-volume">—</strong></div>
+                <div class="vt-kpi"><small>Surface area</small><strong id="vt-area">—</strong></div>
+              </div>
+
+              <div>
+                <span class="kb16-pill" id="vt-topo-pill">Checking mesh…</span>
+                <p class="note" id="vt-topo-note"></p>
+              </div>
+
+              <div class="vt-plate-row">
+                <label for="vt-plate">Printer build plate</label>
+                <span class="select-control">
+                  <select id="vt-plate" class="field">
+                    <option value="bambu-a1-mini">Bambu Lab A1 mini (180 × 180 × 180 mm)</option>
+                    <option value="bambu-a1">Bambu Lab A1 / P2S (256 × 256 × 256 mm)</option>
+                    <option value="bambu-p1s" selected>Bambu Lab P1S / P1P / X1C (256 × 256 × 250 mm)</option>
+                    <option value="bambu-h2s">Bambu Lab H2S (340 × 320 × 340 mm)</option>
+                    <option value="ender-3">Creality Ender-3 V3 / V3 SE (220 × 220 × 250 mm)</option>
+                    <option value="ender-3-v3-ke">Creality Ender-3 V3 KE (220 × 220 × 240 mm)</option>
+                    <option value="creality-k1">Creality K1 / K1C (220 × 220 × 250 mm)</option>
+                    <option value="creality-k2">Creality K2 (260 × 260 × 260 mm)</option>
+                    <option value="prusa-mini">Prusa MINI+ (180 × 180 × 180 mm)</option>
+                    <option value="prusa-mk4">Prusa MK4 / MK4S (250 × 210 × 220 mm)</option>
+                    <option value="prusa-core-one">Prusa CORE One (250 × 220 × 270 mm)</option>
+                    <option value="prusa-xl">Prusa XL (360 × 360 × 360 mm)</option>
+                    <option value="large-300">Any 300 mm printer (300 × 300 × 300 mm)</option>
+                  </select>
+                </span>
+                <div><span class="kb16-pill" id="vt-plate-verdict">—</span></div>
+                <p class="note" id="vt-plate-sub"></p>
+                <div><button type="button" class="vt-sample-pill" id="vt-apply-fit" hidden>Scale to fit</button></div>
+              </div>
+            </section>
+
+            <section class="card vt-box" aria-labelledby="vt-convert-title">
+              <div class="vt-box-head">
+                <h2 id="vt-convert-title">Convert &amp; rescale export</h2>
+              </div>
+              <div class="vt-scale-row">
+                <label for="vt-scale-pct" class="note">Export scale (%)</label>
+                <input id="vt-scale-pct" class="vt-scale-num" type="number" inputmode="decimal" min="0.1" max="10000" step="any" value="100" aria-describedby="vt-scale-error">
+                <button type="button" class="vt-sample-pill" data-vt-scale="50">50%</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="100">100%</button>
+              </div>
+              <p class="vp-form-error" id="vt-scale-error" role="alert" hidden>Enter a scale from 0.1 to 10000 %.</p>
+              <label class="vt-check-label" id="vt-glb-center-wrap">
+                <input type="checkbox" id="vt-glb-center" checked>
+                <span>Center the GLB on the floor origin</span>
+              </label>
+              <div class="vt-export-actions">
+                <button type="button" class="btn btn--primary" id="vt-export-glb">Download .glb</button>
+                <button type="button" class="btn btn--secondary" id="vt-export-stl">Download .stl</button>
+              </div>
+              <p class="note" id="vt-export-note"></p>
+            </section>
+
+            <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
+              <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
+              <h2 id="vt-armv-title">See it in your room at its real size</h2>
+              <p class="note" id="vt-armv-lead"></p>
+              <p class="note">Tap <strong>View in my room</strong> on an AR-capable phone. Keep the scale at 1:1. On Android, use <strong>Inspect → Print</strong> for a geometric check before slicing.</p>
+              <a class="text-link" href="#android">Add this AR preview to an Android app</a>
+              <div class="vt-armv-actions">
+                <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>
+                <a class="btn btn--primary" id="vt-armv-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dclaude_3d_builds" target="_blank" rel="noopener">Google Play</a>
+                <a class="btn btn--secondary" id="vt-armv-ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
+                <button type="button" class="vt-sample-pill" id="vt-armv-qr-toggle">QR for phone</button>
+              </div>
+              <div class="vt-armv-qr" id="vt-armv-qr-wrap" hidden>
+                <div class="vp-qr__code" id="vt-armv-qr-code" aria-hidden="true"></div>
+                <p class="note" id="vt-armv-qr-caption"></p>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="vp-footnote">
+          <span>Processed locally in your browser. Nothing is uploaded to SceneView.</span>
+          <a href="/claude-3d-builds/">Open another file</a>
+        </div>
+      </section>
+
+      <section id="android" class="section vt-android" aria-labelledby="android-title">
+        <div class="vt-android-steps">
+          <p class="vt-android-kicker">SceneView for Android · ARCore</p>
+          <h2 id="android-title">Put a Claude 3D Build on your table</h2>
+          <p>Start with one part and a dimension you know. On an ARCore phone, 3D AR Viewer uses SceneView to draw your model in the room.</p>
+          <ol>
+            <li>In <a href="https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds">Claude 3D Builds</a>, choose <strong>Share → Export → 3MF</strong>. Save the file to your phone. A 3MF records its units.</li>
+            <li>Install <strong>3D AR Viewer</strong>. In Files, open your 3MF with the app. If it’s missing from the list, long-press the app icon and choose <strong>Open file</strong>.</li>
+            <li>Tap <strong>View in my room</strong>, allow camera access and slowly scan a well-lit table. If you see a percentage, tap it to return to <strong>1:1</strong>. Compare an edge with a ruler. AR tracking can drift.</li>
+          </ol>
+          <div class="vt-armv-actions">
+            <a class="btn btn--primary" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dclaude_3d_builds" rel="noopener" target="_blank">Get 3D AR Viewer on Google Play</a>
+          </div>
+          <div class="vt-android-sample">
+            <div class="vp-qr__code" id="android-qr" aria-hidden="true" hidden></div>
+            <div>
+              <p class="note" id="android-qr-label" hidden>Scan for these steps. The QR code carries only the page link.</p>
+              <p><a href="/claude-3d-builds/desk-tray.3mf" download>Download the sample tray</a> · 120 × 60 × 24 mm</p>
+              <p class="note">SceneView made this stand-in in Python. It is not a Claude export.</p>
+            </div>
+          </div>
+        </div>
+        <div class="vt-android-code">
+          <h3>In your own Compose app</h3>
+          <p>Unzip the project, open <strong>PrintInAR</strong> in Android Studio and run <strong>app</strong> on your phone. Tap <strong>Open a 3MF</strong> and pick the same file. The readout shows width × depth × height in millimeters.</p>
+          <div class="vt-armv-actions">
+            <a class="btn btn--primary" href="/claude-3d-builds/print-in-ar.zip" download>Download Android project</a>
+            <a class="text-link" href="https://github.com/sceneview/sceneview/tree/main/samples/android-starter/print-in-ar">Source on GitHub</a>
+          </div>
+          <p class="note"><a href="/docs/quickstart/#requirements">Setup</a> · JDK 21 · Android SDK 37. In an existing Compose app, add the dependency, copy the Kotlin file into your package and call <code>PrintInRoom(uri.toString())</code> with a readable document URI.</p>
+          <div class="code-block">
+            <div class="code-bar"><span>app/build.gradle.kts</span><button type="button" data-copy>Copy</button></div>
+            <pre tabindex="0"><code>implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-bar"><span>PrintInRoom.kt</span><button type="button" data-copy>Copy Kotlin</button></div>
+            <pre tabindex="0"><code>import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.AutoPlacementState
+import io.github.sceneview.ar.PlacementSize
+
+@Composable
+fun rememberPrintPlacement() = remember {
+    AutoPlacementState().apply {
+        allowsScaling = false
+        estimatedFallbackMillis = null
+    }
+}
+
+@Composable
+fun PrintInRoom(
+    file: String,
+    state: AutoPlacementState = rememberPrintPlacement(),
+) {
+    key(file) {
+        AutoPlacementScene(
+            file, state = state,
+            size = PlacementSize.RealWorld,
+        )
+    }
+}</code></pre>
+          </div>
+          <p class="note">SceneView converts the file’s units to meters and turns the print upright. This sample waits for a detected surface and locks the scale. You can still drag and rotate the part.</p>
+        </div>
+      </section>
+      <script type="module">
+        if (matchMedia('(min-width: 860px)').matches) {
+          const code = document.getElementById('android-qr');
+          const target = document.querySelector('link[rel="canonical"]').href + '#android';
+          try {
+            const { renderQrSvg } = await import('/js/qrcode-min.js');
+            code.innerHTML = await renderQrSvg(target, { size: 128, padding: 4 });
+            code.hidden = document.getElementById('android-qr-label').hidden = false;
+          } catch {
+            // The download and Play links work without the optional QR code.
+          }
+        }
+      </script>
+
+      <section class="section" aria-labelledby="faq-title">
+        <h2 id="faq-title">Before you print</h2>
+        <div class="vt-faq-grid">
+          <details open>
+            <summary>Will my part print?</summary>
+            <p>On Android, choose your printer under <strong>Inspect → Print</strong> in 3D AR Viewer. The app checks whether the mesh is closed and fits the build plate. It can flag thin walls and overhangs that may need supports. These checks are geometric. Your slicer has the last word. Preview the layers with your nozzle, material and support settings.</p>
+          </details>
+          <details>
+            <summary>Which file should I export from Claude 3D Builds?</summary>
+            <p>In <strong>Build it</strong>, choose your printer and select <strong>Download 3MF</strong>. For STL, use <strong>Share → Export</strong>. Neither this page nor 3D AR Viewer opens STEP or DXF. Go back to the design and export a 3MF or STL instead.</p>
+          </details>
+          <details>
+            <summary>Why does my STL look too small?</summary>
+            <p>STL has no unit. If a 4-inch edge reads 4 mm, set “Unit of the file” to inches (in). The edge should now read 101.6 mm. Download the GLB to take the corrected size to your phone. The original STL stays unchanged.</p>
+          </details>
+        </div>
+        <div class="vp-footnote">
+          <span>Export steps checked <time datetime="2026-12-31">December 31, 2026</time> against <a href="https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds">Anthropic’s guide to Claude 3D Builds</a>.</span>
+          <small class="app-check">3D AR Viewer · Android 3.7.2 · iPhone 3.1.2</small>
+        </div>
+        <p class="note">SceneView and 3D AR Viewer are independent of Anthropic.</p>
+      </section>
+    </div>
+  </main>
+
+  <div id="vt-drop-overlay" class="vt-drop-overlay" hidden>Drop your 3MF or STL to inspect it</div>
+  <div id="vp-toast" class="vp-toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="footer-top">
+      <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+      <div class="footer-links">
+        <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+        <div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
+        <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+        <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Open source · Apache 2.0</span>
+      <div><a href="/privacy.html">Privacy</a><a href="/credits.html">Credits</a></div>
+      <span>Built with SceneView + Filament</span>
+    </div>
+  </footer>
+</body>
+</html>

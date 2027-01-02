@@ -7,7 +7,7 @@ as `sceneview`: GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats (`.ply`, `.spz
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.88.0")
+    implementation("io.github.sceneview:arsceneview:4.89.0")
 }
 ```
 
