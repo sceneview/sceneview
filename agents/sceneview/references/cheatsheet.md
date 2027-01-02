@@ -8,8 +8,8 @@ the "Packages" table of `SKILL.md`; the nodes need no import.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.88.0` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.88.0` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.89.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.89.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -296,7 +296,7 @@ It has its own API and covers only the viewer. For Android-only apps, AR, custom
 or post-processing, use `io.github.sceneview:sceneview` or `io.github.sceneview:arsceneview`.
 
 ```kotlin
-// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.88.0")
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.89.0")
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
