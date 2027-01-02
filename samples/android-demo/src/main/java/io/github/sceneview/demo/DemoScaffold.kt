@@ -2739,9 +2739,9 @@ internal val DOCK_ITEM_GAP = 6.dp
  * one the user asked for. An honest loading state says "loading" instead of
  * guessing at the frame that has not been rendered yet.
  *
- * After [FIRST_FRAME_SCRIM_TIMEOUT_MS] without a frame the cover fades and an
- * explicit "Still loading…" card takes its place, with Retry wired to the
- * demo's reset when it has one — a stalled demo must say so, not go blank.
+ * After [FIRST_FRAME_SCRIM_TIMEOUT_MS] without a frame an explicit "Still
+ * loading…" card replaces the indicator, with Retry wired to the demo's reset
+ * when it has one. The cover stays behind it: what it hides is a black viewport.
  *
  * **[firstFrameRendered] means "pixels reached the surface" (#3444).** It is fed
  * by `SceneView(onFrame = …)`, which since #3444 fires only for a frame
@@ -2772,17 +2772,16 @@ internal fun BoxScope.FirstFrameCover(
             timedOut = true
         }
     }
-    val dismissed = rendered || timedOut
     // The cover's accessibility name. TalkBack announces it, and it is also the handle the
     // screenshot tests wait on: [FirstFrameState] waits for submitted frames, then for the GPU to
     // finish them (#3444), so "this node is gone and the stalled card is not up" is the app's own
     // statement that the viewport has real pixels.
     val loadingContentDescription = stringResource(R.string.demo_loading_scene_cd)
     val fade by animateFloatAsState(
-        targetValue = if (dismissed) 0f else 1f,
+        targetValue = if (rendered) 0f else 1f,
         // It hands over to the scene with a fade, and comes back at once: a cover that faded in
         // would show the frames it is there to hide.
-        animationSpec = if (dismissed) {
+        animationSpec = if (rendered) {
             tween(
                 durationMillis = SceneViewTokens.Duration.handoverMillis,
                 easing = FastOutSlowInEasing,
@@ -2794,7 +2793,7 @@ internal fun BoxScope.FirstFrameCover(
     )
     // Opaque in the very composition that starts a wait — the one the unrendered view is composed
     // in — not a frame later, when the animation has taken its new target.
-    val alpha = if (dismissed) fade else 1f
+    val alpha = if (rendered) fade else 1f
     if (alpha > 0f) {
         Box(
             modifier = Modifier
@@ -2805,32 +2804,35 @@ internal fun BoxScope.FirstFrameCover(
                 // stage (#4080) covers with its own ground, which its chrome reads on.
                 .background(LocalStageChrome.current.ground)
                 // Swallow touches while the cover is opaque so a stray tap can't
-                // reach the (not-yet-rendered) scene; lets them through once fading.
+                // reach the (not-yet-rendered) scene; lets them through once fading, and under
+                // the stalled card: a touch can ask a parked scene for its frame.
                 .then(
-                    if (dismissed) Modifier
+                    if (rendered || timedOut) Modifier
                     else Modifier.pointerInput(Unit) { detectTapGestures { } }
                 )
                 .testTag(DemoScaffoldTestTags.FIRST_FRAME_SCRIM)
                 .semantics { contentDescription = loadingContentDescription },
             contentAlignment = Alignment.Center,
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
-            ) {
-                // M3 Expressive morphing-shape indicator at its spec size (48 dp), contrasting
-                // against LocalStageChrome.current.ground in both Light and Dark themes.
-                androidx.compose.material3.LoadingIndicator(
-                    color = LocalStageChrome.current.onGlass,
-                )
-                if (loadingLabel != null) {
-                    io.github.sceneview.demo.ui.NarrationText(
-                        text = loadingLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        // The cover is the stage colour, so its text is the glass
-                        // content colour, not an `onSurface` role.
-                        color = LocalStageChrome.current.onGlassMuted,
+            if (!timedOut) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
+                ) {
+                    // M3 Expressive morphing-shape indicator at its spec size (48 dp), contrasting
+                    // against LocalStageChrome.current.ground in both Light and Dark themes.
+                    androidx.compose.material3.LoadingIndicator(
+                        color = LocalStageChrome.current.onGlass,
                     )
+                    if (loadingLabel != null) {
+                        io.github.sceneview.demo.ui.NarrationText(
+                            text = loadingLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            // The cover is the stage colour, so its text is the glass
+                            // content colour, not an `onSurface` role.
+                            color = LocalStageChrome.current.onGlassMuted,
+                        )
+                    }
                 }
             }
         }

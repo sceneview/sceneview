@@ -4,12 +4,15 @@ import android.os.Looper
 import com.google.android.filament.Camera
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.HotspotPresentationTest
+import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.RenderedFrames
 import io.github.sceneview.SceneFrameDispatch
+import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.SplatNodeSizeTest
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.core.splat.SplatCloud
@@ -147,6 +150,68 @@ class SplatNodeTexturesTest {
         node.destroy()
     }
 
+    @Test
+    fun `a filter hides splats even when the whole cloud no longer fits`() {
+        for (kept in listOf(10, 0)) {
+            val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+            node.land(8_192)
+            node.adaptiveDetail = false
+            node.shownSplats = BooleanArray(40_000) { it < kept }
+            node.sort { 1_000_000 }
+            assertEquals(kept, node.drawnSplatCount)
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun `a first filter never lets an order sorted without it through`() {
+        val node = SplatNode(materialLoader, cloud(20_000), { Position(0f) })
+        node.onFrame(1L)
+        node.shownSplats = BooleanArray(20_000) { it < 1_000 }
+        pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(node, "sortJob")?.isActive != true }
+        assertEquals("The hidden splats must not flash", 0, node.drawnSplatCount)
+        node.sort(2L) { 100_000_000 }
+        assertEquals(1_000, node.drawnSplatCount)
+        node.destroy()
+    }
+
+    @Test
+    fun `a filter nothing could be drawn for wakes a resting scene, less and less often`() {
+        val node = SplatNode(materialLoader, cloud(40_000), { Position(0f) })
+        node.land(8_192)
+        node.adaptiveDetail = false
+        val scene = Scene.wrap(63L)
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        SceneRenderInvalidators.register(scene, invalidator)
+        node.attachedScene = scene
+        fun rest() {
+            var now = 1L
+            while (!gate.isSettled) if (gate.shouldRender(false, now++)) gate.didRender(now)
+        }
+        fun wakesWithin(seconds: Long): Boolean {
+            rest()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+            return !gate.isSettled
+        }
+        try {
+            // A fallback picture lands and plans a retry. The filter that follows gets nothing.
+            node.splatCount = 2_000
+            node.sort(1L) { 0 }
+            node.shownSplats = BooleanArray(40_000) { it < 10 }
+            node.sort(2L) { 0 }
+            assertTrue("The picture still shows what the filter hides", wakesWithin(2))
+            repeat(3) { node.sort(3L + it) { 0 }; wakesWithin(9) }
+            node.sort(6L) { 0 }
+            assertFalse("Nothing fits for long: once a second is too often", wakesWithin(2))
+            assertTrue(wakesWithin(7))
+        } finally {
+            SceneRenderInvalidators.unregister(scene, invalidator)
+            node.attachedScene = null
+            node.destroy()
+        }
+    }
+
     // Filament reports frame N only after N+1. The first frame can still be busy by then.
     private fun capped(
         firstMs: Int, periodMs: Int = 200, refuse: Boolean = false, pressure: (() -> Long)? = null,
@@ -203,6 +268,53 @@ class SplatNodeTexturesTest {
         assertEquals(40_960, capped(16, periodMs = 500))
         assertTrue(capped(320) < 32_768)
         assertTrue(capped(16, refuse = true) < 32_768)
+    }
+
+    /**
+     * The budget after each tick, when a budget brings the next tick [tickMs] later. A Galaxy A05s
+     * orbiting a scan: 166 ms between two ticks, and no frame ever refused.
+     */
+    private fun late(isGpuBusy: Boolean = false, tickMs: (budget: Int) -> Int): List<Int> {
+        val node = SplatNode(materialLoader, cloud(60_000))
+        val detail = ReflectionHelpers.getField<SplatDetailGovernor>(node, "detail")
+        detail.onDrawn(detail.budget)
+        repeat(3) { detail.onSample(16_000_000L, true, 0) }
+        assertEquals(32_768, detail.budget)
+        node.land(detail.budget)
+        val view = View.wrap(1L)
+        node.collisionSystem = CollisionSystem(view)
+        val renderer = Renderer.wrap(1L, node.engine)
+        val gpu = Shadow.extract<HotspotPresentationTest.Frames>(renderer)
+        val frames = RenderedFrames(renderer)
+        RenderedFrames.register(view, frames)
+        var time = 2_000L
+        val budgets = List(80) { i ->
+            gpu.behind = isGpuBusy && i % 2 == 1
+            node.onFrame(time * 1_000_000L)
+            if (gpu.behind) frames.refused++ else frames.submitted++
+            if (node.drawnSplatCount != detail.budget) node.land(detail.budget)
+            time += tickMs(detail.budget)
+            detail.budget
+        }
+        RenderedFrames.unregister(view, frames)
+        node.destroy()
+        return budgets
+    }
+
+    @Test
+    fun `ticks that come late cost no detail when the GPU keeps up`() {
+        // It may try more splats: only a cut would be wrong.
+        val late = late { 166 }
+        assertTrue("$late", late.min() >= 32_768)
+        val busy = late(isGpuBusy = true) { 83 }
+        assertTrue("$busy", busy.min() < 32_768)
+    }
+
+    @Test
+    fun `more splats that make the ticks later are taken back, though no frame was refused`() {
+        val budgets = late { budget -> budget / 250 } // 131 ms at first, 240 ms for the whole cloud.
+        assertTrue("$budgets", budgets.max() > 32_768)
+        assertEquals("Settles instead of trying for ever: $budgets", setOf(32_768), budgets.takeLast(40).toSet())
     }
 
     @Test
@@ -293,6 +405,37 @@ class SplatNodeTexturesTest {
             node.destroy()
         }
     }
+
+    // What a Compose reveal does: the frame sorts, then the same frame recomposes with a new value.
+    private fun animated(count: Int, change: SplatNode.(frame: Int) -> Unit) {
+        val node = SplatNode(materialLoader, cloud(count), cameraPositionProvider = { Position(0f) })
+        fun hasLanded() = ReflectionHelpers.getField<Boolean>(node, "hasSortLanded")
+        fun frame(index: Int, change: SplatNode.(frame: Int) -> Unit) {
+            node.onFrame(index * 16_666_667L)
+            node.change(index)
+            pumpMainLooperUntil { ReflectionHelpers.getField<Job?>(node, "sortJob")?.isActive != true }
+            uncaught.assertNone()
+        }
+        try {
+            val landedAt = (1..10).firstOrNull { frame(it, change); hasLanded() }
+            // Control: the same node, once the value rests, lands on the next frame.
+            if (landedAt == null) {
+                frame(11) {}
+                assertTrue("The control frame must land", hasLanded())
+            }
+            assertTrue("No sort reached the screen in 10 animated frames of $count splats", landedAt != null)
+        } finally {
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun `a reveal that changes shownSplats every frame shows up while it runs`() =
+        animated(20_000) { frame -> shownSplats = BooleanArray(splatCloud.count) { it < frame * 1_000 } }
+
+    @Test
+    fun `a count that changes every frame shows up while it runs`() =
+        animated(20_000) { frame -> splatCount = frame * 1_000 }
 
     @Test
     fun `the final camera pose ignores inherited scale and includes projection scaling`() {

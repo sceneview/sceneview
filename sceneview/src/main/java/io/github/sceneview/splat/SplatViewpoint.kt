@@ -68,7 +68,7 @@ internal class SplatViewpoint {
         val screen = width.toDouble() * height
         // One splat's pixels per unit of its face, seen from a distance of 1.
         val focal = scale.toDouble() * scale * abs(projectionX) * abs(projectionY) * screen / 4
-        val step = (cloud.count + SAMPLED - 1) / SAMPLED
+        val step = max((cloud.count + SAMPLED - 1) / SAMPLED, 1)
         var pixels = 0.0
         var offset = 0
         for (first in 0 until cloud.count step step) {

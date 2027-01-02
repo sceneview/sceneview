@@ -59,6 +59,8 @@ when the background sort finishes. Setting it to `0` still hides the scan immedi
 **If you set a limit for performance**, you can remove it and let `SplatNode` adapt to the GPU.
 Merging reduces sorting and vertex work. At the same count, the scan can cover more pixels
 than before because the front of the subject stays visible.
+On an entry-level phone, a scan seen up close can drop to a few frames per second. Keep a lower
+count there if motion matters more than detail.
 
 **If you used the count for a reveal effect**, use `shownSplats` to choose which points to draw.
 This example shows just the points above `height` in the file's coordinates.

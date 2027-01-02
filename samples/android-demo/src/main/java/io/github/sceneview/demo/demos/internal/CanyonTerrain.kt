@@ -14,19 +14,9 @@ import kotlin.math.sqrt
  * A narrow sandstone gorge that winds round a mesa, with a river at `y = 0`. World units are metres.
  *
  * Everything is a function of the [angle] round the loop and the signed radial `offset` from the
- * middle of the river, so the ground, the water, the arches and the flight share one frame.
+ * middle of the river, so the ground, the water, and the flight share one frame.
  */
 internal class CanyonTerrain(private val seed: Int = 1729) {
-
-    /** A stone bridge from wall to wall, at [angle], its underside [clearance] metres over the water. */
-    data class Arch(val angle: Float, val clearance: Float, val thickness: Float)
-
-    val arches = listOf(
-        Arch(angle = turn(1.55f), clearance = 3.6f, thickness = 0.95f),
-        Arch(angle = turn(4.5f), clearance = 3.3f, thickness = 1.25f),
-        Arch(angle = turn(5.42f), clearance = 4.6f, thickness = 0.8f),
-        Arch(angle = turn(10.45f), clearance = 3.5f, thickness = 1.1f),
-    )
 
     fun height(x: Float, z: Float): Float {
         val stretched = z / Z_STRETCH
@@ -43,24 +33,31 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
         val half = halfWidth(angle)
         // The bed: under water in the middle, dry sand against the walls.
         val bed = -0.55f + 0.85f * canyonSmoothstep(half * 0.45f, half, distance) + 0.07f * flutes
-        // The walls: four cliffs and the ledges between them.
+        // The walls: four sandstone cliffs and the shelf ledges between them.
         val climb = ((distance - half) / WALL_RUN).coerceIn(0f, 1f) * LEDGES
         val ledge = floor(climb)
-        val terrace = (ledge + canyonSmoothstep(0f, 0.55f, climb - ledge)) / LEDGES
+        val terrace = (ledge + canyonSmoothstep(0f, 0.50f, climb - ledge)) / LEDGES
+        val wallSculpt = 0.14f * noise(point.x * 0.65f, point.z * 0.65f) *
+            canyonSmoothstep(half + 0.2f, half + 1.4f, distance)
         val rim = RIM + (if (offset > 0f) 1.5f else 0f) + 1.7f * noise(point.x * 0.11f, point.z * 0.11f)
         val plateau = canyonSmoothstep(half + WALL_RUN, half + WALL_RUN + 3f, distance) *
             (0.5f + 0.55f * erosion)
-        return bed + terrace * rim + plateau + buttes(offset, point)
+        return bed + terrace * rim + wallSculpt + plateau + buttes(offset, point)
     }
 
-    /** The mesa inside the loop and the buttes outside it: they stand in front of the horizon. */
+    /** Stepped sandstone mesas inside and outside the loop: they frame the horizon. */
     private fun buttes(offset: Float, point: Position): Float {
         if (offset < 0f) {
-            return 7f * canyonSmoothstep(11f, 12.2f, -offset) + 5f * canyonSmoothstep(15f, 16f, -offset)
+            val crown = canyonSmoothstep(-0.15f, 0.45f, noise(point.x * 0.08f + 3f, point.z * 0.08f - 2f))
+            return 7.0f * canyonSmoothstep(10.5f, 12.6f, -offset) +
+                5.5f * canyonSmoothstep(14.0f, 16.5f, -offset) +
+                4.2f * crown * canyonSmoothstep(16.0f, 18.8f, -offset)
         }
         val mass = noise(point.x * 0.055f + 7f, point.z * 0.055f - 3f)
-        val first = canyonSmoothstep(-0.05f, 0.05f, mass) * canyonSmoothstep(13f, 14.5f, offset)
-        return 7f * first + (9f + 6f * mass) * canyonSmoothstep(22f, 24f, offset)
+        val firstButte = canyonSmoothstep(-0.15f, 0.25f, mass) * canyonSmoothstep(12.2f, 14.8f, offset)
+        val outerMesa = canyonSmoothstep(20.0f, 23.0f, offset)
+        return 7.8f * firstButte +
+            (9.5f + 4.8f * canyonSmoothstep(-0.25f, 0.40f, mass)) * outerMesa
     }
 
     fun halfWidth(angle: Float) = 2.75f + 0.45f * sin(4f * angle + 1.1f)
@@ -87,10 +84,6 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
 }
 
 internal const val CANYON_KEYFRAMES = 12
-
-/** Height of an arch's spine, [across] going from -1 (inner wall) to 1 (outer wall). */
-internal fun CanyonTerrain.Arch.spineHeight(across: Float) =
-    clearance + thickness - 1.9f * across * across
 
 /** Bilinear value noise in `-1..1`; [period] cells wrap [x], for a texture that tiles. */
 internal fun canyonNoise(x: Float, y: Float, seed: Int, period: Int = 0): Float {
@@ -124,6 +117,10 @@ internal fun canyonPulse(value: Float) = exp(-value * value)
  * of the lens never turns into a bright full-screen ring on frame 0 or in flight.
  */
 internal fun canyonGateAlpha(lead: Float): Float =
-    canyonSmoothstep(0.08f, 0.24f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead))
+    canyonSmoothstep(0.08f, 0.42f, lead) * (1f - canyonSmoothstep(3.2f, 4.4f, lead))
 
 internal fun canyonGateFlare(lead: Float): Float = canyonPulse((lead - 0.22f) / 0.16f)
+
+/** Half-angle argument for the reticle spin: completes four exact turns per 12 s loop. */
+internal fun canyonGateHalfSpin(seconds: Float, index: Int): Float =
+    ((seconds / 3f + index * 0.52f) * PI).toFloat()

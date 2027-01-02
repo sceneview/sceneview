@@ -118,6 +118,13 @@
             destinations.append(check);
           }
         }
+        if (app.video?.slug) {
+          const jump = document.createElement('a');
+          jump.className = 'app-video-jump';
+          jump.href = `#clip-${app.video.slug}`;
+          jump.textContent = app.video.feature ? `Watch ${app.video.feature} video` : `Watch ${app.name} in motion`;
+          destinations.append(jump);
+        }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
         row.append(title, evidence, destinations);
