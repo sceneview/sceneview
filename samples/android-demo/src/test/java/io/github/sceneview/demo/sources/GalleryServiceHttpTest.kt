@@ -62,7 +62,7 @@ class GalleryServiceHttpTest {
             assertEquals(1, models.size)
             assertEquals(ModelSourceId.ICOSA, models[0].sourceId)
             assertEquals("Chair", models[0].name)
-            assertEquals("CC BY 4.0", models[0].attribution.license)
+            assertEquals("CC BY 3.0", models[0].attribution.license)
 
             val request = server.takeRequest(5, TimeUnit.SECONDS)
             assertNotNull("feed request never reached the mock server", request)
@@ -326,6 +326,7 @@ class GalleryServiceHttpTest {
                   "displayName": "Chair",
                   "authorName": "Ada",
                   "license": "CREATIVE_COMMONS_BY",
+                  "licenseVersion": "3.0",
                   "triangleCount": 4200,
                   "tags": ["furniture"],
                   "thumbnail": { "url": "https://cdn/thumb.png", "width": 800, "height": 600 },
