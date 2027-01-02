@@ -30,9 +30,12 @@ import io.github.sceneview.AssetLoadState
 import io.github.sceneview.ModelScope
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
+import dev.romainguy.kotlin.math.dot
+import io.github.sceneview.ar.arcore.distanceTo
 import io.github.sceneview.ar.arcore.getProjectionTransform
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.viewTransform
+import io.github.sceneview.ar.arcore.yDirection
 import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.NodeEditingFeedbackState
@@ -49,6 +52,7 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.toQuaternion
 import io.github.sceneview.material.setColor
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
@@ -57,6 +61,7 @@ import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.node.dragHits
 import io.github.sceneview.ar.node.hasDepthAbove
 import io.github.sceneview.ar.node.sharesSurfaceWith
+import io.github.sceneview.ar.scene.PlaneSurfaceMerger
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberDisplayedAsset
@@ -240,18 +245,23 @@ class AutoPlacementResult internal constructor(
         if (anchorState == TrackingState.TRACKING) trackedPose = objectAnchor.pose
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
-        // The same support only: a bare world anchor would turn a measured placement into an
-        // estimate and drop its plane. A plane that is not tracked now is tried again later.
         val support = generateSequence(trackable) { (it as? Plane)?.subsumedBy }.lastOrNull()
-        val next = AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
-            .createAnchor(session)
+        val stoppedPlane = (support as? Plane)?.takeIf { it.trackingState == TrackingState.STOPPED }
+        val candidate = if (stoppedPlane != null) {
+            // An inferred wall can be anchored to the floor. Never project it onto that floor.
+            if (planeOrNull != null) replacementPlane(session, stoppedPlane.type) else null
+        } else {
+            AutoPlacementCandidate(support, trackedPose, kind, offPolygonFloor = kind == null)
+        }
+        val next = candidate?.createAnchor(session)
         if (next == null) {
             if (lostAnchor.onReplaceFailed(now)) {
                 Log.i("SceneView", "Placement anchor lost ($anchorState), its surface is ${support?.trackingState}")
             }
             return false
         }
-        Log.i("SceneView", "Placement anchor lost ($anchorState), replaced where it stood")
+        val recovery = if (stoppedPlane == null) "replaced at tracked pose" else "projected onto a new plane"
+        Log.i("SceneView", "Placement anchor lost ($anchorState), $recovery")
         // Same spot, so an estimate goes on refining where it was.
         next.estimateTarget = estimateTarget
         next.pendingPoint = pendingPoint
@@ -261,6 +271,30 @@ class AutoPlacementResult internal constructor(
         refinementMillis = refined
         lostAnchor.onReplaced()
         return false
+    }
+
+    /** Prefer the closest reading of the same surface, measured at the object. */
+    private fun replacementPlane(session: Session, type: Plane.Type): AutoPlacementCandidate? {
+        var best: AutoPlacementCandidate? = null
+        var distance = PlaneSurfaceMerger.MERGE_HEIGHT_M
+        for (plane in session.getAllTrackables(Plane::class.java)) {
+            if (plane.trackingState != TrackingState.TRACKING || plane.subsumedBy != null) continue
+            if (plane.type != type) continue
+            val center = plane.centerPose
+            val offset = center.distanceTo(trackedPose)
+            if (!offset.isFinite() || abs(offset) > distance) continue
+            if (type == Plane.Type.VERTICAL &&
+                dot(center.yDirection, trackedPose.yDirection) < PlaneSurfaceMerger.MIN_NORMAL_DOT
+            ) continue
+            val delta = center.getTransformedAxis(1, -offset)
+            val point = trackedPose.translation
+            for (i in point.indices) point[i] += delta[i]
+            val projected = Pose(point, trackedPose.rotationQuaternion)
+            if (!plane.isPoseInPolygon(projected)) continue
+            best = AutoPlacementCandidate(plane, projected)
+            distance = abs(offset)
+        }
+        return best
     }
 
     /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
