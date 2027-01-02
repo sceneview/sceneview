@@ -68,7 +68,7 @@ class HotspotSceneTest {
                 cameraNode = rememberCameraNode(engine) { position = Position(z = 3f) },
                 onFrame = { frames.incrementAndGet() },
             ) {
-                gate.set(LocalFrameRateGate.current)
+                gate.set(checkNotNull(LocalFrameRateGate.current))
                 ModelNode(
                     "unit_cube_1m.glb",
                     centerOrigin = Position(),

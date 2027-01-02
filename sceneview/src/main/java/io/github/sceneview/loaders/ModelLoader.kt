@@ -19,6 +19,8 @@ import com.google.android.filament.gltfio.isReleased
 import com.google.android.filament.gltfio.releaseSourceDataIfAlive
 import io.github.sceneview.Aabb
 import io.github.sceneview.BuildConfig
+import io.github.sceneview.EngineRenderInvalidators
+import io.github.sceneview.FrameRateGate
 import io.github.sceneview.FramingShape
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
@@ -42,6 +44,8 @@ import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.onScreenFor
 import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.traceScene
 import io.github.sceneview.utils.FileCache
@@ -1235,22 +1239,11 @@ class ModelLoader(
                     reporter.cancel()
                 } ?: throw IllegalArgumentException("Could not load $fileLocation (the reason is logged)")
                 withContext(Dispatchers.Main) {
-                    val stall = ProgressStall(LOAD_SETTLE_STALL_MS, SystemClock::uptimeMillis)
-                    while (true) {
-                        check(instance.model in models) { "$fileLocation was destroyed while its textures loaded" }
-                        updateLoad()
-                        val textures = textureProgress(instance.model)
+                    val available = awaitTextures(instance.model, fileLocation) { textures ->
                         report(ModelLoadProgress(Stage.Textures, TEXTURES_START + (1 - TEXTURES_START) * textures))
-                        if (textures >= 1f) break
-                        if (stall.stalled(textures)) {
-                            val path = fileLocation.withoutQueryOrFragment()
-                            Log.w(TAG, "Textures stalled for $LOAD_SETTLE_STALL_MS ms. Returning $path as loaded")
-                            break
-                        }
-                        delay(TEXTURE_POLL_MS)
                     }
                     // The last report may have cleared or destroyed it: never hand out a dead model.
-                    check(instance.model in models) { "$fileLocation was destroyed while its textures loaded" }
+                    check(available && holds(instance.model)) { "$fileLocation was destroyed while its textures loaded" }
                 }
                 instance
             }
@@ -1258,6 +1251,56 @@ class ModelLoader(
             loaded?.let { withContext(NonCancellable + Dispatchers.Main) { destroyModel(it.model) } }
             throw failure
         }
+    }
+
+    // Main thread only, created with the first node.
+    // A view can submit many empty frames before its first file arrives.
+    private var attachedModels: MutableMap<ModelNode, FrameRateGate?>? = null
+
+    @MainThread
+    internal fun onModelAttached(node: ModelNode, gate: FrameRateGate?) {
+        val models = attachedModels ?: mutableMapOf<ModelNode, FrameRateGate?>().also { attachedModels = it }
+        models[node] = gate
+    }
+
+    @MainThread
+    internal fun onModelDetached(node: ModelNode) {
+        attachedModels?.remove(node)
+    }
+
+    @MainThread
+    internal fun hasVisibleModel(gate: FrameRateGate?): Boolean {
+        // rememberModelInstance can also run outside the scene, with only the loader in scope.
+        val models = attachedModels ?: return false
+        if (gate != null && !gate.hasPresented) return false
+        if (gate == null && EngineRenderInvalidators.views(engine).onScreenFor(this).isEmpty()) return false
+        return models.any { (node, owner) ->
+            (gate == null || owner === gate) && owner?.hasPresented != false &&
+                !node.isDestroyed && !node.isModelDestroyed && node.isVisible
+        }
+    }
+
+    /** Pump uploads even in a parked scene. Return false if the model went away while waiting. */
+    @MainThread
+    internal suspend fun awaitTextures(
+        model: Model,
+        fileLocation: String,
+        report: (Float) -> Unit = {},
+    ): Boolean {
+        val stall = ProgressStall(LOAD_SETTLE_STALL_MS, SystemClock::uptimeMillis)
+        while (holds(model) && lifecycle.canTouchNatives) {
+            updateLoad()
+            val textures = textureProgress(model)
+            report(textures)
+            if (textures >= 1f) return true
+            if (stall.stalled(textures)) {
+                val path = fileLocation.withoutQueryOrFragment()
+                Log.w(TAG, "Textures stalled for $LOAD_SETTLE_STALL_MS ms. Returning $path as loaded")
+                return true
+            }
+            delay(TEXTURE_POLL_MS)
+        }
+        return false
     }
 
     /**

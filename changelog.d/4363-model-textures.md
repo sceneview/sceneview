@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Android model swaps avoid black or partly colored textures ([#4363](https://github.com/sceneview/sceneview/issues/4363)).** In a running 3D or AR scene, changing a model path now keeps the previous model visible while textures upload. Android `SceneViewer` does the same when its source changes. The first model and instances passed directly to `ModelNode` still appear immediately.

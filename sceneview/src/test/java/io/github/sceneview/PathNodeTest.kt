@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import android.content.Context
 import android.view.MotionEvent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -9,7 +10,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.google.android.filament.View
+import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
+import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.core.model.UnsupportedModelFormat
 import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.gesture.ScaleGestureDetector
@@ -28,6 +32,7 @@ import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.testing.HeadlessComposition
 import io.github.sceneview.utils.FileLoader
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,15 +46,19 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
         ModelLoaderResourceFailureTest.ParsingAssetLoader::class,
-        ModelLoaderResourceFailureTest.AnsweringResourceLoader::class,
+        PathNodeTest.Textures::class,
         SceneScopeTransformTest.UnitBoxAsset::class,
         SceneScopeTransformTest.IdentityTransforms::class,
         PathNodeTest.AnimatedInstance::class,
@@ -74,6 +83,294 @@ class PathNodeTest {
 
     private var visible by mutableStateOf(true)
     private var angle by mutableStateOf(0f)
+
+    // The scene and its loader are real. Hold gltfio's texture upload at a chosen frame.
+    @Implements(ResourceLoader::class)
+    class Textures {
+        var progress = 1f
+        var latest: FilamentAsset? = null
+        var updates = 0
+
+        @Implementation
+        fun asyncBeginLoad(asset: FilamentAsset): Boolean {
+            latest = asset
+            return true
+        }
+
+        @Implementation
+        fun asyncGetLoadProgress() = progress
+
+        @Implementation
+        fun asyncUpdateLoad() { updates++ }
+    }
+
+    private val textures = Shadow.extract<Textures>(scene.modelLoader.resourceLoader)
+    private val gltf = """{"asset":{"version":"2.0"}}""".toByteArray()
+
+    private fun instance() = scene.modelLoader.createModelInstance(ByteBuffer.wrap(gltf))
+
+    private fun onScreen(loader: ModelLoader = scene.modelLoader): RenderInvalidator {
+        val gate = FrameRateGate()
+        val screen = RenderInvalidator().apply { attach(gate, allocateWithoutJni(View::class.java), loader) }
+        EngineRenderInvalidators.register(engine, screen)
+        repeat(2) { gate.didRender(1_000_000_000L + it) }
+        return screen
+    }
+
+    private fun withRunningScene(
+        content: @Composable SceneScope.() -> Unit,
+        check: TestScope.(HeadlessComposition) -> Unit,
+    ) = runTest {
+        val original = FileLoader.httpFetcher
+        val screen = onScreen()
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> gltf }
+            val host = HeadlessComposition(this) { scene.content() }
+            try {
+                check(host)
+            } finally {
+                host.dispose()
+            }
+        } finally {
+            EngineRenderInvalidators.unregister(engine, screen)
+            FileLoader.httpFetcher = original
+        }
+    }
+
+    @Test
+    fun `a running empty scene shows the first path before textures finish`() {
+        textures.progress = 0f
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            ModelNode("https://example.invalid/first.gltf", onState = { events += it })
+        }) { host ->
+            host.settleUntil { events.size == 2 || textures.updates > 0 }
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertSame(textures.latest, (scene._nodes.single() as ModelNode).model)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `a model in another view using the same loader cannot delay the first path`() {
+        val existing = instance()
+        val left = FrameRateGate()
+        val right = FrameRateGate()
+        repeat(2) {
+            left.didRender(1_000_000_000L + it)
+            right.didRender(1_000_000_000L + it)
+        }
+        var start by mutableStateOf(false)
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            CompositionLocalProvider(LocalFrameRateGate provides left) { ModelNode(existing) }
+            CompositionLocalProvider(LocalFrameRateGate provides right) {
+                if (start) ModelNode("https://example.invalid/right.gltf", onState = { events += it })
+            }
+        }) { host ->
+            assertTrue(scene.modelLoader.hasVisibleModel(left))
+            textures.progress = 0.5f
+            start = true
+            host.frame()
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertEquals(2, scene._nodes.size)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `another model appearing during the read cannot delay the first request`() {
+        val other = instance()
+        val response = CompletableDeferred<ByteArray>()
+        val events = mutableListOf<AssetLoadState>()
+        var start by mutableStateOf(false)
+        var showOther by mutableStateOf(false)
+        withRunningScene({
+            if (start) ModelNode("https://example.invalid/slow.gltf", onState = { events += it })
+            if (showOther) ModelNode(other)
+        }) { host ->
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> response.await() }
+            start = true
+            host.frame()
+            assertEquals(listOf(AssetLoadState.Loading), events)
+            showOther = true
+            host.frame()
+            assertTrue(scene.modelLoader.hasVisibleModel(null))
+            textures.progress = 0.5f
+            response.complete(gltf)
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertEquals(2, scene._nodes.size)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `a direct instance swap attaches the replacement in the same frame`() {
+        var selected by mutableStateOf(instance())
+        withRunningScene({ ModelNode(selected) }) { host ->
+            val first = scene._nodes.single()
+            textures.progress = 0.5f
+            selected = instance()
+            host.frame()
+            assertTrue(first.isDestroyed)
+            assertSame(selected, (scene._nodes.single() as ModelNode).modelInstance)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `automatic placement attaches the model alongside its footprint during upload`() {
+        textures.progress = 0f
+        val model = ModelNode(instance())
+        // Same sibling layout as PlacedModelContent. Stand in for the shadow and ring
+        // with plain nodes so this exercises attachment without ARCore or a GPU.
+        withRunningScene({
+            Node {
+                ModelNodeLifecycle(model, null)
+                Node()
+                Node()
+            }
+        }) {
+            val children = scene._nodes.single().childNodes
+            assertEquals(3, children.size)
+            assertTrue(model in children)
+            assertTrue(scene.modelLoader.isLoading)
+        }
+    }
+
+    @Test
+    fun `an on-screen swap waits for textures even with shader preparation off and no render loop`() {
+        scene.modelLoader.compileShadersAhead = false
+        var path by mutableStateOf("a")
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            ModelNode("https://example.invalid/$path.gltf", onState = { events += it })
+        }) { host ->
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            val first = scene._nodes.single()
+            val loaded = textures.latest
+            textures.progress = 0.5f
+            path = "b"
+            host.frame()
+            host.settleUntil { textures.latest !== loaded }
+            assertTrue(textures.latest !== loaded)
+            repeat(3) { host.frame() }
+            assertSame("The unfinished model replaced the visible one", first, scene._nodes.single())
+            assertSame(AssetLoadState.Loading, events.last())
+            textures.progress = 1f
+            testScheduler.advanceTimeBy(32)
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertTrue(textures.updates > 0)
+            assertTrue(scene._nodes.single() !== first)
+        }
+    }
+
+    @Test
+    fun `a different upload on the same loader does not delay a ready model`() {
+        val ready = instance()
+        textures.progress = 0f
+        instance()
+        withRunningScene({ ModelNode(ready) }) {
+            assertSame(ready, (scene._nodes.single() as ModelNode).modelInstance)
+        }
+    }
+
+    @Test
+    fun `a screen opening on a shared engine stays progressive across recompositions`() = runTest {
+        val other = onScreen(ModelLoader(engine, context))
+        textures.progress = 0f
+        val instance = instance()
+        val host = HeadlessComposition(this) { scene.ModelNode(instance, isVisible = visible) }
+        val screen = onScreen()
+        try {
+            val first = scene._nodes.single()
+            visible = false
+            host.frame()
+            assertSame(first, scene._nodes.single())
+            assertFalse(first.isVisible)
+        } finally {
+            host.dispose()
+            EngineRenderInvalidators.unregister(engine, other)
+            EngineRenderInvalidators.unregister(engine, screen)
+        }
+    }
+
+    @Test
+    fun `removing an uploading instance releases its node and children but keeps the asset`() {
+        textures.progress = 0f
+        val instance = instance()
+        lateinit var pending: ModelNode
+        withRunningScene({
+            if (visible) ModelNode(instance, apply = { pending = this }) {
+                Node()
+            }
+        }) { host ->
+            val child = pending.childNodes.single()
+            visible = false
+            host.frame()
+            assertTrue(child.isDestroyed)
+            assertTrue(pending.isDestroyed)
+            assertTrue(scene.modelLoader.holds(instance.asset))
+            textures.progress = 1f
+            testScheduler.advanceTimeBy(32)
+            host.frame()
+            assertTrue(scene._nodes.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a canceled path releases the upload without announcing it`() {
+        val existing = instance()
+        var start by mutableStateOf(false)
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            ModelNode(existing)
+            if (start && visible) ModelNode("https://example.invalid/cancel.gltf", onState = { events += it })
+        }) { host ->
+            textures.updates = 0
+            textures.progress = 0.5f
+            start = true
+            host.frame()
+            host.settleUntil { textures.latest !== existing.asset && textures.updates > 0 || events.size > 1 }
+            val model = checkNotNull(textures.latest)
+            assertTrue(scene.modelLoader.holds(model))
+            visible = false
+            host.frame()
+            host.settleUntil { !scene.modelLoader.holds(model) }
+            assertFalse(scene.modelLoader.holds(model))
+            assertEquals(listOf(AssetLoadState.Loading), events)
+        }
+    }
+
+    @Test
+    fun `a texture stall ends the wait only once across path loading and attachment`() {
+        val existing = instance()
+        var start by mutableStateOf(false)
+        val events = mutableListOf<AssetLoadState>()
+        withRunningScene({
+            ModelNode(existing)
+            if (start) ModelNode("https://example.invalid/stall.gltf", onState = { events += it })
+        }) { host ->
+            textures.updates = 0
+            textures.progress = 0.5f
+            start = true
+            host.frame()
+            host.settleUntil { textures.latest !== existing.asset && textures.updates > 0 || events.size > 1 }
+            assertEquals(listOf(AssetLoadState.Loading), events)
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+            testScheduler.advanceTimeBy(32)
+            host.frame()
+            assertSame(AssetLoadState.Available, events.last())
+            assertSame(textures.latest, (scene._nodes.last() as ModelNode).model)
+        }
+    }
 
     @Test
     fun `replacing an open hotspot in the same slot closes it for the original model`() = runTest {

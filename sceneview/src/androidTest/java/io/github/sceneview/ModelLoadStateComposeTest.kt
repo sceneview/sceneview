@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import android.content.ContextWrapper
 import android.net.Uri
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -12,12 +13,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.Camera
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
 import io.github.sceneview.loaders.texturedGlb
+import io.github.sceneview.math.Direction
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.node.Node
+import io.github.sceneview.render.GoldenImageComparator
+import io.github.sceneview.render.RenderTestCapabilities
 import io.github.sceneview.render.RenderTestHarness
 import io.github.sceneview.utils.FileLoader
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +71,81 @@ class ModelLoadStateComposeTest {
 
     private fun file(name: String, glb: ByteArray): String =
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()
+
+    @Test
+    fun first_frame_of_a_model_added_to_a_lit_scene_has_its_texture() {
+        RenderTestCapabilities.assumeGpuReadbackAvailable()
+        val assets = InstrumentationRegistry.getInstrumentation().context
+        val nodes = mutableStateListOf<Node>()
+        lateinit var models: ModelLoader
+        var place by mutableStateOf(false)
+        compose.setContent {
+            val engine = harness.engine
+            val loader = rememberModelLoader(engine, assets)
+            val scope = SceneScope(
+                engine, loader, rememberMaterialLoader(engine), rememberEnvironmentLoader(engine), nodes,
+            )
+            DisposableEffect(loader) {
+                models = loader
+                // webp_quad is a lit, textured square from (0,0) to (1,1) facing +Z.
+                val camera = createCameraNode(engine)
+                camera.camera.lookAt(0.5, 0.5, 2.0, 0.5, 0.5, 0.0, 0.0, 1.0, 0.0)
+                camera.camera.setProjection(Camera.Projection.ORTHO, -0.5, 0.5, -0.5, 0.5, 0.1, 10.0)
+                harness.view.camera = camera.camera
+                val light = createMainLightNode(engine).apply {
+                    lightDirection = Direction(0f, 0f, -1f)
+                    isShadowCaster = false
+                }
+                harness.scene.addEntity(light.entity)
+                val gate = FrameRateGate()
+                val screen = RenderInvalidator().apply { attach(gate, harness.view, loader) }
+                EngineRenderInvalidators.register(engine, screen)
+                repeat(2) {
+                    harness.renderFrames(1)
+                    engine.flushAndWait()
+                    gate.didRender(System.nanoTime())
+                }
+                onDispose {
+                    EngineRenderInvalidators.unregister(engine, screen)
+                    harness.scene.remove(light.entity)
+                    harness.view.camera = null
+                    light.destroy()
+                    camera.destroy()
+                }
+            }
+            val existing = remember(loader) { loader.createModelInstance("unit_cube_1m.glb") }
+            scope.ModelNode(existing)
+            if (place) scope.ModelNode("webp_quad.glb")
+        }
+        compose.runOnIdle { place = true }
+        compose.waitUntil(30_000) { nodes.size == 2 }
+        compose.runOnIdle {
+            val entities = (nodes.last() as ModelNodeImpl).modelInstance.entities
+            harness.scene.addEntities(entities)
+            try {
+                // capturePixels submits the first draw. No warm-up draw or extra updateLoad:
+                // the parked scene would otherwise hide an early attachment (#4363).
+                val first = harness.capturePixels()
+                val comparator = GoldenImageComparator()
+                comparator.saveToDisk(first, "late_model_first")
+                repeat(3) {
+                    models.updateLoad()
+                    harness.renderFrames(1)
+                }
+                val settled = harness.capturePixels()
+                comparator.saveToDisk(settled, "late_model_settled")
+                // The interior of a uniformly lit, flat quad can vary only through its texture.
+                val reds = (12..51).flatMap { y ->
+                    (12..51).map { x -> android.graphics.Color.red(first.getPixel(x, y)) }
+                }
+                assertTrue("First frame red range ${reds.min()}..${reds.max()}", reds.max() - reds.min() > 20)
+                val difference = comparator.compare(first, settled)
+                assertTrue(difference.message, difference.passed)
+            } finally {
+                harness.scene.removeEntities(entities)
+            }
+        }
+    }
 
     @Test
     fun a_path_plays_only_the_named_clip_and_applies_the_material_once_per_node() {

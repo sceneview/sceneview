@@ -252,6 +252,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A node that renders a 3D model loaded from a GLB, glTF, STL, OBJ, PLY or 3MF file.
      *
+     * An instance attaches immediately, even while textures load. To keep the previous model
+     * visible during a swap, use [rememberModelInstance] or the file path overload.
+     *
      * Typically used in combination with [rememberModelInstance] to load a model asynchronously:
      * ```kotlin
      * SceneView {
@@ -475,6 +478,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * The same options as the instance overload, including [onPartTap] and [apply].
      * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop].
      * Change [animationSpeed] to pause or reverse it. Set `autoAnimate = false` to start with no clip.
+     *
+     * If a model is already visible when loading starts, the new model waits for textures.
+     * After 10 seconds without upload progress, the model appears with the textures it has.
      *
      * [onState] reports each request (see [AssetLoadState]). A canceled load has no final
      * callback. Clear a screen's indicator when removing the node. Use [rememberModelLoadState]
@@ -2879,6 +2885,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         DisposableEffect(node, container, nodeRemover) {
             if (!node.isDestroyed) attach(node)
             onDispose { detach(node) }
+        }
+        if (node is ModelNodeImpl) {
+            val gate = LocalFrameRateGate.current
+            DisposableEffect(node, modelLoader, gate) {
+                modelLoader.onModelAttached(node, gate)
+                onDispose { modelLoader.onModelDetached(node) }
+            }
         }
         if (content != null) {
             NodeScope(parentNode = node, scope = this).content()
