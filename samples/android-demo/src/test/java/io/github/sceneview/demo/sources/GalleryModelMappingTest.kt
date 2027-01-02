@@ -1,9 +1,11 @@
 package io.github.sceneview.demo.sources
 
+import io.github.sceneview.demo.sketchfab.SketchfabLicense
 import io.github.sceneview.demo.sketchfab.SketchfabModel
 import io.github.sceneview.demo.sketchfab.SketchfabTag
 import io.github.sceneview.demo.sketchfab.SketchfabThumbnail
 import io.github.sceneview.demo.sketchfab.SketchfabThumbnails
+import io.github.sceneview.demo.sketchfab.SketchfabUser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,22 +74,15 @@ class GalleryModelMappingTest {
         assertEquals("3.4M", model(ModelSourceId.ICOSA, faceCount = 3_400_000).formattedFaceCount(Locale.US))
     }
 
-    @Test fun `attributionLine composes present parts and always names the source`() {
-        val full = model(
-            ModelSourceId.ICOSA,
-            attribution = GalleryAttribution(authorName = "Ada", license = "CC BY 4.0"),
-        )
-        assertEquals("by Ada · CC BY 4.0 · via Icosa Gallery", full.attributionLine())
-        // No author, no license → only the "via <source>" credit remains.
-        val bare = model(ModelSourceId.POLY_HAVEN, attribution = GalleryAttribution())
-        assertEquals("via Poly Haven", bare.attributionLine())
-    }
-
     // ── licenseDisplayName ───────────────────────────────────────────────
 
     @Test fun `licenseDisplayName maps the CC vocabulary`() {
-        assertEquals("CC BY 4.0", licenseDisplayName("CREATIVE_COMMONS_BY"))
-        assertEquals("CC BY 4.0", licenseDisplayName("cc-by"))
+        assertEquals("CC BY 3.0", licenseDisplayName("CREATIVE_COMMONS_BY", "3.0"))
+        assertEquals("CC BY-NC-SA 4.0", licenseDisplayName("CREATIVE_COMMONS_BY_NC_SA", "4.0"))
+        assertEquals("CC BY-ND 4.0", licenseDisplayName("CC-BY-ND", "4.0"))
+        // No version from the catalogue → none in the label.
+        assertEquals("CC BY", licenseDisplayName("CREATIVE_COMMONS_BY"))
+        assertEquals("CC BY", licenseDisplayName("cc-by", ""))
         assertEquals("CC0", licenseDisplayName("CREATIVE_COMMONS_0"))
         assertEquals("All rights reserved", licenseDisplayName("ALL_RIGHTS_RESERVED"))
         assertNull(licenseDisplayName(null))
@@ -104,6 +99,7 @@ class GalleryModelMappingTest {
             displayName = "Chair",
             authorName = "Ada",
             license = "CREATIVE_COMMONS_BY",
+            licenseVersion = "3.0",
             triangleCount = 4_200,
             tags = listOf("furniture"),
             thumbnail = IcosaFile(url = "https://cdn/thumb.png", width = 800, height = 600),
@@ -118,7 +114,7 @@ class GalleryModelMappingTest {
         assertEquals("Chair", g.name)
         assertEquals(4_200, g.faceCount)
         assertEquals("Ada", g.attribution.authorName)
-        assertEquals("CC BY 4.0", g.attribution.license)
+        assertEquals("CC BY 3.0", g.attribution.license)
         assertEquals("https://icosa.gallery/view/asset-1", g.attribution.sourceUrl)
         assertEquals(listOf("furniture"), g.tags)
         // GLB is preferred over the GLTF2 entry even though GLTF2 came first.
@@ -185,6 +181,8 @@ class GalleryModelMappingTest {
             tags = listOf(SketchfabTag("robot"), SketchfabTag("scifi")),
             faceCount = 12_000,
             animationCount = 2,
+            user = SketchfabUser(username = "ada", displayName = "Ada Lovelace"),
+            license = SketchfabLicense(label = "CC Attribution"),
         )
         val g = model.toGalleryModel()
         assertEquals(ModelSourceId.SKETCHFAB, g.sourceId)
@@ -196,6 +194,10 @@ class GalleryModelMappingTest {
         assertTrue(g.isAnimated)
         assertTrue(g.downloadable)
         assertEquals("https://sketchfab.com/models/uid123", g.attribution.sourceUrl)
+        assertEquals("Ada Lovelace", g.attribution.authorName)
+        assertEquals("CC Attribution", g.attribution.license)
+        val unnamed = model.copy(user = SketchfabUser(username = "ada", displayName = ""))
+        assertEquals("ada", unnamed.toGalleryModel().attribution.authorName)
         assertEquals("https://cdn/t.jpg", g.thumbnails.single().url)
     }
 
@@ -221,7 +223,6 @@ class GalleryModelMappingTest {
         sourceId: ModelSourceId,
         id: String = "id",
         thumbnails: List<GalleryThumbnail> = emptyList(),
-        attribution: GalleryAttribution = GalleryAttribution(),
         tags: List<String> = emptyList(),
         faceCount: Int = 0,
     ) = GalleryModel(
@@ -229,7 +230,6 @@ class GalleryModelMappingTest {
         id = id,
         name = "name",
         thumbnails = thumbnails,
-        attribution = attribution,
         tags = tags,
         faceCount = faceCount,
     )

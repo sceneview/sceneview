@@ -64,17 +64,19 @@ class SketchfabSource(private val service: SketchfabService) : ModelSource {
 /**
  * Map a Sketchfab wire model onto the source-agnostic [GalleryModel].
  *
- * Author + license are left `null`: the demo's [SketchfabModel] deliberately
- * does not decode Sketchfab's per-model `user` / `license` blocks (keeping it
- * in lock-step with the iOS scaffold), and the download flow re-resolves the
- * signed CDN URL from the uid, so no download reference is carried here.
+ * The download flow re-resolves the signed CDN URL from the uid, so no download
+ * reference is carried here.
  */
 fun SketchfabModel.toGalleryModel(): GalleryModel = GalleryModel(
     sourceId = ModelSourceId.SKETCHFAB,
     id = uid,
     name = name,
     thumbnails = thumbnails.images.map { GalleryThumbnail(it.url, it.width, it.height) },
-    attribution = GalleryAttribution(sourceUrl = viewerUrl),
+    attribution = GalleryAttribution(
+        authorName = user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username,
+        license = license?.label,
+        sourceUrl = viewerUrl,
+    ),
     tags = tags?.map { it.name } ?: emptyList(),
     faceCount = faceCount,
     animationCount = animationCount,

@@ -112,7 +112,7 @@ That's it. `samples/android-demo/build.gradle` reads `ARCORE_API_KEY` from eithe
 For SceneView maintainers, the GitHub Actions secret `ARCORE_API_KEY` is read by the workflows that build the sample app:
 
 - `release.yml` (the AAB of Google Play and the APKs of the GitHub Release)
-- `ci.yml`, `nightly-ci.yml`, `preview.yml`
+- `nightly-ci.yml` (the build of the internal track) and `preview.yml` (an APK with a `suffix`)
 
 Forks and PRs from forks won't have the secret — the demo's runtime check disables Geospatial gracefully and the build still succeeds.
 

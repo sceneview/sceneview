@@ -41,6 +41,7 @@ import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.nextDown
 
 /**
@@ -207,7 +208,12 @@ open class ModelNode(
         override var name = super<ChildNode>.name
     }
 
-    /** [startTime] sets the initial offset. Hidden clips keep time at each [speed] until it changes. */
+    /**
+     * [startTime] uses the same clock as the frames. A hidden speed change (including a pause)
+     * counts time since the last frame only for timestamps within 60 seconds of System.nanoTime().
+     * Before the first frame, an older start (e.g. a 90-second offset) is indistinguishable from
+     * an app clock. Changing speed then applies the new rate to the offset, and pausing loses it.
+     */
     class PlayingAnimation(
         val startTime: Long = System.nanoTime(),
         speed: Float = 1f,
@@ -226,13 +232,17 @@ open class ModelNode(
         private var offsetsByDuration: Map<Float, Double>? = null
         private var lastFrameNanos = if (speed == 0f) Long.MIN_VALUE else startTime
 
+        // Frames carry System.nanoTime(), unless the app calls onFrame with times of its own.
+        private var onSystemClock = isSystemTime(startTime)
+
         var speed: Float = speed
             set(value) {
                 if (field.toBits() == value.toBits()) return
                 // A hidden scene can sleep through the change. Bank the time up to this
                 // edit at the old rate, even if the next frame is already visible.
                 if (field != 0f && owners.any { isPlayedBy(it) && hasHiddenTime(it) }) {
-                    advance(System.nanoTime())
+                    // Only its frames can move a clock of the app's own.
+                    if (onSystemClock) advance(System.nanoTime())
                     if (!loop && field * value <= 0f) trimOvershoot()
                 }
                 field = value
@@ -273,7 +283,10 @@ open class ModelNode(
             if (lastFrameNanos == Long.MIN_VALUE || frameTimeNanos <= lastFrameNanos) seconds
             else seconds + (frameTimeNanos - lastFrameNanos) / 1_000_000_000.0 * speed
 
+        private fun isSystemTime(nanos: Long) = abs(System.nanoTime() - nanos) < 60_000_000_000L
+
         internal fun advance(frameTimeNanos: Long) {
+            onSystemClock = isSystemTime(frameTimeNanos)
             if (speed == 0f) return
             seconds = playedAt(frameTimeNanos)
             startsAtEnd = startsAtEnd ?: (speed < 0f)

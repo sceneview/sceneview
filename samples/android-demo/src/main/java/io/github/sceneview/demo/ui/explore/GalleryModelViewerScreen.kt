@@ -135,6 +135,7 @@ import io.github.sceneview.rememberModelLoader
 import java.util.Collections
 import java.util.IdentityHashMap
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -714,6 +715,17 @@ private fun RenderContent(
             }
         }
         Spacer(Modifier.height(SceneViewTokens.Space.sm))
+        ModelCaption(model)
+    }
+}
+
+/**
+ * The model's name, its author and licence, the gesture hint and the way to the 3D AR Model
+ * Viewer app. The credit is never cut short: most of these models are CC BY, which requires it.
+ */
+@Composable
+internal fun ModelCaption(model: GalleryModel) {
+    Column {
         Text(
             text = model.name,
             style = MaterialTheme.typography.titleMedium,
@@ -721,9 +733,12 @@ private fun RenderContent(
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
         )
         Text(
-            // Hide the "· N polys" suffix rather than show a misleading "0 polys" when the
-            // source exposes no face count (e.g. Poly Haven). Mirrors the StatsRow poly
-            // chip, which is likewise gated on faceCount > 0.
+            text = model.attributionLine(LocalResources.current),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+        )
+        Text(
             text = stringResource(R.string.home_scene_gesture_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
