@@ -91,7 +91,7 @@ class SplatRevealTest {
                         if (!finished) {
                             if (start < 0) start = now
                             val elapsed = now - start
-                            val fraction = (elapsed / 2_000_000_000f).coerceIn(0f, 1f)
+                            val fraction = (elapsed.toFloat() / SWEEP_NANOS).coerceIn(0f, 1f)
                             limit = (200 + (TOTAL - 200) * fraction).toInt()
                             finished = limit == TOTAL
                         }
@@ -191,5 +191,9 @@ class SplatRevealTest {
 
     private companion object {
         const val TOTAL = 140 * 140
+
+        // The limit still changes on every frame. On a slow emulator the first sort can take 0.4 s and
+        // a picture 0.8 s: a 2 s sweep then ended with only two pictures after that sort.
+        const val SWEEP_NANOS = 6_000_000_000L
     }
 }
