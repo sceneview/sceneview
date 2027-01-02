@@ -60,7 +60,9 @@ internal class SplatViewpoint {
     /**
      * About how many pixels the quads that `splat.mat` lays for the splats of [cloud] that [shown]
      * keeps blend, with a reach of [reach] sigmas. Counted on [SAMPLED] of them at most: a level is
-     * in the order of its tree, so one in every so many is an even choice over the whole scan.
+     * in tree order, so sampling one per block spreads the sample across the scan.
+     * Usually useful when [shown] keeps about 1% or more. Below that the estimate is unreliable:
+     * it can be zero or several times the actual cost even for a regular mask.
      */
     fun blendedPixels(cloud: SplatCloud, shown: BooleanArray?, reach: Float): Double {
         val m = viewFromModel
@@ -70,14 +72,14 @@ internal class SplatViewpoint {
         val focal = scale.toDouble() * scale * abs(projectionX) * abs(projectionY) * screen / 4
         val step = max((cloud.count + SAMPLED - 1) / SAMPLED, 1)
         var pixels = 0.0
-        var offset = 0
+        var random = 0L
         for (first in 0 until cloud.count step step) {
-            // A regular mask can hide every sample at a fixed stride. Cycle through the
-            // offsets within successive blocks, always using the same sample across frames.
+            // A regular mask can hide every sample at a regular stride. Draw one splat at random in
+            // each block, always from the same seed: the sample is the same across frames.
             var i = first
             if (shown != null) {
-                i = min(first + offset, cloud.count - 1)
-                offset = if (offset + 1 == step) 0 else offset + 1
+                random = (random * 1_664_525L + 1_013_904_223L) and 0xFFFFFFFFL
+                i = first + ((random * min(step, cloud.count - first)) ushr 32).toInt()
                 if (!shown[i]) continue
             }
             val p = i * 3
@@ -150,7 +152,7 @@ internal class SplatViewpoint {
         /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
         const val LEAST_REACH = 0.3f
 
-        /** Splats counted per frame: a tenth of a millisecond, and a few percent of error. */
+        /** Maximum number of splats sampled per estimate, before filtering. */
         const val SAMPLED = 4096
 
         /** `splat.mat` draws no splat closer than this. */
