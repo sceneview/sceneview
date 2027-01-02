@@ -17,6 +17,7 @@ class Collider(
 
     private lateinit var localShape: CollisionShape
     private var cachedWorldShape: CollisionShape? = null
+    private var blocker: PartBlocker? = null
 
     private var isWorldShapeDirty = false
     private var shapeId = ChangeId.EMPTY_ID
@@ -52,9 +53,17 @@ class Collider(
         } else {
             return cached
         }
+        blocker = null
         shapeId = localShape.getId().get()
         isWorldShapeDirty = false
         return cachedWorldShape
+    }
+
+    // The world shape is updated in place. Frames can share its frozen copy until it changes.
+    internal fun partBlocker(): PartBlocker? {
+        val world = getTransformedShape() ?: return null
+        blocker?.let { if (it.node === node) return it }
+        return PartBlocker(node, world.makeCopy()).also { blocker = it }
     }
 
     /**

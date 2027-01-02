@@ -228,8 +228,9 @@ enum class DemoContentIssue {
 }
 
 /**
- * Presented frames [FirstFrameState] waits for, at any interval. Two: Filament refuses a frame
- * while the driver is behind, so a second accepted one proves the first was drained. No more: an
+ * Submitted frames [FirstFrameState] waits for, at any interval. Two: the scene is drawn again
+ * after its first frame. Filament can accept both before it finishes the first, so they do not
+ * prove that pixels are on screen: the drain of the backend does. No more: an
  * on-demand scene parks after a handful and would never reach a higher count.
  */
 private const val READY_PRESENTED_FRAMES = 2

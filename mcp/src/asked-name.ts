@@ -264,6 +264,23 @@ function memberOf(owner: string, name: string): string | undefined {
 
 /** A callback parameter or a guessed spelling has no top-level declaration to look up. */
 export function callExample({ owner, name }: AskedName): string | undefined {
+  if (
+    (owner === "RenderQuality" && name === "Adaptive") ||
+    (name === "renderQuality" && (!owner || owner === "SceneView"))
+  ) {
+    return [
+      "// Android 4.89+. A slow drag can lower resolution on the next touch. Release restores full detail.",
+      "// Default stays the default. ARSceneView and view.applyRenderQuality do not adapt.",
+      "import androidx.compose.runtime.Composable",
+      "import io.github.sceneview.ExperimentalSceneViewApi",
+      "import io.github.sceneview.RenderQuality",
+      "import io.github.sceneview.SceneView",
+      "",
+      "@OptIn(ExperimentalSceneViewApi::class)",
+      "@Composable fun Viewer() { SceneView(renderQuality = RenderQuality.Adaptive) { } }",
+      "// For several 3D scenes, provide io.github.sceneview.LocalRenderQuality above them.",
+    ].join("\n");
+  }
   if (name === "onTap" && (!owner || owner === "SceneView" || owner === "ARSceneView")) {
     return [
       "// Android 4.88. A confirmed single tap, including a miss. x and y are pixels at finger down.",

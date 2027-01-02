@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SYMBOLS } from "./generated/symbols.js";
 import {
+  choicesOf,
   editDistance,
   isKnownTopLevelFunction,
   isKnownTypeName,
@@ -8,6 +9,7 @@ import {
   membersOfClass,
   rememberHelperNames,
   resolveImport,
+  signaturesOf,
   suggestClosest,
   tokenSimilarity,
 } from "./symbols.js";
@@ -27,6 +29,16 @@ describe("generated symbols index", () => {
       "arsceneview.api",
       "sceneview-core.api",
     ]);
+  });
+
+  it("keeps the Kotlin case of the adaptive quality providers and the experimental enum entry", () => {
+    expect(choicesOf("RenderQuality")).toContain("Adaptive");
+    for (const name of ["LocalRenderQuality", "LocalAdaptiveSavings"]) {
+      expect(resolveImport(`io.github.sceneview.${name}`)).toBe("member");
+      expect(signaturesOf(name)).toContain(`val ${name}:ProvidableCompositionLocal`);
+    }
+    expect(resolveImport("io.github.sceneview.localRenderQuality")).toBeNull();
+    expect(resolveImport("io.github.sceneview.AdaptiveQuality")).toBeNull();
   });
 
   it("indexes core node classes", () => {

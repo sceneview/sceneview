@@ -102,7 +102,9 @@ object EngineWarmUp {
             afterwards = GltfioTextureTables::buildOnThisThread,
         ) {
             loadFilamentLibraries()
-            OpenGL.createPbufferContext(EGL14.EGL_NO_CONTEXT).also { it.releaseFromThisThread() }
+            traceScene("SceneView.warmEglContext") {
+                OpenGL.createPbufferContext(EGL14.EGL_NO_CONTEXT).also { it.releaseFromThisThread() }
+            }
         }
     }
 
@@ -150,11 +152,13 @@ internal object GltfioTextureTables {
     /** Builds the tables with a throwaway engine, unless a [ResourceLoader] was created already. */
     fun buildOnThisThread() {
         if (built) return
-        withThrowawayEngine { engine ->
-            synchronized(lock) {
-                if (!built) {
-                    ResourceLoader(engine, true).destroy()
-                    built = true
+        traceScene("SceneView.warmTextureTables") {
+            withThrowawayEngine { engine ->
+                synchronized(lock) {
+                    if (!built) {
+                        ResourceLoader(engine, true).destroy()
+                        built = true
+                    }
                 }
             }
         }
@@ -200,7 +204,7 @@ class EngineWarmUpInitializer : Initializer<Unit> {
  * exists, which is why it lives here, the first Filament call of both [EngineWarmUp] and
  * [createEglContext].
  */
-internal fun loadFilamentLibraries() {
+internal fun loadFilamentLibraries() = traceScene("SceneView.loadLibraries") {
     Gltfio.init()
     Filament.init()
     Utils.init()

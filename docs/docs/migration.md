@@ -29,6 +29,55 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.88.x → 4.89 (Android)
+
+### Custom splat materials ([#6331](https://github.com/sceneview/sceneview/pull/6331))
+
+`SplatNode` replaces its textures as detail changes. If you read `positionScaleTexture`, `colorOpacityTexture`,
+`rotationScaleTexture` or `orderTexture`, rebuild against 4.89 without those properties. Create your own
+textures from `node.splatCloud` using `io.github.sceneview.splat.SplatBuffers`. Pack the three attributes in
+file order and use `packOrder` with `sortBackToFront` as the camera moves. Pass the four textures and their
+width to `MaterialLoader.createSplatInstance` on the main thread. Ordinary `SplatNode` calls need no changes.
+
+### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
+
+If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
+`RenderQuality.Default` for the initial look. Mark code that names the new entry with
+`@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
+
+A component compiled against 4.88 that loops over `RenderQuality.entries` and uses an exhaustive
+`when` expression can throw `NoWhenBranchMatchedException` on `Adaptive`, even without opting in.
+Upgrade to a compatible version of the component or rebuild it against 4.89 with an `Adaptive` branch
+or an `else` fallback.
+
+### `splatCount` keeps the scan whole ([#6265](https://github.com/sceneview/sceneview/pull/6265))
+
+Lowering `splatCount` used to remove the splats closest to the camera. It now merges neighboring
+splats into larger ones. The scan looks softer and keeps its shape. The new count takes effect
+when the background sort finishes. Setting it to `0` still hides the scan immediately.
+
+**If you set a limit for performance**, you can remove it and let `SplatNode` adapt to the GPU.
+Merging reduces sorting and vertex work. At the same count, the scan can cover more pixels
+than before because the front of the subject stays visible.
+On an entry-level phone, a scan seen up close can drop to a few frames per second. Keep a lower
+count there if motion matters more than detail.
+
+**If you used the count for a reveal effect**, use `shownSplats` to choose which points to draw.
+This example shows just the points above `height` in the file's coordinates.
+
+```kotlin
+SceneView {
+    SplatNode(
+        splatCloud = cloud,
+        shownSplats = remember(cloud, height) {
+            BooleanArray(cloud.count) { cloud.positions[it * 3 + 1] > height }
+        },
+    )
+}
+```
+
+---
+
 ## SceneView 4.87.x → 4.88 (Android)
 
 If you defined `fun SceneScope.ModelNode(path: String, …)` or `fun SceneScope.SplatNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
@@ -1369,9 +1418,9 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   For all of them: call `node.requestRender()` on a node you hold, or take the new
   `renderInvalidator` parameter with `rememberRenderInvalidator()` and call
   `invalidator.requestRender()` after the edit. Call it on the main thread — post to it from a
-  background upload rather than calling across. Before a `PixelCopy` or a screenshot, request a
-  frame and then **wait for your next `onFrame`**: the request is fire-and-forget, and there is no
-  "await one frame" API.
+  background upload rather than calling across. The request returns
+  immediately, and there is no "await one frame" API. The next `onFrame` reports a submission: a
+  `PixelCopy` or a screenshot taken then can still show the previous image.
 - **`ARSceneView` does not take this parameter.** With a surface, its loop follows the live
   camera. It skips the *GPU submit* when ARCore returns a duplicate `Frame.timestamp` and
   nothing in the scene changed —
@@ -1455,7 +1504,7 @@ drain this release exists to remove, and hides the bug instead of closing it.
 
 The same shape, one level down, and it is the one that costs you a screen rather than a cover.
 
-`onFrame` fires **once per presented frame, right after that frame reached the surface**. Under
+`onFrame` fires **once per submitted frame, right after that frame was handed to the GPU**. Under
 `Continuous` that was indistinguishable from "every vsync, forever", so it became the natural home
 for anything per-frame: advancing an animation clock, stepping a physics simulation, driving a
 turntable, syncing an audio listener pose. Under `OnDemand` it closes on itself. Nothing else
@@ -1473,7 +1522,7 @@ Two things to check in every per-frame callback you own:
   A node, a light or, from 4.83.1, a material that `onFrame` changes does ask for one more frame, so
   a motion that never pauses keeps playing there. Its first half second without a change ends it.
 - **Does it apply a change the user just made?** Then apply it **outside** `onFrame` and request the
-  frame after: `onFrame` runs after presentation, so a pose written there lands in the *next* frame.
+  frame after: `onFrame` runs after submission, so a pose written there lands in the *next* frame.
   One `requestRender()` would draw the old pose, then park one frame behind, permanently.
 
 Tie the subscription to the state that decides — `isPlaying`, `isReplaying`, "is this band on
@@ -1498,7 +1547,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | | when it runs | effect on the loop |
 |---|---|---|
 | `SceneView(onAnimationFrame = …)` | before scene updates and rendering | **pins** — pass `null` to let the scene park |
-| `SceneView(onFrame = …)` | after its frame was presented | **none** by itself — it is an observer; only a change it writes asks for one more frame |
+| `SceneView(onFrame = …)` | after its frame was submitted | **none** by itself — it is an observer; only a change it writes asks for one more frame |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
 `Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs

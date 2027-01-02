@@ -104,7 +104,8 @@ const val DEFAULT_IBL_INTENSITY = 10_000.0f
  */
 fun createEglContext(): EGLContext {
     filamentInit  // ensure init
-    return EngineWarmUp.takeEglContext() ?: OpenGL.createEglContext()
+    return traceScene("SceneView.takeEglContext") { EngineWarmUp.takeEglContext() }
+        ?: traceScene("SceneView.createEglContext") { OpenGL.createEglContext() }
 }
 
 /**
@@ -125,10 +126,12 @@ internal const val DISABLE_GPU_COMPLETE_METRIC = "engine.frame_info.disable_gpu_
  * only settable at creation.
  */
 fun createEngine(eglContext: EGLContext): Engine = try {
-    Engine.Builder()
-        .sharedContext(eglContext)
-        .feature(DISABLE_GPU_COMPLETE_METRIC, true)
-        .build()
+    traceScene("SceneView.createEngine") {
+        Engine.Builder()
+            .sharedContext(eglContext)
+            .feature(DISABLE_GPU_COMPLETE_METRIC, true)
+            .build()
+    }
 } catch (e: IllegalStateException) {
     // Filament only says "Couldn't create Engine". How many contexts SceneView still holds tells
     // a leak or a backlog of engines waiting for their teardown from a driver refusal (#5202).
@@ -169,10 +172,12 @@ fun createView(engine: Engine): View = engine.createView().apply {
     // update them too.
     // Filament v1.77.3 excludes toneMapper from BuilderDetails::operator==: with all other
     // defaults, hasAdjustments is false, so hdrColorAt skips the D65 adaptation used in AR.
-    colorGrading = ColorGrading.Builder()
-        .toneMapper(ToneMapper.PBRNeutral())
-        .build(engine)
-        .also { sdkColorGradings[this] = it }
+    colorGrading = traceScene("SceneView.colorGrading") {
+        ColorGrading.Builder()
+            .toneMapper(ToneMapper.PBRNeutral())
+            .build(engine)
+            .also { sdkColorGradings[this] = it }
+    }
 }
 
 /**
@@ -403,10 +408,12 @@ fun createEnvironment(
     environmentLoader: EnvironmentLoader,
     isOpaque: Boolean = true
 ): Environment {
-    val indirectLightBundle = KTX1Loader.createIndirectLight(
-        environmentLoader.engine,
-        environmentLoader.context.assets.readBuffer("environments/neutral/neutral_ibl.ktx"),
-    )
+    val buffer = traceScene("SceneView.readIbl") {
+        environmentLoader.context.assets.readBuffer("environments/neutral/neutral_ibl.ktx")
+    }
+    val indirectLightBundle = traceScene("SceneView.createIbl") {
+        KTX1Loader.createIndirectLight(environmentLoader.engine, buffer)
+    }
     return createEnvironment(
         engine = environmentLoader.engine,
         isOpaque = isOpaque,

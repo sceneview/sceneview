@@ -104,11 +104,17 @@ fun ARSplatScreen() {
 
 ## Adaptive detail
 
-Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. `SplatNode` therefore starts small and grows, on Android and on the web:
+Drawing hundreds of thousands of splats at once can stall the GPU. Android and web start with
+up to **8,192 splats** and increase detail while the GPU keeps up.
 
-- Starts at **8,192 splats**, measures backend latency (GPU fence on Android, WebGL 2 sync object on Web), and scales up while frames stay responsive.
-- Reads the active count from `SplatNode.drawnSplatCount` (Android) or `handle.drawnSplatCount` (Web). On Android it grows across frames from 0/8,192, so observe it inside `SceneView(onFrame = { … })` rather than `apply = { … }`.
-- Disable adaptive detail for deterministic screenshot tests or benchmarks:
+**On Android after 4.88**, neighboring splats merge into larger ones so the scan keeps its shape
+at lower counts. When blending pixels is expensive, the renderer can also shorten each splat
+and increase its opacity. It favors closed surfaces over a higher frame rate. Very close views
+or a severely overloaded GPU can still leave gaps. The web viewer omits splats above its budget.
+
+- Use `splatCount` to cap the count on Android. The change appears after the next sort. Zero hides the scan immediately. To clip or reveal part of the scan, use [`shownSplats`](migration.md#splatcount-keeps-the-scan-whole-6265).
+- Read `SplatNode.drawnSplatCount` inside `SceneView(onFrame = { … })` to follow the actual count. A large scan starts at zero while the first sort runs. On the web, read `handle.drawnSplatCount`.
+- For screenshots and benchmarks, you can turn off automatic adjustments.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

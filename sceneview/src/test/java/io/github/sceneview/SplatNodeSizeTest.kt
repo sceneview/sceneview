@@ -127,6 +127,62 @@ class SplatNodeSizeTest {
     // ── The class ─────────────────────────────────────────────────────────────────────────────────
 
     @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun aVisibleScanWithItsOwnBudgetKeepsTheSceneAtFullResolution() {
+        val parent = Node(engine)
+        val large = SplatNode(materialLoader, scan).apply { this.parent = parent }
+        val small = SplatNode(materialLoader, cloud(FloatArray(3)))
+        val dispatch = SceneFrameDispatch()
+        dispatch.planOnly(listOf(parent, small))
+        var scale = 1f
+        val quality = AdaptiveQuality(null, { scale = it.resolutionScale }, AdaptiveSavings(0.5f))
+        fun drag() {
+            quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        }
+
+        drag()
+        assertEquals(1f, scale, 0f)
+        large.adaptiveDetail = false
+        drag()
+        assertEquals(0.5f, scale, 0f)
+        large.adaptiveDetail = true
+        drag()
+        assertEquals(1f, scale, 0f)
+        parent.isVisible = false
+        drag()
+        assertEquals(0.5f, scale, 0f)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun aScanUnderAnOnFrameOverrideKeepsFullResolutionAndTicksOnce() {
+        val root = object : Node(engine) {
+            override fun onFrame(frameTimeNanos: Long) = super.onFrame(frameTimeNanos)
+        }
+        val group = Node(engine).apply { parent = root }
+        var ticks = 0
+        val large = SplatNode(materialLoader, scan).apply {
+            parent = group
+            onFrame = { ticks++ }
+        }
+        val roots = listOf(root)
+        val dispatch = SceneFrameDispatch()
+        var scale = 1f
+        val quality = AdaptiveQuality(null, { scale = it.resolutionScale }, AdaptiveSavings(0.5f))
+
+        repeat(2) { dispatch.dispatch(roots, it.toLong()) }
+        quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        assertEquals(2, ticks)
+        assertEquals(1, dispatch.buildCount)
+        assertEquals(1f, scale, 0f)
+
+        large.parent = null
+        dispatch.dispatch(roots, 2L)
+        quality.beforeFrame(true, false, true, 16_666_667L, dispatch)
+        assertEquals(0.5f, scale, 0f)
+    }
+
+    @Test
     fun `scaleToUnits is the size of the subject, whatever is lost around it`() {
         assertEquals(0.5f, SplatNode(materialLoader, scan, scaleToUnits = 1f).scale.x, 0.01f)
         assertEquals(0.15f, SplatNode(materialLoader, scan, scaleToUnits = 0.3f).scale.y, 0.003f)
@@ -346,6 +402,7 @@ class SplatNodeSizeTest {
     class KeptTransforms {
         private val locals = HashMap<Int, Transform>()
         private val parents = HashMap<Int, Int>()
+        var childBuffer: IntArray? = null
 
         @Implementation
         fun getInstance(entity: Int): Int = entity
@@ -360,6 +417,17 @@ class SplatNodeSizeTest {
 
         @Implementation
         fun getParent(instance: Int): Int = parents[instance] ?: 0
+
+        @Implementation
+        fun getChildCount(instance: Int) = parents.values.count { it == instance }
+
+        @Implementation
+        fun getChildren(instance: Int, out: IntArray, count: Int): Int {
+            childBuffer = out
+            val children = parents.filterValues { it == instance }.keys.take(count)
+            children.forEachIndexed { index, child -> out[index] = child }
+            return children.size
+        }
 
         @Implementation
         fun setTransform(instance: Int, local: FloatArray) {
