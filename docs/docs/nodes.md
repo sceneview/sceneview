@@ -879,7 +879,7 @@ fun SplatNode(
 
 Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
-- **Trim GPU work dynamically** with `splatCount` or toggle individual splats with `shownSplats`; see [Render 3D Gaussian splats](gaussian-splats.md) for format details and adaptive detail.
+- **Draw fewer splats** with `splatCount`. On Android after 4.88, neighboring splats merge so the scan gets softer and keeps its shape. Use `shownSplats` to hide individual points. See [adaptive detail](gaussian-splats.md#adaptive-detail).
 
 ---
 

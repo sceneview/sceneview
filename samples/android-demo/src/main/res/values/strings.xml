@@ -64,6 +64,10 @@
         <item quantity="other">This model requires unsupported glTF extensions (%1$s).</item>
     </plurals>
     <string name="gallery_back">Back to gallery</string>
+    <!-- Credit under the model, required by CC BY: "by Ada · CC BY 3.0 · via Icosa Gallery".
+         %1$s is the author, then the online catalog the model comes from. -->
+    <string name="gallery_credit_author">by %1$s</string>
+    <string name="gallery_credit_source">via %1$s</string>
     <string name="sketchfab_loading_model">Loading %s…</string>
     <!-- Multi-source generalization of sketchfab_streaming_from (#2645): %s is
          the origin catalog display name (Sketchfab / Icosa Gallery / Poly Haven). -->

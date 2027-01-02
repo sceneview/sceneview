@@ -22,7 +22,7 @@ function manifest(file) {
 async function published({ name, version }, file) {
   let status, found;
   try {
-    const response = await fetch(`${registry}/${name}/${version}`);
+    const response = await fetch(`${registry}/${name}/${version}`, { signal: AbortSignal.timeout(20_000) });
     status = response.status;
     if (response.ok) found = await response.json();
   } catch (error) {

@@ -8,8 +8,8 @@ the "Packages" table of `SKILL.md`; the nodes need no import.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.88.0` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.88.0` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.89.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.89.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -31,7 +31,7 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
-    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance
+    renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance / Adaptive (4.89)
     onTap = { hit -> println(hit.node?.name to hit.worldPosition) }, // Android 4.88
     onFrame = { frameTimeNanos -> /* after each drawn frame; it does not keep the scene drawing */ },
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
@@ -41,6 +41,10 @@ SceneView(
 For a model in a screen, a card or a list, write `SceneView(stage = SceneStage.Studio) { … }` (4.84): see-through
 background, soft shadow, three-quarter framing. From 4.88, each argument above replaces its own part of the stage
 and keeps the rest; before, `environment`, `isOpaque`, a light or a camera turned it off.
+
+From Android 4.89, omit `renderQuality` to inherit `LocalRenderQuality` (initially `Default`).
+Use `@OptIn(ExperimentalSceneViewApi::class)` for that provider or `RenderQuality.Adaptive`.
+Adaptive learns across touches and restores full resolution after release. AR stays unchanged.
 
 Full signature is in `llms.txt § Core Composables`.
 
@@ -292,7 +296,7 @@ It has its own API and covers only the viewer. For Android-only apps, AR, custom
 or post-processing, use `io.github.sceneview:sceneview` or `io.github.sceneview:arsceneview`.
 
 ```kotlin
-// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.88.0")
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.89.0")
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

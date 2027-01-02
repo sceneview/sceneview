@@ -24,6 +24,15 @@ import kotlinx.coroutines.flow.first
 internal class Presented<T : Any>(val file: String, val resource: T)
 
 /**
+ * Resident asset state observed by screens with recoverable swaps: the currently [presented]
+ * resource and whether the currently wanted file has failed to load.
+ */
+internal data class ResidentAssetState<T : Any>(
+    val presented: Presented<T>?,
+    val isWantedFailed: Boolean,
+)
+
+/**
  * Main-thread-confined bookkeeping for resources a screen keeps loaded by asset file: the one
  * it wants on screen, plus a set it keeps *warm* behind it so a later swap is instant.
  *
@@ -44,6 +53,9 @@ internal class ResidentResources<T : Any>(private val release: (T) -> Unit) {
     /** The wanted file once it is loaded, the previous one until then. */
     var presented: Presented<T>? by mutableStateOf(null)
         private set
+
+    /** Whether the currently requested file has already failed to load. */
+    val isWantedFailed: Boolean get() = wanted != null && wanted in failed
 
     /** Asks for [file] on screen, and for [warm] to be loaded and kept behind it. */
     fun request(file: String, warm: List<String> = emptyList()) {
@@ -113,10 +125,29 @@ internal fun rememberResidentEnvironment(
     file: String,
     warm: List<String> = emptyList(),
     onLoadFailed: (file: String) -> Unit = {},
-): Presented<Environment>? {
+): Presented<Environment>? = rememberResidentAsset(
+    owner = environmentLoader,
+    file = file,
+    warm = warm,
+    release = environmentLoader::destroyEnvironment,
+    load = { next -> environmentLoader.loadHDREnvironment(url = next) },
+    onLoadFailed = onLoadFailed,
+).presented
+
+/** Generic resident asset loader backing [rememberResidentEnvironment] and atomic stage swaps. */
+@Composable
+internal fun <T : Any> rememberResidentAsset(
+    owner: Any,
+    file: String,
+    warm: List<String> = emptyList(),
+    release: (T) -> Unit,
+    load: suspend (file: String) -> T?,
+    onLoadFailed: (file: String) -> Unit = {},
+): ResidentAssetState<T> {
     val reportLoadFailed by rememberUpdatedState(onLoadFailed)
-    val resident = remember(environmentLoader) {
-        ResidentResources<Environment>(environmentLoader::destroyEnvironment)
+    val loadAsset by rememberUpdatedState(load)
+    val resident = remember(owner) {
+        ResidentResources(release)
     }
     SideEffect { resident.request(file, warm) }
     LaunchedEffect(resident) {
@@ -124,17 +155,17 @@ internal fun rememberResidentEnvironment(
             val next = snapshotFlow { resident.nextToLoad() }.filterNotNull().first()
             val started = SystemClock.elapsedRealtime()
             // The decode runs off the main thread; only the upload and the IBL prefilter are on it.
-            val environment = try {
-                environmentLoader.loadHDREnvironment(url = next)
+            val asset = try {
+                loadAsset(next)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 Log.w(TAG, "Failed to load HDR environment $next", error)
                 null
             }
-            resident.onLoaded(next, environment)
+            resident.onLoaded(next, asset)
             // Not retried, so said: a caller holding "Scene ready" for this file stops waiting.
-            if (environment == null) reportLoadFailed(next)
+            if (asset == null) reportLoadFailed(next)
             Log.d(TAG, "Loaded $next in ${SystemClock.elapsedRealtime() - started} ms")
             // A frame between loads: each ends on a main-thread prefilter, so they never stack.
             withFrameNanos { }
@@ -150,7 +181,7 @@ internal fun rememberResidentEnvironment(
     DisposableEffect(resident) {
         onDispose(resident::clear)
     }
-    return presented
+    return ResidentAssetState(presented = presented, isWantedFailed = resident.isWantedFailed)
 }
 
 private const val TAG = "ResidentEnvironments"

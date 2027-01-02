@@ -169,6 +169,7 @@ internal data class IcosaAsset(
     val displayName: String? = null,
     val authorName: String? = null,
     val license: String? = null,
+    val licenseVersion: String? = null,
     val triangleCount: Int = 0,
     val tags: List<String> = emptyList(),
     val thumbnail: IcosaFile? = null,
@@ -195,7 +196,7 @@ internal data class IcosaAsset(
             } ?: emptyList(),
             attribution = GalleryAttribution(
                 authorName = authorName,
-                license = licenseDisplayName(license),
+                license = licenseDisplayName(license, licenseVersion),
                 sourceUrl = "https://icosa.gallery/view/$resolvedId",
             ),
             tags = tags,
@@ -220,15 +221,19 @@ internal data class IcosaFile(
 )
 
 /**
- * Map an Icosa / Poly-style license enum onto a short human-readable label.
- * Shared with [PolyHavenService] which uses the same CC vocabulary.
+ * Map an Icosa license code and its version onto a short human-readable label: `"CC BY 3.0"`.
+ * Without a [version] the label names none, rather than one the author did not choose.
  */
-internal fun licenseDisplayName(@Suppress("ReturnCount") raw: String?): String? = when (raw?.uppercase()) {
-    null, "" -> null
-    "CREATIVE_COMMONS_BY", "CC-BY", "CC_BY" -> "CC BY 4.0"
-    "CREATIVE_COMMONS_BY_ND", "CC-BY-ND" -> "CC BY-ND 4.0"
-    "CREATIVE_COMMONS_BY_SA", "CC-BY-SA" -> "CC BY-SA 4.0"
-    "CREATIVE_COMMONS_0", "CC0", "CC_0" -> "CC0"
-    "ALL_RIGHTS_RESERVED", "RESERVED" -> "All rights reserved"
-    else -> raw.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+internal fun licenseDisplayName(raw: String?, version: String? = null): String? {
+    if (raw.isNullOrBlank()) return null
+    val code = raw.uppercase().replace('-', '_')
+    val terms = CREATIVE_COMMONS_TERMS.matchEntire(code)?.groupValues?.get(1)?.replace('_', '-')
+    return when {
+        terms != null -> listOfNotNull("CC $terms", version?.takeIf { it.isNotBlank() }).joinToString(" ")
+        code in setOf("CREATIVE_COMMONS_0", "CC0", "CC_0") -> "CC0"
+        code in setOf("ALL_RIGHTS_RESERVED", "RESERVED") -> "All rights reserved"
+        else -> raw.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    }
 }
+
+private val CREATIVE_COMMONS_TERMS = Regex("(?:CREATIVE_COMMONS|CC)_(BY(?:_NC)?(?:_SA|_ND)?)")

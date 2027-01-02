@@ -90,12 +90,7 @@ jobs:
           git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
           # Minutes since 1970: later builds always have a higher code.
           echo "code=$(( $(date +%s) / 60 ))" >> "$GITHUB_OUTPUT"
-          pom=https://repo1.maven.org/maven2/io/github/sceneview/sceneview/$VERSION/sceneview-$VERSION.pom
-          case "$(curl -sSI --retry 3 -o /dev/null -w '%{http_code}' "$pom")" in
-            200) echo "maven=published" | tee -a "$GITHUB_OUTPUT" ;;
-            404) echo "maven=new" | tee -a "$GITHUB_OUTPUT" ;;
-            *) echo "::error::Maven Central does not say whether $VERSION is there."; exit 1 ;;
-          esac
+          bash .github/release/served.sh "$VERSION" 3 prepare
 
   # ---- Build once, and try the same files ----------------------------------------------------------
 
@@ -338,11 +333,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
-      - if: needs.prepare.outputs.maven == 'new'
+      - id: central
+        if: needs.prepare.outputs.maven == 'new'
         run: node .github/release/central.mjs ${{ inputs.publish && 'publish' || 'drop' }} ${{ needs.stage-maven.outputs.deployment }}
         env: *central
       - if: inputs.publish
         run: bash .github/release/served.sh "$VERSION" 60
+        env:
+          PUBLISHED_PURLS: ${{ steps.central.outputs.purls }}
 
   # sceneview-mcp describes the libraries of its release, so it follows them.
   publish-npm:

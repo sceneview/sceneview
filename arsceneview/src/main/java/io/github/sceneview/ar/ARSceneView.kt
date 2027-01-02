@@ -1394,6 +1394,7 @@ fun ARSceneView(
 
     // Wire resize and surface callbacks — AR needs additional display geometry + plane renderer.
     SideEffect {
+        sceneRenderer.collisionSystem = collisionSystem
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.onSurfaceReady = { arFramesOwed.set(1) }
         sceneRenderer.onSurfaceResized = { width, height ->

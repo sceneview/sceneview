@@ -187,6 +187,32 @@ it("says that a raw .splat file needs 4.84, where an agent reads how to load a s
 });
 
 describe("get_api_surface", () => {
+  it("explains how to opt into adaptive quality before the release snapshot includes it", async () => {
+    const result = await dispatchTool("get_api_surface", { name: "RenderQuality.Adaptive" });
+    expect(result.content[0].text).toContain("4.89");
+    expect(result.content[0].text).toContain("@OptIn(ExperimentalSceneViewApi::class)");
+    expect(result.content[0].text).toContain("SceneView(renderQuality = RenderQuality.Adaptive)");
+    const provider = await dispatchTool("get_api_surface", { name: "LocalRenderQuality" });
+    expect(provider.content[0].text).toContain("val LocalRenderQuality:ProvidableCompositionLocal");
+  });
+
+  it("labels the new choice next to the published signatures and both providers", async () => {
+    for (const name of [
+      "RenderQuality",
+      "SceneView",
+      "ARSceneView",
+      "LocalRenderQuality",
+      "LocalAdaptiveSavings",
+      "AdaptiveSavings",
+    ]) {
+      const { content } = await dispatchTool("get_api_surface", { name });
+      expect(content[0].text, name).toContain("4.89");
+      expect(content[0].text, name).toContain("RenderQuality.Adaptive");
+      expect(content[0].text, name).toContain("@OptIn(ExperimentalSceneViewApi::class)");
+      expect(content[0].text, name).toContain("ARSceneView ignores");
+    }
+  });
+
   it("never says that an enum entry does not exist, and lists them for one that does not", async () => {
     const text = async (name: string) =>
       (await dispatchTool("get_api_surface", { name })).content[0].text;

@@ -43,6 +43,7 @@ import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
+import io.github.sceneview.traceScene
 import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.fileCacheDir
@@ -133,7 +134,7 @@ class ModelLoader(
                 "materialProvider or assetLoader there first, or create a model first"
         }
         lifecycle.checkCanCreate("create gltfio's material provider")
-        val provider = UbershaderProvider(engine)
+        val provider = traceScene("SceneView.modelProvider") { UbershaderProvider(engine) }
         recordingProvider.attach(provider)
         provider to AssetLoader(engine, recordingProvider, EntityManager.get())
     }
@@ -169,10 +170,15 @@ class ModelLoader(
 
     // Not `assetLoader::createAsset`: a bound reference reads `assetLoader` where it is written, on
     // the suspend load's own thread, and the first read creates the material provider.
-    private fun createAsset(buffer: Buffer): Model? = assetLoader.createAsset(buffer)
+    private fun createAsset(buffer: Buffer): Model? =
+        traceScene("SceneView.createAsset") { assetLoader.createAsset(buffer) }
 
     // Never while EngineWarmUp builds Basis's tables on its own thread: see GltfioTextureTables.
-    private fun newResourceLoader() = GltfioTextureTables.creating { ResourceLoader(engine, true) }
+    private fun newResourceLoader() = traceScene("SceneView.resourceLoader") {
+        GltfioTextureTables.creating {
+            traceScene("SceneView.createResourceLoader") { ResourceLoader(engine, true) }
+        }
+    }
 
     /**
      * The gltfio loader that finalises every model's textures, pumped by [updateLoad].
@@ -230,7 +236,8 @@ class ModelLoader(
             // compressed buffers fail to decode (ResourceLoader.cpp, `loadResources`). Both return
             // before any texture is queued. A missing buffer still returns `true`, see
             // GltfBufferUris: that is why every load checks the buffers itself before beginning.
-            resourceLoader.asyncBeginLoad(model).also { readProgress() }
+            traceScene("SceneView.asyncBeginLoad") { resourceLoader.asyncBeginLoad(model) }
+                .also { readProgress() }
         },
         restoreLoad = { previous ->
             // A refused begin left the native load pointing at the refused asset, while
@@ -433,7 +440,7 @@ class ModelLoader(
         val byteCount = buffer.remaining()
         val source = buffer.toFilamentModelSource(location, unit)
         val gltf = source.gltf.also { it.check(maxTextureSize) }
-        val model = assetLoader.createAsset(source.buffer)
+        val model = createAsset(source.buffer)
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
         models += model

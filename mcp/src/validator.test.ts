@@ -2019,6 +2019,55 @@ fun Screen() { DebugOverlay() }`;
   });
 });
 
+describe("adaptive rendering on Android", () => {
+  it("accepts the real providers, a fixed comparison and an explicit override", () => {
+    expect(
+      validateCode(`
+      import io.github.sceneview.AdaptiveSavings
+      import io.github.sceneview.ExperimentalSceneViewApi
+      import io.github.sceneview.LocalAdaptiveSavings
+      import io.github.sceneview.LocalRenderQuality
+      import io.github.sceneview.RenderQuality
+      import io.github.sceneview.SceneView
+
+      @OptIn(ExperimentalSceneViewApi::class)
+      @Composable fun Viewer() {
+        CompositionLocalProvider(
+          LocalRenderQuality provides RenderQuality.Adaptive,
+          LocalAdaptiveSavings provides AdaptiveSavings(noAntiAliasing = true)
+        ) {
+          SceneView { }
+          SceneView(renderQuality = RenderQuality.Default) { }
+        }
+      }
+    `)
+    ).toEqual([]);
+    expect(hasRule("SceneView(renderQuality = RenderQuality.Auto)", "symbols/unknown-choice")).toBe(
+      true
+    );
+    expect(
+      hasRule("import io.github.sceneview.ar.LocalRenderQuality", "symbols/unknown-import")
+    ).toBe(true);
+  });
+
+  it("warns when a fixed preset application cannot learn from gestures", () => {
+    const rule = "api/adaptive-quality";
+    for (const code of [
+      "ARSceneView(renderQuality = RenderQuality.Adaptive) { }",
+      "view.applyRenderQuality(RenderQuality.Adaptive)",
+    ])
+      expect(hasRule(code, rule)).toBe(true);
+    for (const code of [
+      "SceneView(renderQuality = RenderQuality.Adaptive) { }",
+      "ARSceneView(renderQuality = RenderQuality.Performance) { }",
+      'val hint = "ARSceneView(renderQuality = RenderQuality.Adaptive)"',
+      "import other.RenderQuality\nview.applyRenderQuality(RenderQuality.Adaptive)",
+      "ARSceneView { SceneView(renderQuality = RenderQuality.Adaptive) { } }",
+    ])
+      expect(hasRule(code, rule)).toBe(false);
+  });
+});
+
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 

@@ -17,6 +17,9 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.navigation.NavBackStackEntry
 import io.github.sceneview.ar.replay.ARReplayProbe
 import java.io.File
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.LocalAdaptiveSavings
+import io.github.sceneview.LocalRenderQuality
 import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.demo.ui.ContainerRole
 import io.github.sceneview.demo.ui.DemoContainerTransform
@@ -116,6 +119,7 @@ import androidx.lifecycle.lifecycleScope
 
 private const val KEY_DEMO_LINK_CONSUMED = "demo_link_consumed"
 
+@OptIn(ExperimentalSceneViewApi::class)
 class MainActivity : ComponentActivity() {
 
     // Play in-app update: the manager talks to Play, the controller decides which
@@ -268,9 +272,12 @@ class MainActivity : ComponentActivity() {
                 // The only writer of the status-bar icon appearance: screens request light
                 // icons, this applies the result (#3984).
                 ProvideStatusBarIcons {
+                    val quality = DemoSettings.qaQuality ?: DemoQuality.Default
                     // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
                     // Null, so no effect at all, for a normal launch.
                     CompositionLocalProvider(
+                        LocalRenderQuality provides quality.renderQuality,
+                        LocalAdaptiveSavings provides quality.savings,
                         LocalARSessionProbe provides DemoSettings.arSessionProbe,
                         LocalSupportPreview provides donationPreview,
                     ) {
@@ -324,6 +331,8 @@ class MainActivity : ComponentActivity() {
         DemoSettings.qaCleanHomeFrame = resolveQaCleanHomeFrame(
             intent?.getBooleanExtra("qa_clean_home_frame", false) == true,
         )
+        DemoSettings.qaQuality =
+            if (BuildConfig.DEBUG) DemoQuality.parse(intent?.getStringExtra("quality")) else null
         DemoSettings.qaBackdrop = resolveQaBackdrop(intent)
         // Optional id of a visual state a demo should pin itself to (#3421, #3455). One extra
         // for every demo's vocabulary (Cloud Anchors, Point & Ask). Only honoured by a debug
@@ -947,9 +956,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             composable("sponsors") { entry ->
                 SponsorsScreen(
                     feed = sponsorsFeed,
-                    onBack = {
-                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
-                    },
+                    onBack = { navController.leave(entry) },
                 )
             }
             composable(
@@ -969,7 +976,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
-                val onBack: () -> Unit = { navController.popBackStack() }
+                val onBack: () -> Unit = { navController.leave(backStackEntry) }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     Box(
                         modifier = Modifier
@@ -1117,6 +1124,15 @@ internal fun CosmosHomeTransition(
 /** Publishing a new file removes the cached file used by both the old viewer and its AR screen. */
 internal fun NavHostController.navigateToOpenedModel(opened: OpenedModel) {
     navigate("demo/${opened.demoId}") { popUpTo("list") }
+}
+
+/**
+ * Goes back from the screen of [entry]. That screen stays on the display while it animates out,
+ * so a second quick tap on its Back button arrives when Home is already current: popping again
+ * would remove Home and leave an empty window.
+ */
+internal fun NavController.leave(entry: NavBackStackEntry) {
+    if (currentBackStackEntry == entry) popBackStack()
 }
 
 /**

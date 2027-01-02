@@ -13,7 +13,6 @@ import dev.romainguy.kotlin.math.length
 import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.PartAim
-import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.loaders.ModelLoader
@@ -250,7 +249,7 @@ class ModelPartPickingTest {
         lateinit var target: ModelNode
         lateinit var front: ModelNode
         fun tap(vararg models: ModelNode) =
-            PartAim(across(0.3f), models.asList(), PickMesh.MISS).hold().whenKnown { told += it }
+            PartAim(across(0.3f), models.asList()).hold().whenKnown { told += it }
         try {
             file.writeBytes(twoFaces().array())
             onMain {
@@ -317,7 +316,7 @@ class ModelPartPickingTest {
             val engine = createEngine(createEglContext())
             val loader = ModelLoader(engine, InstrumentationRegistry.getInstrumentation().context)
             val model = ModelNode(loader.createModelInstance(twoFaces()), autoAnimate = false)
-            val held = PartAim(across(0.3f), listOf(model), PickMesh.MISS).hold()
+            val held = PartAim(across(0.3f), listOf(model)).hold()
             assertTrue(PickGeometries.isReading(model.model))
             held.whenKnown { told = true }
             loader.destroy()

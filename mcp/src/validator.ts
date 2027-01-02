@@ -1426,6 +1426,40 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/adaptive-quality",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("Adaptive")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const other = namesFromElsewhere(blanked);
+      if (other.has("RenderQuality")) return [];
+      const calls = findCalls(blanked, "ARSceneView|(?:\\w+\\.)?applyRenderQuality");
+      return calls.flatMap((call): ValidationIssue[] => {
+        if (other.has(call.name.split(".").pop() ?? "")) return [];
+        const value =
+          call.name === "ARSceneView"
+            ? argumentOf(blanked, call, "renderQuality")
+            : blanked.slice(call.open + 1, call.close).replace(/^\s*quality\s*=/, "");
+        if (
+          !/^\s*(?:io\.github\.sceneview\.)?RenderQuality\s*\.\s*Adaptive\s*,?\s*$/.test(
+            value ?? ""
+          )
+        )
+          return [];
+        return [
+          {
+            severity: "warning",
+            rule: "api/adaptive-quality",
+            message:
+              "Only Android `SceneView(renderQuality = RenderQuality.Adaptive)` learns from touches (4.89+, `@OptIn(ExperimentalSceneViewApi::class)`). `ARSceneView` and direct `applyRenderQuality` calls apply a fixed preset. Omit `renderQuality` in AR to keep its camera defaults.",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
   // ─── A transparent scene on the surface that covers what is in front of it ────
   {
     // Filament puts a see-through SurfaceView over the window, in front of what Compose draws there.

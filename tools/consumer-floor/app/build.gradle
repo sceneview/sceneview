@@ -24,6 +24,22 @@ android {
         targetCompatibility JavaVersion.toVersion(jvm)
     }
     buildFeatures { compose true }
+    // The minified app: src/release, shrunk with the rules of its libraries and none of its own.
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig = signingConfigs.debug
+        }
+    }
+    def repository = rootDir.parentFile.parentFile
+    sourceSets.release.assets.srcDirs += [
+        new File(repository, "sceneview/src/androidTest/assets"),
+        new File(repository, "sceneview/src/main/environments"),
+        new File(repository, "samples/android-demo/src/debug/assets/ar-recordings"),
+    ]
+    androidResources { noCompress "mp4" }
 }
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(jvm) } }
 dependencies {

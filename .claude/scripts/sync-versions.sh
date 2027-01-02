@@ -944,9 +944,7 @@ done
 SCENEVIEWJS_KT=$(find "$REPO_ROOT/sceneview-web" -name 'SceneViewJS.kt' 2>/dev/null | head -1 || true)
 if [ -n "$SCENEVIEWJS_KT" ] && [ -f "$SCENEVIEWJS_KT" ]; then
     V=$(grep -E 'SCENEVIEW_VERSION' "$SCENEVIEWJS_KT" | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?"' | tr -d '"' | head -1 || echo "NOT FOUND")
-    if [ "$V" != "NOT FOUND" ]; then
-        add_check "sceneview-web SceneViewJS.kt SCENEVIEW_VERSION" "$V"
-    fi
+    add_check "sceneview-web SceneViewJS.kt SCENEVIEW_VERSION" "${V:-NOT FOUND}"
 fi
 
 # SceneViewVersionTest.kt — the jsTest regression pin for the constant above.

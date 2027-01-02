@@ -88,5 +88,11 @@ internal object ClippedViewports {
     fun get(camera: Camera): ViewportCoordinates? = cameras[camera.nativeObject]?.get()?.let(::get)
 }
 
+/** Use the same pixel bounds for picking and overlays on a rendered frame. */
+internal val View.frameViewport: ViewportCoordinates
+    get() = ClippedViewports.get(this) ?: viewport.let {
+        ViewportCoordinates(it.width, it.height, 0, 0, it.width, it.height)
+    }
+
 internal val View.surfaceWidth get() = ClippedViewports.get(this)?.surfaceWidth ?: viewport.width
 internal val View.surfaceHeight get() = ClippedViewports.get(this)?.surfaceHeight ?: viewport.height
