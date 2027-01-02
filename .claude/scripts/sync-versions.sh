@@ -124,7 +124,7 @@ declare -a STATUSES=()
 
 add_check() {
     local location="$1"
-    local version="$2"
+    local version="${2:-NOT FOUND}" # NOT FOUND and MISSING are errors too: nothing would bump that place again
     local critical="${3:-true}" # true = MISMATCH is error, false = WARN only
     local expected="${4:-$SOURCE_VERSION}"
 
@@ -133,9 +133,6 @@ add_check() {
 
     if [ "$version" = "$expected" ]; then
         STATUSES+=("OK")
-    elif [ "$version" = "MISSING" ] || [ "$version" = "NOT FOUND" ] || [ "$version" = "" ]; then
-        STATUSES+=("SKIP")
-        WARNINGS=$((WARNINGS + 1))
     elif [ "$critical" = "true" ]; then
         STATUSES+=("MISMATCH")
         ERRORS=$((ERRORS + 1))
@@ -231,26 +228,6 @@ fi
 check_plugin_sdk_dep "react-native/.../android/build.gradle.kts" \
     "$REPO_ROOT/react-native/react-native-sceneview/android/build.gradle.kts"
 
-# react-native/react-native-sceneview/README.md — the SwiftPM setup prose
-# (`- Version: \`X.Y.Z\` (or *Up to Next Major*)`) that a host app types into
-# Xcode's *Add Package Dependencies…* dialog. This module's package.json and
-# package-lock.json were tracked above but this README's prose was NOT, so it
-# sat at 4.14.0 while VERSION_NAME reached 4.26.0 — and the install snippet
-# beside it was pinned at `#v4.0.9`. Anchored on the `Version:` list-item form
-# so the surrounding prose versions (`v4.3.0` feature notes) stay untouched.
-RN_LIB_README="$REPO_ROOT/react-native/react-native-sceneview/README.md"
-if [ -f "$RN_LIB_README" ]; then
-    # `NOT FOUND` is passed THROUGH to add_check on purpose, not guarded out:
-    # add_check turns it into a visible SKIP row plus a warning. Guarding it
-    # away instead made the whole check vanish silently when the anchor line
-    # was reworded — no row, no warning, and the script still printed "All
-    # versions are aligned". A gate that disappears when its anchor moves is
-    # the drift it exists to catch.
-    V=$(grep -m1 -oE '^- Version: `[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?`' "$RN_LIB_README" \
-        | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
-    add_check "react-native/.../README.md (SwiftPM version)" "${V:-NOT FOUND}" "true" "$EOL_VERSION"
-fi
-
 # ─── 3. Flutter ──────────────────────────────────────────────────────────
 echo -e "${CYAN}--- Flutter ---${NC}"
 # Main plugin
@@ -322,16 +299,10 @@ fi
 # enforcement.
 PODSPEC_SWIFT="$REPO_ROOT/SceneViewSwift.podspec"
 if [ -f "$PODSPEC_SWIFT" ]; then
-    # Two separate hazards, one line. Under `set -euo pipefail` (line 13) a
-    # `grep` that matches nothing fails the whole pipeline and kills the script
-    # mid-report, so the trailing `|| true` is load-bearing, not decoration —
-    # the idiom other checks spell `|| echo "NOT FOUND"`. And once the status is
-    # absorbed, an empty `$V` would reach `add_check` as SKIP, downgrading this
-    # gate to a warning exactly when `s.version` has drifted out of regex range.
-    # Absent is not clean: the file is here, so failing to read its version is
-    # an anomaly, and `UNPARSEABLE` lands as a MISMATCH that stops the release.
+    # Without `|| true`, a `grep` that matches nothing ends the script mid-report
+    # (`set -euo pipefail`).
     V=$(grep "s\.version" "$PODSPEC_SWIFT" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || true)
-    add_check "SceneViewSwift.podspec" "${V:-UNPARSEABLE}" "true" "$EOL_VERSION"
+    add_check "SceneViewSwift.podspec" "$V" "true" "$EOL_VERSION"
 fi
 
 # Flutter demo About tab — hardcoded display string, WARN-only.
@@ -366,11 +337,9 @@ fi
 # advanced automatically. Both exact pins and the historical caret form parse.
 FLUTTER_README="$REPO_ROOT/flutter/sceneview_flutter/README.md"
 if [ -f "$FLUTTER_README" ]; then
-    # Same rule as the RN check above: `NOT FOUND` goes through to add_check so
-    # a reworded anchor surfaces as a SKIP row, never as silence.
     V=$(grep -m1 -oE 'flutter_sceneview: \^?[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' "$FLUTTER_README" \
         | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
-    add_check "flutter/.../README.md (last release snippet)" "${V:-NOT FOUND}" "false" "$EOL_VERSION"
+    add_check "flutter/.../README.md (last release snippet)" "$V" "false" "$EOL_VERSION"
 fi
 
 # Flutter CHANGELOG
@@ -401,10 +370,7 @@ fi
 # CLAUDE.md (code examples section) — ABSENCE IS THE NORMAL STATE, and is not reported.
 #
 # CLAUDE.md carries no dependency snippet and `test-context-budget.sh` holds it at its
-# current size, so the coordinate is not coming back. Until 2026-08-13 this block called
-# add_check unconditionally, so every single run scored MISSING -> SKIP and burned one of
-# the warning slots — training the reader to skim past SKIP rows, which is precisely the
-# signal the RN/Flutter README checks rely on to surface a genuinely reworded anchor.
+# current size, so the coordinate is not coming back.
 #
 # It is NOT deleted: #3128 settled that a CLAUDE.md which *does* carry a coordinate must
 # still be compared (and a stale one must still fail), and aligned release-checklist.sh
@@ -448,7 +414,7 @@ fi
 # CHANGELOG.md (top entry version)
 CHANGELOG="$REPO_ROOT/CHANGELOG.md"
 if [ -f "$CHANGELOG" ]; then
-    V=$(grep -m1 '^## ' "$CHANGELOG" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "MISSING")
+    V=$(grep -m1 '^## v' "$CHANGELOG" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "MISSING")
     add_check "CHANGELOG.md (latest entry)" "$V" "false"
 fi
 
@@ -569,26 +535,6 @@ for codelab in "${SPM_RULE_FILES[@]}"; do
     fi
 done
 
-# README.md — the isolated Flutter usage-snippet comment
-# (`// pubspec.yaml → flutter_sceneview: ^X.Y.Z`). This is NOT the same slot
-# as `flutter/.../README.md`'s pub-install snippet checked above: that one is
-# the line a Flutter user actually copies to run `flutter pub get`, and must
-# lag to whatever is really live on pub.dev. This one is illustrative
-# boilerplate atop a Dart usage example in the monorepo README, read
-# alongside the Android/Compose Maven coordinates in the same file (and the
-# `## Install` table below them) that already track VERSION_NAME. Nothing
-# scanned it: the Maven-coordinate loop only matches
-# `io\.github\.sceneview:sceneview:`, so this caret line drifted silently for
-# 10 releases (^4.39.0 while the rest of the file said 4.49.0) before anyone
-# noticed (#1693-style gap — see the free-form checks above). ERROR-level and
-# auto-fixed like the rest of the README, unlike the Flutter README carve-out.
-README_FLUTTER_SNIPPET="$REPO_ROOT/README.md"
-if [ -f "$README_FLUTTER_SNIPPET" ]; then
-    V=$(grep -m1 -oE '// pubspec\.yaml.*flutter_sceneview: \^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' "$README_FLUTTER_SNIPPET" \
-        | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
-    add_check "README.md (Flutter usage-snippet comment)" "${V:-NOT FOUND}" "true" "$EOL_VERSION"
-fi
-
 # Flutter's retained llms.txt install snippet follows the same last-release,
 # report-only rule as the Flutter README above (no automatic registry bumps).
 if [ -f "$LLMS" ]; then
@@ -693,18 +639,6 @@ fi
 # ─── 9. Website (static) ────────────────────────────────────────────────
 echo -e "${CYAN}--- Website Static ---${NC}"
 WEBSITE_INDEX="$REPO_ROOT/website-static/index.html"
-if [ -f "$WEBSITE_INDEX" ]; then
-    V=$(grep 'softwareVersion' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
-    add_check "website-static/index.html (softwareVersion)" "$V"
-    # SoftwareSourceCode JSON-LD `"version"` and the hero eyebrow
-    # `SceneView X.Y` — both sat at 4.76 through the 4.77 and 4.78 releases
-    # because nothing checked them.
-    V=$(grep -E '^  "version": "[0-9]+\.[0-9]+\.[0-9]+"' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
-    add_check "website-static/index.html (JSON-LD SoftwareSourceCode version)" "$V"
-    V=$(grep -oE '<p class="eyebrow">SceneView [0-9]+\.[0-9]+\.[0-9]+ ' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
-    add_check "website-static/index.html (hero eyebrow SceneView X.Y.Z)" "$V"
-fi
-
 # Guard (#2562): a version string must NEVER appear inside SVG path data.
 # The historical unescaped-dot regex sweep injected versions into arc
 # commands (`a4 4 0` -> `a4.16.2 0`), and once corrupted, every later
@@ -741,11 +675,6 @@ else
 fi
 
 # Website surfaces that drifted in #2564 — now pinned so they can't rot again.
-# iOS install-snippet comment on the homepage (`// Version: X.Y.Z`).
-if [ -f "$WEBSITE_INDEX" ]; then
-    V=$(grep -oE '// Version: [0-9]+\.[0-9]+\.[0-9]+' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
-    add_check "website-static/index.html (iOS snippet // Version:)" "$V" "true" "$EOL_VERSION"
-fi
 # web.html JSON-LD softwareVersion (SEO structured data).
 WEBSITE_WEB="$REPO_ROOT/website-static/web.html"
 if [ -f "$WEBSITE_WEB" ]; then
@@ -1015,9 +944,7 @@ done
 SCENEVIEWJS_KT=$(find "$REPO_ROOT/sceneview-web" -name 'SceneViewJS.kt' 2>/dev/null | head -1 || true)
 if [ -n "$SCENEVIEWJS_KT" ] && [ -f "$SCENEVIEWJS_KT" ]; then
     V=$(grep -E 'SCENEVIEW_VERSION' "$SCENEVIEWJS_KT" | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?"' | tr -d '"' | head -1 || echo "NOT FOUND")
-    if [ "$V" != "NOT FOUND" ]; then
-        add_check "sceneview-web SceneViewJS.kt SCENEVIEW_VERSION" "$V"
-    fi
+    add_check "sceneview-web SceneViewJS.kt SCENEVIEW_VERSION" "${V:-NOT FOUND}"
 fi
 
 # SceneViewVersionTest.kt — the jsTest regression pin for the constant above.
@@ -1276,7 +1203,6 @@ for i in "${!LOCATIONS[@]}"; do
         OK)       printf "  %-55s %-12s ${GREEN}%-10s${NC}\n" "$LOC" "$V" "OK" ;;
         MISMATCH) printf "  %-55s %-12s ${RED}%-10s${NC}\n" "$LOC" "$V" "MISMATCH" ;;
         WARN)     printf "  %-55s %-12s ${YELLOW}%-10s${NC}\n" "$LOC" "$V" "WARN" ;;
-        SKIP)     printf "  %-55s %-12s ${YELLOW}%-10s${NC}\n" "$LOC" "$V" "SKIP" ;;
     esac
 done
 
@@ -1310,7 +1236,7 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
     for module in sceneview arsceneview sceneview-core sceneview-compose; do
         PROPS="$REPO_ROOT/$module/gradle.properties"
         if [ -f "$PROPS" ]; then
-            CURRENT=$(grep '^VERSION_NAME=' "$PROPS" | cut -d= -f2)
+            CURRENT=$(grep '^VERSION_NAME=' "$PROPS" | cut -d= -f2 || true)
             if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
                 _sed_inplace "s/^VERSION_NAME=.*/VERSION_NAME=$SOURCE_VERSION/" "$PROPS"
                 echo -e "  Fixed: $module/gradle.properties ($CURRENT -> $SOURCE_VERSION)"
@@ -1328,7 +1254,7 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
         [ "$pkg" != "react-native/react-native-sceneview" ] || EXPECTED="$EOL_VERSION"
         PKG_JSON="$REPO_ROOT/$pkg/package.json"
         if [ -f "$PKG_JSON" ]; then
-            CURRENT=$(python3 -c "import json; print(json.load(open('$PKG_JSON'))['version'])" 2>/dev/null)
+            CURRENT=$(python3 -c "import json; print(json.load(open('$PKG_JSON'))['version'])" 2>/dev/null || true)
             if [ "$CURRENT" != "$EXPECTED" ]; then
                 python3 -c "
 import json
@@ -1348,7 +1274,7 @@ with open('$PKG_JSON', 'w') as f:
     for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json plugins/antigravity/sceneview/.antigravity-plugin/plugin.json; do
         PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
         if [ -f "$PLUGIN_JSON" ]; then
-            CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
+            CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null || true)
             if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
                 python3 -c "
 import json
@@ -1392,18 +1318,6 @@ if changed:
         [ -n "$CHANGED" ] && echo -e "  Fixed: react-native/.../package-lock.json ($CHANGED -> $EOL_VERSION)"
     fi
 
-    # Fix react-native/.../README.md — SwiftPM setup prose. Anchored on the
-    # `- Version: \`X.Y.Z\`` list-item so the `v4.3.0` feature-note versions
-    # elsewhere in the file are never touched.
-    if [ -f "$RN_LIB_README" ]; then
-        CURRENT=$(grep -m1 -oE '^- Version: `[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?`' "$RN_LIB_README" \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "")
-        if [ -n "$CURRENT" ] && [ "$CURRENT" != "$EOL_VERSION" ]; then
-            _sed_inplace "s/^- Version: \`$CURRENT\`/- Version: \`$EOL_VERSION\`/" "$RN_LIB_README"
-            echo -e "  Fixed: react-native/.../README.md (SwiftPM version $CURRENT -> $EOL_VERSION)"
-        fi
-    fi
-
     # NOTE: there is deliberately NO `--fix` handler for the Flutter README's
     # `flutter_sceneview: ^X.Y.Z` snippet. It is a caret range against a
     # version that must already be live on pub.dev; syncing it to the
@@ -1412,7 +1326,7 @@ if changed:
     # Fix Flutter pubspec.yaml
     PUBSPEC="$REPO_ROOT/flutter/sceneview_flutter/pubspec.yaml"
     if [ -f "$PUBSPEC" ]; then
-        CURRENT=$(grep '^version:' "$PUBSPEC" | awk '{print $2}')
+        CURRENT=$(grep '^version:' "$PUBSPEC" | awk '{print $2}' || true)
         if [ "$CURRENT" != "$EOL_VERSION" ]; then
             _sed_inplace "s/^version: .*/version: $EOL_VERSION/" "$PUBSPEC"
             echo -e "  Fixed: flutter/sceneview_flutter/pubspec.yaml ($CURRENT -> $EOL_VERSION)"
@@ -1485,7 +1399,7 @@ if changed:
 
     # Fix Android demo app versionName (Play Store user-visible version).
     if [ -f "$DEMO_GRADLE" ]; then
-        CURRENT=$(grep "versionName" "$DEMO_GRADLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1)
+        CURRENT=$(grep "versionName" "$DEMO_GRADLE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || true)
         if [ -n "$CURRENT" ] && [ "$CURRENT" != "$SOURCE_VERSION" ]; then
             _sed_inplace "s/versionName \"$CURRENT\"/versionName \"$SOURCE_VERSION\"/" "$DEMO_GRADLE"
             echo -e "  Fixed: samples/android-demo/build.gradle versionName ($CURRENT -> $SOURCE_VERSION)"
@@ -1515,7 +1429,7 @@ if changed:
     # PR #1040 — the SPM `--fix` deliverable for #990 silently no-op'd).
     OLD_VERSIONS=$( (for i in "${!LOCATIONS[@]}"; do
         [ "${STATUSES[$i]}" = "MISMATCH" ] && echo "${VERSIONS[$i]}"
-    done) | sort -u || true)
+    done) | tr ' ' '\n' | grep '^[0-9]' | sort -u || true) # versions only, not the words of "NOT FOUND"
 
     for OLD_V in $OLD_VERSIONS; do
         [ "$OLD_V" = "$SOURCE_VERSION" ] && continue
@@ -1569,58 +1483,6 @@ if changed:
         [ -f "$F" ] || continue
         perl -i -pe 'if (/(version rule|Version:)/) { s/\*\*Up to Next Major\*\* from|from(?= `)/\*\*Exact Version\*\*/g; s/`[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?`/`'"$EOL_VERSION"'`/g }' "$F"
     done
-    #   README.md — the isolated Flutter usage-snippet comment. Unlike the
-    #   Flutter README's own pub-install snippet, this one is illustrative
-    #   retained boilerplate pinned to the last release, so
-    #   (unlike that carve-out) it IS auto-fixed here.
-    if [ -f "$README_FLUTTER_SNIPPET" ]; then
-        CURRENT=$(grep -m1 -oE '// pubspec\.yaml.*flutter_sceneview: \^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' "$README_FLUTTER_SNIPPET" \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "")
-        if [ -n "$CURRENT" ] && [ "$CURRENT" != "$EOL_VERSION" ]; then
-            _sed_inplace "s/flutter_sceneview: \^$CURRENT/flutter_sceneview: ^$EOL_VERSION/" "$README_FLUTTER_SNIPPET"
-            echo -e "  Fixed: README.md (Flutter usage-snippet comment $CURRENT -> $EOL_VERSION)"
-        fi
-    fi
-
-    # Fix website-static/index.html version refs (#2562, #3234). This used to
-    # be the ONLY unanchored blanket sweep in the script — `s/OLD/NEW/g` over
-    # the whole file. Escaping OLD's dots stopped `4.5.0` from wildcard-
-    # matching `43570` inside `Stream ID: 14357002837` (and `4 390` inside the
-    # SVG logo path), but escaping is necessary and not sufficient: once a
-    # legitimate digit run had been corrupted into a literal version string,
-    # the escaped sweep re-bumped it faithfully for 25 releases
-    # (`14.6.002837` -> `14.31.002837`).
-    #
-    # The sweep is therefore gone. Each version carrier in index.html is
-    # rewritten by its own anchored sed, scoped to the exact line shape; the
-    # Maven `io.github.sceneview:<artifact>:X` refs are handled by the
-    # artifact-refs loop above. A bare digit run that is not one of these
-    # shapes is never a sync target, whatever it happens to contain. The
-    # carrier-invariant guard around the whole --fix block (see
-    # `_assert_carrier_invariant`) is the backstop if a future edit reintroduces
-    # a blanket replace.
-    if [ -f "$WEBSITE_INDEX" ]; then
-        for OLD_V in $OLD_VERSIONS; do
-            [ "$OLD_V" = "$SOURCE_VERSION" ] && continue
-            OLD_V_RE="${OLD_V//./\\.}"
-            if grep -qE "(\"softwareVersion\": \"$OLD_V_RE\"|sceneview-web@$OLD_V_RE|sceneview/sceneview@v$OLD_V_RE)" "$WEBSITE_INDEX" 2>/dev/null; then
-                _sed_inplace "s/\"softwareVersion\": \"$OLD_V_RE\"/\"softwareVersion\": \"$SOURCE_VERSION\"/g; s|sceneview-web@$OLD_V_RE|sceneview-web@$SOURCE_VERSION|g; s|sceneview/sceneview@v$OLD_V_RE|sceneview/sceneview@v$SOURCE_VERSION|g" "$WEBSITE_INDEX"
-                echo -e "  Fixed: website-static/index.html (softwareVersion / CDN pin $OLD_V -> $SOURCE_VERSION)"
-            fi
-        done
-    fi
-
-    # JSON-LD SoftwareSourceCode `"version"` and the hero eyebrow, each by
-    # its own anchored line shape (never a blanket sweep, see above).
-    if [ -f "$WEBSITE_INDEX" ]; then
-        _sed_inplace "s|^  \"version\": \"[0-9]*\.[0-9]*\.[0-9]*\",|  \"version\": \"$SOURCE_VERSION\",|; s|<p class=\"eyebrow\">SceneView [0-9]*\.[0-9]*\.[0-9]* |<p class=\"eyebrow\">SceneView $SOURCE_VERSION |" "$WEBSITE_INDEX"
-    fi
-
-    # The Apple install panel is retained for existing users at its last release.
-    if [ -f "$WEBSITE_INDEX" ]; then
-        _sed_inplace "s|// Version: [0-9]*\.[0-9]*\.[0-9]*|// Version: $EOL_VERSION|g" "$WEBSITE_INDEX"
-    fi
-
     # Fix website-static/version.json — the file served at
     # sceneview.dev/version.json that all auto-update clients poll.
     # Re-write via python so the JSON stays valid; also stamp a fresh

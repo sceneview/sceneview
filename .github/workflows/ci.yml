@@ -117,7 +117,6 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: ${{ matrix.check.name }}.sh
         env:
-          ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
           BASE: ${{ needs.plan.outputs.base }}
           SHARD: ${{ matrix.check.shard }}
         run: bash .github/checks/${{ matrix.check.name }}.sh

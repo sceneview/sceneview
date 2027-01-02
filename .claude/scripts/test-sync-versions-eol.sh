@@ -114,6 +114,21 @@ class RetiredVersionsTest(unittest.TestCase):
         self.assert_frozen()
         self.run_sync(0)
 
+    def test_a_place_that_no_longer_shows_its_version_is_an_error(self):
+        podspec = "flutter/sceneview_flutter/ios/flutter_sceneview.podspec"
+        for name, text, label in (
+                ("sceneview-web/package.json", '{"release": "1.2.3"}', "sceneview-web/package.json"),
+                ("SceneViewSwift.podspec", "s.name = 'SceneViewSwift'\n", "SceneViewSwift.podspec"),
+                (podspec, self.frozen[podspec].replace("SceneViewSwift", "Other"), "SceneViewSwift floor")):
+            with self.subTest(file=name):
+                before = (self.root / name).read_text()
+                self.write(name, text)
+                self.assertRegex(self.run_sync(1), rf"{label} +(NOT FOUND|MISSING)[^\n]*MISMATCH")
+                self.run_sync(1, "--fix")
+                self.write(name, before)
+                self.assert_frozen()
+                self.run_sync(0)
+
     def test_range_and_stale_exact_rules_are_rejected_and_repaired(self):
         for name, text in self.frozen.items():
             if "exact:" in text:

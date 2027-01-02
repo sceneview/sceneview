@@ -42,8 +42,7 @@ if [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -1)" = "$version" ]
   sed -i.bak "s/^VERSION_NAME=.*/VERSION_NAME=$version/" gradle.properties && rm gradle.properties.bak
   node "$scripts/mcp-version.mjs" "$version" \
     "$(git show "$release:mcp/package.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')"
-  bash .claude/scripts/sync-versions.sh --fix >/dev/null || true
-  node mcp/packages/shared/generate-sceneview-version.mjs
+  align_versions
   node tools/api-surface/generate.mjs --ref "$release" --version "$version"
 fi
 git add -A
