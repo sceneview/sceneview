@@ -4,7 +4,7 @@
 
 ## What SceneView opens and does on Android
 
-The current version is `io.github.sceneview:sceneview:4.88.0`, or `io.github.sceneview:arsceneview:4.88.0` for AR, which includes 3D.
+The current version is `io.github.sceneview:sceneview:4.89.0`, or `io.github.sceneview:arsceneview:4.89.0` for AR, which includes 3D.
 Add nodes inside the `SceneView { }` content block.
 
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
@@ -49,9 +49,9 @@ Add nodes inside the `SceneView { }` content block.
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.88.0") // 3D
+    implementation("io.github.sceneview:sceneview:4.89.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.88.0")
+    // implementation("io.github.sceneview:arsceneview:4.89.0")
 }
 ```
 
@@ -188,7 +188,7 @@ For a full game, consider Unity or Unreal. For AR from a web page, use `<model-v
 For direct control of the rendering pipeline, use Filament.
 
 For a Compose Multiplatform viewer shared by Android and desktop, use
-`io.github.sceneview:sceneview-compose:4.88.0` in `commonMain`. Its viewer API uses
+`io.github.sceneview:sceneview-compose:4.89.0` in `commonMain`. Its viewer API uses
 `SceneViewer(model = ModelSource.Asset("models/file.glb"))`. The Android examples
 above use the Android artifacts directly.
 
@@ -198,7 +198,7 @@ above use the Android artifacts directly.
 
 ## Version & Dependencies
 
-- **SceneView:** 4.88.0
+- **SceneView:** 4.89.0
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
@@ -517,4 +517,4 @@ Client-side utilities on sceneview.dev run strictly inside browser memory (dropp
 - Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - Discord: https://discord.gg/UbNDDBTNqb
-- Maven: io.github.sceneview:sceneview:4.88.0
+- Maven: io.github.sceneview:sceneview:4.89.0
