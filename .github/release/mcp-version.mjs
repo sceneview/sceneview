@@ -4,6 +4,7 @@
 //   mcp-version.mjs <X.Y.Z> [<version of sceneview-mcp, unless the files have a later one>]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { request } from './http.mjs';
 
 const files = ['mcp/package.json', 'mcp/package-lock.json', 'mcp/manifest.json', 'mcp/server.json', 'gemini-extension.json', 'mcp/src/generated/version.ts'];
 const current = JSON.parse(readFileSync('mcp/package.json', 'utf8')).version;
@@ -11,8 +12,7 @@ const [, , sdk, exact] = process.argv;
 const later = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 let next = exact && later(exact, current) ? exact : current;
 if (!exact) {
-  const response = await fetch('https://registry.npmjs.org/sceneview-mcp', { headers: { Accept: 'application/vnd.npm.install-v1+json' } });
-  if (!response.ok) throw new Error(`npm answered ${response.status}`);
+  const response = await request('https://registry.npmjs.org/sceneview-mcp', { headers: { Accept: 'application/vnd.npm.install-v1+json' } });
   if ((await response.json()).versions[current]) {
     const [major, minor, patch] = current.split('.').map(Number);
     next = sdk.endsWith('.0') ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;

@@ -104,7 +104,6 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
       # `consumer` runs below, on the files that ship. `quickstart` needs a version that is published.
       checks: ${{ inputs.mcp_only && 'repo mcp snippets' || 'pr -consumer -quickstart' }}
-    secrets: inherit
 
   maven:
     needs: prepare

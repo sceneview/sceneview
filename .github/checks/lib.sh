@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by the checks: source it, then call the functions. Starts at the repository root.
+# Shared by the checks and the release: source it, then call the functions. Starts at the repository root.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -7,6 +7,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 gradle() {
   bash .github/scripts/retry-on-429.sh ./gradlew --max-workers="${GRADLE_WORKERS:-3}" \
     -Pkotlin.daemon.jvmargs=-Xmx4g --stacktrace "$@"
+}
+
+# Writes VERSION_NAME, from gradle.properties, wherever the current folder shows the version, and fails
+# when a place did not follow. A function, not a file: prepare.sh goes to a commit that may not have it.
+align_versions() {
+  local report
+  bash .claude/scripts/sync-versions.sh --fix >/dev/null || true # it reports what it found before the fix
+  node mcp/packages/shared/generate-sceneview-version.mjs
+  report="$(bash .claude/scripts/sync-versions.sh)" || {
+    echo "$report"
+    echo "::error::sync-versions.sh cannot align every version."
+    exit 1
+  }
 }
 
 # ran_tests <folder>...: each folder must hold JUnit XML reports with at least one test that ran.

@@ -54,14 +54,7 @@ if [ -z "$prepared" ] || [ -n "$(fragments)" ]; then bash .claude/scripts/collat
 if [ -z "$prepared" ]; then node .github/release/mcp-version.mjs "$version"; fi
 mcp="$(node -p 'require("./mcp/package.json").version')"
 
-bash .claude/scripts/sync-versions.sh --fix >/dev/null || true
-node mcp/packages/shared/generate-sceneview-version.mjs
-versions="$(bash .claude/scripts/sync-versions.sh || true)"
-grep -q 'Errors (MISMATCH): 0' <<<"$versions" || {
-  grep -i mismatch <<<"$versions"
-  echo "::error::sync-versions.sh cannot align every version."
-  exit 1
-}
+align_versions
 node tools/api-surface/generate.mjs --ref HEAD --version "$version"
 
 git add -A

@@ -16,7 +16,8 @@ export async function request(url, { retry = true, wait = 5000, ...options } = {
     // The URL and the answer, never the request headers: they hold the credentials.
     const message = `${options.method ?? 'GET'} ${url.split('?')[0]}: ${problem}`;
     if (!retry || attempt >= 5) throw new Error(message);
-    console.log(`${message}\nTrying again.`);
+    // Not on the standard output: a script may print its result there.
+    console.error(`${message}\nTrying again.`);
     await sleep(wait * attempt);
   }
 }
