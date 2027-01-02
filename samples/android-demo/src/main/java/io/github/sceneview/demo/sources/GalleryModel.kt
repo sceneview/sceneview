@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.sources
 
+import android.content.res.Resources
+import io.github.sceneview.demo.R
 import java.util.Locale
 
 /**
@@ -116,12 +118,9 @@ fun GalleryModel.formattedFaceCount(locale: Locale): String = when {
     else -> faceCount.toString()
 }
 
-/** `"by Ada · CC BY 4.0 · via Icosa Gallery"`, omitting the parts a source can't fill. */
-fun GalleryModel.attributionLine(): String {
-    val parts = buildList {
-        attribution.authorName?.takeIf { it.isNotBlank() }?.let { add("by $it") }
-        attribution.license?.takeIf { it.isNotBlank() }?.let { add(it) }
-        add("via ${sourceId.displayName}")
-    }
-    return parts.joinToString(" · ")
-}
+/** `"by Ada · CC BY 3.0 · via Icosa Gallery"`, omitting the parts a source can't fill. */
+fun GalleryModel.attributionLine(resources: Resources): String = listOfNotNull(
+    attribution.authorName?.takeIf { it.isNotBlank() }?.let { resources.getString(R.string.gallery_credit_author, it) },
+    attribution.license?.takeIf { it.isNotBlank() },
+    resources.getString(R.string.gallery_credit_source, sourceId.displayName),
+).joinToString(" · ")

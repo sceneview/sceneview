@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  * A Sketchfab model entry returned by `/v3/search` and `/v3/models`.
  *
  * Fields mirror the iOS scaffold (`SketchfabModels.swift`) so both demo apps
- * speak the same wire format — keep them in sync when adding properties.
+ * speak the same wire format — keep them in sync when adding properties. iOS
+ * does not read [user] and [license] yet.
  */
 @Serializable
 data class SketchfabModel(
@@ -31,6 +32,9 @@ data class SketchfabModel(
     val likeCount: Int = 0,
     /** Views on the Sketchfab page (mirrors `-viewCount` sort key). */
     val viewCount: Int = 0,
+    /** Who made the model. Explore credits them by name. */
+    val user: SketchfabUser? = null,
+    val license: SketchfabLicense? = null,
 ) {
     /** True when the Sketchfab model carries one or more skeletal animations. */
     val isAnimated: Boolean get() = animationCount > 0
@@ -46,6 +50,19 @@ data class SketchfabModel(
                 ?: thumbnails.images.maxByOrNull { it.width }
             )?.url
 }
+
+/** The author of a model. */
+@Serializable
+data class SketchfabUser(
+    val username: String? = null,
+    val displayName: String? = null,
+)
+
+/** The licence of a model, in Sketchfab's own words: `"CC Attribution"`. */
+@Serializable
+data class SketchfabLicense(
+    val label: String? = null,
+)
 
 /** Wrapper around the `images` array returned by Sketchfab for each model. */
 @Serializable

@@ -956,9 +956,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             composable("sponsors") { entry ->
                 SponsorsScreen(
                     feed = sponsorsFeed,
-                    onBack = {
-                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
-                    },
+                    onBack = { navController.leave(entry) },
                 )
             }
             composable(
@@ -978,7 +976,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
-                val onBack: () -> Unit = { navController.popBackStack() }
+                val onBack: () -> Unit = { navController.leave(backStackEntry) }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     Box(
                         modifier = Modifier
@@ -1126,6 +1124,15 @@ internal fun CosmosHomeTransition(
 /** Publishing a new file removes the cached file used by both the old viewer and its AR screen. */
 internal fun NavHostController.navigateToOpenedModel(opened: OpenedModel) {
     navigate("demo/${opened.demoId}") { popUpTo("list") }
+}
+
+/**
+ * Goes back from the screen of [entry]. That screen stays on the display while it animates out,
+ * so a second quick tap on its Back button arrives when Home is already current: popping again
+ * would remove Home and leave an empty window.
+ */
+internal fun NavController.leave(entry: NavBackStackEntry) {
+    if (currentBackStackEntry == entry) popBackStack()
 }
 
 /**
