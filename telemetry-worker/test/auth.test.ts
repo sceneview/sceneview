@@ -9,7 +9,7 @@ let consoleError: MockInstance<typeof console.error>;
 
 beforeAll(async () => {
   ({ db, stop } = await startD1());
-});
+}, 60_000);
 afterAll(() => stop());
 beforeEach(() => {
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

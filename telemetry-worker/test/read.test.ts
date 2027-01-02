@@ -7,7 +7,7 @@ let stop: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, stop } = await startD1());
-});
+}, 60_000);
 afterAll(() => stop());
 
 const get = (path: string, from = db) =>

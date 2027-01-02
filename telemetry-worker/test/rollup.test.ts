@@ -7,7 +7,7 @@ let stop: () => Promise<void>;
 
 beforeAll(async () => {
   ({ db, stop } = await startD1());
-});
+}, 60_000);
 afterAll(() => stop());
 
 beforeEach(async () => {
@@ -59,5 +59,14 @@ it("keeps the old events when yesterday could not be counted", async () => {
   } as unknown as D1Database;
   await expect(runCron(noInsert)).rejects.toThrow("D1 is down");
   expect(await rollups()).toEqual([]);
+  expect(await clients()).toContain("91-days");
+});
+
+it("fails when the old events could not be deleted, so that Cloudflare shows it", async () => {
+  const noDelete = {
+    prepare: (sql: string) => (sql.startsWith("DELETE FROM events") ? brokenD1 : db).prepare(sql),
+  } as unknown as D1Database;
+  await expect(runCron(noDelete)).rejects.toThrow("D1 is down");
+  expect(await rollups()).toHaveLength(2);
   expect(await clients()).toContain("91-days");
 });

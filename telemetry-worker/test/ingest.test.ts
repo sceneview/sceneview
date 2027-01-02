@@ -9,7 +9,7 @@ let env: ReturnType<typeof makeEnv>;
 
 beforeAll(async () => {
   ({ db, stop } = await startD1());
-});
+}, 60_000);
 afterAll(() => stop());
 beforeEach(async () => {
   await db.prepare("DELETE FROM events").run();
