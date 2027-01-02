@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -47,6 +48,7 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
@@ -106,7 +108,7 @@ import kotlin.math.roundToInt
  * Every Filament call runs on the main thread; [rememberCommittedLightingStage] keeps the previous
  * stage intact until the next HDR is ready.
  */
-// RenderQuality, ReflectionProbeNode, FogNode and DynamicSkyNode are currently @ExperimentalSceneViewApi.
+// ReflectionProbeNode, FogNode and DynamicSkyNode are currently @ExperimentalSceneViewApi.
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun LightingDemo(onBack: () -> Unit) {
@@ -156,10 +158,14 @@ fun LightingDemo(onBack: () -> Unit) {
         probeEnabled = enabled
         if (enabled) probeEnvironmentRequested = true
     }
-    // The demo lets the user compare MSAA and FXAA independently, starting with both on.
-    var ssaoEnabled by remember { mutableStateOf(true) }
-    var msaaEnabled by remember { mutableStateOf(true) }
-    var fxaaEnabled by remember { mutableStateOf(true) }
+    // A debug comparison starts with the stage's own MSAA and no FXAA. Leave the published
+    // demo's independent switches alone. A manual change ends the comparison.
+    val comparison = DemoSettings.qaQuality
+    var manual by remember(comparison) { mutableStateOf(false) }
+    val preset = if (manual) RenderQuality.Default else comparison?.renderQuality
+    var ssaoEnabled by remember(comparison) { mutableStateOf(true) }
+    var msaaEnabled by remember(comparison) { mutableStateOf(true) }
+    var fxaaEnabled by remember(comparison) { mutableStateOf(comparison == null) }
     var ditheringEnabled by remember { mutableStateOf(true) }
     var fogEnabled by remember { mutableStateOf(false) }
     var fogDensity by remember { mutableFloatStateOf(DEFAULT_FOG_DENSITY) }
@@ -250,11 +256,13 @@ fun LightingDemo(onBack: () -> Unit) {
     SideEffect {
         if (cameraNode.far != LightingStage.STAGE_FAR) cameraNode.far = LightingStage.STAGE_FAR
         if (!foggy) view.fogOptions = view.fogOptions.also { it.enabled = false }
-        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ambientOcclusion }
-        view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-            enabled = multiSampling
+        if (comparison == null) {
+            view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ambientOcclusion }
+            view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
+                enabled = multiSampling
+            }
+            view.antiAliasing = antiAliasing
         }
-        view.antiAliasing = antiAliasing
         view.dithering = dithering
         stage.environment.indirectLight?.let { light ->
             light.setRotation(LightingStage.iblRotation(effectiveRotation))
@@ -343,9 +351,10 @@ fun LightingDemo(onBack: () -> Unit) {
             imageIblIntensity = LightingStage.IBL_INTENSITY_DEFAULT
             probeEnabled = false
             probeZone = LightingStage.PROBE_ZONE_DEFAULT
+            manual = false
             ssaoEnabled = true
             msaaEnabled = true
-            fxaaEnabled = true
+            fxaaEnabled = comparison == null
             ditheringEnabled = true
             fogEnabled = false
             fogDensity = DEFAULT_FOG_DENSITY
@@ -410,7 +419,10 @@ fun LightingDemo(onBack: () -> Unit) {
                 probeZone = probeZone,
                 onProbeZoneChange = { probeZone = it },
                 ssaoEnabled = ssaoEnabled,
-                onSsaoEnabledChange = { ssaoEnabled = it },
+                onSsaoEnabledChange = {
+                    manual = comparison != null
+                    ssaoEnabled = it
+                },
                 fogEnabled = fogEnabled,
                 onFogEnabledChange = { fogEnabled = it },
                 fogDensity = fogDensity,
@@ -418,9 +430,15 @@ fun LightingDemo(onBack: () -> Unit) {
                 fogColor = fogColor,
                 onFogColorChange = { fogColor = it },
                 msaaEnabled = msaaEnabled,
-                onMsaaEnabledChange = { msaaEnabled = it },
+                onMsaaEnabledChange = {
+                    manual = comparison != null
+                    msaaEnabled = it
+                },
                 fxaaEnabled = fxaaEnabled,
-                onFxaaEnabledChange = { fxaaEnabled = it },
+                onFxaaEnabledChange = {
+                    manual = comparison != null
+                    fxaaEnabled = it
+                },
                 ditheringEnabled = ditheringEnabled,
                 onDitheringEnabledChange = { ditheringEnabled = it },
             )
@@ -469,7 +487,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 environment = stage.environment,
                 cameraNode = cameraNode,
                 // Bloom, 4× MSAA and high-quality SSAO: one subject on a stage leaves room for them.
-                renderQuality = RenderQuality.Cinematic,
+                renderQuality = preset ?: RenderQuality.Cinematic,
                 // Every rig brings its own light; the library's two would flatten the difference.
                 mainLightNode = null,
                 fillLightNode = null,
@@ -586,6 +604,12 @@ fun LightingDemo(onBack: () -> Unit) {
                         sunIntensity = LightingStage.SUN_INTENSITY,
                     )
                 }
+            }
+            if (manual) LaunchedEffect(view, ambientOcclusion, multiSampling, antiAliasing) {
+                view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ambientOcclusion }
+                view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply { enabled = multiSampling }
+                view.antiAliasing = antiAliasing
+                renderInvalidator.requestRender()
             }
             LoadingScrim(
                 loading = heroInstance == null,

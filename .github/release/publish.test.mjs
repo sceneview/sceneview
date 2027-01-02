@@ -56,9 +56,11 @@ test('stage reports why Central refused the bundle', async () => {
 for (const [first, posts] of [['VALIDATED', 1], ['PUBLISHING', 0], ['PUBLISHED', 0]]) {
   test(`publish starting from ${first} asks ${posts} time(s)`, async () => {
     const states = [first, 'PUBLISHING', 'PUBLISHED'];
+    const purls = ['pkg:maven/io.github.sceneview/sceneview@test'];
     const { code, log, calls } = await run('central.mjs', ['publish', 'id-1'], (call) =>
-      call.startsWith('POST /deployment/') ? [204, ''] : [200, { deploymentState: states.shift() ?? 'PUBLISHED' }]);
+      call.startsWith('POST /deployment/') ? [204, ''] : [200, { deploymentState: states.shift() ?? 'PUBLISHED', purls }]);
     assert.equal(code, 0, log);
+    assert.ok(log.includes(`purls=${JSON.stringify(purls)}`), log);
     assert.equal(calls.filter((call) => call === 'POST /deployment/id-1').length, posts);
   });
 }

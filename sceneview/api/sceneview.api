@@ -25,6 +25,30 @@ public final class io/github/sceneview/Aabb$Companion {
 	public final fun fromMinMax (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;)Lio/github/sceneview/Aabb;
 }
 
+public final class io/github/sceneview/AdaptiveQualityKt {
+	public static final fun getLocalAdaptiveSavings ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class io/github/sceneview/AdaptiveSavings {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (FZZZ)V
+	public synthetic fun <init> (FZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun copy (FZZZ)Lio/github/sceneview/AdaptiveSavings;
+	public static synthetic fun copy$default (Lio/github/sceneview/AdaptiveSavings;FZZZILjava/lang/Object;)Lio/github/sceneview/AdaptiveSavings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHardShadows ()Z
+	public final fun getNoAmbientOcclusion ()Z
+	public final fun getNoAntiAliasing ()Z
+	public final fun getResolutionScale ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract class io/github/sceneview/AssetLoadState {
 	public static final field $stable I
 }
@@ -488,6 +512,7 @@ public final class io/github/sceneview/RenderInvalidator {
 }
 
 public final class io/github/sceneview/RenderQuality : java/lang/Enum {
+	public static final field Adaptive Lio/github/sceneview/RenderQuality;
 	public static final field Cinematic Lio/github/sceneview/RenderQuality;
 	public static final field Default Lio/github/sceneview/RenderQuality;
 	public static final field Performance Lio/github/sceneview/RenderQuality;
@@ -499,6 +524,7 @@ public final class io/github/sceneview/RenderQuality : java/lang/Enum {
 public final class io/github/sceneview/RenderQualityKt {
 	public static final fun applyRenderQuality (Lcom/google/android/filament/View;Lio/github/sceneview/RenderQuality;)V
 	public static final fun applyRenderQuality (Lcom/google/android/filament/View;Lio/github/sceneview/RenderQuality;Z)V
+	public static final fun getLocalRenderQuality ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class io/github/sceneview/SceneAudioKt {
@@ -665,6 +691,7 @@ public final class io/github/sceneview/SceneRenderer {
 	public final fun attachToTextureView (Landroid/view/TextureView;ZLandroid/content/Context;Landroid/view/Display;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun attachToTextureView$default (Lio/github/sceneview/SceneRenderer;Landroid/view/TextureView;ZLandroid/content/Context;Landroid/view/Display;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun destroy ()V
+	public final fun getCollisionSystem ()Lio/github/sceneview/collision/CollisionSystem;
 	public final fun getMaxRefreshRate ()Ljava/lang/Float;
 	public final fun getOnSurfaceDestroyed ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnSurfaceReady ()Lkotlin/jvm/functions/Function1;
@@ -675,6 +702,7 @@ public final class io/github/sceneview/SceneRenderer {
 	public final fun isAttached ()Z
 	public final fun renderFrame (JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Z
 	public static synthetic fun renderFrame$default (Lio/github/sceneview/SceneRenderer;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public final fun setCollisionSystem (Lio/github/sceneview/collision/CollisionSystem;)V
 	public final fun setFrameRateVote (F)V
 	public final fun setOnSurfaceDestroyed (Lkotlin/jvm/functions/Function0;)V
 	public final fun setOnSurfaceReady (Lkotlin/jvm/functions/Function1;)V
@@ -3788,6 +3816,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun stopAnimation ()V
 	public final fun stopAnimation (I)V
 	public final fun stopAnimation (Ljava/lang/String;)V
+	protected fun updateVisibility ()V
 }
 
 public final class io/github/sceneview/node/ModelNode$CameraNode : io/github/sceneview/node/CameraNode, io/github/sceneview/node/ModelNode$ChildNode {
@@ -4396,13 +4425,9 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public final fun getBoundingBox ()Lcom/google/android/filament/Box;
 	public final fun getCameraPositionProvider ()Lkotlin/jvm/functions/Function0;
 	public final fun getCenter ()Ldev/romainguy/kotlin/math/Float3;
-	public final fun getColorOpacityTexture ()Lcom/google/android/filament/Texture;
 	public final fun getDrawnSplatCount ()I
 	public final fun getMaterialInstances ()Ljava/util/List;
 	public final fun getMaterialLoader ()Lio/github/sceneview/loaders/MaterialLoader;
-	public final fun getOrderTexture ()Lcom/google/android/filament/Texture;
-	public final fun getPositionScaleTexture ()Lcom/google/android/filament/Texture;
-	public final fun getRotationScaleTexture ()Lcom/google/android/filament/Texture;
 	public final fun getShownSplats ()[Z
 	public final fun getSplatCloud ()Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun getSplatCount ()I
@@ -4413,6 +4438,7 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public final fun setCameraPositionProvider (Lkotlin/jvm/functions/Function0;)V
 	public final fun setShownSplats ([Z)V
 	public final fun setSplatCount (I)V
+	protected fun updateVisibility ()V
 }
 
 public class io/github/sceneview/node/TextNode : io/github/sceneview/node/BillboardNode {

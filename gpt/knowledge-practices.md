@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.88.0)
+  Source of truth: /llms.txt  (SceneView 4.89.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,20 +9,34 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.88.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.89.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
 ```kotlin
-enum class RenderQuality { Cinematic, Default, Performance }
+enum class RenderQuality { Cinematic, Default, Performance, @ExperimentalSceneViewApi Adaptive }
+
+@ExperimentalSceneViewApi
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>  // RenderQuality.Default
+@ExperimentalSceneViewApi
+val LocalAdaptiveSavings: ProvidableCompositionLocal<AdaptiveSavings?>  // null
+@ExperimentalSceneViewApi
+data class AdaptiveSavings(
+    val resolutionScale: Float = 1f,
+    val hardShadows: Boolean = false,
+    val noAmbientOcclusion: Boolean = false,
+    val noAntiAliasing: Boolean = false,
+)
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
-| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the SceneView default: a premium product shot at mid-range cost (Adreno 618 class, 60 fps) |
+| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the default for 3D |
+| `Adaptive` | soft (DPCF) | MEDIUM | 0.10 | FXAA | MEDIUM | experimental, lower resolution on slow drags |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
+On a see-through stage, `Default`, `Adaptive` and `Cinematic` use 4× MSAA with FXAA off.
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
 feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
@@ -36,11 +50,42 @@ SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
 // The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
-// is null; a SceneView always applies its own (Default if you pass none).
+// is null; a SceneView always applies its own (LocalRenderQuality.current in 4.89).
 val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
+
+**Android 4.89, experimental.** Try `SceneView(renderQuality = RenderQuality.Adaptive)` for a
+slow drag. Each scene starts at `Default` and learns from presented frames across short gestures.
+The next touch may use 67% or 50% resolution. Release restores full resolution in two presented
+frames. The target is 30 fps or a lower `maxFps`. A path or animation alone keeps full resolution.
+An explicit preset overrides the provider. AR, software rendering and direct `applyRenderQuality`
+calls skip adaptation. A visible `SplatNode` that adjusts its own detail keeps the scene at
+full resolution, even with `LocalAdaptiveSavings`. Small scans drawn in full and scans with
+`adaptiveDetail = false` leave resolution control to `Adaptive`.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.LocalRenderQuality
+import io.github.sceneview.RenderQuality
+import io.github.sceneview.SceneView
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProductViewer() {
+    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+        SceneView { /* Your nodes */ }
+    }
+}
+```
+
+For comparisons, add `LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.67f)`
+to the same provider. A scale of 0.25 to 1 is per dimension. Try `hardShadows = true` (PCF),
+`noAmbientOcclusion = true` (SSAO off) or `noAntiAliasing = true` (FXAA or MSAA off) individually.
+The settings hold during each touch. Omit the override to learn again.
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
 when the scene starts and each time it changes, so a `bloomOptions.strength` written in
@@ -49,7 +94,7 @@ shadow settings in a `LaunchedEffect(view, …)` placed **after** the `SceneView
 `requestRender()`: see "Post-processing effects". `isPostProcessingEnabled`, `colorGrading`,
 `depthOfFieldOptions` and `vignetteOptions` are not part of a preset.
 
-The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. Only `Cinematic` and `Performance` write them.
+The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. On a reused 3D view, `Adaptive` clears the shadow, SSAO and scaler overrides left by `Cinematic` or `Performance` if you kept their values.
 
 ---
 
@@ -64,6 +109,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
+- `MaterialLoader` creates its own `ubershaderProvider` on the **main thread** during construction, even for an empty scene.
 
 ---
 
@@ -73,6 +119,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - **APK size**: depends on the ABIs you ship; measure it with Android Studio's APK Analyzer.
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
 - **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
+- **Swapping models (Android)**: by default the scene keeps drawing while a new model's shaders are built, and the model comes a little later. `modelLoader.compileShadersAhead = false` shows it sooner, with a freeze: see "Swapping models without a freeze" under `ModelLoader`.
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
 - **Lists and grids of models**: use `ModelThumbnail(path, contentDescription = name)` (Android 4.88) and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
@@ -80,7 +127,9 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
 - **Engine (Android)**: default `rememberEngine()` calls already share one engine per process,
   retained between screens. Hoist loaders or other resources only when they should also be shared.
-- **Startup**: call `EngineWarmUp.start()` (any thread) a little before a 3D screen — or in `Application.onCreate()` when the first screen is 3D — and the first `rememberEngine()` / `rememberModelLoader()` no longer load Filament's native libraries, create the shared EGL context or build gltfio's Basis Universal transcoder tables inside their composition: the warm-up does all three on a background thread, and `rememberEngine()` only builds the `Engine`, which Filament ties to the main thread. **Opt-in** — nothing starts it on its own. Without code, list `io.github.sceneview.EngineWarmUpInitializer` under `androidx.startup.InitializationProvider` in the app manifest. A prepared context no engine takes within 5 s is released. Started at app startup it competes with the app's own startup (Pixel 10 Pro XL: 3D first frame 194 → 151 ms, time to first frame 134 → 149 ms), so when the 3D screen is not the first one, start it after the first frame instead. `rememberModelLoader(engine)` is cheap too: gltfio's material provider is built by the loader's first model. Keep model creation out of a screen's first frame with `rememberModelInstance` or the `suspend` `loadModelInstance` / `loadInstancedModel` instead of `createModel*` / `createInstancedModel` in `remember { }`.
+- **Android startup** — `EngineWarmUp.start()` is opt-in. Call it from any thread shortly before a 3D screen. It loads Filament's libraries, prepares the shared EGL context and builds gltfio's Basis Universal tables off the main thread. A prepared context expires after 5 s. The main thread still creates the shared `Engine` and can wait for unfinished preparation.
+  For a 3D first screen, use `Application.onCreate()` or list `io.github.sceneview.EngineWarmUpInitializer` under `androidx.startup.InitializationProvider` in the app manifest. Warm-up competes with app startup (on a Pixel 10 Pro XL, the first 3D frame fell from 194 to 151 ms while time to first frame rose from 134 to 149 ms). For later screens, start it after the first frame.
+- **Android loaders** — `rememberModelLoader(engine)` creates gltfio's `ResourceLoader` during composition. Its material provider waits for the first model or direct access. Load models with `rememberModelInstance` or the suspending `loadModelInstance` / `loadInstancedModel` to keep model creation out of composition.
 - **AR**: disable `planeRenderer` after object placement to reduce overdraw.
 - **Rerun bridge**: adds per-frame work when active. Gate with `BuildConfig.DEBUG`.
 - **Hot paths**: never call a decomposing/allocating getter inside `onFrame`/`onSessionUpdated`. Set whole `node.transform = …` once (don't write `position`/`quaternion`/`scale` one at a time → recompose + drift); use `mat4.copyColumnsInto(scratch)` not `toColumnsFloatArray()`; use the TRS-tuple `slerp(...)` overload; `worldPosition`/`worldQuaternion` are cached so per-frame reads are fine. AR: don't read `pose.transform` per frame (allocates) — use `pose.toTransform(scratch)` or a node setter. See docs/docs/performance.md § Hot Paths & Allocation-Free APIs (audit #2263).

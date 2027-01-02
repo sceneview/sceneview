@@ -281,7 +281,7 @@ Every frame follows this sequence:
      │       ├─ Shadow map passes
      │       ├─ Color pass (PBR shading, IBL, fog)
      │       └─ Post-processing (tone mapping, FXAA, bloom)
-     └─ onFrame callback                 ← user-supplied per-frame hook (fires when a frame was presented)
+     └─ onFrame callback                 ← user-supplied per-frame hook (fires when a frame was submitted)
 
  3.  Result composited onto SurfaceView or TextureView
 ```

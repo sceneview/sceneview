@@ -1,5 +1,6 @@
 package io.github.sceneview.render
 
+import android.app.UiAutomation
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -13,8 +14,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.View
+import io.github.sceneview.RenderedFrames
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -35,13 +41,20 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     private var generation by mutableIntStateOf(0)
 
     init {
-        // Before the activity exists: a night-mode change would recreate it.
+        // Before the activity exists, so that it opens with these colours.
         shell("cmd uimode night ${if (dark) "yes" else "no"}")
+        // The clock and the gesture bar are drawn over the scene: a minute that passes between two
+        // captures would tell them apart, and their pixels would count as the model's.
+        shell("settings put secure immersive_mode_confirmations confirmed")
         Thread.sleep(500)
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         scenario.onActivity { activity ->
             @Suppress("DEPRECATION")
             activity.actionBar?.hide()
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
             composeView = ComposeView(activity).apply {
                 setContent {
                     val current = screen
@@ -58,6 +71,24 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
             generation++
             screen = content
         }
+    }
+
+    /** Turns the display and waits for the content to follow. */
+    fun rotate(wide: Boolean) {
+        // Asked of the open activity: a rotation asked before it opens can be lost on the way.
+        instrumentation.uiAutomation.setRotation(
+            if (wide) UiAutomation.ROTATION_FREEZE_90 else UiAutomation.ROTATION_FREEZE_0
+        )
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        var isWide: Boolean
+        do {
+            Thread.sleep(100)
+            isWide = !wide
+            instrumentation.runOnMainSync {
+                if (composeView.width > 0) isWide = composeView.width > composeView.height
+            }
+        } while (isWide != wide && SystemClock.elapsedRealtime() < deadline)
+        check(isWide == wide) { "the screen did not turn: ${shell("settings get system user_rotation").trim()}" }
     }
 
     /** The content area of the activity, as the display shows it. */
@@ -142,19 +173,81 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
     /**
      * Waits for [ready], then for two captures in a row to show the same picture: the models are
      * decoded, framed, and the on-demand loop has parked.
+     *
+     * Two empty captures are the same picture too, so neither counts while the GPU is still on the
+     * first frames. That check reads the last frame but one, so the 1.5 s between two captures
+     * covers the last. A scene that stays empty is returned as it is.
      */
     fun captureWhenStill(timeoutMillis: Long = 60_000, ready: () -> Boolean): Bitmap {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!ready() && System.currentTimeMillis() < deadline) Thread.sleep(250)
         Thread.sleep(1_500)
+        var previousIsDrawn = !isGpuBehind()
         var previous = capture()
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(1_500)
+            val nextIsDrawn = !isGpuBehind()
             val next = capture()
-            if (same(previous, next)) return next
+            if (previousIsDrawn && nextIsDrawn && same(previous, next)) return next
+            previousIsDrawn = nextIsDrawn
             previous = next
         }
         return previous
+    }
+
+    /** Whether a view on screen waits for the GPU, read before the capture it judges. */
+    private fun isGpuBehind(): Boolean {
+        var behind = false
+        instrumentation.runOnMainSync { behind = RenderedFrames.isAnyGpuBehind() }
+        return behind
+    }
+
+    /**
+     * The two opening scenes have a subject against a flat background. System icons and the
+     * gesture bar can be the only marks on an edge-to-edge screen. Check the original capture
+     * before leaving the scene. Later pictures only explain a failure and can never pass it.
+     */
+    fun assertPicture(name: String, shot: Bitmap, contentOnFirstSubmit: Boolean, view: () -> View?) {
+        fun hasSubject(image: Bitmap): Boolean {
+            val background = image.getPixel(image.width / 8, image.height / 4)
+            for (y in image.height / 4 until image.height * 3 / 4 step 8) {
+                for (x in image.width / 10 until image.width * 9 / 10 step 8) {
+                    if (distance(image.getPixel(x, y), background) > 12) return true
+                }
+            }
+            return false
+        }
+        if (hasSubject(shot)) {
+            if (!contentOnFirstSubmit) throw AssertionError("$name missed content on the first submission")
+            return
+        }
+
+        fun state(): String {
+            var result = "no view"
+            instrumentation.runOnMainSync {
+                val current = view() ?: return@runOnMainSync
+                val frames = RenderedFrames.of(current)
+                result = "objects=${current.scene?.renderableCount} submitted=${frames?.submitted} " +
+                    "refused=${frames?.refused} busy=${frames?.isGpuBehind}"
+            }
+            return result
+        }
+        val start = SystemClock.elapsedRealtime()
+        val before = state()
+        var later: Bitmap
+        var visible: Boolean
+        do {
+            Thread.sleep(250)
+            later = capture()
+            visible = hasSubject(later)
+        } while (!visible && SystemClock.elapsedRealtime() - start < 10_000)
+        val elapsed = SystemClock.elapsedRealtime() - start
+        val outcome = if (visible) "visible" else "still empty"
+        val after = state()
+        GoldenImageComparator().saveToDisk(later, "${name}_later")
+        throw AssertionError(
+            "$name empty (first content=$contentOnFirstSubmit, $before), $outcome after +${elapsed}ms ($after)"
+        )
     }
 
     override fun close() {

@@ -2406,11 +2406,12 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                               instance recreates the node.
      * @param cameraPositionProvider Optional per-frame **world** position to sort for instead of
      *                               the scene camera. `null` (the default) uses the scene camera.
-     * @param splatCount             Number of splats rendered, coerced to `0..splatCloud.count`.
-     *                               Defaults to the full cloud; lower it for LOD / reveal effects.
+     * @param splatCount             Maximum number of splats to draw, clamped to `0..splatCloud.count`.
+     *                               Lower counts merge neighbors into larger splats. The scan softens
+     *                               once the background sort finishes. Zero hides it immediately.
      * @param shownSplats            Which splats are drawn (`shownSplats[i] == false` hides splat
-     *                               `i`), or `null` for all. Pass a new array to change it: the
-     *                               node keeps its textures and applies it at its next sort.
+     *                               `i`), or `null` for all. Pass a new array to change the selection.
+     *                               The next sort merges only the selected splats.
      * @param scaleToUnits           Uniformly scales the scan so that its subject fits within a cube
      *                               of this size (meters), as on [ModelNode]: a scan rarely comes at
      *                               the size you need. The size is the subject's: the outermost 0.5 %

@@ -50,7 +50,12 @@ class SpatialAudioCompositionTest {
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf(),
     )
     private val audio = SpatialAudioEngine()
-    private fun owner() = object : LifecycleOwner {
+    // A LifecycleRegistry holds its owner weakly: kept here, no collection can end a test early.
+    private val owners = mutableListOf<LifecycleOwner>()
+
+    private fun owner(): LifecycleOwnerWithRegistry = LifecycleOwnerWithRegistry().also { owners += it }
+
+    private class LifecycleOwnerWithRegistry : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this)
     }
 

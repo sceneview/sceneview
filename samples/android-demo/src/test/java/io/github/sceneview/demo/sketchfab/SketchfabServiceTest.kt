@@ -128,6 +128,37 @@ class SketchfabServiceTest {
         }
     }
 
+    /** Explore shows both: the models are Creative Commons, most of them CC BY. */
+    @Test
+    fun `decodes the author and the licence, and accepts a model without them`() {
+        val payload = """
+            {
+              "results": [
+                {
+                  "uid": "abc",
+                  "name": "Robot",
+                  "thumbnails": { "images": [] },
+                  "viewerUrl": "https://sketchfab.com/abc",
+                  "user": { "uid": "u1", "username": "ada", "displayName": "Ada Lovelace", "avatar": { "images": [] } },
+                  "license": { "uid": "l1", "label": "CC Attribution" }
+                },
+                {
+                  "uid": "def",
+                  "name": "Vase",
+                  "thumbnails": { "images": [] },
+                  "viewerUrl": "https://sketchfab.com/def",
+                  "license": null
+                }
+              ]
+            }
+        """.trimIndent()
+        val (robot, vase) = service.json.decodeFromString(SketchfabSearchResponse.serializer(), payload).results
+        assertEquals("Ada Lovelace", robot.user?.displayName)
+        assertEquals("CC Attribution", robot.license?.label)
+        assertNull(vase.user)
+        assertNull(vase.license)
+    }
+
     /**
      * The load-bearing guarantee of the #2644 fix: cancelling the coroutine
      * that runs [SketchfabService.search] must abort the in-flight HTTP call
