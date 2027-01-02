@@ -21,7 +21,7 @@ Android compiled to WebAssembly (WebGL2). Pick the entry by what the user has:
 | Vue, Svelte or modules, with a bundler | `sceneview-web/viewer`, from 4.83 |
 | Gaussian splats, 3MF, picking or STL, OBJ and PLY meshes (from 4.86) | the main entry of `sceneview-web`: [another API](references/splats-and-picking.md) |
 
-- **npm package** — `sceneview-web` (currently `4.88.0`), with TypeScript
+- **npm package** — `sceneview-web` (currently `4.89.0`), with TypeScript
   declarations. Run `npm view sceneview-web version` before you import `/react` or
   `/viewer`: below 4.83 they do not exist, so load the two script tags in the app.
 - **Browsers** — Chrome 79+, Edge 79+, Firefox 78+, Safari 15+.
