@@ -805,14 +805,29 @@ class CollaborativeSessionTest {
     }
 
     // Hold only the history on this link. Real hellos, drags and removals keep flowing.
-    private class DelayedReplay(private val link: CollaborativeTransport) : CollaborativeTransport by link {
+    private class DelayedReplay(
+        private val link: CollaborativeTransport,
+        private val from: String? = null,
+    ) : CollaborativeTransport by link {
         val held = mutableListOf<Pair<String, String>>()
 
         override fun incoming(handler: (String, ByteArray) -> Unit): AutoCloseable =
             link.incoming { peer, bytes ->
                 val line = bytes.toString(Charsets.UTF_8)
-                if ("\"type\":\"replay\"" in line) held += peer to line else handler(peer, bytes)
+                if ((from == null || from == peer) && "\"type\":\"replay\"" in line) {
+                    held += peer to line
+                } else {
+                    handler(peer, bytes)
+                }
             }
+
+        fun deliverTo(session: CollaborativeSession, include: (CollaborativeMessage) -> Boolean) {
+            for ((peer, line) in held) {
+                val request = checkNotNull(CollaborativeWireFormat.syncId(line))
+                val write = checkNotNull(CollaborativeWireFormat.parseReplay(line, peer, request))
+                if (include(write)) session.testOnlyReceive(peer, line)
+            }
+        }
     }
 
     @Test
@@ -887,6 +902,311 @@ class CollaborativeSessionTest {
         assertEquals(5, carol.placedNodes.size)
         assertEquals(bob.placedNodes.associateBy { it.nodeKey }, carol.placedNodes.associateBy { it.nodeKey })
         assertTrue(carol.placedNodes.all { it.ownerPeerId == "alice" })
+    }
+
+    @Test
+    fun `simultaneous joiners fill each other's gaps even after the only holder disconnects`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val host = hub.join("alice")
+        val alice = session(host, "Alice")
+        alice.start()
+        alice.testOnlyCaptureHostedCompletion()("room")
+        alice.placeNode("left", "chair", at(1f), identity)
+        alice.placeNode("right", "lamp", at(2f), identity)
+        alice.placeNode("gone", "sofa", at(3f), identity)
+        alice.removeNode("gone")
+        advanceUntilIdle()
+
+        val first = DelayedReplay(hub.join("bob"), from = "alice")
+        val second = DelayedReplay(hub.join("carol"), from = "alice")
+        val bob = session(first, "Bob")
+        val carol = session(second, "Carol")
+        bob.start()
+        carol.start()
+        advanceUntilIdle() // Both answered the other's hello while still empty.
+        assertTrue(bob.placedNodes.isEmpty() && carol.placedNodes.isEmpty())
+
+        // Only Bob received the anchor, removal and left object. Only Carol
+        // received the right object. The disconnect overtakes the last payload.
+        first.deliverTo(bob) { it !is CollaborativeMessage.NodeState || it.nodeKey == "left" }
+        advanceUntilIdle()
+        assertEquals("left", bob.placedNodes.single().nodeKey)
+        assertTrue(carol.placedNodes.isEmpty())
+        host.close()
+        advanceUntilIdle()
+        second.deliverTo(carol) { it is CollaborativeMessage.NodeState && it.nodeKey == "right" }
+        advanceUntilIdle()
+        val expected = alice.placedNodes.associateBy { it.nodeKey }
+        for (peer in listOf(bob, carol)) {
+            assertEquals(expected, peer.placedNodes.associateBy { it.nodeKey })
+            assertEquals("room", peer.sharedCloudAnchorId)
+            assertNull(peer.sharedAnchorNode)
+        }
+
+        // A removal learned before the object itself changed no visible list.
+        carol.testOnlyReceive(
+            "alice", CollaborativeWireFormat.node("alice", "gone", "sofa", at(3f), identity, unit, wallClockMs),
+        )
+        advanceUntilIdle()
+        assertEquals(expected, carol.placedNodes.associateBy { it.nodeKey })
+    }
+
+    @Test
+    fun `a departing writer's last edits reach a joiner even if only one link got them`() = runTest {
+        for (disconnect in listOf(false, true)) {
+            val hub = LoopbackCollaborativeTransport.LoopbackHub()
+            val host = hub.join("alice")
+            val alice = session(host, "Alice")
+            val bob = session(hub.join("bob"), "Bob")
+            alice.start()
+            bob.start()
+            alice.placeNode("lamp", "lamp", at(1f), identity)
+            alice.placeNode("chair", "chair", at(2f), identity)
+            advanceUntilIdle()
+            val link = DelayedReplay(hub.join("carol"))
+            val carol = session(link, "Carol")
+            carol.start()
+            advanceUntilIdle()
+            assertTrue(link.held.isNotEmpty())
+
+            // Alice's last live broadcasts reached Bob only. Her departure
+            // races the move through Bob's inbox.
+            bob.testOnlyReceive("alice", CollaborativeWireFormat.remove("alice", "lamp", 1_001L))
+            advanceUntilIdle()
+            if (disconnect) host.close() else alice.stop()
+            advanceUntilIdle()
+            if (disconnect) {
+                // Even a hello still queued on this link must not make Bob
+                // wait for a second disconnect before forwarding the move.
+                bob.testOnlyReceive("alice", CollaborativeWireFormat.hello("alice", "Alice", "a".repeat(36)))
+            }
+            bob.testOnlyReceive(
+                "alice", CollaborativeWireFormat.node("alice", "chair", "chair", at(4f), identity, unit, 1_001L),
+            )
+            advanceUntilIdle()
+            link.held.asReversed().forEach { (peer, line) -> carol.testOnlyReceive(peer, line) }
+            advanceUntilIdle()
+            assertTrue(bob.participants.none { it.id == "alice" })
+            assertEquals("chair", bob.placedNodes.single().nodeKey)
+            assertEquals(4f, bob.placedNodes.single().translation[0], 0f)
+            assertEquals(bob.placedNodes, carol.placedNodes)
+        }
+    }
+
+    @Test
+    fun `a bye followed by link loss repeats only the departing sender's winning writes once`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val probe = WireProbe(hub)
+        val source = hub.join("alice")
+        val waiting = hub.join("carol")
+        val old = hub.join("old")
+        val bob = session(hub.join("bob"), "Bob")
+        bob.start()
+        advanceUntilIdle()
+        val bobId = checkNotNull(CollaborativeWireFormat.syncId(probe.lines.single()))
+        val carolId = "c".repeat(36)
+        val hello = CollaborativeWireFormat.hello("carol", "Carol", carolId).toByteArray()
+        waiting.send(hello)
+        waiting.send(hello)
+        source.send(CollaborativeWireFormat.hello("alice", "Alice", "a".repeat(36)).toByteArray())
+        old.send(PreClockWireFormat.hello("old", "Old").toByteArray())
+        advanceUntilIdle()
+        bob.placeNode("local", "lamp", at(0f), identity)
+        old.send(PreClockWireFormat.node("old", "legacy", "chair", at(1f), identity, unit).toByteArray())
+        advanceUntilIdle()
+        probe.lines.clear()
+
+        // Same clock, stronger original writer. Neither removal changes Bob's list.
+        bob.testOnlyReceive("alice", CollaborativeWireFormat.remove("alice", "gone", 7L))
+        val winner = CollaborativeMessage.NodeRemoval("zoe", "gone", 7L)
+        val replay = CollaborativeWireFormat.replay("alice", bobId, winner)
+        bob.testOnlyReceive("mallory", replay)
+        repeat(3) { bob.testOnlyReceive("alice", replay) }
+        bob.testOnlyReceive("alice", CollaborativeWireFormat.replay("alice", bobId, winner.copy(logicalClock = 6L)))
+        advanceUntilIdle()
+        assertTrue(probe.lines.isEmpty()) // No echoes while the link is up.
+        bob.testOnlyReceive("alice", CollaborativeWireFormat.bye("alice"))
+        advanceUntilIdle()
+        source.close()
+        advanceUntilIdle()
+        val reply = probe.lines.single()
+        assertEquals(winner, CollaborativeWireFormat.parseReplay(reply, "bob", carolId))
+        assertNull(PreClockWireFormat.parse(reply))
+
+        waiting.send(CollaborativeWireFormat.bye("carol").toByteArray())
+        advanceUntilIdle()
+        probe.lines.clear()
+        bob.testOnlyReceive("alice", CollaborativeWireFormat.replay("alice", bobId, winner.copy(logicalClock = 8L)))
+        advanceUntilIdle()
+        assertTrue(probe.lines.isEmpty())
+    }
+
+    @Test
+    fun `Carol reconnects with the same sync ID while Alice replays Dave's writes`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        val dave = hub.join("dave")
+        val carol = hub.join("carol")
+        val observer = hub.join("observer")
+        val id = "c".repeat(36)
+        val hello = CollaborativeWireFormat.hello("carol", "Carol", id).toByteArray()
+        alice.start()
+        carol.send(hello)
+        dave.send(CollaborativeWireFormat.hello("dave", "Dave", "d".repeat(36)).toByteArray())
+        repeat(10) {
+            dave.send(CollaborativeWireFormat.node("dave", "k$it", "lamp", at(1f), identity, unit, 1L).toByteArray())
+        }
+        advanceUntilIdle()
+
+        var lines = 0
+        val received = mutableListOf<String>()
+        observer.incoming { peer, bytes ->
+            if (peer == "alice" && "\"type\":\"replay\"" in bytes.decodeToString()) {
+                when (++lines) {
+                    1 -> {
+                        carol.close()
+                        alice.placeNode("missed", "chair", at(2f), identity)
+                    }
+                    5 -> {
+                        val back = hub.join("carol")
+                        back.incoming { _, line -> received += line.decodeToString() }
+                        back.send(hello)
+                    }
+                }
+            }
+        }
+        dave.close()
+        advanceUntilIdle()
+        val history = received.mapNotNull { CollaborativeWireFormat.parseReplay(it, "alice", id) }
+        assertEquals(1, history.filterIsInstance<CollaborativeMessage.NodeState>().count { it.nodeKey == "missed" })
+    }
+
+    @Test
+    fun `a stale roster or a bye alone lets the same request catch up again`() = runTest {
+        for (bye in listOf(false, true)) {
+            val hub = LoopbackCollaborativeTransport.LoopbackHub()
+            val alice = session(hub.join("alice"), "Alice")
+            val carol = hub.join("carol")
+            val id = "c".repeat(36)
+            val hello = CollaborativeWireFormat.hello("carol", "Carol", id).toByteArray()
+            alice.start()
+            carol.send(hello)
+            advanceUntilIdle()
+            if (bye) {
+                carol.send(CollaborativeWireFormat.bye("carol").toByteArray())
+            } else {
+                alice.testOnlyCapturePeerRosterUpdate(emptySet())()
+                assertEquals("carol", alice.participants.single().id)
+            }
+            alice.placeNode("missed", "lamp", at(1f), identity)
+            advanceUntilIdle()
+            val replies = mutableListOf<CollaborativeMessage>()
+            carol.incoming { peer, line ->
+                CollaborativeWireFormat.parseReplay(line.decodeToString(), peer, id)?.let { replies.add(it) }
+            }
+            carol.send(hello)
+            carol.send(hello)
+            advanceUntilIdle()
+            assertEquals("missed", (replies.single() as CollaborativeMessage.NodeState).nodeKey)
+        }
+    }
+
+    @Test
+    fun `a returning hello merged before the stale roster still gets the missed write`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        val carol = hub.join("carol")
+        val id = "c".repeat(36)
+        val hello = CollaborativeWireFormat.hello("carol", "Carol", id).toByteArray()
+        alice.start()
+        carol.send(hello)
+        advanceUntilIdle()
+        val gap = alice.testOnlyCapturePeerRosterUpdate(emptySet())
+        alice.placeNode("missed", "lamp", at(1f), identity)
+        advanceUntilIdle()
+        val replies = mutableListOf<String>()
+        carol.incoming { _, line -> replies += line.decodeToString() }
+        carol.send(hello)
+        advanceUntilIdle()
+        gap()
+        advanceUntilIdle()
+        val write = CollaborativeWireFormat.parseReplay(replies.single(), "alice", id)
+        assertEquals("missed", (write as CollaborativeMessage.NodeState).nodeKey)
+    }
+
+    @Test
+    fun `an overflowing replay queue catches up the newest request`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        val carol = hub.join("carol")
+        alice.start()
+        alice.placeNode("lamp", "lamp", at(1f), identity)
+        advanceUntilIdle()
+        val replies = mutableListOf<String>()
+        carol.incoming { _, line -> replies += line.decodeToString() }
+        val last = CollaborativeState.MAX_PARTICIPANTS + 5
+        for (i in 0..last) {
+            val request = i.toString().padStart(36, '0')
+            carol.send(CollaborativeWireFormat.hello("carol", "Carol", request).toByteArray())
+        }
+        advanceUntilIdle()
+        val latest = last.toString().padStart(36, '0')
+        val writes = replies.mapNotNull { CollaborativeWireFormat.parseReplay(it, "alice", latest) }
+        assertEquals("lamp", (writes.single() as CollaborativeMessage.NodeState).nodeKey)
+    }
+
+    @Test
+    fun `stop cuts off a replay and discards queued replies before restart`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val alice = session(hub.join("alice"), "Alice")
+        val carol = hub.join("carol")
+        alice.start()
+        repeat(3) { alice.placeNode("k$it", "lamp", at(1f), identity) }
+        advanceUntilIdle()
+        var lines = 0
+        carol.incoming { _, line ->
+            if ("\"type\":\"replay\"" in line.decodeToString() && ++lines == 1) {
+                alice.stop()
+                alice.start()
+            }
+        }
+        for (id in listOf("c".repeat(36), "d".repeat(36))) {
+            carol.send(CollaborativeWireFormat.hello("carol", "Carol", id).toByteArray())
+        }
+        advanceUntilIdle()
+        assertEquals(1, lines)
+    }
+
+    @Test
+    fun `four up-to-date survivors send twelve lines per host write on departure`() = runTest {
+        val hub = LoopbackCollaborativeTransport.LoopbackHub()
+        val link = hub.join("host")
+        val host = session(link, "Host")
+        val links = List(4) { hub.join("peer$it") }
+        val remaining = links.map { session(it, it.localPeerId) }
+        host.start()
+        remaining.forEach { it.start() }
+        advanceUntilIdle()
+        host.testOnlyCaptureHostedCompletion()("room")
+        host.placeNode("lamp", "lamp", at(1f), identity)
+        advanceUntilIdle()
+        for (peer in remaining) {
+            assertEquals("room", peer.sharedCloudAnchorId)
+            assertEquals("lamp", peer.placedNodes.single().nodeKey)
+        }
+
+        // Count each broadcast once at the next phone around the ring.
+        val sent = IntArray(4)
+        links.forEachIndexed { index, sender ->
+            links[(index + 1) % links.size].incoming { from, _ ->
+                if (from == sender.localPeerId) sent[index]++
+            }
+        }
+        link.close()
+        advanceUntilIdle()
+        // No acknowledgements. Each phone sends both writes to three requesters.
+        assertEquals(listOf(6, 6, 6, 6), sent.toList())
+        assertEquals(24, sent.sum())
     }
 
     @Test
