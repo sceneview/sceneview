@@ -91,7 +91,10 @@ class DemoSubjectsTest(unittest.TestCase):
                                    r'\s+dark = "environments/sky_on_fire_2k.hdr"')
         self.assertRegex(registry, r'val cameraPath = DemoSubject\([^\n]+environment = canyonSky\)')
         source = (SOURCES / "demos/CameraPathDemo.kt").read_text()
-        self.assertIn('rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath(dark))', source)
+        self.assertIn("rememberCanyonSkyStage", source)
+        self.assertIn("DemoSubjects.cameraPath.environmentPath(isDark = false)", source)
+        self.assertIn("DemoSubjects.cameraPath.environmentPath(isDark = true)", source)
+        self.assertIn("environmentLoader.loadHDREnvironment", source)
 
     def test_default_poster_follows_the_selected_model(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()

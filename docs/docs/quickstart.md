@@ -5,7 +5,7 @@ description: "Put a 3D or AR chair in your Jetpack Compose screen or existing XM
 
 # Quickstart
 
-Show a **3D chair** (`SheenChair.glb`) or your own `.glb` model in an Android screen — in a new Jetpack Compose project or an existing XML layout via `ComposeView` — in minutes. Drag to orbit, pinch to zoom, and switch to AR placement whenever you want the floor under it. CI repeats these steps on Google's current project template, with **SceneView 4.88.0**.
+Show a **3D chair** (`SheenChair.glb`) or your own `.glb` model in an Android screen — in a new Jetpack Compose project or an existing XML layout via `ComposeView` — in minutes. Drag to orbit, pinch to zoom, and switch to AR placement whenever you want the floor under it. CI repeats these steps on Google's current project template, with **SceneView 4.89.0**.
 
 <div class="sv-chip-row">
   <span class="sv-chip">Android Stable</span>
@@ -53,7 +53,7 @@ Open **`app/build.gradle.kts`** in your existing Android project (or create a fr
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.88.0")
+    implementation("io.github.sceneview:sceneview:4.89.0")
 }
 ```
 
@@ -61,7 +61,7 @@ For AR (`AutoPlacementScene` and `ARSceneView`), use `arsceneview` instead — i
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.88.0")
+    implementation("io.github.sceneview:arsceneview:4.89.0")
 }
 ```
 

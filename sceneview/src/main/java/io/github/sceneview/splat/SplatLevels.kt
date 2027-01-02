@@ -21,6 +21,8 @@ internal class SplatLevel(
     private val budget: Int,
     val shown: BooleanArray?,
     texels: SplatTexels,
+    /** `true` when [splats] are splats of the cloud as they are, `false` when they are merged. */
+    val isExact: Boolean = isWhole,
 ) {
     private var texels: SplatTexels? = texels
 
@@ -83,17 +85,35 @@ internal class SplatLevels(
      */
     fun of(budget: Int, shown: BooleanArray?, last: SplatLevel?, keys: LongArray): SplatLevel? {
         if (last != null && last.isMergedFor(budget, shown)) return last
-        if (budget >= cloud.count || (shown != null && budget >= countShown(shown))) {
-            return last?.takeIf { it.isWhole } ?: whole()
+        val drawn = if (shown == null) cloud.count else countShown(shown)
+        if (budget >= drawn) {
+            return last?.takeIf { it.isWhole } ?: whole() ?: shown?.let { only(it, drawn, budget) }
         }
         // First build: order, errors and splits. Each merge needs range flags, a filtered
-        // merge also needs three index arrays and useful splits. The result has 14 floats.
+        // merge also needs three index arrays, useful splits and a copy of its filter. The result
+        // has 14 floats.
         val build = if (tree == null) 12L else 0L
-        val scratch = if (shown == null) 1L else 14L
+        val scratch = if (shown == null) 1L else 15L
         if (!fits(budget, (build + scratch) * cloud.count + 56L * budget)) return null
         val tree = tree ?: SplatTree(cloud, keys).also { tree = it }
         val merged = tree.merge(budget, shown)
         return SplatLevel(merged, isWhole = false, budget, shown, SplatTexels(merged, textureSize))
+    }
+
+    /** The [most] splats [shown] keeps, as they are: what fits when the whole cloud does not. */
+    private fun only(shown: BooleanArray, most: Int, budget: Int): SplatLevel? {
+        if (!fits(most, 56L * most)) return null
+        val kept = IntArray(most)
+        // An app that recycles its masks may be writing to this one since it was counted.
+        var count = 0
+        for (i in 0 until cloud.count) if (count < most && shown[i]) kept[count++] = i
+        fun pick(from: FloatArray, stride: Int) =
+            FloatArray(count * stride) { from[kept[it / stride] * stride + it % stride] }
+        val splats = SplatCloud(
+            count, pick(cloud.positions, 3), pick(cloud.scales, 3),
+            pick(cloud.rotations, 4), pick(cloud.colors, 3), pick(cloud.opacities, 1),
+        )
+        return SplatLevel(splats, isWhole = false, budget, shown, SplatTexels(splats, textureSize), isExact = true)
     }
 
     /** No previous picture to keep. Try smaller merges down to a single splat. */

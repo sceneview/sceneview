@@ -1,7 +1,15 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "sceneview",
-  "version": "4.88.0",
-  "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore, experimental Jetpack XR bridge), web and Compose Multiplatform desktop.",
+  "displayName": "SceneView 3D & AR",
+  "version": "4.89.0",
+  "description": "Add 3D models and ARCore placement to Android apps with Jetpack Compose. Get Kotlin examples, check API calls and build 3D viewers for the web.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Build a Jetpack Compose viewer for the sample ToyCar.glb. Let me tap a part to paint it red.",
+    "Place a chair where I tap the floor in AR on Android. Show it in 3D on phones without ARCore.",
+    "Add a 3D product viewer to my React page with sceneview-web and a button to switch models."
+  ],
   "author": {
     "name": "SceneView",
     "url": "https://github.com/sceneview"
@@ -14,17 +22,13 @@
     "ar",
     "augmented-reality",
     "android",
-    "android-xr",
-    "jetpack-xr",
     "web",
     "jetpack-compose",
     "filament",
     "arcore",
-    "webxr",
     "gltf",
     "glb",
     "3mf",
     "3d-printing"
-  ],
-  "logo": "assets/logo.png"
+  ]
 }
