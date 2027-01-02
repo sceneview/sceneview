@@ -27,8 +27,8 @@ Give the dependency that matches the screen. A current Compose project needs jus
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.88.0") // AR. It includes the 3D library
-    // 3D only: implementation("io.github.sceneview:sceneview:4.88.0")
+    implementation("io.github.sceneview:arsceneview:4.89.0") // AR. It includes the 3D library
+    // 3D only: implementation("io.github.sceneview:sceneview:4.89.0")
 }
 ```
 

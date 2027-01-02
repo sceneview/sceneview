@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+## v4.89.0 — 2027-01-02
+
+### Added
+
+- **[Check a Claude 3D Build before printing](https://sceneview.dev/claude-3d-builds/).** Open a 3MF or STL locally, check its dimensions and see how to place it at true size on your table with 3D AR Viewer. Try it with SceneView’s desk tray.
+- **[Preview a 3MF at true size in Android AR](https://sceneview.dev/claude-3d-builds/#android).** Download a standalone Android Studio project, pick an export from Claude 3D Builds or try SceneView’s sample tray. The Compose screen waits for a detected surface and keeps the model at its authored scale.
+- **[Apps in motion on the Production page](https://sceneview.dev/production.html).** Watch verified Android apps using SceneView in 3D and AR — starting with Wikiloc’s AR Peak Identifier — with click-to-load `youtube-nocookie.com` embeds and zero cookies before play.
+- **Demo app: Canyon Flight has a carved gorge, a river with rippled reflections, spinning rotors and headlights at dusk.** To export its day and dusk loops at 60 fps, with posters, run `gh workflow run film.yml --ref <branch>`.
+- **A lighter touch on a heavy Android scene ([#6160](https://github.com/sceneview/sceneview/pull/6160)).** With `SceneView(renderQuality = RenderQuality.Adaptive)`, a slow drag can make the next one start at a lower resolution. Lift your finger and the picture sharpens again. The preset and `LocalRenderQuality` are experimental. The default stays the same. If a `when` lists every `RenderQuality`, add `Adaptive`.
+- **Trace the first 3D screen on Android ([#6317](https://github.com/sceneview/sceneview/issues/6317)).** New `SceneView.*` sections in Android system traces show the cost of engine setup, loaders, lighting, surface creation and the first frame submission. The image can reach the display later.
+- **[True Size](https://sceneview.dev/true-size/)** lets you scroll from a palm-sized carving to a blue whale, compare nine objects with a person for scale, and open the models in 3D AR Viewer.
+
+### Changed
+
+- **The MCP server says “SceneView” when an app asks to use it.** ChatGPT desktop showed the package name, `sceneview-mcp`, in its question before opening a file.
+- **Gaussian scans keep their shape at lower detail on Android ([#6265](https://github.com/sceneview/sceneview/pull/6265)).** `SplatNode` merges neighboring splats and adjusts how many pixels they cover as the GPU load changes. Lowering `splatCount` now softens the scan. If you relied on it to reveal part of a scan, [use `shownSplats`](https://sceneview.dev/docs/migration/#splatcount-keeps-the-scan-whole-6265). The web viewer still omits splats above its budget.
+- **A minified app ships less of SceneView ([#6318](https://github.com/sceneview/sceneview/pull/6318)).** The R8 rules that `sceneview` and `arsceneview` give your app no longer keep all of Filament, ARCore, kotlin-math and the collision classes: only what is found by name at run time. A small app with one 3D and one AR screen has 24% less DEX (3.0 to 2.2 MB). Nothing to change in your app. An app that uses Firebase or another Play Services library without Location no longer has `com.google.android.gms.tasks` and `common.api` kept by SceneView. Add your own rule for a Filament, kotlin-math or `io.github.sceneview.collision` class that your code finds by reflection.
+
+### Fixed
+
+- **Antigravity now loads the full SceneView skill.** Android examples and their imports fit in the first 24,000 bytes. The plugin includes three starter prompts and setup instructions.
+- **Releases can finish when Maven Central rate-limits a runner.** The release checks another endpoint for each affected file and can use Central's publishing confirmation for that exact module and version. A missing file still blocks the release.
+- **Android test reliability.** The AR recording bench now checks the saved video frame by frame for the room and the placed object, forces camera refusal in debug builds, and checks that Home ends a live recording. Demo tests wait for decoded previews and exercise saved state on Android 15.
+- **Android keeps scans sharp during a drag.** When a scan adjusts its own detail, `RenderQuality.Adaptive` keeps full resolution even if a parent overrides `onFrame`.
+- **The first tap respects changes to touch controls.** `onPartTap` uses the positions on screen and checks `isTouchable` and `isHittable` when the finger lands. Enabling an object in front of a model immediately stops taps from reaching the part behind it.
+- **Meshes under a scaled glTF camera stay in place on Android.** Looking through the camera keeps its descendants at their original size and distance.
+- **Android picks the part under your finger between frames.** `onPartTap` uses the displayed camera and model poses, even if a frame is skipped or triangles load later. Removing a model beside the tap no longer cancels it. If the removed model could have covered the part, the tap is cancelled.
+- **Android keeps time when you reverse a hidden animation.** Changing speed works even just after the model or its parent reappears. A one-shot that finished while hidden reverses immediately from its last pose.
+- **On Android, an object that an app moves, turns or resizes now stops exactly where it should ([#6324](https://github.com/sceneview/sceneview/pull/6324)).** It stopped a hair before. With the animations turned off in the phone's settings, it did not move at all: it now goes straight to its place. For developers: this is `node.animatePositions()`, `animateRotations()` and the others. An update listener that you add still runs after the node moved, and now finds it on the value of the frame, no longer on the one before. A `node.position`, `node.quaternion` or `node.scale` that you keep in a variable no longer changes during the animation: read it from the node again. An animator that you copy with `clone()` and give another target no longer sends the first node back to where it was when the animator was made.
+- **Android scans keep adapting under memory pressure.** SceneView tries a smaller first picture, then adds detail as the scene keeps rendering and memory comes back. A frame rate cap allows gradual growth, and a busy GPU can still reduce detail. A frame that comes late while the GPU keeps up costs no splats. `shownSplats` hides its splats even when the whole scan no longer fits.
+- **Stationary scans let on-demand scenes rest.** Hiding a parent hides every batch of splats.
+
+### Removed
+
+- **Android `SplatNode` no longer exposes `positionScaleTexture`, `colorOpacityTexture`, `rotationScaleTexture` or `orderTexture`.** For a custom material, pass textures you create from `splatCloud` with `SplatBuffers` to `MaterialLoader.createSplatInstance`.
+
+### Docs
+
+- **`llms.txt` explains `modelLoader.compileShadersAhead` ([#3717](https://github.com/sceneview/sceneview/issues/3717)).** By default the scene keeps drawing during a model swap and the new model is complete 0.2 to 0.85 s later. With `false` it comes sooner, but the picture freezes. Measured on four phones, in a debug build.
+- **`onFrame` reports a submitted frame ([#6317](https://github.com/sceneview/sceneview/issues/6317)).** The documentation said that the frame was already on screen. Filament can accept two frames before it finishes the first, so a `PixelCopy` or a screenshot taken from `onFrame` can still show the previous image.
+
 ## v4.88.0 — 2026-12-29
 
 ### Added
