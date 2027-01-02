@@ -29,6 +29,15 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.89.x → next release (Android)
+
+### Showing content while hosting a Cloud Anchor
+
+- Compose now observes `sharedAnchorNode`. Previously, calling `host()` exposed the new node immediately. Now it stays null until hosting succeeds. Use your own local anchor for an immediate preview.
+- Hosting a different local anchor destroys the previous node. If hosting fails, the new node stays hidden and the last announced ID remains available to resolve. A failed retry on the same working anchor keeps its frame. A failed host reports failure and broadcasts no new ID.
+- An incoming ID changes `sharedCloudAnchorId` while the working node stays visible. Resolve the new ID even if a node is visible. Only a successful replacement switches frames. Simultaneous hosts can still have different frames.
+- If another ID supersedes a pending resolution, its late result is discarded and `onResolved(null)` runs. A failed resolve also reports null. Starting another host or resolve, or stopping the session, cancels the previous attempt without a callback.
+
 ## SceneView 4.88.x → 4.89 (Android)
 
 ### Custom splat materials ([#6331](https://github.com/sceneview/sceneview/pull/6331))
