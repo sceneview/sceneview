@@ -214,12 +214,14 @@ class SceneRenderLoopTest {
         assertTrue(presented > 1)
         val sections = ShadowTrace.getPreviousSections()
         val expected = listOf(
-            "resourceLoader", "modelLoader", "materialProvider", "materialLoader",
+            "modelLoader", "materialProvider", "materialLoader",
             "createSwapChain", "resizeFence", "firstSubmit"
         )
         for (name in expected) {
             assertEquals(name, 1, sections.count { it == "SceneView.$name" })
         }
+        // No model was loaded: a scene without glTF never pays for the texture loader.
+        assertEquals(0, sections.count { it == "SceneView.resourceLoader" })
         // The baseline trace must include the provider's cost even with no glTF requests.
         assertTrue(sections.indexOf("SceneView.materialProvider") < sections.indexOf("SceneView.materialLoader"))
         assertTrue(sections.indexOf("SceneView.materialLoader") < sections.indexOf("SceneView.firstSubmit"))
@@ -456,6 +458,8 @@ class SceneRenderLoopTest {
     fun aReplacedModelLoaderFinishesItsTextures() = runTest {
         val context = controller.get()
         val loaders = List(2) { ModelLoader(engine, context) }
+        // Each one creates its texture loader on first use, as a first model would.
+        loaders.forEach { it.resourceLoader }
         modelLoader = loaders[0]
         compose()
         attach()
