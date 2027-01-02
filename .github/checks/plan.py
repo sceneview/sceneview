@@ -53,7 +53,7 @@ CHECKS = [
                          "sceneview/src/main/*/ModelLoader.kt", "sceneview/src/main/*/utils/File.kt"]),
     # A new project outside this repository must build with what we publish.
     dict(name="consumer", gradle=True, node=22,
-         paths=GRADLE + ["*/build.gradle*", ".github/release/*.gradle", ".github/release/maven-bundle.sh", "tools/consumer-floor/*", "samples/android-starter/*",
+         paths=GRADLE + ["*/build.gradle*", "*/consumer-rules.pro", ".github/release/*.gradle", ".github/release/maven-bundle.sh", "tools/consumer-floor/*", "samples/android-starter/*",
                          "mcp/src/android-*.ts", "mcp/scripts/*android-starter.js"]),
     # The quickstart page, followed in Google's new-project template with the published version.
     dict(name="quickstart", gradle=True, paths=["docs/docs/quickstart.md", "tools/consumer-floor/follow-quickstart.py"]),

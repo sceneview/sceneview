@@ -43,12 +43,10 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * ### Classes that override `onFrame`
  *
- * `Node.onFrame` is public and `open`. A class that overrides it — a node type of an app — may
- * do anything there, and reaches its own children through `super.onFrame`. Nothing can be assumed about it, so such a node is a single
- * [FRAME_STEP_OVERRIDE] step: its `onFrame` is called on every frame, in full, and the plan
- * does not look underneath it. The whole subtree below it is ticked by the unchanged recursive
- * [Node.onFrame], exactly as before. Whether a class overrides the method is read once per class,
- * by reflection ([overridesOnFrame]); any doubt answers "it does".
+ * An app can override `Node.onFrame` and reach its children through `super.onFrame`. Such a node
+ * gets a single [FRAME_STEP_OVERRIDE] step. The plan records scans below it for camera placement
+ * and adaptive quality, but leaves all child ticks to the override. [overridesOnFrame] checks
+ * once per class by reflection and assumes an override if the check fails.
  *
  * No node type of the library is one of those any more. `ModelNode` and `SplatNode` were: they
  * now declare their per-frame work with `Node.hasOwnFrameWork`, which the plan reads like a
@@ -77,6 +75,7 @@ class SceneFrameDispatch {
     private var planRoots: List<Node>? = null
     private var planEpoch = 0
     private val grounds = mutableListOf<GroundFit>()
+    private val splats = mutableListOf<SplatNode>()
 
     /** The plan: one `kind to node` pair per step. Replaced as a whole, never edited. */
     private var steps: List<Pair<Byte, Node>> = emptyList()
@@ -119,16 +118,31 @@ class SceneFrameDispatch {
         }
     }
 
+    /** Recheck only the clouds after framing or orbit places the camera for this frame. */
+    internal fun onCameraPlaced() {
+        for (index in splats.indices) splats[index].fitReach()
+    }
+
     /** Lets go of every node. A node kept alive by its owner must not be kept by its old scene. */
     fun clear() {
         planRoots = null
         steps = emptyList()
         grounds.clear()
+        splats.clear()
         roundShapes.clear()
     }
 
     /** Number of steps a frame costs right now. Exposed for the cost tests. */
     internal val stepCount: Int get() = steps.size
+
+    /** Visibility and detail settings can change without rebuilding the plan. */
+    internal fun hasAdaptiveScan(): Boolean {
+        for (index in splats.indices) {
+            val scan = splats[index]
+            if (scan.adaptsDetail && scan.splatCount > 0 && scan.isVisible) return true
+        }
+        return false
+    }
 
     /** The current plan. Exposed so tests can check the order. */
     internal fun steps(): List<Pair<Byte, Node>> = steps
@@ -169,6 +183,7 @@ class SceneFrameDispatch {
 
     private fun build(roots: List<Node>, epoch: Int) {
         grounds.clear()
+        splats.clear()
         roundShapes.clear()
         steps = buildList { roots.forEach { plan(it, roots) } }
         planRoots = roots
@@ -178,14 +193,23 @@ class SceneFrameDispatch {
 
     private fun MutableList<Pair<Byte, Node>>.plan(node: Node, roots: List<Node>) {
         if (node is ShadowGroundNode && node.automatic) grounds.add(GroundFit(node, roots))
+        if (node is SplatNode) splats.add(node)
         if (node.overridesOnFrame) {
             add(FRAME_STEP_OVERRIDE to node)
+            collectSplatsBelow(node)
             return
         }
         if (node is GeometryNode && node.adaptiveDetail) roundShapes.add(node)
         if (node.hasSmoothTransform) add(FRAME_STEP_SMOOTH to node)
         node.childNodes.forEach { plan(it, roots) }
         if (node.hasFrameCallbacks) add(FRAME_STEP_CALLBACKS to node)
+    }
+
+    private fun collectSplatsBelow(node: Node) {
+        for (child in node.childNodes) {
+            if (child is SplatNode) splats.add(child)
+            collectSplatsBelow(child)
+        }
     }
 }
 
